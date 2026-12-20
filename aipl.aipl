@@ -116,7 +116,7 @@ symbol_at(chars: [Text], i) =
     if chars[i..i + 2].join("") == "..<": return "..<"
     two = chars[i..i + 1].join("")
     if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "=>"]: return two
-    if "-+*/%<>=():,.[]\{}".has(chars[i]): chars[i] else: ""
+    if "-+*/%<>=():;,.[]\{}".has(chars[i]): chars[i] else: ""
 
 # inside: whether this is an expression inside a text
 tokenize(text, first_line, inside) =
@@ -246,6 +246,9 @@ model Parser:
     outside: {Text: Outside} = {}
     libraries: [Library] = []
     i: Integer = 0
+    # Whether a block on the same line can hold several statements. An "if" that gives a value cannot:
+    # in x = if ready: 1 else: 2; y = 3, the last part is a separate statement.
+    joins: Boolean = false
 
     now() = tokens[i]
     at(symbol) = tokens[i].is_symbol(symbol)
@@ -370,6 +373,7 @@ model Parser:
         expect("(", "after the function name")
         inputs = read_inputs(line)
         expect("=", "before the function's body")
+        joins = true
         new = Function(name, line, inputs, block(), owner)
         if owner == "": functions[name] = new
         else: models[owner].methods[name] = new
@@ -390,11 +394,22 @@ model Parser:
         if not at_kind("indent"): mistake(now().line, "expected an indented block here")
         i += 1
 
-    # One statement on the same line, or an indented group of statements
+    # After a statement: whether a semicolon and another statement follow
+    more_statements() =
+        if not accept(";"): return false
+        if at_kind("newline") or at_kind("end") or at_kind("dedent"):
+            mistake(tokens[i - 1].line, "\";\" goes between two statements, not at the end of a line")
+        true
+
+    # Statements on the same line, or an indented group of statements
     block() =
-        if not at_kind("newline"): return [statement()]
-        open_block()
         body: [Node] = []
+        if not at_kind("newline"):
+            many = joins
+            body.add(statement())
+            while many and more_statements(): body.add(statement())
+            return body
+        open_block()
         while not at_kind("dedent"): body.add(statement_line())
         advance()
         body
@@ -403,7 +418,7 @@ model Parser:
         if at_kind("indent"): mistake(now().line, "this line is indented, but no block starts here")
         if starts_function(): mistake(now().line, "functions inside other blocks are not supported yet")
         node = statement()
-        end_statement()
+        if not more_statements(): end_statement()
         node
 
     end_statement() =
@@ -413,9 +428,11 @@ model Parser:
 
     statement() =
         line = now().line
+        joins = at("if")
         if accept("while"):
             test = expression()
             expect(":", "after the \"while\" test")
+            joins = true
             return Node("while", line, "", [test], block())
         if accept("for"):
             names = [read_name("a variable name")]
@@ -423,10 +440,11 @@ model Parser:
             expect("in", "in this loop")
             items = read_source()
             expect(":", "at the end of the \"for\" line")
+            joins = true
             return Node("for", line, "", [items], block(), [], false, "", names)
         if accept("return"):
             node = Node("return", line)
-            if not at_kind("newline") and not at_kind("end") and not at_kind("dedent") and not at("else"):
+            if not at_kind("newline") and not at_kind("end") and not at_kind("dedent") and not at_any(["else", ";"]):
                 node.parts.add(expression())
             return node
         if at_kind("name") and tokens[i + 1].is_symbol(":"):
@@ -598,12 +616,16 @@ model Parser:
         Node("lambda", token.line, token.value, [expression()])
 
     condition(line) =
+        many = joins
+        joins = false
         test = expression()
         expect(":", "after the \"if\" test")
+        joins = many
         node = Node("if", line, "", [test], block())
         if at_kind("newline") and tokens[i + 1].is_symbol("else"): i += 1
         if accept("else"):
             node.flag = true
+            joins = many
             token = now()
             if accept("if"): node.other.add(Node("do", token.line, "", [condition(token.line)]))
             else:
