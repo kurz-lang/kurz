@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# Searches the AIPL documentation from Raycast. To add it: Raycast Settings > Extensions > + > Add Script Directory.
+# Searches the AIPL documentation from Raycast on a Mac.
+# To add it: Raycast Settings > Script Commands > Add Script Directory.
 #
 # @raycast.schemaVersion 1
 # @raycast.title Search AIPL
