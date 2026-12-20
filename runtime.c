@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <math.h>
+#include <setjmp.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -13,10 +14,21 @@
 #include <string.h>
 #include <time.h>
 #ifdef _WIN32
+#ifdef EXTRAS /* JSON, tables and the web, at the end of this file, are only there for the programs that use them */
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#endif
 #include <windows.h>
 #include <shellapi.h>
 #else
+#include <arpa/inet.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
 #include <pthread.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -42,13 +54,79 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
 static Text test_name; /* the test that is running, or NULL */
 RARE static void test_failed(Text message, int line);
 
+/* try: the code inside it is a function of its own. If something fails there, the program jumps back to rt_try.
+   On Windows, NULL stands for a plain jump, which needs no information about the functions it leaves. */
+#ifdef _WIN32
+#define REMEMBER_PLACE(place) _setjmp(place, NULL)
+#else
+#define REMEMBER_PLACE(place) _setjmp(place)
+#define longjmp _longjmp
+#endif
+
+typedef struct Try {
+    struct Try *outer;
+    jmp_buf place;
+} Try;
+
+static Try *trying;     /* the innermost try that is running, or NULL */
+static Text problem;    /* what went wrong last */
+static int problem_line;
+/* What a web server answers: 400 for a wrong request, 404 for something that is not there, 500 for other problems */
+static int problem_status, next_status = 500;
+static Text file_names; /* a line for each file: its name, a tab and how many lines come before it */
+Text rt_copy(Text text);
+
+/* Gives back 1 if it failed, and otherwise what the code itself gives: how it wants to go on. */
+__attribute__((noinline)) int64_t rt_try(int64_t (*code)(void *), void *variables) {
+    Try own;
+    own.outer = trying;
+    trying = &own;
+    if (REMEMBER_PLACE(own.place)) {
+        trying = own.outer;
+        return 1;
+    }
+    int64_t result = code(variables);
+    trying = own.outer;
+    return result;
+}
+
+Text rt_problem(void) {
+    return problem;
+}
+
+void rt_files(Text names) {
+    file_names = names;
+}
+
+/* Where a line is: " on line 3", or " in bank.aipl on line 3" if it is not in the main file */
+static void write_place(char *buffer, size_t size, int line) {
+    int best = 0, length = 0;
+    Text name = "";
+    for (Text file = file_names; file && *file; file = strchr(file, '\n') + 1) {
+        int before = atoi(strchr(file, '\t') + 1);
+        if (before >= line) break;
+        best = before;
+        name = file;
+        length = (int)strcspn(file, "\t");
+    }
+    if (best) write_text(buffer, size, " in %.*s on line %d", length, name, line - best);
+    else write_text(buffer, size, " on line %d", line);
+}
+
 RARE void rt_fail(Text message, int line) {
+    if (trying) {
+        problem = rt_copy(message);
+        problem_line = line;
+        problem_status = next_status;
+        next_status = 500;
+        longjmp(trying->place, 1);
+    }
     if (test_name) test_failed(message, line);
     fflush(stdout);
-    char number[16];
-    write_text(number, sizeof number, "%d", line);
-    fputs("error on line ", stderr);
-    fputs(number, stderr);
+    char place[300];
+    write_place(place, sizeof place, line);
+    fputs("error", stderr);
+    fputs(place, stderr);
     fputs(": ", stderr);
     fputs(message, stderr);
     fputs("\n", stderr);
@@ -56,9 +134,11 @@ RARE void rt_fail(Text message, int line) {
 }
 
 static void find_stack(void);
+void rt_root(void **variable);
 
 void rt_start(void) {
     find_stack();
+    rt_root((void **)&problem);
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -1345,9 +1425,10 @@ RARE static void test_failed(Text message, int line) {
     fputs("FAILED  ", stdout);
     fputs(test_name, stdout);
     if (line) {
-        char place[32];
-        write_text(place, sizeof place, ", line %d", line);
-        fputs(place, stdout);
+        char place[300];
+        write_place(place, sizeof place, line);
+        fputs(strncmp(place, " on ", 4) ? " " : ", ", stdout);
+        fputs(place + (strncmp(place, " on ", 4) ? 1 : 4), stdout);
     }
     fputs(": ", stdout);
     fputs(message, stdout);
@@ -1394,6 +1475,7 @@ void rt_test(Text name, Test *test) {
     close(test_pipe[1]);
 #endif
     test_name = NULL;
+    trying = NULL;
     stack_base = base;
 }
 
@@ -1532,3 +1614,1327 @@ int64_t rt_random(int64_t low, int64_t high, int line) {
     do bits = rt_random_bits(); while (bits >= limit);
     return (int64_t)((uint64_t)low + bits % count);
 }
+
+#ifdef EXTRAS
+
+/* Small code, because it is turned into machine code each time a program runs. */
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
+
+/* Models, as JSON and database tables see them: every field takes 8 bytes, in the order they are written. */
+typedef struct Field {
+    Text name, type;
+    bool has_default;
+} Field;
+
+typedef struct Shape {
+    Text name;
+    int64_t count;
+    Field *fields;
+} Shape;
+
+static Shape *shapes;
+static int64_t shape_count;
+static void (*set_default)(int64_t shape, int64_t field, int64_t *place); /* written by the compiler */
+
+/* The description has a line for each model: its name, then name, type and 1 or 0 (has a default) for each field. */
+void rt_models(Text description, void (*defaults)(int64_t, int64_t, int64_t *)) {
+    char *rest = malloc(strlen(description) + 1);
+    if (!rest) out_of_memory();
+    strcpy(rest, description);
+    set_default = defaults;
+    while (*rest) {
+        char *end = strchr(rest, '\n');
+        *end = '\0';
+        int64_t parts = 0;
+        for (char *c = rest; *c; c++) parts += *c == '\t';
+        shapes = realloc(shapes, (size_t)(shape_count + 1) * sizeof *shapes);
+        Field *fields = malloc((size_t)(parts / 3 + 1) * sizeof *fields);
+        if (!shapes || !fields) out_of_memory();
+        shapes[shape_count++] = (Shape){rest, parts / 3, fields};
+        char *next = strchr(rest, '\t');
+        for (int64_t i = 0; i < parts / 3; i++) {
+            *next++ = '\0';
+            fields[i].name = next;
+            next = strchr(next, '\t');
+            *next++ = '\0';
+            fields[i].type = next;
+            next = strchr(next, '\t');
+            *next++ = '\0';
+            fields[i].has_default = *next == '1';
+            next++;
+        }
+        rest = end + 1;
+    }
+}
+
+/* Whether a type is this word. Types can have more after them, such as the ] in [int]. */
+static bool is_type(Text type, Text word) {
+    size_t length = strlen(word);
+    return strncmp(type, word, length) == 0 && strchr("]}:", type[length]);
+}
+
+static Shape *find_shape(Text type) {
+    for (int64_t i = 0; i < shape_count; i++) {
+        if (is_type(type, shapes[i].name)) return &shapes[i];
+    }
+    return NULL;
+}
+
+/* Text that grows while it is written */
+typedef struct Buffer {
+    char *data;
+    size_t length, size;
+} Buffer;
+
+static void put(Buffer *buffer, Text data, size_t length) {
+    if (buffer->length + length + 1 > buffer->size) {
+        buffer->size = (buffer->length + length + 1) * 2;
+        buffer->data = realloc(buffer->data, buffer->size);
+        if (!buffer->data) out_of_memory();
+    }
+    memcpy(buffer->data + buffer->length, data, length);
+    buffer->length += length;
+    buffer->data[buffer->length] = '\0';
+}
+
+static void put_text(Buffer *buffer, Text text) {
+    put(buffer, text, strlen(text));
+}
+
+static Text take_text(Buffer *buffer) {
+    Text result = copy_part(buffer->data ? buffer->data : "", buffer->length);
+    free(buffer->data);
+    *buffer = (Buffer){0};
+    return result;
+}
+
+/* JSON */
+enum { DEEPEST = 500 };
+
+static void put_json_text(Buffer *out, Text text) {
+    put(out, "\"", 1);
+    for (Text c = text; *c; c++) {
+        size_t plain = 0;
+        while (c[plain] && c[plain] != '"' && c[plain] != '\\' && (unsigned char)c[plain] >= ' ') plain++;
+        put(out, c, plain);
+        c += plain;
+        if (!*c) break;
+        char code[8];
+        if (*c == '\n') strcpy(code, "\\n");
+        else if (*c == '\t') strcpy(code, "\\t");
+        else if (*c == '\r') strcpy(code, "\\r");
+        else if (*c == '"' || *c == '\\') code[0] = '\\', code[1] = *c, code[2] = '\0';
+        else write_text(code, sizeof code, "\\u%04x", *c);
+        put_text(out, code);
+    }
+    put(out, "\"", 1);
+}
+
+static void put_json(Buffer *out, int64_t item, Text type, int depth, int line) {
+    char number[40];
+    if (depth > DEEPEST) {
+        free(out->data);
+        rt_fail("this is too deep for JSON; does a model hold itself?", line);
+    }
+    if (*type == '[') {
+        List *list = (List *)item;
+        for (int64_t i = 0; i < list->length; i++) {
+            put(out, i ? "," : "[", 1);
+            put_json(out, list->items[i], type + 1, depth + 1, line);
+        }
+        put_text(out, list->length ? "]" : "[]");
+    } else if (*type == '{') {
+        Map *map = (Map *)item;
+        bool first = true;
+        for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0; first = false) {
+            put(out, first ? "{" : ",", 1);
+            put_json_text(out, map->text_keys ? (Text)map->entries[i].key : rt_int_text(map->entries[i].key));
+            put(out, ":", 1);
+            put_json(out, map->entries[i].value, after_type(type + 1) + 2, depth + 1, line);
+        }
+        put_text(out, map->length ? "}" : "{}");
+    } else if (is_type(type, "text")) {
+        put_json_text(out, (Text)item);
+    } else if (is_type(type, "int")) {
+        put(out, number, write_int(number, item));
+    } else if (is_type(type, "bool")) {
+        put_text(out, item & 1 ? "true" : "false");
+    } else if (is_type(type, "float")) {
+        double x = as_decimal(item);
+        if (__builtin_isfinite(x)) write_dec(number, sizeof number, x);
+        put_text(out, __builtin_isfinite(x) ? number : "null");
+    } else {
+        Shape *shape = find_shape(type);
+        for (int64_t i = 0; i < shape->count; i++) {
+            put(out, i ? "," : "{", 1);
+            put_json_text(out, shape->fields[i].name);
+            put(out, ":", 1);
+            put_json(out, ((int64_t *)item)[i], shape->fields[i].type, depth + 1, line);
+        }
+        put_text(out, shape->count ? "}" : "{}");
+    }
+}
+
+Text rt_to_json(int64_t item, Text type, int line) {
+    Buffer out = {0};
+    put_json(&out, item, type, 0, line);
+    return take_text(&out);
+}
+
+typedef struct Reader {
+    Text start, at;
+    Text name; /* the field or key that is being read */
+    int line, depth;
+} Reader;
+
+RARE static void json_problem(Reader *from, Text message) {
+    int line = 1;
+    for (Text c = from->start; c < from->at; c++) line += *c == '\n';
+    Text start = *from->name ? rt_join(rt_join("\"", from->name), "\" ") : "";
+    next_status = 400;
+    rt_fail(rt_join(rt_join(start, message), rt_join(" (line ", rt_join(rt_int_text(line), " of the JSON)"))), from->line);
+}
+
+RARE static void json_broken(Reader *from) {
+    from->name = "";
+    if (!*from->at) json_problem(from, "the JSON ends too early");
+    json_problem(from, rt_join(rt_join("the JSON is not correct at: ", copy_part(from->at, strnlen(from->at, 1))), ""));
+}
+
+static char json_next(Reader *from) {
+    while (is_space(*from->at)) from->at++;
+    return *from->at;
+}
+
+static bool json_accept(Reader *from, char c) {
+    if (json_next(from) != c) return false;
+    from->at++;
+    return true;
+}
+
+static bool json_word(Reader *from, Text word) {
+    size_t length = strlen(word);
+    json_next(from);
+    if (strncmp(from->at, word, length)) return false;
+    from->at += length;
+    return true;
+}
+
+static uint32_t json_code(Reader *from) {
+    uint32_t code = 0;
+    for (int i = 0; i < 4; i++) {
+        char c = *from->at;
+        int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (digit < 0) json_broken(from);
+        code = code * 16 + (uint32_t)digit;
+        from->at++;
+    }
+    return code;
+}
+
+static Text json_text(Reader *from) {
+    if (!json_accept(from, '"')) json_broken(from);
+    Text end = from->at;
+    while (*end && *end != '"') end += *end == '\\' && end[1] ? 2 : 1;
+    char *result = rt_alloc(end - from->at + 1, false), *to = result;
+    while (*from->at != '"') {
+        if ((unsigned char)*from->at < ' ') json_broken(from);
+        if (*from->at != '\\') {
+            *to++ = *from->at++;
+            continue;
+        }
+        from->at++;
+        char c = *from->at++;
+        Text plain = "\"\"\\\\//b\bf\fn\nr\rt\t", known = NULL;
+        for (int i = 0; plain[i]; i += 2) if (plain[i] == c) known = plain + i + 1;
+        if (known) {
+            *to++ = *known;
+            continue;
+        }
+        from->at--;
+        if (c != 'u') json_broken(from);
+        from->at++;
+        uint32_t code = json_code(from);
+        if (code >= 0xD800 && code < 0xDC00) {
+            if (from->at[0] != '\\' || from->at[1] != 'u') json_broken(from);
+            from->at += 2;
+            uint32_t low = json_code(from);
+            if (low < 0xDC00 || low > 0xDFFF) json_broken(from);
+            code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+        } else if (code == 0 || (code >= 0xDC00 && code < 0xE000)) {
+            json_broken(from);
+        }
+        if (code < 0x80) {
+            *to++ = (char)code;
+        } else {
+            int more = code < 0x800 ? 1 : code < 0x10000 ? 2 : 3;
+            *to++ = (char)((more == 1 ? 0xC0 : more == 2 ? 0xE0 : 0xF0) | code >> (6 * more));
+            while (more--) *to++ = (char)(0x80 | ((code >> (6 * more)) & 0x3F));
+        }
+    }
+    from->at++;
+    *to = '\0';
+    return result;
+}
+
+/* Moves past a number. Gives back whether it is a whole one. */
+static bool json_number(Reader *from) {
+    bool is_whole = true;
+    if (*from->at == '-') from->at++;
+    size_t digits = strspn(from->at, "0123456789");
+    if (!digits || (digits > 1 && *from->at == '0')) json_broken(from);
+    from->at += digits;
+    if (*from->at == '.') {
+        is_whole = false;
+        from->at++;
+        digits = strspn(from->at, "0123456789");
+        if (!digits) json_broken(from);
+        from->at += digits;
+    }
+    if (*from->at == 'e' || *from->at == 'E') {
+        is_whole = false;
+        from->at++;
+        if (*from->at == '+' || *from->at == '-') from->at++;
+        digits = strspn(from->at, "0123456789");
+        if (!digits) json_broken(from);
+        from->at += digits;
+    }
+    return is_whole;
+}
+
+static void json_enter(Reader *from) {
+    if (++from->depth > DEEPEST) json_problem(from, "the JSON is too deep");
+}
+
+/* After an item: true if another one follows, false at the end */
+static bool json_more(Reader *from, char end) {
+    if (json_accept(from, ',')) return true;
+    if (!json_accept(from, end)) json_broken(from);
+    from->depth--;
+    return false;
+}
+
+static void json_skip(Reader *from) {
+    char c = json_next(from);
+    if (c == '"') {
+        json_text(from);
+    } else if (c == '[') {
+        from->at++;
+        json_enter(from);
+        if (json_accept(from, ']')) {
+            from->depth--;
+            return;
+        }
+        do json_skip(from);
+        while (json_more(from, ']'));
+    } else if (c == '{') {
+        from->at++;
+        json_enter(from);
+        if (json_accept(from, '}')) {
+            from->depth--;
+            return;
+        }
+        do {
+            json_next(from);
+            json_text(from);
+            if (!json_accept(from, ':')) json_broken(from);
+            json_skip(from);
+        } while (json_more(from, '}'));
+    } else if (c == '-' || (c >= '0' && c <= '9')) {
+        json_number(from);
+    } else if (!json_word(from, "true") && !json_word(from, "false") && !json_word(from, "null")) {
+        json_broken(from);
+    }
+}
+
+static int64_t json_value(Reader *from, Text type);
+
+static int64_t json_model(Reader *from, Shape *shape) {
+    if (!json_accept(from, '{')) json_problem(from, rt_join("needs a ", shape->name));
+    int64_t *result = rt_alloc((size_t)(shape->count ? shape->count : 1) * 8, true);
+    bool *known = rt_alloc((size_t)shape->count + 1, false);
+    memset(known, 0, (size_t)shape->count + 1);
+    Text outer = from->name;
+    json_enter(from);
+    if (json_accept(from, '}')) {
+        from->depth--;
+    } else {
+        do {
+            json_next(from);
+            Text name = json_text(from);
+            if (!json_accept(from, ':')) json_broken(from);
+            int64_t i = 0;
+            while (i < shape->count && strcmp(shape->fields[i].name, name)) i++;
+            if (i == shape->count) {
+                json_skip(from);
+            } else if (!json_word(from, "null")) {
+                from->name = name;
+                result[i] = json_value(from, shape->fields[i].type);
+                known[i] = true;
+            }
+            from->name = outer;
+        } while (json_more(from, '}'));
+    }
+    for (int64_t i = 0; i < shape->count; i++) {
+        if (known[i]) continue;
+        if (!shape->fields[i].has_default) {
+            from->name = shape->fields[i].name;
+            json_problem(from, "is missing");
+        }
+        set_default(shape - shapes, i, &result[i]);
+    }
+    return (int64_t)result;
+}
+
+static int64_t json_value(Reader *from, Text type) {
+    char c = json_next(from);
+    if (!c) json_broken(from);
+    if (*type == '[') {
+        if (!json_accept(from, '[')) json_problem(from, "needs a list");
+        List *list = rt_list(0, !is_type(type + 1, "int") && !is_type(type + 1, "float") && !is_type(type + 1, "bool"));
+        json_enter(from);
+        if (json_accept(from, ']')) {
+            from->depth--;
+            return (int64_t)list;
+        }
+        do rt_list_add(list, json_value(from, type + 1));
+        while (json_more(from, ']'));
+        return (int64_t)list;
+    }
+    if (*type == '{') {
+        if (!json_accept(from, '{')) json_problem(from, "needs a map");
+        Map *map = rt_map(is_type(type + 1, "text"), true);
+        Text item = after_type(type + 1) + 2, outer = from->name;
+        json_enter(from);
+        if (json_accept(from, '}')) {
+            from->depth--;
+            return (int64_t)map;
+        }
+        do {
+            json_next(from);
+            Text key = json_text(from);
+            char *end = (char *)"";
+            from->name = key;
+            errno = 0;
+            int64_t number = map->text_keys ? 0 : strtoll(key, &end, 10);
+            if (!map->text_keys && (!*key || *end || errno)) json_problem(from, "is not a whole number, but the keys of this map are");
+            if (!json_accept(from, ':')) json_broken(from);
+            rt_map_set(map, map->text_keys ? (int64_t)key : number, json_value(from, item));
+            from->name = outer;
+        } while (json_more(from, '}'));
+        return (int64_t)map;
+    }
+    if (is_type(type, "text")) {
+        if (c != '"') json_problem(from, "needs text");
+        return (int64_t)json_text(from);
+    }
+    if (is_type(type, "bool")) {
+        if (json_word(from, "true")) return 1;
+        if (!json_word(from, "false")) json_problem(from, "needs true or false");
+        return 0;
+    }
+    if (is_type(type, "int") || is_type(type, "float")) {
+        bool is_int = is_type(type, "int");
+        if (c != '-' && (c < '0' || c > '9')) json_problem(from, is_int ? "needs a whole number" : "needs a number");
+        Text start = from->at;
+        bool is_whole = json_number(from);
+        errno = 0;
+        if (is_int) {
+            int64_t number = strtoll(start, NULL, 10);
+            if (!is_whole || errno) json_problem(from, is_whole ? "is too large" : "needs a whole number");
+            return number;
+        }
+        double number = strtod(start, NULL);
+        int64_t item;
+        memcpy(&item, &number, 8);
+        return item;
+    }
+    return json_model(from, find_shape(type));
+}
+
+int64_t rt_from_json(Text text, Text type, int line) {
+    Reader from = {text, text, "", line, 0};
+    int64_t result = json_value(&from, type);
+    if (json_next(&from)) json_broken(&from);
+    return result;
+}
+
+/* Databases: SQLite, which Windows and macOS bring along and nearly every Linux has. */
+typedef void *Database, *Statement;
+
+#define SQLITE_FUNCTIONS(F) \
+    F(int, open_v2, (Text, Database *, int, Text)) \
+    F(int, exec, (Database, Text, void *, void *, char **)) \
+    F(int, prepare_v2, (Database, Text, int, Statement *, Text *)) \
+    F(int, bind_int64, (Statement, int, int64_t)) \
+    F(int, bind_double, (Statement, int, double)) \
+    F(int, bind_text, (Statement, int, Text, int, void *)) \
+    F(int, bind_parameter_count, (Statement)) \
+    F(int, step, (Statement)) \
+    F(int, finalize, (Statement)) \
+    F(int, changes, (Database)) \
+    F(int, busy_timeout, (Database, int)) \
+    F(int, column_type, (Statement, int)) \
+    F(int64_t, column_int64, (Statement, int)) \
+    F(double, column_double, (Statement, int)) \
+    F(const unsigned char *, column_text, (Statement, int)) \
+    F(int64_t, last_insert_rowid, (Database)) \
+    F(Text, errmsg, (Database))
+
+#define DECLARE_SQLITE(result, name, inputs) static result(*sql_##name) inputs;
+SQLITE_FUNCTIONS(DECLARE_SQLITE)
+enum { SQL_ROW = 100, SQL_DONE = 101, SQL_NULL = 5 };
+
+typedef struct Table {
+    struct Table *next;
+    Text path;
+    Database database;
+    Shape *shape;
+    int64_t id;        /* which field is the id */
+    Text columns;      /* "id","name" */
+} Table;
+
+static Table *tables;
+
+static void load_sqlite(int line) {
+    if (sql_errmsg) return;
+#ifdef _WIN32
+    HMODULE library = LoadLibraryExW(L"winsqlite3.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+#define FIND_SQLITE(name) (void *)GetProcAddress(library, name)
+#else
+#ifdef __APPLE__
+    void *library = dlopen("/usr/lib/libsqlite3.dylib", RTLD_NOW);
+#else
+    void *library = dlopen("libsqlite3.so.0", RTLD_NOW);
+#endif
+#define FIND_SQLITE(name) dlsym(library, name)
+#endif
+    if (!library) rt_fail("tables need SQLite, which is not on this computer; on Linux, install the package libsqlite3-0 or sqlite-libs", line);
+#define LOAD_SQLITE(result, name, inputs) sql_##name = (result(*) inputs)FIND_SQLITE("sqlite3_" #name);
+    SQLITE_FUNCTIONS(LOAD_SQLITE)
+}
+
+RARE static void database_problem(Database database, Text what, int line) {
+    rt_fail(rt_join(what, rt_copy(sql_errmsg(database))), line);
+}
+
+static void run_sql(Database database, Text sql, int line) {
+    if (sql_exec(database, sql, NULL, NULL, NULL)) database_problem(database, "the database cannot do this: ", line);
+}
+
+static Statement prepare(Table *table, Text sql, Text what, int line) {
+    Statement statement = NULL;
+    if (sql_prepare_v2(table->database, sql, -1, &statement, NULL)) database_problem(table->database, what, line);
+    return statement;
+}
+
+/* One step, or NULL in place of the statement if there is nothing more */
+static bool step(Table *table, Statement statement, int line) {
+    int result = sql_step(statement);
+    if (result == SQL_ROW) return true;
+    if (result != SQL_DONE) {
+        Text message = rt_copy(sql_errmsg(table->database));
+        sql_finalize(statement);
+        rt_fail(rt_join("the database cannot do this: ", message), line);
+    }
+    sql_finalize(statement);
+    return false;
+}
+
+static Text quoted(Text name) {
+    return rt_join(rt_join("\"", name), "\"");
+}
+
+static Text column_type(Text type) {
+    return is_type(type, "text") ? " TEXT" : is_type(type, "float") ? " REAL" : " INTEGER";
+}
+
+Table *rt_table(Text path, Text model, int line) {
+    load_sqlite(line);
+    bool is_memory = strcmp(path, ":memory:") == 0;
+    Database database = NULL;
+    for (Table *table = tables; table && !is_memory; table = table->next) {
+        if (strcmp(table->path, path)) continue;
+        database = table->database;
+        if (strcmp(table->shape->name, model) == 0) return table;
+    }
+    if (!database) {
+        if (sql_open_v2(path, &database, 6 /* read, write and create */, NULL)) {
+            rt_fail(rt_join(rt_join("cannot open the database ", path), rt_join(": ", rt_copy(sql_errmsg(database)))), line);
+        }
+        sql_busy_timeout(database, 5000);
+    }
+    Shape *shape = find_shape(model);
+    Table *table = calloc(1, sizeof *table);
+    char *path_copy = malloc(strlen(path) + 1);
+    if (!table || !path_copy) out_of_memory();
+    strcpy(path_copy, path);
+    *table = (Table){tables, path_copy, database, shape, 0, NULL};
+    Buffer create = {0}, columns = {0};
+    put_text(&create, "CREATE TABLE IF NOT EXISTS ");
+    put_text(&create, quoted(model));
+    for (int64_t i = 0; i < shape->count; i++) {
+        Text name = quoted(shape->fields[i].name);
+        bool is_id = strcmp(shape->fields[i].name, "id") == 0;
+        if (is_id) table->id = i;
+        put_text(&create, i ? ", " : " (");
+        put_text(&create, name);
+        put_text(&create, is_id ? " INTEGER PRIMARY KEY AUTOINCREMENT" : column_type(shape->fields[i].type));
+        put_text(&columns, i ? ", " : "");
+        put_text(&columns, name);
+    }
+    put_text(&create, ")");
+    table->columns = columns.data;
+    run_sql(database, take_text(&create), line);
+    /* fields that are new since the file was made */
+    List *old = rt_list(0, true);
+    Statement statement = prepare(table, rt_join(rt_join("PRAGMA table_info(", quoted(model)), ")"), "cannot read the table: ", line);
+    while (step(table, statement, line)) rt_list_add(old, (int64_t)rt_copy((Text)sql_column_text(statement, 1)));
+    for (int64_t i = 0; i < shape->count; i++) {
+        if (rt_list_find(old, (int64_t)shape->fields[i].name, TEXT_ITEMS) >= 0) continue;
+        Text sql = rt_join(rt_join("ALTER TABLE ", quoted(model)), " ADD COLUMN ");
+        run_sql(database, rt_join(rt_join(sql, quoted(shape->fields[i].name)), column_type(shape->fields[i].type)), line);
+    }
+    tables = table;
+    return table;
+}
+
+static void bind_value(Statement statement, int place, int64_t item, Text type) {
+    if (is_type(type, "text")) sql_bind_text(statement, place, (Text)item, -1, (void *)-1 /* SQLite makes a copy */);
+    else if (is_type(type, "float")) sql_bind_double(statement, place, as_decimal(item));
+    else sql_bind_int64(statement, place, is_type(type, "bool") ? item & 1 : item);
+}
+
+static int64_t *read_row(Table *table, Statement statement) {
+    Shape *shape = table->shape;
+    int64_t *item = rt_alloc((size_t)shape->count * 8, true);
+    for (int i = 0; i < shape->count; i++) {
+        Text type = shape->fields[i].type;
+        if (sql_column_type(statement, i) == SQL_NULL) {
+            if (shape->fields[i].has_default) set_default(shape - shapes, i, &item[i]);
+            else if (is_type(type, "text")) item[i] = (int64_t)"";
+        } else if (is_type(type, "text")) {
+            item[i] = (int64_t)rt_copy((Text)sql_column_text(statement, i));
+        } else if (is_type(type, "float")) {
+            double number = sql_column_double(statement, i);
+            memcpy(&item[i], &number, 8);
+        } else {
+            item[i] = sql_column_int64(statement, i);
+        }
+    }
+    return item;
+}
+
+/* condition: such as "age > ?", with a value and a type for each question mark */
+List *rt_table_where(Table *table, Text condition, List *values, Text types, int line) {
+    Buffer sql = {0};
+    put_text(&sql, "SELECT ");
+    put_text(&sql, table->columns);
+    put_text(&sql, " FROM ");
+    put_text(&sql, quoted(table->shape->name));
+    if (*condition) {
+        put_text(&sql, " WHERE (");
+        put_text(&sql, condition);
+        put_text(&sql, ")");
+    }
+    put_text(&sql, " ORDER BY id");
+    Statement statement = prepare(table, take_text(&sql), "this condition is not correct: ", line);
+    int count = sql_bind_parameter_count(statement);
+    if (count != values->length) {
+        sql_finalize(statement);
+        char message[96];
+        write_text(message, sizeof message, "this condition has %d question marks, but got %d values", count, (int)values->length);
+        rt_fail(message, line);
+    }
+    for (int i = 0; i < count; i++) {
+        bind_value(statement, i + 1, values->items[i], types);
+        types = after_type(types) + 1;
+    }
+    List *result = rt_list(0, true);
+    while (step(table, statement, line)) rt_list_add(result, (int64_t)read_row(table, statement));
+    return result;
+}
+
+static int64_t *find_row(Table *table, int64_t id, int line) {
+    Text sql = rt_join(rt_join(rt_join("SELECT ", table->columns), " FROM "), rt_join(quoted(table->shape->name), " WHERE id = ?"));
+    Statement statement = prepare(table, sql, "cannot read the table: ", line);
+    sql_bind_int64(statement, 1, id);
+    if (!step(table, statement, line)) return NULL;
+    int64_t *item = read_row(table, statement);
+    sql_finalize(statement);
+    return item;
+}
+
+RARE static void no_row(Table *table, int64_t id, int line) {
+    next_status = 404;
+    rt_fail(rt_join(rt_join("there is no ", table->shape->name), rt_join(" with the id ", rt_int_text(id))), line);
+}
+
+int64_t *rt_table_get(Table *table, int64_t id, int line) {
+    int64_t *item = find_row(table, id, line);
+    if (!item) no_row(table, id, line);
+    return item;
+}
+
+int64_t rt_table_has(Table *table, int64_t id, int line) {
+    return find_row(table, id, line) != NULL;
+}
+
+/* Adds an item and gives back its id. An id of 0 means the next free one, which is also put in the item. */
+int64_t rt_table_add(Table *table, int64_t *item, int line) {
+    Shape *shape = table->shape;
+    bool is_new = item[table->id] == 0;
+    Buffer sql = {0}, marks = {0};
+    put_text(&sql, "INSERT INTO ");
+    put_text(&sql, quoted(shape->name));
+    for (int64_t i = 0; i < shape->count; i++) {
+        if (i == table->id && is_new) continue;
+        put_text(&sql, marks.length ? ", " : " (");
+        put_text(&sql, quoted(shape->fields[i].name));
+        put_text(&marks, marks.length ? ", ?" : "?");
+    }
+    if (marks.length) {
+        put_text(&sql, ") VALUES (");
+        put_text(&sql, marks.data);
+        put_text(&sql, ")");
+    } else {
+        put_text(&sql, " DEFAULT VALUES");
+    }
+    free(marks.data);
+    Statement statement = prepare(table, take_text(&sql), "cannot add to the table: ", line);
+    int place = 1;
+    for (int64_t i = 0; i < shape->count; i++) {
+        if (i != table->id || !is_new) bind_value(statement, place++, item[i], shape->fields[i].type);
+    }
+    step(table, statement, line);
+    if (is_new) item[table->id] = sql_last_insert_rowid(table->database);
+    return item[table->id];
+}
+
+void rt_table_save(Table *table, int64_t *item, int line) {
+    Shape *shape = table->shape;
+    Buffer sql = {0};
+    put_text(&sql, "UPDATE ");
+    put_text(&sql, quoted(shape->name));
+    for (int64_t i = 0; i < shape->count; i++) {
+        put_text(&sql, i ? ", " : " SET ");
+        put_text(&sql, quoted(shape->fields[i].name));
+        put_text(&sql, " = ?");
+    }
+    put_text(&sql, " WHERE id = ?");
+    Statement statement = prepare(table, take_text(&sql), "cannot save to the table: ", line);
+    for (int i = 0; i < shape->count; i++) bind_value(statement, i + 1, item[i], shape->fields[i].type);
+    sql_bind_int64(statement, (int)shape->count + 1, item[table->id]);
+    step(table, statement, line);
+    if (!sql_changes(table->database)) no_row(table, item[table->id], line);
+}
+
+/* Gives back whether it was there. */
+int64_t rt_table_remove(Table *table, int64_t id, int line) {
+    Text sql = rt_join(rt_join("DELETE FROM ", quoted(table->shape->name)), " WHERE id = ?");
+    Statement statement = prepare(table, sql, "cannot change the table: ", line);
+    sql_bind_int64(statement, 1, id);
+    step(table, statement, line);
+    return sql_changes(table->database) > 0;
+}
+
+int64_t rt_table_count(Table *table, int line) {
+    Statement statement = prepare(table, rt_join("SELECT COUNT(*) FROM ", quoted(table->shape->name)), "cannot read the table: ", line);
+    step(table, statement, line);
+    int64_t count = sql_column_int64(statement, 0);
+    sql_finalize(statement);
+    return count;
+}
+
+/* Changes that are kept together or not at all. They can be inside each other. */
+void rt_changes_start(Table *table, int line) {
+    run_sql(table->database, "SAVEPOINT aipl", line);
+}
+
+void rt_changes_keep(Table *table, int line) {
+    run_sql(table->database, "RELEASE aipl", line);
+}
+
+void rt_changes_undo(Table *table, int line) {
+    Text message = problem; /* what went wrong must still be there afterwards */
+    run_sql(table->database, "ROLLBACK TO aipl; RELEASE aipl", line);
+    problem = message;
+}
+
+RARE void rt_fail_again(void) {
+    next_status = problem_status;
+    rt_fail(problem, problem_line);
+}
+
+/* The web. Request and Response have the same layout as the models in the compiler's WEB text. */
+typedef struct Request {
+    Text method, path, text;
+    Map *values, *query, *headers;
+} Request;
+
+typedef struct Response {
+    int64_t status;
+    Text text;
+    Map *headers;
+} Response;
+
+static bool is_token(Text text) {
+    return *text && !text[strspn(text, "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")];
+}
+
+static void check_headers(Map *headers, int line) {
+    for (int64_t i = -1; (i = rt_map_next(headers, i + 1)) >= 0;) {
+        if (!is_token((Text)headers->entries[i].key) || strpbrk((Text)headers->entries[i].value, "\r\n")) {
+            rt_fail(rt_join("this header is not allowed: ", (Text)headers->entries[i].key), line);
+        }
+    }
+}
+
+static bool has_header(Map *headers, Text name) {
+    for (int64_t i = -1; (i = rt_map_next(headers, i + 1)) >= 0;) {
+        if (!strcmp(rt_lower((Text)headers->entries[i].key), name)) return true;
+    }
+    return false;
+}
+
+/* A new private folder for the files that are exchanged with curl */
+static Text temporary_folder(int line) {
+#ifdef _WIN32
+    wchar_t folder[MAX_PATH + 1];
+    char name[4 * MAX_PATH + 64];
+    GetTempPathW(MAX_PATH + 1, folder);
+    size_t length = (size_t)WideCharToMultiByte(CP_UTF8, 0, folder, -1, name, sizeof name, NULL, NULL) - 1;
+    write_text(name + length, sizeof name - length, "aipl%016llx", (unsigned long long)rt_random_bits());
+    if (!CreateDirectoryW(wide(name), NULL)) rt_fail("cannot make a temporary folder", line);
+#else
+    char name[] = "/tmp/aiplXXXXXX";
+    if (!mkdtemp(name)) rt_fail("cannot make a temporary folder", line);
+#endif
+    return rt_copy(name);
+}
+
+static bool write_file(Text path, Text text) {
+    FILE *file = open_file(path, "wb");
+    size_t length = strlen(text);
+    bool written = file && fwrite(text, 1, length, file) == length;
+    if (file && fclose(file)) written = false;
+    return written;
+}
+
+/* The contents of a file, or NULL if it is not there or not text */
+static Text read_file(Text path) {
+    FILE *file = open_file(path, "rb");
+    if (!file) return NULL;
+    Buffer data = {0};
+    char part[4096];
+    size_t count;
+    while ((count = fread(part, 1, sizeof part, file)) > 0) put(&data, part, count);
+    fclose(file);
+    size_t length = data.length;
+    Text text = take_text(&data);
+    return strlen(text) == length ? text : NULL;
+}
+
+/* Sends a request with the program curl, which comes with Windows and macOS. Headers and text go through files,
+   so that other users of the computer cannot see them in its list of programs. */
+Response *rt_send(Text method, Text url, Text text, Map *headers, int line) {
+    if ((strncmp(url, "https://", 8) && strncmp(url, "http://", 7)) || strpbrk(url, " \"\\\t\r\n")) {
+        rt_fail(rt_join(rt_join("\"", url), "\" is not a web address; it must start with https:// or http://"), line);
+    }
+    if (!is_token(method)) rt_fail("this is not a method, such as GET or POST", line);
+    check_headers(headers, line);
+    bool is_get = !strcmp(method, "GET");
+    Buffer lines = {0};
+    for (int64_t i = -1; (i = rt_map_next(headers, i + 1)) >= 0;) {
+        put_text(&lines, (Text)headers->entries[i].key);
+        put_text(&lines, ": ");
+        put_text(&lines, (Text)headers->entries[i].value);
+        put_text(&lines, "\n");
+    }
+    if (*text && !has_header(headers, "content-type")) {
+        bool is_json = *text == '{' || *text == '[';
+        put_text(&lines, is_json ? "Content-Type: application/json\n" : "Content-Type: text/plain; charset=utf-8\n");
+    }
+    Text folder = temporary_folder(line), sent = rt_join(folder, "/sent"), header_file = rt_join(folder, "/headers");
+    Text answer = rt_join(folder, "/answer"), answer_headers = rt_join(folder, "/answer_headers"), log = rt_join(folder, "/log");
+    bool is_ready = write_file(sent, text) && write_file(header_file, take_text(&lines)) && write_file(answer, "");
+    Text program = "curl";
+#ifdef _WIN32
+    wchar_t system_folder[MAX_PATH];
+    char system_path[4 * MAX_PATH];
+    GetSystemDirectoryW(system_folder, MAX_PATH);
+    WideCharToMultiByte(CP_UTF8, 0, system_folder, -1, system_path, sizeof system_path, NULL, NULL);
+    program = rt_join(system_path, "\\curl.exe");
+#endif
+    Text parts[] = {program, "-q", "-sS", "--globoff", "--max-time", "60", "--proto", "=http,https", "--proto-redir", "=http,https",
+                    "-H", rt_join("@", header_file), "-D", answer_headers, "-o", answer, "--url", url};
+    List *command = rt_list(0, true);
+    for (size_t i = 0; i < sizeof parts / sizeof *parts; i++) rt_list_add(command, (int64_t)parts[i]);
+    if (!strcmp(method, "HEAD")) {
+        rt_list_add(command, (int64_t)"-I");
+    } else if (!is_get || *text) {
+        rt_list_add(command, (int64_t)"-X");
+        rt_list_add(command, (int64_t)method);
+    }
+    if (is_get) rt_list_add(command, (int64_t)"-L"); /* only reading follows redirects */
+    if (*text) {
+        rt_list_add(command, (int64_t)"--data-binary");
+        rt_list_add(command, (int64_t)rt_join("@", sent));
+    }
+    int64_t code = is_ready ? run_program(command, "", log) : 1;
+    Text body = read_file(answer), received = read_file(answer_headers), message = read_file(log);
+    Text files[] = {sent, header_file, answer, answer_headers, log};
+    for (int i = 0; i < 5; i++) rt_delete_file(files[i]);
+#ifdef _WIN32
+    RemoveDirectoryW(wide(folder));
+#else
+    rmdir(folder);
+#endif
+    if (code == -1 || code == 127) rt_fail("the web needs the program curl, which is not on this computer", line);
+    if (code) {
+        Text reason = message ? strstr(message, ") ") : NULL;
+        rt_fail(rt_join(rt_join("cannot reach ", url), rt_join(": ", reason ? rt_trim(reason + 2) : "something went wrong")), line);
+    }
+    if (!body) rt_fail(rt_join(url, " did not answer with text"), line);
+    Response *result = rt_alloc(sizeof *result, true);
+    result->text = body;
+    result->headers = rt_map(true, true);
+    /* after a redirect there are several groups of headers; only the last one counts */
+    for (Text at = received ? received : ""; *at;) {
+        size_t length = strcspn(at, "\r\n");
+        if (!strncmp(at, "HTTP/", 5)) {
+            result->headers = rt_map(true, true);
+            result->status = strtoll(at + strcspn(at, " "), NULL, 10);
+        } else if (memchr(at, ':', length)) {
+            size_t name = strcspn(at, ":");
+            Text value = rt_trim(copy_part(at + name + 1, length - name - 1));
+            rt_map_set(result->headers, (int64_t)rt_lower(copy_part(at, name)), (int64_t)value);
+        }
+        at += length;
+        at += strspn(at, "\r\n");
+    }
+    return result;
+}
+
+/* A server. One loop looks after all the connections, and requests are answered one at a time, so two of them can
+   never change the same thing at once. */
+#ifdef _WIN32
+typedef SOCKET Socket;
+#define close_socket closesocket
+#define wait_for(list, count) WSAPoll(list, (ULONG)(count), 1000)
+static bool would_wait(void) {
+    return WSAGetLastError() == WSAEWOULDBLOCK;
+}
+static void never_wait(Socket socket) {
+    u_long yes = 1;
+    ioctlsocket(socket, FIONBIO, &yes);
+}
+#else
+typedef int Socket;
+#define INVALID_SOCKET (-1)
+#define close_socket close
+#define wait_for(list, count) poll(list, (nfds_t)(count), 1000)
+static bool would_wait(void) {
+    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+}
+static void never_wait(Socket socket) {
+    fcntl(socket, F_SETFL, fcntl(socket, F_GETFL, 0) | O_NONBLOCK);
+}
+#endif
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+
+enum { MOST_CONNECTIONS = 1000, LONGEST_HEAD = 64 * 1024, LONGEST_BODY = 10 * 1024 * 1024, PATIENCE = 30 };
+
+typedef struct Connection {
+    Socket socket;
+    Buffer in, out;
+    size_t sent;
+    time_t last;
+    bool closes; /* once everything is sent */
+} Connection;
+
+static Socket listener = INVALID_SOCKET;
+static Connection connections[MOST_CONNECTIONS];
+static int connection_count, next_turn;
+static Connection *asking; /* whose request is being answered */
+static bool asking_head;   /* for HEAD, only the headers are sent */
+static Text route = "";    /* the route that fits, such as "GET /users/:id" */
+
+void rt_open(int64_t port, Text address, int line) {
+#ifdef _WIN32
+    WSADATA data;
+    WSAStartup(MAKEWORD(2, 2), &data);
+#endif
+    if (port < 1 || port > 65535) rt_fail("a port is a number from 1 to 65535", line);
+    struct sockaddr_in place = {0};
+    place.sin_family = AF_INET;
+    place.sin_port = htons((uint16_t)port);
+    if (inet_pton(AF_INET, strcmp(address, "localhost") ? address : "127.0.0.1", &place.sin_addr) != 1) {
+        rt_fail("the address must be like \"127.0.0.1\", or \"0.0.0.0\" for every computer that can reach this one", line);
+    }
+    int yes = 1;
+    listener = socket(AF_INET, SOCK_STREAM, 0);
+#ifdef _WIN32
+    setsockopt(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (char *)&yes, sizeof yes);
+#else
+    setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
+    fcntl(listener, F_SETFD, FD_CLOEXEC);
+#endif
+    char message[128];
+    if (listener == INVALID_SOCKET || bind(listener, (struct sockaddr *)&place, sizeof place) || listen(listener, 128)) {
+        write_text(message, sizeof message, "cannot use port %d; is another program using it?", (int)port);
+        rt_fail(message, line);
+    }
+    never_wait(listener);
+    write_text(message, sizeof message, "Serving on http://%s:%d (press Ctrl+C to stop)\n",
+               strcmp(address, "0.0.0.0") ? address : "localhost", (int)port);
+    fputs(message, stdout);
+    fflush(stdout);
+}
+
+static void drop(int i) {
+    close_socket(connections[i].socket);
+    free(connections[i].in.data);
+    free(connections[i].out.data);
+    connections[i] = connections[--connection_count];
+    connections[connection_count] = (Connection){0};
+}
+
+static Text reason(int64_t status) {
+    switch (status) {
+    case 200: return "OK";
+    case 201: return "Created";
+    case 204: return "No Content";
+    case 301: return "Moved Permanently";
+    case 302: return "Found";
+    case 303: return "See Other";
+    case 304: return "Not Modified";
+    case 400: return "Bad Request";
+    case 401: return "Unauthorized";
+    case 403: return "Forbidden";
+    case 404: return "Not Found";
+    case 405: return "Method Not Allowed";
+    case 409: return "Conflict";
+    case 413: return "Content Too Large";
+    case 422: return "Unprocessable Content";
+    case 429: return "Too Many Requests";
+    case 431: return "Request Header Fields Too Large";
+    case 500: return "Internal Server Error";
+    case 501: return "Not Implemented";
+    case 503: return "Service Unavailable";
+    default: return "Status";
+    }
+}
+
+/* Puts an answer in line to be sent. */
+static void answer(Connection *to, int64_t status, Text text, Map *headers) {
+    char line[128];
+    Buffer *out = &to->out;
+    write_text(line, sizeof line, "HTTP/1.1 %d ", (int)status);
+    put_text(out, line);
+    put_text(out, reason(status));
+    put_text(out, "\r\n");
+    for (int64_t i = -1; headers && (i = rt_map_next(headers, i + 1)) >= 0;) {
+        Text name = rt_lower((Text)headers->entries[i].key);
+        if (!strcmp(name, "content-length") || !strcmp(name, "connection") || !strcmp(name, "transfer-encoding")) continue;
+        put_text(out, (Text)headers->entries[i].key);
+        put_text(out, ": ");
+        put_text(out, (Text)headers->entries[i].value);
+        put_text(out, "\r\n");
+    }
+    bool has_body = status != 204 && status != 304;
+    if (has_body && !(headers && has_header(headers, "content-type"))) {
+        put_text(out, "Content-Type: text/plain; charset=utf-8\r\n");
+    }
+    put_text(out, "X-Content-Type-Options: nosniff\r\n");
+    if (has_body) {
+        write_text(line, sizeof line, "Content-Length: %llu\r\n", (unsigned long long)strlen(text));
+        put_text(out, line);
+    }
+    put_text(out, to->closes ? "Connection: close\r\n\r\n" : "\r\n");
+    if (has_body && !(to == asking && asking_head)) put_text(out, text);
+}
+
+static void refuse(Connection *to, int status) {
+    to->closes = true;
+    answer(to, status, reason(status), NULL);
+}
+
+/* Takes out %20 and the like. Gives back NULL if that does not give text. */
+static Text decoded(Text text, size_t length, bool plus_is_space) {
+    char *result = rt_alloc(length + 1, false), *to = result;
+    for (Text c = text; c < text + length; c++) {
+        if (*c != '%') {
+            *to++ = *c == '+' && plus_is_space ? ' ' : *c;
+            continue;
+        }
+        int value = 0;
+        for (int i = 1; i <= 2; i++) {
+            char d = c + i < text + length ? c[i] : '\0';
+            int digit = d >= '0' && d <= '9' ? d - '0' : d >= 'a' && d <= 'f' ? d - 'a' + 10 : d >= 'A' && d <= 'F' ? d - 'A' + 10 : -1;
+            if (digit < 0) return NULL;
+            value = value * 16 + digit;
+        }
+        if (!value) return NULL;
+        *to++ = (char)value;
+        c += 2;
+    }
+    *to = '\0';
+    return result;
+}
+
+/* Compares a path with a pattern such as /users/:id. The pieces for names after : go in values. */
+static bool path_fits(Text pattern, Text path, Map *values) {
+    while (true) {
+        size_t wanted = strcspn(pattern, "/"), length = strcspn(path, "/");
+        Text part = decoded(path, length, false);
+        if (!part) return false;
+        if (wanted > 1 && pattern[0] == ':') {
+            if (!length) return false;
+            rt_map_set(values, (int64_t)copy_part(pattern + 1, wanted - 1), (int64_t)part);
+        } else if (strlen(part) != wanted || strncmp(part, pattern, wanted)) {
+            return false;
+        }
+        pattern += wanted;
+        path += length;
+        if (!*pattern || !*path) return *pattern == *path;
+        pattern++;
+        path++;
+    }
+}
+
+/* Looks for the route that fits. Gives back 200, 404, or 405 if only the method is wrong. */
+static int find_route(List *routes, Request *request) {
+    int status = 404;
+    /* a pattern without names goes first, so that /users/new is not taken for /users/:id */
+    for (int is_open = 0; is_open < 2; is_open++) {
+        for (int64_t i = 0; i < routes->length; i++) {
+            Text pattern = (Text)routes->items[i];
+            size_t method = strcspn(pattern, " ");
+            if ((strstr(pattern, "/:") != NULL) != is_open || !pattern[method]) continue;
+            Map *values = rt_map(true, true);
+            if (!path_fits(pattern + method + 1, request->path, values)) continue;
+            status = 405;
+            Text wanted = asking_head ? "GET" : request->method;
+            if (strlen(wanted) != method || strncmp(wanted, pattern, method)) continue;
+            request->values = values;
+            route = pattern;
+            return 200;
+        }
+    }
+    return status;
+}
+
+static Request *refused(Connection *from, int status) {
+    refuse(from, status);
+    return NULL;
+}
+
+/* Takes one whole request out of what a connection has received. NULL if there is none yet, or if it was refused. */
+static Request *take_request(Connection *from) {
+    if (!from->in.length || from->closes) return NULL;
+    char *data = from->in.data, *end = strstr(data, "\r\n\r\n");
+    if (!end) {
+        if (from->in.length > LONGEST_HEAD) return refused(from, 431);
+        return strlen(data) != from->in.length ? refused(from, 400) : NULL;
+    }
+    size_t head = end + 4 - data;
+    if (head > LONGEST_HEAD) return refused(from, 431);
+    Text text = copy_part(data, head - 2);
+    size_t method = strcspn(text, " \r\n");
+    if (!method || text[method] != ' ') return refused(from, 400);
+    Text target = text + method + 1;
+    size_t length = strcspn(target, " \r\n");
+    if (*target != '/' || target[length] != ' ') return refused(from, 400);
+    Text version = target + length + 1;
+    bool is_old = !strncmp(version, "HTTP/1.0\r\n", 10);
+    if (!is_old && strncmp(version, "HTTP/1.1\r\n", 10)) return refused(from, 400);
+    Request *request = rt_alloc(sizeof *request, true);
+    request->method = copy_part(text, method);
+    request->text = "";
+    request->values = rt_map(true, true);
+    request->query = rt_map(true, true);
+    request->headers = rt_map(true, true);
+    size_t path = 0;
+    while (path < length && target[path] != '?') path++;
+    request->path = copy_part(target, path);
+    for (size_t at = path + 1; at < length;) {
+        size_t part = 0, name = 0;
+        while (at + part < length && target[at + part] != '&') part++;
+        while (name < part && target[at + name] != '=') name++;
+        Text key = decoded(target + at, name, true);
+        Text value = name < part ? decoded(target + at + name + 1, part - name - 1, true) : "";
+        if (!key || !value) return refused(from, 400);
+        if (part) rt_map_set(request->query, (int64_t)key, (int64_t)value);
+        at += part + 1;
+    }
+    bool has_length = false;
+    size_t size = 0;
+    for (Text at = version + 10; *at;) {
+        size_t all = strcspn(at, "\r\n"), name = 0;
+        while (name < all && at[name] != ':') name++;
+        if (name == all || strncmp(at + all, "\r\n", 2)) return refused(from, 400);
+        Text key = rt_lower(copy_part(at, name)), value = rt_trim(copy_part(at + name + 1, all - name - 1));
+        if (!is_token(key)) return refused(from, 400);
+        if (!strcmp(key, "transfer-encoding")) return refused(from, 501);
+        if (!strcmp(key, "content-length")) {
+            if (has_length || !*value || value[strspn(value, "0123456789")]) return refused(from, 400);
+            has_length = true;
+            size = strlen(value) > 9 ? LONGEST_BODY + 1 : strtoull(value, NULL, 10);
+        }
+        rt_map_set(request->headers, (int64_t)key, (int64_t)value);
+        at += all + 2;
+    }
+    if (size > LONGEST_BODY) return refused(from, 413);
+    if (from->in.length < head + size) {
+        Text wish = (Text)rt_map_get_or(request->headers, (int64_t)"expect", (int64_t)"");
+        if (!strcmp(wish, "100-continue") && from->in.length == head && !from->out.length) {
+            put_text(&from->out, "HTTP/1.1 100 Continue\r\n\r\n");
+        }
+        return NULL;
+    }
+    request->text = copy_part(data + head, size);
+    if (strlen(request->text) != size) return refused(from, 400);
+    Text connection = rt_lower((Text)rt_map_get_or(request->headers, (int64_t)"connection", (int64_t)""));
+    from->closes = is_old || strstr(connection, "close");
+    memmove(data, data + head + size, from->in.length - head - size + 1);
+    from->in.length -= head + size;
+    return request;
+}
+
+static void receive(Connection *from) {
+    char part[16384];
+    while (from->in.length <= LONGEST_HEAD + LONGEST_BODY) {
+        int count = (int)recv(from->socket, part, sizeof part, 0);
+        if (count > 0) {
+            put(&from->in, part, (size_t)count);
+            from->last = time(NULL);
+            if (count < (int)sizeof part) return;
+        } else {
+            if (count == 0 || !would_wait()) {
+                from->closes = true;
+                from->in.length = 0;
+            }
+            return;
+        }
+    }
+}
+
+static void send_out(Connection *to) {
+    while (to->sent < to->out.length) {
+        size_t left = to->out.length - to->sent;
+        int count = (int)send(to->socket, to->out.data + to->sent, (int)(left > 1 << 20 ? 1 << 20 : left), MSG_NOSIGNAL);
+        if (count <= 0) {
+            if (would_wait()) return;
+            to->closes = true;
+            break;
+        }
+        to->sent += (size_t)count;
+        to->last = time(NULL);
+    }
+    to->out.length = to->sent = 0;
+}
+
+static void accept_all(void) {
+    while (connection_count < MOST_CONNECTIONS) {
+        Socket new = accept(listener, NULL, NULL);
+        if (new == INVALID_SOCKET) return;
+        never_wait(new);
+        int yes = 1;
+        setsockopt(new, IPPROTO_TCP, TCP_NODELAY, (char *)&yes, sizeof yes);
+#ifdef SO_NOSIGPIPE
+        setsockopt(new, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
+#endif
+#ifndef _WIN32
+        fcntl(new, F_SETFD, FD_CLOEXEC);
+#endif
+        connections[connection_count] = (Connection){0};
+        connections[connection_count].socket = new;
+        connections[connection_count++].last = time(NULL);
+    }
+}
+
+/* Waits for the next request that has a route. */
+Request *rt_next_request(List *routes) {
+    static struct pollfd waiting[MOST_CONNECTIONS + 1];
+    while (true) {
+        asking = NULL;
+        for (int i = 0; i < connection_count; i++) {
+            int turn = (next_turn + i) % connection_count;
+            Connection *from = &connections[turn];
+            while (!from->out.length) { /* answers go out in the order of the requests */
+                Request *request = take_request(from);
+                if (!request) {
+                    if (from->out.length) send_out(from);
+                    break;
+                }
+                asking = from;
+                asking_head = !strcmp(request->method, "HEAD");
+                next_turn = turn + 1;
+                int status = find_route(routes, request);
+                if (status == 200) return request;
+                answer(from, status, reason(status), NULL);
+                asking = NULL;
+                send_out(from);
+            }
+        }
+        time_t now = time(NULL);
+        for (int i = connection_count - 1; i >= 0; i--) {
+            if ((connections[i].closes && !connections[i].out.length) || now - connections[i].last > PATIENCE) drop(i);
+        }
+        int count = connection_count;
+        waiting[0].fd = listener;
+        waiting[0].events = count < MOST_CONNECTIONS ? POLLIN : 0;
+        for (int i = 0; i < count; i++) {
+            waiting[i + 1].fd = connections[i].socket;
+            waiting[i + 1].events = connections[i].out.length ? POLLOUT : POLLIN;
+        }
+        if (wait_for(waiting, count + 1) <= 0) continue;
+        for (int i = 0; i < count; i++) {
+            if (!waiting[i + 1].revents) continue;
+            if (connections[i].out.length) send_out(&connections[i]);
+            else receive(&connections[i]);
+        }
+        if (waiting[0].revents) accept_all();
+    }
+}
+
+Text rt_route(void) {
+    return route;
+}
+
+/* Any value that a route gives becomes a Response. */
+Response *rt_reply(int64_t status, Text text, int64_t is_json) {
+    Response *result = rt_alloc(sizeof *result, true);
+    result->status = status;
+    result->text = text;
+    result->headers = rt_map(true, true);
+    if (is_json) rt_map_set(result->headers, (int64_t)"Content-Type", (int64_t)"application/json");
+    return result;
+}
+
+void rt_answer(Response *response, int line) {
+    check_headers(response->headers, line);
+    if (response->status < 200 || response->status > 599) {
+        rt_fail("the status of a response is a number from 200 to 599", line);
+    }
+    answer(asking, response->status, response->text, response->headers);
+    send_out(asking);
+}
+
+/* Something failed while a request was being answered. Only a wrong request is explained to the one who sent it. */
+void rt_answer_problem(void) {
+    int status = problem_status;
+    if (status == 500) {
+        char place[300];
+        write_place(place, sizeof place, problem_line);
+        rt_warn(rt_join(rt_join(rt_join(rt_join("error in ", route), place), ": "), problem));
+    }
+    answer(asking, status, status == 400 ? problem : reason(status), NULL);
+    send_out(asking);
+}
+
+#pragma clang attribute pop
+#endif

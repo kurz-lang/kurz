@@ -1,0 +1,17 @@
+# Uses the file that uses it, another AIPL file and a C file.
+use "../several_files.aipl"
+use "words.aipl"
+use "cube.c":
+    cube(x: int) = int
+
+LIMIT :: 100
+
+model Account:
+    owner: text
+    balance: int = 0
+    take(amount) =
+        if amount > balance: fail("{owner} has only {balance}")
+        balance -= amount
+
+open_account(name) = Account(shout(name), LIMIT)
+print("this main program does not run")

@@ -1,0 +1,14 @@
+Ana é 😀 30 1.5 Lahore 0 [] {}
+Bo 5 2.0 Oslo 0 ["a", "b"] {"m": 3}
+[{"name":"Ana é 😀","age":30,"tall":1.5,"tags":[],"home":{"city":"Lahore","zip":0},"scores":{}},{"name":"Bo","age":5,"tall":2.0,"tags":["a","b"],"home":{"city":"Oslo","zip":0},"scores":{"m":3}}]
+[1,2]
+{"1":true}
+"a\"b\n"
+{1: 2.5}
+needs a Person (line 1 of the JSON)
+"name" needs text (line 1 of the JSON)
+"age" is missing (line 1 of the JSON)
+"age" needs a whole number (line 1 of the JSON)
+needs a Person (line 1 of the JSON)
+the JSON is not correct at: x (line 1 of the JSON)
+"age" is too large (line 1 of the JSON)

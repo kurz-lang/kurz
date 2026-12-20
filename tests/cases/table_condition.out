@@ -1,0 +1,3 @@
+table_condition.aipl, line 6: where needs a plain condition, with a ? for each value, such as: where("age > ?", 18)
+    print(users.where("name = '{name}'").length)
+exit 1

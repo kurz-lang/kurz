@@ -35,6 +35,7 @@ TARGETS = {
     "mac-x64": "x86_64-macos.13.0"
 }
 STACK = 267386880                                  # bytes: room for functions that call themselves many times
+LEAVING = {"break": 2, "continue": 3, "return": 4}    # how the code in a try can leave it
 UNKNOWN = "?"                                      # not worked out yet: only seen before the last pass
 NEVER = "!"                                        # fail(...) never gives a value
 
@@ -77,16 +78,81 @@ TEXT_METHODS = {
     "characters": Standard([], "[text]", "rt_characters"),
     "bytes": Standard([], "[int]", "rt_bytes")
 }
+TABLE_METHODS = {
+    "add": Standard(["item"], "int", "rt_table_add"),
+    "save": Standard(["item"], "Nothing", "rt_table_save"),
+    "get": Standard(["int"], "item", "rt_table_get"),
+    "has": Standard(["int"], "bool", "rt_table_has"),
+    "remove": Standard(["int"], "bool", "rt_table_remove"),
+    "count": Standard([], "int", "rt_table_count")
+}
 MAP_METHODS = {"get": 2, "remove": 1, "keys": 0, "values": 0, "copy": 0, "map": 1, "sort": 0, "top": 0}
+
+# These parts are written in AIPL itself. They are added to the programs that use them.
+WEB = "
+model Request:
+    method: text
+    path: text
+    text: text
+    values: \{text: text}
+    query: \{text: text}
+    headers: \{text: text}
+
+model Response:
+    status: int
+    text: text = \"\"
+    headers: \{text: text} = \{}
+
+aipl_serve(port, routes, address) =
+    aipl_open(port, address)
+    while true:
+        request = aipl_next(routes.keys())
+        action = routes[aipl_route()]
+        try:
+            aipl_answer(aipl_reply(action(request)))
+        catch:
+            aipl_problem()
+"
+PAGE = "
+page(html) = Response(200, html, \{\"Content-Type\": \"text/html; charset=utf-8\"})
+"
+TOGETHER = "
+aipl_together(table, action) =
+    aipl_start(table)
+    try:
+        action()
+        aipl_keep(table)
+    catch:
+        aipl_undo(table)
+        aipl_fail_again()
+"
 
 is_builtin(name) = name in ["print", "check", "exit"] or name in FUNCTIONS
 plural(count) = if count == 1: "" else: "s"
 
+# The program can be in several files. Every line of all of them has its own number: the main file comes first.
+model SourceFile:
+    name: text
+    before: int                                    # lines of other files before it
+
+FILES: [SourceFile] = []
+LINES: [text] = []
+
+file_of(line) = FILES.where(x => x.before < line)[-1]
+
+# The line of the program that a line belongs to. The parts that AIPL adds belong to the line that uses them.
+user_line(line) =
+    if file_of(line).name != "": return line
+    for j, shown in LINES:
+        if shown.has("serve(") or shown.has("all_or_nothing("): return j + 1
+    1
+
 # Stops the compiler and shows the line with the mistake.
-mistake(line, message) =
-    lines = source.lines()
-    shown = if line <= lines.length: lines[line - 1].trim() else: ""
-    exit("{file_name}, line {line}: {message}\n    {shown}")
+mistake(place, message) =
+    line = user_line(place)
+    file = file_of(line)
+    shown = if line <= LINES.length: LINES[line - 1].trim() else: ""
+    exit("{file.name}, line {line - file.before}: {message}\n    {shown}")
 
 
 # ---------------------------------------------------------------- words (lexer)
@@ -96,7 +162,7 @@ model Token:
     kind: text
     value: text
     line: int
-    place: int = -1                                # of a symbol: its position in the source, if it is known
+    place: int = -1                                # of a symbol: its position in its file, if it is known
     is_symbol(symbol) = kind == "symbol" and value == symbol
 
 is_digit(c) = c >= "0" and c <= "9"
@@ -215,6 +281,7 @@ model Node:
 
 # kind "call": type is the source of what check is given.
 # kind "range": parts has its start, its end and, after by, its step.
+# kind "try": body is what to try and other what to do if it fails. names has the name for the problem, if any.
 # kind "leave": name is "break" or "continue".
 # kind "lambda": type is the key of its function in SMALL_FUNCTIONS. When it is as simple as x => x * 2, name is
 # its input and parts has its value.
@@ -250,6 +317,7 @@ model Outside:
     inputs: [Input]
     result: text
 
+# Another file that the program uses: C code or more AIPL
 model Library:
     line: int
     path: text
@@ -257,10 +325,19 @@ model Library:
 # Functions without a name, such as x => x * 2
 SMALL_FUNCTIONS: {text: Function} = {}
 
+# Code inside a try becomes a function, so it cannot be written straight into a loop.
+has_try(nodes: [Node]) = nodes.any(x => x.kind == "try" or has_try(x.parts) or has_try(x.body) or has_try(x.other))
+
+# Every try that gives a value needs a variable of its own.
+TRIES: [int] = []
+try_name() =
+    TRIES.add(1)
+    " try{TRIES.length}"
+
 small_function(line, inputs: [Input], body: [Node]) =
     key = "#{SMALL_FUNCTIONS.length + 1}"
     SMALL_FUNCTIONS[key] = Function("the small function", line, inputs, body)
-    is_simple = inputs.length == 1 and body.length == 1
+    is_simple = inputs.length == 1 and body.length == 1 and not has_try(body)
     if is_simple: is_simple = inputs[0].type == "" and body[0].kind == "do"
     Node("lambda", line, if is_simple: inputs[0].name else: "", if is_simple: body[0].parts else: [], [], [], is_simple, key)
 
@@ -271,6 +348,8 @@ model Parser:
     outside: {text: Outside} = {}
     libraries: [Library] = []
     tests: [Function] = []
+    source: text = ""
+    others: [Library] = []                         # other AIPL files
     i: int = 0
     # Whether a block on the same line can hold several statements. An "if" that gives a value cannot:
     # in x = if ready: 1 else: 2; y = 3, the last part is a separate statement.
@@ -322,6 +401,10 @@ model Parser:
                 end_statement()
             else if at("model"): read_model()
             else if starts_test(): read_test()
+            else if at("use") and tokens[i + 1].kind == "text" and tokens[i + 1].value.ends_with(".aipl"):
+                line = advance().line
+                others.add(Library(line, advance().value))
+                end_statement()
             else if at("use"): read_use()
             else: body.add(statement_line())
         body
@@ -401,7 +484,7 @@ model Parser:
     read_use() =
         line = advance().line
         if not at_kind("text"):
-            mistake(line, "libraries are not supported yet, only C files such as: use \"tools.c\":")
+            mistake(line, "\"use\" needs a file name, such as: use \"bank.aipl\"")
         libraries.add(Library(line, advance().value))
         expect(":", "after the file name")
         open_block()
@@ -448,7 +531,10 @@ model Parser:
 
     # After a statement: whether a semicolon and another statement follow. A semicolon at the end changes nothing.
     more_statements() =
-        accept(";") and not (at_kind("newline") or at_kind("end") or at_kind("dedent") or at("else"))
+        accept(";") and not (at_kind("newline") or at_kind("end") or at_kind("dedent") or at("else") or starts_catch())
+
+    # catch has no meaning anywhere else.
+    starts_catch() = at_kind("name") and now().value == "catch" and (tokens[i + 1].is_symbol(":") or tokens[i + 1].kind == "name")
 
     # Statements on the same line, or an indented group of statements
     block() =
@@ -479,7 +565,7 @@ model Parser:
 
     statement() =
         line = now().line
-        joins = at("if")
+        joins = at("if") or at("try")
         if accept("while"):
             test = expression()
             expect(":", "after the \"while\" test")
@@ -675,7 +761,7 @@ model Parser:
             if token.value == "fail":
                 expect("(", "after \"fail\"")
                 return Node("call", line, "fail", arguments(false))
-            if token.value == "try": mistake(line, "\"try\" is not supported yet")
+            if token.value == "try": return attempt(line)
             if token.value == "[":
                 node = Node("list", line)
                 outer = in_list
@@ -774,6 +860,21 @@ model Parser:
             else:
                 expect(":", "after \"else\"")
                 node.other = block()
+        node
+
+    # try: ... catch error: ... The word try has been read.
+    attempt(line) =
+        many = joins
+        expect(":", "after \"try\"")
+        node = Node("try", line, "", [], block())
+        node.type = try_name()
+        if at_kind("newline") and tokens[i + 1].kind == "name" and tokens[i + 1].value == "catch": i += 1
+        if not starts_catch(): mistake(line, "\"try\" needs a \"catch\" after it, which says what to do if something fails")
+        advance()
+        if at_kind("name"): node.names.add(checked_target(Node("name", line, advance().value)).name)
+        expect(":", "after \"catch\"")
+        joins = many
+        node.other = block()
         node
 
     # Splits "Hi {name}" into plain text and expressions, each with an optional number format.
@@ -906,6 +1007,7 @@ model Place:
 model Exit:
     loop: text
     again: text
+    tries: int                                     # how many tries are around the loop
     is_used: bool = false                          # by break
 
 # The function (or main program) being compiled
@@ -921,6 +1023,7 @@ model Scope:
     slots: [text] = []                             # memory set aside when the function starts
     lines: [text] = []
     version: text = ""                             # the full name of the function
+    tries: [{text: bool}] = []                     # for each try around this place: how the code in it leaves it
     exits: [Exit] = []                             # the loops around this place
     loops: {text: bool} = {}                       # names that the loops around this place give a value
 
@@ -961,7 +1064,8 @@ find_assigned(body: [Node], names: {text: bool}) =
         if node.kind in ["set", "change"] and node.parts[0].kind == "name": names[node.parts[0].name] = true
         for name in node.names: names[name] = true
         find_assigned(node.body, names)
-        if node.kind == "do" and node.parts[0].kind == "if":
+        if node.kind == "do" and node.parts[0].kind in ["if", "try"]:
+            for name in node.parts[0].names: names[name] = true
             find_assigned(node.parts[0].body, names)
             find_assigned(node.parts[0].other, names)
 
@@ -991,6 +1095,7 @@ model Compiler:
     texts: {text: text} = {}
     count: int = 0
     line: int = 0
+    uses_models: bool = false                   # whether the support code must know the fields of the models
 
     check_types() =
         for name, item in models:
@@ -1038,6 +1143,7 @@ model Compiler:
                 instance = version(test, "test {j + 1}", [])
                 if instance.result == "bool": mistake(test.body[-1].line, "this result is not used; put it in check(...)")
                 emit("call void @rt_test(ptr {constant(test.name).code}, ptr @\"{instance.full_name}\")")
+            if uses_models: write_defaults()
             after = state()
         assemble()
 
@@ -1061,6 +1167,14 @@ model Compiler:
         code.add_all(output)
         code.add("define i32 @aipl_main(i32 %count, ptr %values) \{")
         code.add("    call void @rt_start()")
+        if FILES.length > 1:
+            names = FILES.map("{.name}\t{.before}\n").join("")
+            code.insert(0, "@files = private constant [{names.bytes().length + 1} x i8] c\"{escaped(names)}\\00\"")
+            code.add("    call void @rt_files(ptr @files)")
+        if uses_models:
+            shapes = describe_models()
+            code.insert(0, "@aipl_models = private constant [{shapes.bytes().length + 1} x i8] c\"{escaped(shapes)}\\00\"")
+            code.add("    call void @rt_models(ptr @aipl_models, ptr @aipl_defaults)")
         code.add("    call void @rt_start_arguments(i32 %count, ptr %values)")
         code.add_all(roots)
         for name, type in main_types:
@@ -1069,6 +1183,39 @@ model Compiler:
         code.add_all(main.lines)
         code.add(if testing: "    %failed = call i32 @rt_tests_end()\n    ret i32 %failed\n}\n" else: "    call void @rt_end()\n    ret i32 0\n}\n")
         code.join("\n")
+
+    # A line for each model: its name, then for each field its name, its type and 1 if it has a default
+    describe_models() =
+        shapes = ""
+        for name, item in models:
+            fields = item.fields.map(x => "\t{x.name}\t{x.type}\t{x.default.length}").join("")
+            shapes = "{shapes}{name}{fields}\n"
+        shapes
+
+    # A function that gives a field its default value, for JSON and tables
+    write_defaults() =
+        outer = scope
+        scope = Scope("defaults", "", {}, "Nothing")
+        scope.version = "defaults"
+        shape = 0
+        for name, item in models:
+            for j, field in item.fields:
+                if field.default.length > 0:
+                    n = fresh()
+                    is_shape = produce("bool", "icmp eq i64 %shape, {shape}")
+                    is_place = produce("bool", "icmp eq i64 %field, {j}")
+                    branch(produce("bool", "and i1 {is_shape.code}, {is_place.code}"), "fill{n}", "next{n}")
+                    label("fill{n}")
+                    value = convert(expression(field.default[0], field.type), field.type)
+                    keep(to_item(value), "%place")
+                    emit("ret void")
+                    label("next{n}")
+            shape++
+        output.add("define internal void @aipl_defaults(i64 %shape, i64 %field, ptr %place) \{")
+        output.add_all(scope.slots)
+        output.add_all(scope.lines)
+        output.add("    ret void\n}\n")
+        scope = outer
 
     declare(name, type) = "    %\"v_{name}\" = alloca {llvm_type(type)}"
 
@@ -1122,9 +1269,10 @@ model Compiler:
     # C gives back true and false as a number.
     as_test(number: Value) = produce("bool", "icmp ne i64 {number.code}, 0")
 
+    escaped(text) = text.replace("\\", "\\5C").replace("\"", "\\22").replace("\n", "\\0A").replace("\r", "\\0D").replace("\t", "\\09")
+
     constant(text) =
-        shown = text.replace("\\", "\\5C").replace("\"", "\\22").replace("\n", "\\0A").replace("\r", "\\0D").replace("\t", "\\09")
-        data = "[{text.bytes().length + 1} x i8] c\"{shown}\\00\""
+        data = "[{text.bytes().length + 1} x i8] c\"{escaped(text)}\\00\""
         if not (data in texts): texts[data] = "@text{texts.length + 1}"
         Value("text", texts[data])
 
@@ -1274,6 +1422,7 @@ model Compiler:
     store(name, value: Value, at) =
         old = scope.types.get(name, UNKNOWN)
         new = join_types(old, value.type)
+        if new == "" and name.starts_with(" try"): mistake(at, "this try gives {a(old)} or {a(value.type)}; both must be the same type")
         if new == "": mistake(at, "\"{name}\" already holds {a(old)}, so it cannot become {a(value.type)}")
         if new != UNKNOWN and new != NEVER:
             scope.types[name] = new
@@ -1290,7 +1439,7 @@ model Compiler:
         branch(condition(test, node.line, "the \"while\" test"), "body{n}", "end{n}")
         label("body{n}")
         before = scope.defined.copy()
-        way_out = Exit(n, "while{n}")
+        way_out = Exit(n, "while{n}", scope.tries.length)
         loop_block(node.body, way_out)
         scope.defined = before
         jump("while{n}")
@@ -1306,6 +1455,9 @@ model Compiler:
         if scope.exits.length == 0: mistake(node.line, "\"{node.name}\" only works inside a loop")
         way_out = scope.exits[-1]
         if node.name == "break": way_out.is_used = true
+        if scope.tries.length > way_out.tries:
+            leave_try(node.name)
+            return true
         leave("br label %{if node.name == "break": "end{way_out.loop}" else: way_out.again}")
         true
 
@@ -1323,7 +1475,7 @@ model Compiler:
         for j, name in node.names:
             store(name, loop.values[j], at)
             scope.loops[name] = true
-        loop_block(node.body, Exit(loop.name, "again{loop.name}"))
+        loop_block(node.body, Exit(loop.name, "again{loop.name}", scope.tries.length))
         jump("again{loop.name}")
         label("again{loop.name}")
         if is_range: end_count(loop) else: end_each(loop)
@@ -1425,21 +1577,29 @@ model Compiler:
         if scope.function == "": mistake(node.line, "\"return\" only works inside a function")
         if node.parts.length == 0:
             scope.returns["Nothing"] = true
-            leave("ret void")
+            if scope.tries.length > 0: leave_try("return") else: leave("ret void")
             return true
         value = expression(node.parts[0], scope.result)
         needs_value(value, node.line)
         give(value)
         true
 
-    give(value: Value) =
-        scope.returns[value.type] = true
-        if scope.result in ["Nothing", NEVER]: leave("ret void")
+    # In a function that gives a Response somewhere, everything else that it gives becomes one too.
+    give(given: Value) =
+        scope.returns[given.type] = true
+        value = if scope.result == "Response": as_response(given, line) else: given
+        if scope.tries.length > 0:
+            if not (scope.result in ["Nothing", NEVER]):
+                scope.types[" result"] = scope.result
+                keep(convert(value, scope.result), variable(" result"))
+            leave_try("return")
+        else if scope.result in ["Nothing", NEVER]: leave("ret void")
         else: leave("ret {llvm_type(scope.result)} {convert(value, scope.result).code}")
 
     do_value(node: Node, tail) =
         inner = node.parts[0]
         if inner.kind == "if": return choose(inner, tail)
+        if inner.kind == "try": return attempt(inner, tail)
         value = expression(inner, if tail: scope.result else: UNKNOWN)
         if tail and value.type != "Nothing":
             give(value)
@@ -1447,6 +1607,87 @@ model Compiler:
         if not tail and not (inner.kind in ["call", "method", "apply"]):
             mistake(node.line, "this value is not used; print it, store it or remove it")
         value.type == NEVER
+
+    # Ends the function that holds the code of a try. The number says how to go on after the try.
+    leave_try(how) =
+        scope.tries[-1][how] = true
+        leave("ret i64 {LEAVING[how]}")
+
+    # The code in a try becomes a function, which gets the addresses of the variables it uses. rt_try calls it.
+    attempt(node: Node, tail) =
+        n = fresh()
+        before = scope.defined.copy()
+        lines = scope.lines
+        slots = scope.slots
+        scope.lines = []
+        scope.slots = []
+        scope.tries.add({})
+        body_ends = block(node.body, tail)
+        emit("ret i64 0")
+        ways = scope.tries[-1]
+        scope.tries.remove_last()
+        code = scope.slots
+        code.add_all(scope.lines)
+        scope.lines = lines
+        scope.slots = slots
+        all_code = code.join("\n")
+        used_names = scope.types.keys().where(x => "%\"v_{x}\"" in all_code)
+        name = "{if scope.version == "": "main" else: scope.version} try{n}"
+        output.add("define internal i64 @\"{name}\"(ptr %variables) \{")
+        variables = "%s{fresh()}"
+        scope.slots.add("    {variables} = alloca [{used_names.length + 1} x ptr]")
+        for j, used_name in used_names:
+            output.add("    %\"a_{used_name}\" = getelementptr ptr, ptr %variables, i64 {j}")
+            output.add("    %\"v_{used_name}\" = load ptr, ptr %\"a_{used_name}\"")
+            address = produce("text", "getelementptr ptr, ptr {variables}, i64 {j}")
+            emit("store ptr %\"v_{used_name}\", ptr {address.code}")
+        output.add_all(code)
+        output.add("}\n")
+        result = produce("int", "call i64 @rt_try(ptr @\"{name}\", ptr {variables})")
+        branch(compare("==", result, whole(1)), "catch{n}", "worked{n}")
+        label("worked{n}")
+        for way in ways.keys().sort():
+            branch(compare("==", result, whole(LEAVING[way])), "{way}{n}", "not_{way}{n}")
+            label("{way}{n}")
+            if way != "return": leave_loop(Node("leave", node.line, way))
+            else if scope.tries.length > 0: leave_try(way)
+            else if scope.result in ["Nothing", NEVER]: leave("ret void")
+            else:
+                scope.types[" result"] = scope.result
+                leave("ret {llvm_type(scope.result)} {load(scope.result, variable(" result")).code}")
+            jump("not_{way}{n}")
+            label("not_{way}{n}")
+        jump("end{n}")
+        body_defined = scope.defined
+        scope.defined = before
+        label("catch{n}")
+        for problem_name in node.names:
+            if is_field(problem_name): mistake(node.line, "\"{problem_name}\" is already a field of this model; use another name after \"catch\"")
+            store(problem_name, call("text", "rt_problem", []), node.line)
+        other_ends = block(node.other, tail)
+        jump("end{n}")
+        label("end{n}")
+        join_defined(body_ends, body_defined, other_ends)
+        body_ends and other_ends
+
+    # number = try: int(answer) catch: 0
+    attempt_value(node: Node) =
+        is_simple = node.body.length == 1 and node.other.length == 1
+        if is_simple: is_simple = node.body[0].kind == "do" and node.other[0].kind == "do"
+        if not is_simple: mistake(node.line, "a try used as a value needs one value after try and one after catch")
+        holder = Node("name", node.line, node.type)
+        scope.locals[node.type] = true
+        first = [Node("set", node.line, "", [holder, node.body[0].parts[0]])]
+        second = [Node("set", node.line, "", [holder, node.other[0].parts[0]])]
+        attempt(Node("try", node.line, "", [], first, second, false, "", node.names), false)
+        name_value(holder)
+
+    # After two ways to go on, only the names that both of them give a value are certain to have one.
+    join_defined(first_ends, first_defined: {text: bool}, second_ends) =
+        if second_ends and not first_ends: scope.defined = first_defined
+        else if not first_ends:
+            for name in scope.defined.keys():
+                if not (name in first_defined): scope.defined.remove(name)
 
     choose(node: Node, tail) =
         test = condition(node.parts[0], node.line, "the \"if\" test")
@@ -1462,10 +1703,7 @@ model Compiler:
         no_ends = if node.flag: block(node.other, tail) else: false
         jump("end{n}")
         label("end{n}")
-        if no_ends and not yes_ends: scope.defined = yes_defined
-        else if not yes_ends:
-            for name in scope.defined.keys():
-                if not (name in yes_defined): scope.defined.remove(name)
+        join_defined(yes_ends, yes_defined, no_ends)
         yes_ends and no_ends
 
     # functions
@@ -1565,14 +1803,17 @@ model Compiler:
 
     # Calls a function that is held in a variable, a list or a map. Usually the compiler knows which one it is;
     # otherwise the program looks at its number.
-    call_held(held: Value, values: [Value], arguments: [Node], at) =
+    call_held(held: Value, values: [Value], arguments: [Node], at) = call_any(held, values, arguments, at, false)
+
+    # is_reply: a web server turns whatever each function gives into a Response
+    call_any(held: Value, values: [Value], arguments: [Node], at, is_reply) =
         needs_value(held, at)
         if held.type in [UNKNOWN, NEVER]: return unknown()
         if not is_function(held.type): mistake(at, "{a(held.type)} cannot be called, because it is not a function")
         wanted = group(held.type[2..-1])
         numbers = closures.keys().where(x => (x in made or x in made_before) and group(x) == wanted)
         if numbers.length == 0: return unknown()
-        if numbers.length == 1: return call_closure(closures[numbers[0]], held, values, arguments, at)
+        if numbers.length == 1: return call_one(closures[numbers[0]], held, values, arguments, at, is_reply)
         found = load("int", held.code)
         outer = scope.lines                        # all the types must be known before any value can be stored
         results: [Value] = []
@@ -1580,7 +1821,7 @@ model Compiler:
         type = UNKNOWN
         for number in numbers:
             scope.lines = []
-            value = call_closure(closures[number], held, values, arguments, at)
+            value = call_one(closures[number], held, values, arguments, at, is_reply)
             results.add(value)
             pieces.add(scope.lines)
             if value.type == "Nothing" or type == "Nothing": type = "Nothing"
@@ -1601,6 +1842,134 @@ model Compiler:
             if j < numbers.length - 1: label("not{n}_{j}")
         label("end{n}")
         if type == "Nothing": nothing() else: load(type, answer)
+
+    call_one(closure: Closure, held: Value, values: [Value], arguments: [Node], at, is_reply) =
+        if not is_reply: return call_closure(closure, held, values, arguments, at)
+        as_response(if closure.inputs == 0: call_closure(closure, held, [], [], at) else: call_closure(closure, held, values, arguments, at), at)
+
+    as_response(value: Value, at) =
+        if value.type in ["Response", UNKNOWN, NEVER]: return value
+        if value.type == "Nothing": return call("Response", "rt_reply", [whole(204), constant(""), whole(0)])
+        if value.type == "text": return call("Response", "rt_reply", [whole(200), value, whole(0)])
+        call("Response", "rt_reply", [whole(200), json_text(value, at), whole(1)])
+
+    # JSON, tables and the web
+
+    json_text(value: Value, at) =
+        needs_value(value, at)
+        if value.type == UNKNOWN: return constant("null")
+        if value.type.has("=>"): mistake(at, "a function cannot become JSON")
+        if value.type.has("table "): mistake(at, "a table cannot become JSON; use what .all() gives")
+        uses_models = true
+        call_at("text", "rt_to_json", [to_item(value), constant(value.type)], at)
+
+    # A type that is given as an input, such as Person or [Person]
+    written_type(node: Node) =
+        if node.kind == "name": return node.name
+        if node.kind == "list" and node.parts.length == 1: return "[{written_type(node.parts[0])}]"
+        if node.kind == "map" and node.parts.length == 2: return "\{{written_type(node.parts[0])}: {written_type(node.parts[1])}\}"
+        mistake(node.line, "the second input must be a type, such as Person, [Person] or \{text: int}")
+
+    # These names are not reserved: a program can have its own function called send or table.
+    extra(name, node: Node) =
+        at = node.line
+        given = node.parts
+        if name in ["from_json", "table"]:
+            if given.length != 2: mistake(at, "{name} needs 2 inputs, but got {given.length}")
+            first = check_inputs_of(name, [expression(given[0], UNKNOWN)], ["text"], at)[0]
+            type = written_type(given[1])
+            check_type(type, at)
+            uses_models = true
+            if name == "from_json": return from_item(call_at("int", "rt_from_json", [first, constant(type)], at), type)
+            check_table(type, at)
+            return call_at("table {type}", "rt_table", [first, constant(type)], at)
+        if name == "serve":
+            if not (given.length in 2..3): mistake(at, "serve needs a port and the routes, such as: serve(8000, \{\"GET /\": home})")
+            address = if given.length == 3: given[2] else: Node("text", at, "", [Node("plain", at, "127.0.0.1")])
+            return call_value(Node("call", at, "aipl_serve", [given[0], given[1], address]))
+        values: [Value] = []
+        for part in given: values.add(expression(part, if name == "to_json": UNKNOWN else: "\{text: text}"))
+        if name == "to_json":
+            if values.length != 1: mistake(at, "to_json needs 1 input, but got {values.length}")
+            return json_text(values[0], at)
+        wanted = if name == "fetch": ["text"] else: ["text", "text", "text"]
+        has_headers = values.length == wanted.length + 1
+        if has_headers: wanted.add("\{text: text}")
+        new = check_inputs_of(name, values, wanted, at)
+        if not has_headers: new.add(call("\{text: text}", "rt_map", [whole(1), whole(1)]))
+        if name == "fetch": new = [constant("GET"), new[0], constant(""), new[1]]
+        call_at("Response", "rt_send", new, at)
+
+    check_table(type, at) =
+        if not (type in models): mistake(at, "a table holds one kind of model, such as: table(\"shop.db\", Product)")
+        fields = models[type].fields
+        for field in fields:
+            if not (field.type in TYPES):
+                mistake(at, "a table can hold int, float, bool and text, but \"{field.name}\" is {a(field.type)}")
+        if not fields.any(x => x.name == "id" and x.type == "int"):
+            mistake(at, "\"{type}\" needs a field for its number in the table: id: int = 0")
+
+    # What only WEB and TOGETHER use
+    internal(name, node: Node, at) =
+        given = node.parts
+        if name == "aipl_reply":
+            inner = given[0]
+            return call_any(name_value(inner), inner.parts.map(x => expression(x, UNKNOWN)), inner.parts, at, true)
+        values = given.map(x => expression(x, UNKNOWN))
+        if values.any(x => x.type in [UNKNOWN, NEVER]): return unknown()
+        if name == "aipl_open": return call_at("Nothing", "rt_open", check_inputs_of("serve", values, ["int", "text"], at), at)
+        if name == "aipl_next":
+            if values[0].type != "[text]": mistake(at, "the routes must be a map, such as \{\"GET /\": home}")
+            return call("Request", "rt_next_request", values)
+        if name == "aipl_route": return call("text", "rt_route", [])
+        if name == "aipl_answer": return call_at("Nothing", "rt_answer", values, at)
+        if name == "aipl_problem": return call("Nothing", "rt_answer_problem", [])
+        if name == "aipl_fail_again":
+            call("Nothing", "rt_fail_again", [])
+            leave("unreachable")
+            return never()
+        changes = {"aipl_start": "rt_changes_start", "aipl_keep": "rt_changes_keep", "aipl_undo": "rt_changes_undo"}
+        if not (name in changes): mistake(at, "there is no function called \"{name}\"")
+        call_at("Nothing", changes[name], values, at)
+
+    table_method(name, owner: Value, given: [Node], at) =
+        type = owner.type[6..-1]
+        if name == "all_or_nothing":
+            if given.length != 1: mistake(at, "all_or_nothing needs 1 input, a function, but got {given.length}")
+            outer = scope.renamed
+            scope.renamed = outer.copy()
+            scope.renamed[" table"] = owner
+            call_value(Node("call", at, "aipl_together", [Node("name", at, " table"), given[0]]))
+            scope.renamed = outer
+            return nothing()
+        if name == "where" or name == "all": return find_rows(name, type, owner, given, at)
+        if not (name in TABLE_METHODS): mistake(at, "a table has no function called \"{name}\"")
+        details = TABLE_METHODS[name]
+        wanted = details.inputs.map(x => if x == "item": type else: x)
+        inputs = [owner]
+        inputs.add_all(check_inputs_of(name, given.map(x => expression(x, UNKNOWN)), wanted, at))
+        if details.result == "bool": return as_test(call_at("int", details.function, inputs, at))
+        call_at(if details.result == "item": type else: details.result, details.function, inputs, at)
+
+    # The condition must be plain text, with the values apart from it, so that text from a user can never change it.
+    find_rows(name, type, owner: Value, given: [Node], at) =
+        condition = ""
+        values: [Value] = []
+        if name == "all" and given.length > 0: mistake(at, "all needs 0 inputs, but got {given.length}")
+        if name == "where":
+            pieces = if given.length > 0: given[0].parts else: []
+            is_plain = pieces.length == 1 and given[0].kind == "text"
+            if is_plain: is_plain = pieces[0].kind == "plain"
+            if not is_plain: mistake(at, "where needs a plain condition, with a ? for each value, such as: where(\"age > ?\", 18)")
+            condition = pieces[0].name
+            values = given[1..-1].map(x => expression(x, UNKNOWN))
+        kinds = ""
+        items = call("[int]", "rt_list", [whole(values.length), whole(1)])
+        for value in values:
+            if not (value.type in TYPES or value.type in [UNKNOWN, NEVER]): mistake(at, "where cannot compare with {a(value.type)}")
+            kinds = "{kinds}{value.type}:"
+            call("Nothing", "rt_list_add", [items, to_item(value)])
+        call_at("[{type}]", "rt_table_where", [owner, constant(condition), items, constant(kinds)], at)
 
     call_closure(closure: Closure, held: Value, values: [Value], arguments: [Node], at) =
         function = closure.function
@@ -1643,9 +2012,10 @@ model Compiler:
             # a whole-number input that later becomes a decimal is converted here
             keep(convert(Value(types[j], "%\"p_{name}\""), scope.types[name]), "%\"v_{name}\"")
         if not block(function.body, true): scope.returns["Nothing"] = true
+        if scope.returns.length == 0: scope.returns[NEVER] = true    # it ends with a loop that goes on forever
         result = UNKNOWN
         for type in scope.returns.keys().sort():
-            joined = join_types(result, type)
+            joined = if "Response" in scope.returns and type != "Nothing" and result != "Nothing": "Response" else: join_types(result, type)
             if joined == "":
                 if result == "Nothing" or type == "Nothing":
                     mistake(function.line, "\"{function.name}\" gives a value in some cases but not in others")
@@ -1715,6 +2085,7 @@ model Compiler:
         else if kind == "negative": negative_value(node)
         else if kind == "in": in_value(node)
         else if kind == "if": if_value(node, wanted)
+        else if kind == "try": attempt_value(node)
         else if kind == "lambda": small_value(node)
         else if kind == "apply": call_held(expression(node.parts[0], UNKNOWN), node.body.map(x => expression(x, UNKNOWN)), node.body, node.line)
         else: call_at("[int]", "rt_range", range_inputs(node, node.line), node.line)
@@ -1735,7 +2106,7 @@ model Compiler:
             return if type == UNKNOWN: unknown() else: load(type, "@\"g_{name}\"")
         if name in functions: return named_value(name)
         if name in skipped:
-            mistake(node.line, "\"{name}\" belongs to the main program, which does not run in tests; give it a fixed value with :: to use it here")
+            mistake(node.line, "\"{name}\" belongs to a main program that does not run now; give it a fixed value with :: to use it here")
         if is_builtin(name) or name in outside or name in models or name in TYPES:
             mistake(node.line, "to use \"{name}\" as a value, put it in a small function: x => {name}(x)")
         mistake(node.line, "nothing is called \"{name}\"")
@@ -1837,6 +2208,7 @@ model Compiler:
         if type == UNKNOWN:
             for argument in given: expression(argument, UNKNOWN)
             return unknown()
+        if type.starts_with("table "): return table_method(name, owner, given, at)
         if type in models:
             if name in models[type].methods: return call_function(models[type].methods[name], [owner], given, at)
         else if type == "text":
@@ -2097,6 +2469,7 @@ model Compiler:
                 if word in models: mistake(at, "cannot show {a(word)} as text yet; show its fields instead")
             return call("text", "rt_show", [value, constant(type)])
         if type in models: mistake(at, "cannot show {a(type)} as text yet; show its fields instead")
+        if type.starts_with("table "): mistake(at, "cannot show a table as text; show what .all() gives instead")
         convert(value, "text")
 
     # operators
@@ -2238,6 +2611,8 @@ model Compiler:
         if name in outside: return call_outside(name, node.parts, at)
         if name in FUNCTIONS: return standard(name, FUNCTIONS[name], [], node.parts, at)
         if name == "min" or name == "max": return limit_value(node)
+        if name in ["from_json", "to_json", "table", "serve", "fetch", "send"]: return extra(name, node)
+        if name.starts_with("aipl_"): return internal(name, node, user_line(at))
         is_variable = name in scope.renamed or name in scope.locals or name in main.locals or name in skipped
         if is_variable and not (name in ["int", "float", "text"]): return call_variable(node)
         values = node.parts.map(x => expression(x, UNKNOWN))
@@ -2358,6 +2733,7 @@ model Compiler:
             inner = item_type(type)
             "a list of {if inner.has("=>"): "functions" else: MANY_NAMES.get(inner, "{inner} values")}"
         else if is_map(type): "a map"
+        else if type.starts_with("table "): "a table"
         else if type in models: "a {type}"
         else: KIND_NAMES.get(type, "an unknown value")
 
@@ -2411,17 +2787,20 @@ without_settings(line) =
     result
 
 # A C file as LLVM code. It is translated once, then kept until the file changes. target: "" for this computer
-c_code(path, is_support, target) =
+# part: "runtime" or "extras" (the same, with JSON, tables and the web) for the support code, "" for other files
+c_code(path, part, target) =
+    is_support = part != ""
     make_folder("{home()}/cache")
     folder = if target == "": "{home()}/cache" else: "{home()}/cache/{target}"
     make_folder(folder)
-    name = path[after_folder(path)..-1]
+    name = if is_support: "{part}.c" else: path[after_folder(path)..-1]
     current = read(path)
     if file_exists("{folder}/{name}") and file_exists("{folder}/{name}.ll"):
         if read("{folder}/{name}") == current: return read("{folder}/{name}.ll")
     new = "{folder}/{random(1, 1000000000)}"
     options = if target == "": [] else: ["-target", TARGETS[target]]
     options.add_all(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
+    if part == "extras": options.add("-DEXTRAS")
     clang(options)
     lines: [text] = []
     for line in read("{new}.ll").lines():
@@ -2445,7 +2824,7 @@ define i32 @main(i32 %count, ptr %values) \{
 
 # Settings for turning compiled code into a program file
 link_options(is_windows) =
-    if is_windows: ["-s", "-Wl,--stack,{STACK}", "-lshell32"] else: ["-s", "-lm", "-lpthread", "-ldl"]
+    if is_windows: ["-s", "-Wl,--stack,{STACK}", "-lshell32", "-lws2_32"] else: ["-s", "-lm", "-lpthread", "-ldl"]
 
 # The program file for game.aipl is game.exe on Windows, and game elsewhere.
 program_file(path, is_windows) =
@@ -2465,18 +2844,92 @@ target = if command == "build" and inputs.length > 2: inputs[2] else: ""
 if target != "" and not (target in TARGETS): exit("cannot build for \"{target}\"; use {TARGETS.keys().join(", ")}")
 file_name = path[after_folder(path)..-1]
 if not file_exists(path): exit("cannot read {path}: there is no such file")
-source = read(path).replace("\r\n", "\n")
 
-parser = Parser(tokenize(source, 1, false))
+# Reads one file of the program. All the files share their functions, models and C functions.
+read_file(path, name, shared: Parser) =
+    before = LINES.length
+    source = read(path).replace("\r\n", "\n")
+    FILES.add(SourceFile(name, before))
+    LINES.add_all(source.lines())
+    LINES.add("")                                  # mistakes at the end of a file are on the line after it
+    Parser(tokenize(source, before + 1, false), shared.functions, shared.models, shared.outside, shared.libraries, [], source)
+
+parser = read_file(path, file_name, Parser([]))
 body = parser.program()
+
+# Whether a value is the same in every run, so that other files and tests can use it
+is_fixed(node: Node, constants: {text: bool}) =
+    if node.kind == "name": return node.name in constants or node.name in parser.functions
+    if node.kind == "call" and not (node.name in parser.models or node.name in TYPES): return false
+    if node.kind in ["method", "apply", "try"]: return false
+    node.kind == "lambda" or node.parts.all(x => is_fixed(x, constants))
+
+# The constants with fixed values. The other names that get a value are put in skipped.
+fixed_constants(body: [Node], constants: {text: bool}, skipped: {text: bool}) =
+    found: [Node] = []
+    names: {text: bool} = {}
+    find_assigned(body, names)
+    for node in body:
+        is_constant = node.kind == "set" and node.name == "::"
+        if is_constant: is_constant = is_fixed(node.parts[1], constants)
+        if is_constant:
+            found.add(node)
+            constants[node.parts[0].name] = true
+            names.remove(node.parts[0].name)
+    for name in names.keys(): skipped[name] = true
+    found
+
+# Adds the other files that a file uses. Their main programs do not run: only their functions, models and constants
+# count. Files that are already there are left out, so two files can use each other. They are known by their contents,
+# because one file can have several paths.
+constants: {text: bool} = {}
+skipped: {text: bool} = {}
+known_files = {parser.source: true}
+add_files(parser: Parser, folder) =
+    found: [Node] = []
+    for other in parser.others:
+        name = "{folder}{other.path}"
+        place = "{path[0..<after_folder(path)]}{name}"
+        if not file_exists(place): mistake(other.line, "cannot find the file {name}")
+        contents = read(place).replace("\r\n", "\n")
+        if contents in known_files: continue
+        known_files[contents] = true
+        new = read_file(place, name, parser)
+        their_body = new.program()
+        found.add_all(add_files(new, name[0..<after_folder(name)]))
+        for library in new.libraries.where(x => file_of(x.line).name == name): library.path = "{name[0..<after_folder(name)]}{library.path}"
+        found.add_all(fixed_constants(their_body, constants, skipped))
+    found
+
+shared_constants = add_files(parser, "")
+
+# The parts that AIPL adds come after all the files.
+add_part(part) =
+    before = LINES.length
+    FILES.add(SourceFile("", before))
+    LINES.add_all(part.lines())
+    LINES.add("")
+    ignored = Parser(tokenize(part, before + 1, false), parser.functions, parser.models, parser.outside).program()
+
+all_lines = LINES.join("\n")
+used_words = all_lines.words()
+calls(name) = all_lines.has("{name}(") and name in used_words and not (name in parser.functions)
+needs(name) = name in used_words and not (name in parser.models)
+if ["serve", "fetch", "send"].any(x => calls(x)) or needs("Request") or needs("Response"):
+    add_part(WEB)
+    if not ("page" in parser.functions): add_part(PAGE)
+if calls("all_or_nothing"): add_part(TOGETHER)
 
 # Checks := and ::. known holds the names that have a value so far: "variable" or "constant".
 check_names(nodes: [Node], known: {text: text}, fields: [text]) =
     for node in nodes:
-        if node.kind == "if":
+        if node.kind in ["if", "try"]:
             check_names(node.parts, known, fields)
             others = known.copy()
             check_names(node.body, known, fields)
+            for name in node.names:
+                if others.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
+                others[name] = "variable"
             check_names(node.other, others, fields)
             for name, kind in others:
                 if known.get(name, "") != "constant": known[name] = kind
@@ -2506,33 +2959,18 @@ check_function(function: Function, fields) =
     check_names(function.body, known, fields)
 
 for test in parser.tests: check_function(test, [])
+if command == "test": body = fixed_constants(body, constants, skipped)
+shared_constants.add_all(body)
+body = shared_constants
 check_names(body, {}, [])
 for name, function in parser.functions: check_function(function, [])
 for name, item in parser.models:
     for method_name, method in item.methods: check_function(method, item.fields.map(.name))
 
 # While testing, the main program does not run. Only its constants with fixed values exist.
-is_fixed(node: Node, constants: {text: bool}) =
-    if node.kind == "name": return node.name in constants or node.name in parser.functions
-    if node.kind == "call" and not (node.name in parser.models or node.name in TYPES): return false
-    if node.kind in ["method", "apply"]: return false
-    node.kind == "lambda" or node.parts.all(x => is_fixed(x, constants))
-
 testing = command == "test"
-skipped: {text: bool} = {}
 if testing:
     if parser.tests.length == 0: exit("{file_name} has no tests; write one like this: test \"adding\": check(1 + 1 == 2)")
-    constants: {text: bool} = {}
-    fixed: [Node] = []
-    find_assigned(body, skipped)
-    for node in body:
-        is_constant = node.kind == "set" and node.name == "::"
-        if is_constant: is_constant = is_fixed(node.parts[1], constants)
-        if is_constant:
-            fixed.add(node)
-            constants[node.parts[0].name] = true
-            skipped.remove(node.parts[0].name)
-    body = fixed
 
 main_types: {text: text} = {}
 empty = main_scope(main_types)
@@ -2564,7 +3002,8 @@ for name, item in parser.models:
 for key, function in SMALL_FUNCTIONS:
     if not (key in compiler.used or key in tested) and not unused.any(x => x.line == function.line): unused.add(function)
 if testing: unused = []
-for function in unused.sort(.line): warn("note: \"{function.name}\" on line {function.line} is never used, so it was not checked")
+main_lines = if FILES.length > 1: FILES[1].before else: LINES.length    # other files may have functions for other programs
+for function in unused.where(x => x.line <= main_lines).sort(.line): warn("note: \"{function.name}\" on line {function.line} is never used, so it was not checked")
 
 if command == "llvm":
     print(code)
@@ -2573,15 +3012,17 @@ if command == "llvm":
 folder = path[0..<after_folder(path)]
 for library in parser.libraries:
     if not file_exists("{folder}{library.path}"):
-        exit("{file_name}, line {library.line}: cannot find the C file {library.path}")
+        mistake(library.line, "cannot find the C file {library.path}")
 
 if not file_exists("{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}"):
     exit("AIPL needs LLVM and Clang. Run {if system_name() == "windows": "setup.cmd" else: "setup.sh"} in {home()} once to download them.")
 
+support_part = if compiler.uses_models or FILES.any(x => x.name == ""): "extras" else: "runtime"
+
 # For another system, Clang does the work of LLVM as well.
 if target != "":
     all_code = "{home()}/cache/{random(1, 1000000000)}.ll"
-    support = c_code("{home()}/runtime.c", true, target)
+    support = c_code("{home()}/runtime.c", support_part, target)
     write(all_code, "{support}\n{code}{MAIN}")
     for_windows = target.starts_with("windows")
     other_program = "{program_file(path, for_windows)}"
@@ -2597,8 +3038,8 @@ if target != "":
 
 llvm_library = {"windows": "llvmlite.dll", "mac": "libllvmlite.dylib", "linux": "libllvmlite.so"}[system_name()]
 if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM from {home()}/tools/llvm")
-add_code("{c_code("{home()}/runtime.c", true, "")}\n{code}{if command == "build": MAIN else: ""}")
-for library in parser.libraries: add_code(c_code("{folder}{library.path}", false, ""))
+add_code("{c_code("{home()}/runtime.c", support_part, "")}\n{code}{if command == "build": MAIN else: ""}")
+for library in parser.libraries: add_code(c_code("{folder}{library.path}", "", ""))
 
 if command != "build": exit(llvm_run(inputs[2..-1]))
 

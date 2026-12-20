@@ -1,0 +1,56 @@
+to_number(answer) = try: int(answer) catch: -1
+print(to_number("12"), to_number("x"), try: 1 / 0 catch: 2)
+
+first_good(items) =
+    for item in items:
+        try:
+            value = int(item)
+            if value == 0: continue
+            if value > 50: break
+            return value
+        catch e:
+            print("skipped {e}")
+    -1
+print(first_good(["a", "0", "7"]), first_good(["99", "7"]), first_good([]))
+
+nested(x) =
+    try:
+        try:
+            return 10 // x
+        catch e: fail("inner: {e}")
+    catch e: return -x - 100
+print(nested(5), nested(0))
+
+total = 0
+for i in 1..200000:
+    try:
+        if i % 2 == 0: fail("even")
+        total += i
+    catch: total -= 1
+print(total)
+print(["1", "b", "3"].map(x => try: int(x) catch: 0))
+words = []
+try: words.add("a"); words.add("b"); int("q") catch: print(words)
+keep(n) =
+    made = ["x{n}"]
+    try:
+        for i in 1..20000: made.add("y{i}")
+        fail(made[-1])
+    catch e: made.add(e)
+    made.length
+print(keep(1))
+nothing(x) =
+    try:
+        if x: return
+        print("no return")
+    catch: print("never")
+nothing(true)
+nothing(false)
+late = 0
+try: late = [1][0] catch: late = 2
+print(late)
+forever(n) =
+    while true:
+        n += 1
+        if n > 5: exit("stopped at {n}")
+forever(1)

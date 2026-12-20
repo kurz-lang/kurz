@@ -1,0 +1,12 @@
+1 1
+not enough money
+1 Ana 70.00 true
+2 Bo'; DROP TABLE Account; -- 50.00 true
+3 Cy 0.00 false
+["Ana"]
+3 false true false 2
+there is no Account with the id 0
+[{"owner":"Ana","balance":70.0,"open":true,"id":1},{"owner":"Bo'; DROP TABLE Account; --","balance":50.0,"open":true,"id":2}]
+1 first
+error on line 40: there is no Account with the id 78
+exit 1

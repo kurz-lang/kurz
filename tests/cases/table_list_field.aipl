@@ -1,0 +1,4 @@
+model User:
+    tags: [text]
+    id: int = 0
+print(table(":memory:", User).count())

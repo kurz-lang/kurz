@@ -1,0 +1,2 @@
+use "nowhere.aipl"
+print(1)

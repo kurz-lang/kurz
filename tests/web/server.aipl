@@ -1,0 +1,24 @@
+model User:
+    name: text
+    age: int = 0
+    id: int = 0
+
+users = table(":memory:", User)
+
+add_user(request) =
+    user = from_json(request.text, User)
+    if not user.name: return Response(422, "a user needs a name")
+    users.add(user)
+    user
+
+home() = page("<h1>Hello</h1>")
+
+serve(8123, {
+    "GET /": home
+    "GET /users": request => users.all()
+    "GET /users/:id": request => users.get(int(request.values["id"]))
+    "POST /users": add_user
+    "DELETE /users/:id": request => users.remove(int(request.values["id"]))
+    "GET /hi": request => "Hi {request.query.get("name", "you")}"
+    "POST /quiet": request => print(request.text)
+})

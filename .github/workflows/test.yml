@@ -46,6 +46,13 @@ jobs:
             tail -1 part$part.txt | sed 's/^/::notice::/'
           done
           exit $failed
+      - name: Test the web features
+        shell: bash
+        run: |
+          bash tests/web.sh > output.txt 2>&1 && code=0 || code=$?
+          cat output.txt
+          [ $code = 0 ] || head -10 output.txt | sed 's/^/::error::/'
+          exit $code
       - name: Run a program built for Intel Macs
         if: runner.os == 'macOS'
         run: |

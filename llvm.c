@@ -133,15 +133,15 @@ int64_t llvm_start(Text path) {
 #ifdef _WIN32
 /* Takes every system function from the same library, so that they all share one output. */
 static void add_system_functions(Text code) {
-    Text libraries[] = {"ucrtbase.dll", "kernel32.dll", "shell32.dll"};
+    Text libraries[] = {"ucrtbase.dll", "kernel32.dll", "shell32.dll", "ws2_32.dll"};
     for (Text line = code; (line = strstr(line, "\ndeclare ")); line++) {
         Text start = strchr(line, '@') + 1, end = strpbrk(start, "(\"");
         char name[256];
         if (*start == '"' || end - start >= 256 || strncmp(start, "llvm.", 5) == 0) continue;
         memcpy(name, start, end - start);
         name[end - start] = '\0';
-        for (int i = 0; i < 3; i++) {
-            void *found = find(LoadLibraryA(libraries[i]), name);
+        for (int i = 0; i < 4; i++) {
+            void *found = find(LoadLibraryA(libraries[i]), strcmp(name, "_setjmp") ? name : "__intrinsic_setjmp");
             if (found) {
                 AddSymbol(name, found);
                 break;

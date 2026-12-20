@@ -80,6 +80,65 @@ Sum: 17.20 ["cake", "milk"]
 - `read(path)` `read_csv(path)` (a list of maps; every value is text: `int(row.units)`) `write(path, text)` `file_exists(path)` `delete_file(path)` `move_file(from, to)` `make_folder(path)`
 - `arguments()` `run_program(["git", "status"])` `warn("message")` (shown on the error output)
 
+## Errors
+
+```aipl
+try:
+    total = int(answer)
+catch problem:
+    print("That did not work: {problem}")
+size = try: int(answer) catch: 0
+```
+
+`try` always needs `catch`; the name after it (the message, as text) is optional. It catches everything that would stop the program, also `fail("...")` and `check(...)`.
+
+## Several files
+
+`use "bank.aipl"` at the top gives you the functions, models and `::` constants of another file. Its main program does not run.
+
+## JSON and tables
+
+```aipl
+model User:
+    name: text
+    age: int = 0
+    id: int = 0                      # a table needs this field and fills it in
+
+people = from_json(read("people.json"), [User])     # the second input is a type; wrong data is an error
+write("copy.json", to_json(people))
+
+users = table("app.db", User)        # SQLite; ":memory:" for a temporary one
+users.add(User("Ana", 30))           # gives back the id
+ana = users.get(1)
+ana.age += 1
+users.save(ana)
+adults = users.where("age > ? and name != ?", 18, "Bo")    # an SQL condition in plain quotes, ? for each value
+```
+
+Also `.all()` `.has(id)` `.remove(id)` `.count()`, and `users.all_or_nothing(() => transfer(1, 2, 50))`, which undoes everything if the function fails. Tables hold int, float, bool and text fields.
+
+## The web
+
+```aipl
+add_user(request) =
+    user = from_json(request.text, User)
+    if not user.name: return Response(422, "a name is needed")
+    users.add(user)
+    user
+
+serve(8000, {
+    "GET /": request => page("<h1>Hello</h1>")
+    "GET /users": request => users.all()
+    "GET /users/:id": request => users.get(int(request.values["id"]))
+    "POST /users": add_user
+})
+```
+
+- A route's function gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`. Headers are optional.
+- `request` has `.method` `.path` `.text` `.values` (from `:id`) `.query` `.headers` (names in lowercase); the last three are maps of text.
+- Errors are handled for you: wrong JSON gives 400, a missing table item 404, other problems 500. `serve(port, routes, "0.0.0.0")` lets other computers in.
+- `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status` `.text` `.headers`. A map of headers can come last. Not reaching the server is an error for `try`.
+
 ## C code
 
 ```
@@ -91,7 +150,7 @@ C types: int is `int64_t`, float is `double` (not C's `float`), bool `bool`, tex
 
 ## What AIPL does not have
 
-- No `try`, web, database, JSON, dates or imports of other AIPL files yet.
-- No `def`, `let`, `var`, `class`, `import`, `null`, `len()`, `str()`, single quotes or `+` on text.
+- No dates and times, HTTPS servers or running several things at once.
+- No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
 - Model fields cannot hold functions. Built-in functions need wrapping to be used as values: `x => print(x)`.
 - No functions inside functions, and models cannot be printed: print their fields.

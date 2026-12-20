@@ -1,0 +1,6 @@
+model User:
+    name: text
+    id: int = 0
+users = table(":memory:", User)
+name = "Ana"
+print(users.where("name = '{name}'").length)

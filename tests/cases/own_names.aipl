@@ -1,0 +1,8 @@
+# Names of built-in web and data functions can be used for something else.
+model Response:
+    words: [text]
+send(text) = print("sending {text}")
+table(rows) = rows.map(.join(" ")).join("; ")
+page = 3
+send("a page")
+print(table([["a", "b"], ["c"]]), page, Response(["x"]).words)

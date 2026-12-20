@@ -1,0 +1,18 @@
+200 text/html; charset=utf-8 <h1>Hello</h1>
+200 text/plain; charset=utf-8 Hi A b cé
+200 text/plain; charset=utf-8 Hi [a]{b}
+200 application/json {"name":"Ana","age":0,"id":1}
+422 text/plain; charset=utf-8 a user needs a name
+400 text/plain; charset=utf-8 "name" is missing (line 1 of the JSON)
+200 application/json {"name":"Ana","age":0,"id":1}
+200 application/json [{"name":"Ana","age":0,"id":1}]
+404 text/plain; charset=utf-8 Not Found
+200 application/json true
+405 text/plain; charset=utf-8 Method Not Allowed
+204 - 
+404 text/plain; charset=utf-8 Not Found
+"ftp://x" is not a web address; it must start with https:// or http://
+"http://127.0.0.1:8123/hi
+x" is not a web address; it must start with https:// or http://
+nobody answers there
+this header is not allowed: A

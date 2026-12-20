@@ -36,7 +36,7 @@ for name in names:
     wanted = read("{path}.out")
     expect(name, shown_by([COMPILER, "run", "{path}.aipl"], input), wanted)
     if file_exists("{path}.tests"): expect("{name} (tests)", shown_by([COMPILER, "test", "{path}.aipl"], ""), read("{path}.tests"))
-    if not wanted.has("{name}.aipl, line"):
+    if not wanted.has(".aipl, line "):
         made = shown_by([COMPILER, "build", "{path}.aipl"], "")
         program = if COMPILER == "./aipl.exe": "{path}.exe" else: path
         if file_exists(program):

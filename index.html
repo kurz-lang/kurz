@@ -98,7 +98,7 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <div>
 <h1>AIPL documentation</h1>
 <p>AIPL is a small, readable programming language designed to use fewer AI tokens. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
-<p>The compiler is written in AIPL itself. <strong>It is at an early stage:</strong> web, database and error handling features are <a href="#planned">planned</a>.</p>
+<p>The compiler is written in AIPL itself. <strong>It is at an early stage:</strong> names and rules can still change.</p>
 <div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples">See examples</a></div>
 </div>
 <pre class="code">secret = random(1, 100)
@@ -130,6 +130,9 @@ print("Correct! Tries: {tries}")</pre>
 <b>Built in</b>
 <a href="#builtins">Functions</a>
 <a href="#files">Files and programs</a>
+<a href="#json">JSON</a>
+<a href="#tables">Tables</a>
+<a href="#web">The web</a>
 <a href="#c">Using C code</a>
 <b>Reference</b>
 <a href="#errors">Errors</a>
@@ -559,6 +562,146 @@ true false</pre>
 <tr><td><code>warn("message")</code></td><td>Shows a message on the error output</td></tr>
 </table></div>
 
+<h3>Programs in several files</h3>
+<p>Put <code>use "bank.aipl"</code> at the top of a file to use the functions, models and <code>::</code> constants of another one. The path starts from the folder of the file that says <code>use</code>. The main program of the other file does not run.</p>
+<pre class="plan">use "bank.aipl"
+
+ana = Account("Ana")
+ana.deposit(20)</pre>
+
+<h2 id="json">JSON</h2>
+<p><code>to_json</code> turns a value into JSON. <code>from_json</code> reads JSON into the type you name, so a mistake in the data is found right away.</p>
+<pre class="run">model Person:
+    name: text
+    age: int
+    city: text = "unknown"
+
+saved = to_json([Person("Ana", 30), Person("Bo", 25, "Oslo")])
+print(saved)
+
+people = from_json(saved, [Person])
+print(people.map(.city))
+
+try: print(from_json("\{}", Person).name)
+catch problem: print(problem)</pre>
+<pre class="out">[{"name":"Ana","age":30,"city":"unknown"},{"name":"Bo","age":25,"city":"Oslo"}]
+["unknown", "Oslo"]
+"name" is missing (line 1 of the JSON)</pre>
+<ul>
+<li>The type can be a model, a list such as <code>[Person]</code>, a map such as <code>{text: int}</code>, or <code>int</code>, <code>float</code>, <code>bool</code> or <code>text</code>.</li>
+<li>A field that is missing or <code>null</code> gets the value from the model. Without one, it is an error. Fields that the model does not have are skipped.</li>
+</ul>
+
+<h2 id="tables">Saving data in tables</h2>
+<p>A table keeps the items of one model in a database file. The model needs a number for each item: <code>id: int = 0</code>. The table fills it in when you add an item.</p>
+<pre class="run">model User:
+    name: text
+    age: int
+    id: int = 0
+
+users = table(":memory:", User)    # or a file, such as "app.db"
+users.add(User("Ana", 30))
+users.add(User("Bo", 12))
+
+ana = users.get(1)
+ana.age += 1
+users.save(ana)
+
+for user in users.where("age &gt; ?", 18): print(user.name, user.age)
+print(users.count())</pre>
+<pre class="out">Ana 31
+2</pre>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>table("app.db", User)</code></td><td>Opens the table, and creates the file and the table if needed. <code>":memory:"</code> keeps the data only until the program ends</td></tr>
+<tr><td><code>users.add(user)</code></td><td>Adds an item and gives back its id</td></tr>
+<tr><td><code>users.get(1)</code> <code>users.has(1)</code></td><td>The item with this id, or whether there is one. <code>get</code> stops if it is missing</td></tr>
+<tr><td><code>users.all()</code></td><td>A list of all items, in the order of their ids</td></tr>
+<tr><td><code>users.where("age &gt; ?", 18)</code></td><td>The items that pass an SQL condition. Put a <code>?</code> for each value, so that text from a user can never change the condition</td></tr>
+<tr><td><code>users.save(user)</code></td><td>Saves the changes you made to an item</td></tr>
+<tr><td><code>users.remove(1)</code></td><td>Removes an item and gives back whether it was there</td></tr>
+<tr><td><code>users.count()</code></td><td>How many items there are</td></tr>
+<tr><td><code>users.all_or_nothing(action)</code></td><td>Runs a function. If it fails, all its changes in that file are undone</td></tr>
+</table></div>
+<pre class="run">model Account:
+    owner: text
+    balance: int
+    id: int = 0
+
+accounts = table(":memory:", Account)
+accounts.add(Account("Ana", 100))
+accounts.add(Account("Bo", 0))
+
+change(id, amount) =
+    account = accounts.get(id)
+    account.balance += amount
+    check(account.balance &gt;= 0, "{account.owner} has too little money")
+    accounts.save(account)
+
+transfer(from, to, amount) =
+    change(to, amount)
+    change(from, -amount)
+
+try: accounts.all_or_nothing(() =&gt; transfer(1, 2, 500))
+catch problem: print(problem)
+print(accounts.all().map(.balance))</pre>
+<pre class="out">Ana has too little money
+[100, 0]</pre>
+<p>Tables can hold <code>int</code>, <code>float</code>, <code>bool</code> and <code>text</code>. A new field in the model is added to an old file by itself. The database is SQLite, which comes with Windows and macOS; most Linux systems have it too, and otherwise it is one package.</p>
+
+<h2 id="web">The web</h2>
+<h3>A server</h3>
+<p>Give <code>serve</code> a port and a map from routes to functions. Each function gets the request, and what it gives back is the answer: text stays text, and other values become JSON.</p>
+<pre class="code">model User:
+    name: text
+    age: int
+    id: int = 0
+
+users = table("app.db", User)
+
+add_user(request) =
+    user = from_json(request.text, User)
+    if user.age &lt; 18: return Response(422, "you must be 18 or older")
+    users.add(user)
+    user
+
+show_user(request) = users.get(int(request.values["id"]))
+home() = page("&lt;h1&gt;Welcome&lt;/h1&gt;")
+
+serve(8000, {
+    "GET /": home
+    "GET /users": request =&gt; users.all()
+    "GET /users/:id": show_user
+    "POST /users": add_user
+})</pre>
+<div class="scroll"><table>
+<tr><th>Part</th><th>What it holds</th></tr>
+<tr><td><code>request.text</code></td><td>What was sent, such as JSON</td></tr>
+<tr><td><code>request.values["id"]</code></td><td>The part of the address for <code>:id</code> in the route</td></tr>
+<tr><td><code>request.query</code> <code>request.headers</code></td><td>Maps of text. The names of headers are in small letters</td></tr>
+<tr><td><code>request.method</code> <code>request.path</code></td><td>Such as <code>GET</code> and <code>/users/1</code></td></tr>
+<tr><td><code>Response(404, "not here")</code></td><td>An answer with its own status. A map of headers can come after the text</td></tr>
+<tr><td><code>page("&lt;h1&gt;Hi&lt;/h1&gt;")</code></td><td>An answer that is a web page. Text from users must not go into it as it is: replace <code>&lt;</code> by <code>&amp;lt;</code> first</td></tr>
+</table></div>
+<ul>
+<li>If a function fails, the server goes on. It shows the problem in the terminal, and the visitor only gets "Internal Server Error". Wrong JSON gets status 400 with the reason, and a missing item of a table gets 404.</li>
+<li>Only this computer can reach the server. <code>serve(8000, routes, "0.0.0.0")</code> opens it to others.</li>
+<li>Requests are answered one at a time, so two of them can never change the same data at once. There is no HTTPS; on the internet, put a server such as Caddy or nginx in front.</li>
+</ul>
+<h3>Asking other servers</h3>
+<pre class="code">model Repo:
+    name: text
+    stargazers_count: int
+
+answer = fetch("https://api.github.com/repos/python/cpython", {"User-Agent": "aipl"})
+if answer.status == 200:
+    repo = from_json(answer.text, Repo)
+    print("{repo.name} has {repo.stargazers_count} stars")
+else: print("the server answered {answer.status}")
+
+send("POST", "https://example.com/notes", to_json({"note": "hello"}))</pre>
+<p>Both give back a <code>Response</code> with <code>status</code>, <code>text</code> and <code>headers</code>. The headers you send are optional. If the server cannot be reached, that is an error, which <a href="#errors"><code>try</code></a> can catch. AIPL uses the program <code>curl</code> for this, which comes with Windows and macOS.</p>
+
 <h2 id="c">Using C code</h2>
 <p>Name a C file after <code>use</code>, then list the functions you need with their types. The file is compiled for you.</p>
 <pre class="plan">use "tools.c":
@@ -592,12 +735,27 @@ print(100 / people)</pre>
 <pre class="bad">big = 9223372036854775807
 print(big + 1)</pre>
 <pre class="msg">error on line 2: the number is too large</pre>
-<p>A program that stops this way ends with exit code 1. There is no way to catch an error yet; that is what <code>try</code> is planned for.</p>
+<p>A program that stops this way ends with exit code 1.</p>
+<h3>Going on after an error</h3>
+<p><code>try</code> runs some code. If anything in it fails, the rest of it is skipped and the code after <code>catch</code> runs. A name after <code>catch</code> holds the message.</p>
+<pre class="run">to_number(answer) =
+    try:
+        return int(answer)
+    catch problem:
+        print("sorry, {problem}")
+    0
+
+print(to_number("12") + to_number("many"))
+
+size = try: int("large") catch: 10
+print(size)</pre>
+<pre class="out">sorry, "many" is not a whole number
+12
+10</pre>
 
 <h2 id="keywords">Keywords</h2>
-<p>AIPL has 16 keywords. Fifteen work now:</p>
-<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code> <code>model</code> <code>use</code> <code>lambda</code></p>
-<p><code>try</code> is reserved for a planned feature.</p>
+<p>AIPL has 16 keywords:</p>
+<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>try</code> <code>fail</code> <code>model</code> <code>use</code> <code>lambda</code></p>
 <h3>Layout rules</h3>
 <ul>
 <li>Indentation marks a block. Use spaces, not tabs; four is the usual style.</li>
@@ -637,7 +795,7 @@ print(big + 1)</pre>
 <tr><td><code>aipl.exe</code></td><td>The compiler, ready to use on Windows</td></tr>
 <tr><td><code>bin/</code></td><td>The compiler for Linux and Mac</td></tr>
 <tr><td><code>llvm.c</code></td><td>Connects the compiler to LLVM</td></tr>
-<tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files and errors</td></tr>
+<tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files, errors, JSON, tables and the web</td></tr>
 <tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Downloads LLVM and Clang</td></tr>
 <tr><td><code>vscode/</code></td><td>The VS Code extension</td></tr>
 <tr><td><code>llms.txt</code></td><td>The language in one short file, for AI</td></tr>
@@ -680,12 +838,12 @@ print(big + 1)</pre>
 <tr><td>Go</td><td>51%</td></tr>
 <tr><td>C</td><td>58%</td></tr>
 </table></div>
-<p>The saving depends on the program. Working with data saves the most, up to about 60% against Python. Programs that are mostly logic are about the same size as in Python. Tasks that need the web, a database or JSON are left out, because AIPL cannot do them yet. The same author wrote the language, the tasks and all the solutions, which are in the <code>benchmark/today</code> folder.</p>
+<p>The saving depends on the program. Working with data saves the most, up to about 60% against Python. Programs that are mostly logic are about the same size as in Python. Tasks that need the web, a database or JSON are not in these numbers yet. The same author wrote the language, the tasks and all the solutions, which are in the <code>benchmark/today</code> folder.</p>
 
 <h2 id="limits">Current limits</h2>
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
-<li>There is no <code>try</code>, and there are no web, database or JSON features yet.</li>
+<li>There are no functions for dates and times yet.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
 <li>Lists, maps and models cannot be compared with <code>==</code>.</li>
@@ -695,34 +853,10 @@ print(big + 1)</pre>
 </ul>
 
 <h2 id="planned">Planned</h2>
-<p class="note"><strong>None of this works yet,</strong> and the syntax may change.</p>
-<ol>
-<li><code>try</code> for handling errors, and rules inside models</li>
-<li>JSON</li>
-<li><code>use database</code>, with changes undone automatically when a function fails</li>
-<li><code>use web</code> for servers and web requests</li>
-</ol>
-<p>This is the intended style for a small bank that saves to a database:</p>
-<pre class="plan">use database
-
-model Entry:
-    amount: Money
-    note: text
-
-model Account:
-    owner: text
-    entries: [Entry] = []
-    balance() = entries.sum(.amount)
-    check(balance() &gt;= 0, "not enough money")
-    post(amount, note) = entries.add(Entry(amount, note))
-
-accounts = table("bank.db", Account)
-
-deposit(id, amount: Positive) = accounts[id].post(amount, "deposit")
-withdraw(id, amount: Positive) = accounts[id].post(-amount, "withdrawal")
-transfer(source, target, amount: Positive) =
-    accounts[source].post(-amount, "to account {target}")
-    accounts[target].post(amount, "from account {source}")</pre>
+<p class="note"><strong>This does not work yet,</strong> and may change.</p>
+<ul>
+<li>Rules inside models, such as <code>check(balance &gt;= 0)</code>, that hold after every change</li>
+</ul>
 </main>
 </div>
 <dialog id="search" aria-label="Search the documentation">
@@ -731,7 +865,7 @@ transfer(source, target, amount: Positive) =
 </dialog>
 <script>
 {
-  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|break|continue|return|and|or|not|model|use|try|fail|lambda)\b|(λ)/g;
+  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|break|continue|return|and|or|not|model|use|try|catch(?=:| \w+:)|fail|lambda)\b|(λ)/g;
   const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.test, pre.plan")) {
     let html = "", last = 0;

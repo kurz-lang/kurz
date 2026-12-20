@@ -1,0 +1,7 @@
+use "several_files/bank.aipl"
+
+ana = open_account("ana")
+ana.take(30)
+print(ana.owner, ana.balance, cube(3), LIMIT)
+test "accounts start full": check(open_account("bo").balance == LIMIT)
+ana.take(500)
