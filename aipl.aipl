@@ -115,7 +115,7 @@ after_text(chars: [Text], start, line) =
 symbol_at(chars: [Text], i) =
     if chars[i..i + 2].join("") == "..<": return "..<"
     two = chars[i..i + 1].join("")
-    if two in ["..", "//", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "=>"]: return two
+    if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "=>"]: return two
     if "-+*/%<>=():,.[]\{}".has(chars[i]): chars[i] else: ""
 
 # inside: whether this is an expression inside a text
@@ -436,10 +436,11 @@ model Parser:
             expect("=", "after the type")
             return Node("set", line, "", [checked_target(place), expression()], [], [], false, type)
         place = expression()
-        operator = accept_any(["=", "+=", "-=", "*=", "/="])
+        operator = accept_any(["=", "++", "+=", "-=", "*=", "/="])
         if operator == "": return Node("do", line, "", [place])
         checked_target(place)
         if operator == "=": Node("set", line, "", [place, expression()])
+        else if operator == "++": Node("change", line, "+", [place, Node("number", line, "1")])
         else: Node("change", line, operator[0], [place, expression()])
 
     checked_target(node: Node) =
