@@ -77,12 +77,12 @@ if PART == PARTS:
 
 # 4. The compiler can compile itself, and the result gives the same code
 if PART == PARTS:
-    run_with_files([COMPILER, "llvm", "aipl.aipl"], "", OUTPUT)
+    run_with_files([COMPILER, "llvm", "compiler/aipl.aipl"], "", OUTPUT)
     first = read(OUTPUT)
-    write("cache/aipl.aipl", read("aipl.aipl"))
-    write("cache/llvm.c", read("llvm.c"))
+    write("cache/aipl.aipl", read("compiler/aipl.aipl"))
+    write("cache/llvm.c", read("compiler/llvm.c"))
     run_program([COMPILER, "build", "cache/aipl.aipl"])
-    run_with_files([if COMPILER == "./aipl.exe": "cache/aipl.exe" else: "cache/aipl", "llvm", "aipl.aipl"], "", OUTPUT)
+    run_with_files([if COMPILER == "./aipl.exe": "cache/aipl.exe" else: "cache/aipl", "llvm", "compiler/aipl.aipl"], "", OUTPUT)
     expect("the compiler compiling itself", if read(OUTPUT) == first and first.length > 100000: "same" else: "different", "same")
     print("The compiler compiled itself")
 

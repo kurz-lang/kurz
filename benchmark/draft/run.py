@@ -1,6 +1,6 @@
 """Run every solution except AIPL (which has no compiler yet) and check what it does.
 
-Usage: python benchmark/run.py
+Usage: python benchmark/draft/run.py
 
 Needs node, go, nim and gcc (with SQLite) on PATH, and `pip install fastapi uvicorn`.
 The TypeScript web tasks need `npm install hono @hono/node-server zod` in the folder named by

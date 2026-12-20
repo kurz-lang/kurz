@@ -688,6 +688,7 @@ serve(8000, {
 <li>Only this computer can reach the server. <code>serve(8000, routes, "0.0.0.0")</code> opens it to others.</li>
 <li>Requests are answered one at a time, so two of them can never change the same data at once. There is no HTTPS; on the internet, put a server such as Caddy or nginx in front.</li>
 </ul>
+<p><a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/examples/expenses.aipl"><code>examples/expenses.aipl</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>.\aipl run examples\expenses.aipl</code>.</p>
 <h3>Asking other servers</h3>
 <pre class="code">model Repo:
     name: text
@@ -781,7 +782,7 @@ print(size)</pre>
 <p>On this page, press <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> to search. To search from anywhere with Raycast, on Windows or a Mac, open its Settings, choose <strong>Script Commands</strong>, then <strong>Add Script Directory</strong>, and pick the <code>raycast</code> folder. Then run <strong>Search AIPL</strong>.</p>
 
 <h2 id="compiler">How it compiles</h2>
-<p>The compiler, <code>aipl.aipl</code>, is an AIPL program that can compile itself.</p>
+<p>The compiler, <code>compiler/aipl.aipl</code>, is an AIPL program that can compile itself.</p>
 <ol>
 <li><strong>Read:</strong> the source is split into words and symbols, then into a tree of statements.</li>
 <li><strong>Work out types:</strong> the compiler goes over the whole program until every type is settled. It makes a separate version of a function for each set of input types.</li>
@@ -791,25 +792,25 @@ print(size)</pre>
 </ol>
 <div class="scroll"><table>
 <tr><th>File</th><th>Contents</th></tr>
-<tr><td><code>aipl.aipl</code></td><td>The compiler, written in AIPL</td></tr>
 <tr><td><code>aipl.exe</code></td><td>The compiler, ready to use on Windows</td></tr>
 <tr><td><code>bin/</code></td><td>The compiler for Linux and Mac</td></tr>
-<tr><td><code>llvm.c</code></td><td>Connects the compiler to LLVM</td></tr>
-<tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files, errors, JSON, tables and the web</td></tr>
+<tr><td><code>compiler/aipl.aipl</code></td><td>The source of the compiler, written in AIPL</td></tr>
+<tr><td><code>compiler/llvm.c</code></td><td>Connects the compiler to LLVM</td></tr>
+<tr><td><code>compiler/runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files, errors, JSON, tables and the web</td></tr>
 <tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Downloads LLVM and Clang</td></tr>
 <tr><td><code>vscode/</code></td><td>The VS Code extension</td></tr>
 <tr><td><code>llms.txt</code></td><td>The language in one short file, for AI</td></tr>
 <tr><td><code>mcp.aipl</code></td><td>Lets AI tools search that file</td></tr>
 <tr><td><code>raycast/</code></td><td>Searches this page from Raycast</td></tr>
 <tr><td><code>examples/</code></td><td>Programs to try</td></tr>
-<tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>.\aipl run tests\run.aipl</code></td></tr>
-<tr><td><code>benchmark/</code></td><td>The token comparison with other languages, including its full results</td></tr>
+<tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>.\aipl run tests\run.aipl</code>. <code>tests/web.sh</code> tests the web features</td></tr>
+<tr><td><code>benchmark/</code></td><td>Comparisons of tokens and speed with other languages</td></tr>
 </table></div>
 
 <h3>Memory</h3>
 <p>You never free memory yourself. From time to time, the program finds the text, lists, maps and models that nothing uses any more and reuses their memory.</p>
-<h3>Changing the compiler</h3>
-<p>After editing <code>aipl.aipl</code>, rebuild it with <code>.\aipl build aipl.aipl</code>, then run the tests. For the other systems, build it for <code>linux-x64</code>, <code>linux-arm64</code> and <code>mac-arm64</code> and move the results to <code>bin/</code>. GitHub runs the tests on Windows, Linux and Mac after every push.</p>
+<h3 id="changing">Changing the compiler</h3>
+<p>After editing <code>compiler/aipl.aipl</code>, build it with <code>.\aipl build compiler\aipl.aipl</code>, move the new <code>aipl.exe</code> from <code>compiler</code> to the AIPL folder, then run the tests. For the other systems, build it for <code>linux-x64</code>, <code>linux-arm64</code> and <code>mac-arm64</code> and move the results to <code>bin/</code>. GitHub runs the tests on Windows, Linux and Mac after every push.</p>
 <h3>Licence</h3>
 <p>AIPL is free to use, change and share under the MIT licence.</p>
 
@@ -838,7 +839,16 @@ print(size)</pre>
 <tr><td>Go</td><td>51%</td></tr>
 <tr><td>C</td><td>58%</td></tr>
 </table></div>
-<p>The saving depends on the program. Working with data saves the most, up to about 60% against Python. Programs that are mostly logic are about the same size as in Python. Tasks that need the web, a database or JSON are not in these numbers yet. The same author wrote the language, the tasks and all the solutions, which are in the <code>benchmark/today</code> folder.</p>
+<p>The saving depends on the program. Working with data saves the most, up to about 60% against Python. Programs that are mostly logic are about the same size as in Python. The same author wrote the language, the tasks and all the solutions, which are in the <code>benchmark</code> folder.</p>
+<h3>A web app</h3>
+<p>The tasks above do not use the web, JSON or a database. This is one app that uses all three, <code>examples/expenses.aipl</code>, next to two versions in Python that give the same answers.</p>
+<div class="scroll"><table>
+<tr><th>App</th><th>Tokens</th><th>AIPL saves</th><th>Requests per second</th><th>Memory</th></tr>
+<tr><td>AIPL</td><td><strong>268</strong></td><td></td><td><strong>1701</strong></td><td><strong>16 MB</strong></td></tr>
+<tr><td>Python, FastAPI and SQLModel</td><td>439</td><td>39%</td><td>402</td><td>83 MB</td></tr>
+<tr><td>Python, Flask and sqlite3</td><td>555</td><td>52%</td><td>143</td><td>54 MB</td></tr>
+</table></div>
+<p>One visitor asked 3000 times for the totals on one Windows computer; each number is the middle of three rounds. Flask ran on its built-in server, which is meant for development. It is only one app, so other apps will save more or less.</p>
 
 <h2 id="limits">Current limits</h2>
 <ul>

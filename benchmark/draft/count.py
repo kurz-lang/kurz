@@ -1,6 +1,6 @@
 """Compare the size of each solution in tokens.
 
-Usage: python benchmark/count.py
+Usage: python benchmark/draft/count.py
 
 With `pip install tiktoken "tokenizers<1"` it counts real tokens using several models' tokenizers
 (their vocabularies are downloaded on first use). Without them it falls back to a rough

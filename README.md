@@ -1,0 +1,94 @@
+# AIPL
+
+[![Tests](https://github.com/TheAbdullahSaleem/AIPL/actions/workflows/test.yml/badge.svg)](https://github.com/TheAbdullahSaleem/AIPL/actions/workflows/test.yml)
+
+AIPL is a small, readable programming language that uses few AI tokens and runs as fast native code.
+
+```
+model Item:
+    name: text
+    price: float
+    count: int = 1
+    total() = price * count
+
+items = [Item("tea", 2.5, 4), Item("cake", 6)]
+for item in items: print("{item.name}: {item.total():.2f}")
+print("Sum: {items.sum(.total()):.2f}")
+```
+
+```
+tea: 10.00
+cake: 6.00
+Sum: 16.00
+```
+
+**[Read the documentation](https://theabdullahsaleem.github.io/AIPL/)**
+
+## Why AIPL
+
+- **Easy to read:** plain words, few symbols, and types that are worked out for you.
+- **Few tokens:** 14% fewer than Python on average in small tasks, and 39% fewer in a [web app with a database](examples/expenses.aipl).
+- **Fast:** programs become machine code through LLVM. Most of our [speed tests](https://theabdullahsaleem.github.io/AIPL/#results) finish between half and twice the time of C.
+- **Finds mistakes early:** wrong types, missing values and unknown names are found before the program runs.
+- **Everything included:** JSON, database tables, web servers, requests and tests need no extra packages.
+
+AIPL is at an early stage, so names and rules can still change.
+
+## Start
+
+You need about 150 MB for the download of LLVM and Clang. Nothing is installed outside the AIPL folder.
+
+**Windows** (64-bit Intel or AMD):
+
+```
+git clone https://github.com/TheAbdullahSaleem/AIPL.git
+cd AIPL
+.\setup.cmd
+.\aipl run examples\game.aipl
+```
+
+**Linux** (64-bit Intel, AMD or Arm) and **Mac** (Apple chips):
+
+```
+git clone https://github.com/TheAbdullahSaleem/AIPL.git
+cd AIPL
+./setup.sh
+./aipl run examples/game.aipl
+```
+
+| Command | What it does |
+|---|---|
+| `aipl run game.aipl` | Runs the program right away |
+| `aipl build game.aipl` | Creates a program file that runs without AIPL |
+| `aipl test game.aipl` | Runs the tests in the file |
+
+## Examples
+
+| Program | What it shows |
+|---|---|
+| [game.aipl](examples/game.aipl) | A number guessing game |
+| [primes.aipl](examples/primes.aipl) | Counting prime numbers, to see the speed |
+| [expenses.aipl](examples/expenses.aipl) | A web app that keeps shared expenses in a database |
+
+## Use it with AI
+
+AI models have not learned AIPL yet. Give them [llms.txt](llms.txt), which holds the whole language in one short file. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/AIPL/#ai) to it.
+
+## What is in this folder
+
+| Path | Contents |
+|---|---|
+| `aipl.exe`, `bin/` | The compiler, ready to use on Windows, and on Linux and Mac |
+| `compiler/` | Its source: the compiler is written in AIPL, with support code in C |
+| `examples/` | Programs to try |
+| `tests/` | Tests: `aipl run tests/run.aipl` and `bash tests/web.sh` |
+| `benchmark/` | Comparisons of [tokens and speed](benchmark/README.md) with other languages |
+| `index.html` | The documentation website |
+| `llms.txt`, `mcp.aipl` | The guide for AI, and a program that lets AI tools search it |
+| `vscode/`, `raycast/` | The VS Code extension, and a search of the documentation from Raycast |
+
+To change the compiler, see [Changing the compiler](https://theabdullahsaleem.github.io/AIPL/#changing).
+
+## Licence
+
+[MIT](LICENSE)

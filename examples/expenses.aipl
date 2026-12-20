@@ -1,0 +1,44 @@
+# A small web app for shared expenses. It keeps them in expenses.db and answers with JSON.
+#
+# Start it:  aipl run examples/expenses.aipl
+# Try it:    curl http://127.0.0.1:8000/expenses -d "{\"person\": \"Ana\", \"item\": \"tea\", \"amount\": 2.5}"
+#            curl http://127.0.0.1:8000/totals
+
+model Expense:
+    person: text
+    item: text
+    amount: float
+    paid: bool = false
+    id: int = 0
+
+expenses = table("expenses.db", Expense)
+
+add_expense(request) =
+    expense = from_json(request.text, Expense)
+    if expense.amount <= 0: return Response(422, "the amount must be above zero")
+    expenses.add(expense)
+    expense
+
+pay_expense(request) =
+    expense = expenses.get(int(request.values["id"]))
+    expense.paid = true
+    expenses.save(expense)
+    expense
+
+remove_expense(request) =
+    was_there = expenses.remove(int(request.values["id"]))
+    if was_there: Response(204) else: Response(404, "there is no such expense")
+
+unpaid_totals() =
+    totals: {text: float} = {}
+    for expense in expenses.where("paid = ?", false):
+        totals[expense.person] += expense.amount
+    totals
+
+serve(8000, {
+    "GET /expenses": request => expenses.all()
+    "POST /expenses": add_expense
+    "POST /expenses/:id/pay": pay_expense
+    "DELETE /expenses/:id": remove_expense
+    "GET /totals": unpaid_totals
+})

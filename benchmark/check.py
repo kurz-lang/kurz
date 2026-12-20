@@ -1,8 +1,8 @@
 """Runs the programs written in today's AIPL, checks what they show, and counts their tokens.
 
-Usage: python benchmark/today/check.py    (after `pip install tiktoken`)
+Usage: python benchmark/check.py    (after `pip install tiktoken`)
 
-tasks/ has AIPL solutions to the tasks in benchmark/tasks that AIPL can do so far; they must show expected.txt.
+tasks/ has AIPL solutions to the tasks in draft/tasks that AIPL can do so far; they must show expected.txt.
 new/ has tasks written after the language was settled; the AIPL and Python programs must show the same.
 speed/ has the programs behind the speed table in the documentation.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 import tiktoken
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
+ROOT = HERE.parent
 AIPL = ROOT / ("aipl.exe" if os.name == "nt" else "aipl")
 encoding = tiktoken.get_encoding("o200k_base")
 
@@ -38,7 +38,7 @@ def report(title, savings):
 failed = 0
 savings = {}
 for program in sorted((HERE / "tasks").glob("*.aipl")):
-    folder = next((ROOT / "benchmark" / "tasks").glob(f"{program.stem}_*"))
+    folder = next((HERE / "draft" / "tasks").glob(f"{program.stem}_*"))
     if output([AIPL, "run", program], folder) != (folder / "expected.txt").read_text(encoding="utf-8"):
         print("FAILED", folder.name)
         failed += 1

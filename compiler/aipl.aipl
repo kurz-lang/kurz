@@ -1,7 +1,7 @@
 # The AIPL compiler, written in AIPL. It turns .aipl source into LLVM code, then runs it or creates a native program.
 
 use "llvm.c":
-    home() = text                                  # the folder that holds runtime.c and the tools
+    home() = text                                  # the folder that holds the compiler and its tools
     system_name() = text                                # windows, mac or linux
     llvm_start(library: text) = int            # 1 if it worked
     llvm_add(code: text) = text                    # gives back the problem, if any
@@ -3018,12 +3018,14 @@ for library in parser.libraries:
 if not file_exists("{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}"):
     exit("AIPL needs LLVM and Clang. Run {if system_name() == "windows": "setup.cmd" else: "setup.sh"} in {home()} once to download them.")
 
+# The VS Code extension has the support code right beside the compiler.
+runtime = if file_exists("{home()}/compiler/runtime.c"): "{home()}/compiler/runtime.c" else: "{home()}/runtime.c"
 support_part = if compiler.uses_models or FILES.any(x => x.name == ""): "extras" else: "runtime"
 
 # For another system, Clang does the work of LLVM as well.
 if target != "":
     all_code = "{home()}/cache/{random(1, 1000000000)}.ll"
-    support = c_code("{home()}/runtime.c", support_part, target)
+    support = c_code(runtime, support_part, target)
     write(all_code, "{support}\n{code}{MAIN}")
     for_windows = target.starts_with("windows")
     other_program = "{program_file(path, for_windows)}"
@@ -3039,7 +3041,7 @@ if target != "":
 
 llvm_library = {"windows": "llvmlite.dll", "mac": "libllvmlite.dylib", "linux": "libllvmlite.so"}[system_name()]
 if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM from {home()}/tools/llvm")
-add_code("{c_code("{home()}/runtime.c", support_part, "")}\n{code}{if command == "build": MAIN else: ""}")
+add_code("{c_code(runtime, support_part, "")}\n{code}{if command == "build": MAIN else: ""}")
 for library in parser.libraries: add_code(c_code("{folder}{library.path}", "", ""))
 
 if command != "build": exit(llvm_run(inputs[2..-1]))
