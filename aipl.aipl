@@ -115,7 +115,7 @@ after_text(chars: [Text], start, line) =
 symbol_at(chars: [Text], i) =
     if chars[i..i + 2].join("") == "..<": return "..<"
     two = chars[i..i + 1].join("")
-    if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "=>"]: return two
+    if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "=>", ":=", "::"]: return two
     if "-+*/%<>=():;,.[]\{}".has(chars[i]): chars[i] else: ""
 
 # inside: whether this is an expression inside a text
@@ -196,7 +196,7 @@ tokenize(text, first_line, inside) =
 model Node:
     kind: Text
     line: Integer
-    name: Text = ""                                # a name, an operator, a number or plain text
+    name: Text = ""                                # a name, an operator, a number or plain text. set: ":=", "::" or ""
     parts: [Node] = []
     body: [Node] = []
     other: [Node] = []                             # what comes after else
@@ -449,14 +449,18 @@ model Parser:
             place = Node("name", line, advance().value)
             advance()
             type = read_type()
-            expect("=", "after the type")
-            return Node("set", line, "", [checked_target(place), expression()], [], [], false, type)
+            sign = if accept(":"): "::" else: ""
+            if sign == "": expect("=", "after the type")
+            return Node("set", line, sign, [checked_target(place), expression()], [], [], false, type)
         if accept("++"): return Node("change", line, "+", [checked_target(expression()), Node("number", line, "1")])
         place = expression()
-        operator = accept_any(["=", "++", "+=", "-=", "*=", "/="])
+        operator = accept_any(["=", ":=", "::", "++", "+=", "-=", "*=", "/="])
         if operator == "": return Node("do", line, "", [place])
         checked_target(place)
         if operator == "=": Node("set", line, "", [place, expression()])
+        else if operator in [":=", "::"]:
+            if place.kind != "name": mistake(line, "\"{operator}\" makes a new variable, so it needs a plain name before it")
+            Node("set", line, operator, [place, expression()])
         else if operator == "++": Node("change", line, "+", [place, Node("number", line, "1")])
         else: Node("change", line, operator[0], [place, expression()])
 
@@ -1900,6 +1904,46 @@ source = read(path).replace("\r\n", "\n")
 
 parser = Parser(tokenize(source, 1, false))
 body = parser.program()
+
+# Checks := and ::. known holds the names that have a value so far: "variable" or "constant".
+check_names(nodes: [Node], known: {Text: Text}, fields: [Text]) =
+    for node in nodes:
+        if node.kind == "if":
+            check_names(node.parts, known, fields)
+            others = known.copy()
+            check_names(node.body, known, fields)
+            check_names(node.other, others, fields)
+            for name, kind in others:
+                if known.get(name, "") != "constant": known[name] = kind
+        else if node.kind in ["set", "change"] and node.parts[0].kind == "name":
+            check_names([node.parts[1]], known, fields)
+            name = node.parts[0].name
+            old = known.get(name, "")
+            if node.kind == "set" and node.name != "":
+                if name in fields: mistake(node.line, "\"{name}\" is a field of this model, so it cannot be a new variable")
+                if old != "": mistake(node.line, "\"{name}\" already exists{if old == "variable": "; use = to change it" else: ""}")
+                known[name] = if node.name == "::": "constant" else: "variable"
+            else:
+                if old == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
+                if node.kind == "set" and not (name in fields): known[name] = "variable"
+        else:
+            check_names(node.parts, known, fields)
+            for name in node.names:
+                if known.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
+                known[name] = "variable"
+            check_names(node.body, known, fields)
+            check_names(node.other, known, fields)
+
+check_function(function: Function, fields) =
+    known: {Text: Text} = {}
+    for input in function.inputs: known[input.name] = "variable"
+    check_names(function.body, known, fields)
+
+check_names(body, {}, [])
+for name, function in parser.functions: check_function(function, [])
+for name, item in parser.models:
+    for method_name, method in item.methods: check_function(method, item.fields.map(.name))
+
 main_types: {Text: Text} = {}
 empty = main_scope(main_types)
 compiler = Compiler(body, parser.functions, parser.models, parser.outside, main_types, empty, empty)
