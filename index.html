@@ -358,6 +358,15 @@ print("Ana" in ages, ages.get("Dee", 0), ages.length)</pre>
 Bo 26
 Cy 41
 true 0 3</pre>
+<p>If the keys are simple words, write them with <code>=</code> and no quotes. You can leave out the comma at the end of a line, in maps and in lists.</p>
+<pre class="run">user = {
+    name = "Ana"
+    city = "Lahore"
+    "full name": "Ana Khan"
+}
+print(user["name"], user)</pre>
+<pre class="out">Ana {"name": "Ana", "city": "Lahore", "full name": "Ana Khan"}</pre>
+<p class="note">With <code>:</code>, a word without quotes is a variable. If <code>key</code> holds <code>"Ana"</code>, then <code>{key: 30}</code> means <code>{"Ana": 30}</code>, but <code>{key = 30}</code> means <code>{"key": 30}</code>.</p>
 <div class="scroll"><table>
 <tr><th>On a map</th><th>What it does</th></tr>
 <tr><td><code>ages["Ana"]</code></td><td>The value; stops the program if the key is missing</td></tr>

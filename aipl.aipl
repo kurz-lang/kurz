@@ -266,6 +266,7 @@ model Parser:
     # Whether a block on the same line can hold several statements. An "if" that gives a value cannot:
     # in x = if ready: 1 else: 2; y = 3, the last part is a separate statement.
     joins: bool = false
+    in_list: bool = false                          # directly inside [ ], where a new line can start a new item
 
     now() = tokens[i]
     at(symbol) = tokens[i].is_symbol(symbol)
@@ -572,6 +573,8 @@ model Parser:
     sum() =
         left = product()
         while at_any(["+", "-"]):
+            if in_list and at("-") and starts_line():
+                mistake(now().line, "put a comma before this line if it is a new item, or move the \"-\" to the line above")
             token = advance()
             left = Node("binary", token.line, token.value, [left, product()])
         left
@@ -590,7 +593,7 @@ model Parser:
     # A value, then any number of .field, .method(...) and [position]
     value_parts() =
         node = value()
-        while at_any([".", "[", "("]):
+        while at(".") or at_any(["[", "("]) and not starts_line():
             token = advance()
             if token.value == "(": node = Node("apply", token.line, "", [node], arguments())
             else if token.value == ".":
@@ -620,7 +623,10 @@ model Parser:
             return Node("name", line, token.value)
         if kind == "symbol":
             if token.value == "(":
+                outer = in_list
+                in_list = false
                 inner = expression()
+                in_list = outer
                 expect(")", "to close the bracket")
                 return inner
             if token.value == "if": return condition(line)
@@ -630,31 +636,52 @@ model Parser:
             if token.value == "try": mistake(line, "\"try\" is not supported yet")
             if token.value == "[":
                 node = Node("list", line)
+                outer = in_list
+                in_list = true
                 more = true
                 while more and not at("]"):
                     node.parts.add(expression())
-                    more = accept(",")
+                    more = accept(",") or starts_line()
+                in_list = outer
                 expect("]", "to close the list")
                 return node
             if token.value == "\{":
                 node = Node("map", line)
+                outer = in_list
+                in_list = false
                 more = true
                 while more and not at("}"):
+                    is_word = at_kind("name") or at_any(KEYWORDS)
+                    if is_word and tokens[i + 1].is_symbol("="):      # name = "Ana" is short for "name": "Ana"
+                        word = advance()
+                        advance()
+                        node.parts.add(Node("text", word.line, "", [Node("plain", word.line, word.value)]))
+                    else:
+                        node.parts.add(expression())
+                        expect(":", "after the key")
                     node.parts.add(expression())
-                    expect(":", "after the key")
-                    node.parts.add(expression())
-                    more = accept(",")
+                    more = accept(",") or starts_line()
+                in_list = outer
                 expect("}", "to close the map")
                 return node
         i -= 1
         mistake(line, "expected a value, but found {describe()}")
 
+    # Whether the next word or symbol is the first one on its line. A text can itself go over several lines.
+    starts_line() =
+        last = tokens[i - 1]
+        lines = if last.kind == "text": last.value.split("\n").length - 1 else: 0
+        now().line > last.line + lines
+
     arguments() =
         values: [Node] = []
+        outer = in_list
+        in_list = false
         more = true
         while more and not at(")"):
             values.add(argument())
             more = accept(",")
+        in_list = outer
         expect(")", "to end the call")
         values
 

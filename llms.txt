@@ -65,6 +65,7 @@ Sum: 17.20 ["cake", "milk"]
 ## Map functions
 
 - `ages["Ana"]` (stops if missing) `ages["Ana"] = 30` `"Ana" in ages` `.get(key, other)` `.remove(key)` `.keys()` `.values()` `.length` `.copy()`
+- Simple text keys need no quotes with `=`: `{name = "Ana", city = "Lahore"}` is `{"name": "Ana", "city": "Lahore"}`. With `:`, a word is a variable. Commas at the ends of lines are optional in maps and lists.
 - Keys are text or int and keep the order in which they were added.
 
 ## Built-in functions

@@ -30,6 +30,7 @@ list_item_type
 lists
 local_names
 map_key
+map_names
 maps
 maybe_unset
 memory

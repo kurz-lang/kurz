@@ -1,0 +1,30 @@
+user = {
+    name = "Ana"
+    model = "x1"
+    "full name": "Ana Khan",
+}
+print(user["name"], user["full name"])
+key = "Ana"
+print({key: 1}, {key = 1, if = 2}, {Ana=3})
+grid = [
+    [1, 2]
+    [3, 4]
+]
+items = [
+    "a"
+    "two
+lines"
+    (x => x)("c"),
+    "d" 
+]
+print(grid, items, {1: [5
+    6]})
+actions = {
+    double = x => x * 2
+    triple = x => x * 3
+}
+print(actions["triple"](5), (10
+    - 3), [(1
+    - 2)])
+print("one
+two"[0])
