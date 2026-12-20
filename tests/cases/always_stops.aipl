@@ -1,0 +1,8 @@
+stop(x) = fail("no {x}")
+f(x) = if x > 0: x else: stop(x)
+g() =
+    i = 0
+    while true:
+        i += 1
+        if i > 4: return i
+print(f(2), g())

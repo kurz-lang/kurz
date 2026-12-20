@@ -1,0 +1,5 @@
+size(n) =
+    if n < 10: "small"
+    else if n < 100: "medium"
+    else: "large"
+print(size(5), size(50), size(500))

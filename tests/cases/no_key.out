@@ -1,0 +1,2 @@
+error on line 2: there is no key "b" in this map
+exit 1

@@ -1,0 +1,5 @@
+rate = 3
+times(x) = x * rate
+print(times(5))
+rate = 4
+print(times(5))

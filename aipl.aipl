@@ -1,0 +1,1890 @@
+# The AIPL compiler, written in AIPL. It turns .aipl source into LLVM code, then runs it or creates a native program.
+
+use "llvm.c":
+    home() = Text                                  # the folder that holds runtime.c and the tools
+    system_name() = Text                                # windows, mac or linux
+    llvm_start(library: Text) = Integer            # 1 if it worked
+    llvm_add(code: Text) = Text                    # gives back the problem, if any
+    llvm_run(arguments: [Text]) = Integer          # gives back the exit code
+    llvm_save(path: Text) = Integer                # 1 if it worked
+
+HELP = "The AIPL compiler.
+
+    aipl run game.aipl       run straight from memory, without creating a program file
+    aipl build game.aipl     create game.exe (or game)
+    aipl llvm game.aipl      show the generated LLVM code"
+
+KEYWORDS = "if else for in while return and or not model use try fail".split(" ")
+TYPES = ["Integer", "Decimal", "Boolean", "Text"]
+LLVM_TYPES = {"Integer": "i64", "Decimal": "double", "Boolean": "i1", "Text": "ptr", "Nothing": "void", "?": "i64", "!": "i64"}
+ZEROS = {"Integer": "0", "Decimal": "0.0", "Boolean": "false", "?": "0", "!": "0"}
+KIND_NAMES = {"Integer": "a whole number", "Decimal": "a decimal number", "Text": "text", "Boolean": "true or false", "Nothing": "nothing"}
+MANY_NAMES = {"Integer": "whole numbers", "Decimal": "decimal numbers", "Text": "text", "Boolean": "true or false values", "?": "unknown values"}
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\"": "\"", "\\": "\\", "\{": "\{", "}": "}"}
+STACK = 267386880                                  # bytes: room for functions that call themselves many times
+UNKNOWN = "?"                                      # not worked out yet: only seen before the last pass
+NEVER = "!"                                        # fail(...) never gives a value
+
+# A function that the support code in runtime.c provides
+model Standard:
+    inputs: [Text]
+    result: Text
+    function: Text
+    can_fail: Boolean = false
+
+FUNCTIONS = {
+    "ask": Standard(["Text"], "Text", "rt_ask", true),
+    "ask_number": Standard(["Text"], "Integer", "rt_ask_number", true),
+    "random": Standard(["Integer", "Integer"], "Integer", "rt_random", true),
+    "read": Standard(["Text"], "Text", "rt_read", true),
+    "write": Standard(["Text", "Text"], "Nothing", "rt_write", true),
+    "file_exists": Standard(["Text"], "Boolean", "rt_file_exists"),
+    "delete_file": Standard(["Text"], "Boolean", "rt_delete_file"),
+    "move_file": Standard(["Text", "Text"], "Boolean", "rt_move_file"),
+    "make_folder": Standard(["Text"], "Boolean", "rt_make_folder"),
+    "arguments": Standard([], "[Text]", "rt_arguments"),
+    "run_program": Standard(["[Text]"], "Integer", "rt_run_program"),
+    "run_with_files": Standard(["[Text]", "Text", "Text"], "Integer", "rt_run_with_files"),
+    "warn": Standard(["Text"], "Nothing", "rt_warn")
+}
+TEXT_METHODS = {
+    "has": Standard(["Text"], "Boolean", "rt_text_has"),
+    "starts_with": Standard(["Text"], "Boolean", "rt_starts_with"),
+    "ends_with": Standard(["Text"], "Boolean", "rt_ends_with"),
+    "find": Standard(["Text"], "Integer", "rt_find"),
+    "replace": Standard(["Text", "Text"], "Text", "rt_replace"),
+    "trim": Standard([], "Text", "rt_trim"),
+    "lower": Standard([], "Text", "rt_lower"),
+    "upper": Standard([], "Text", "rt_upper"),
+    "split": Standard(["Text"], "[Text]", "rt_split", true),
+    "lines": Standard([], "[Text]", "rt_lines"),
+    "characters": Standard([], "[Text]", "rt_characters"),
+    "bytes": Standard([], "[Integer]", "rt_bytes")
+}
+MAP_METHODS = {"get": 2, "remove": 1, "keys": 0, "values": 0, "copy": 0}
+
+is_builtin(name) = name in ["print", "check", "exit"] or name in FUNCTIONS
+plural(count) = if count == 1: "" else: "s"
+
+# Stops the compiler and shows the line with the mistake.
+mistake(line, message) =
+    lines = source.lines()
+    shown = if line <= lines.length: lines[line - 1].trim() else: ""
+    exit("{file_name}, line {line}: {message}\n    {shown}")
+
+
+# ---------------------------------------------------------------- words (lexer)
+
+# kind: number, decimal, text, name, symbol (keywords too), newline, indent, dedent, end
+model Token:
+    kind: Text
+    value: Text
+    line: Integer
+    is_symbol(symbol) = kind == "symbol" and value == symbol
+
+is_digit(c) = c >= "0" and c <= "9"
+is_letter(c) = c >= "a" and c <= "z" or c >= "A" and c <= "Z" or c == "_" or c > "~"
+char_at(chars: [Text], i) = if i < chars.length: chars[i] else: ""
+
+# The position after the closing quote. Quotes inside a { } belong to the inner expression.
+after_text(chars: [Text], start, line) =
+    i = start + 1
+    depth = 0
+    while i < chars.length:
+        c = chars[i]
+        if c == "\\" and depth == 0: i += 1
+        else if c == "\{": depth += 1
+        else if c == "}" and depth > 0: depth -= 1
+        else if c == "\"":
+            if depth == 0: return i + 1
+            i = after_text(chars, i, line) - 1
+        i += 1
+    mistake(line, "this text has no closing \"")
+
+symbol_at(chars: [Text], i) =
+    if chars[i..i + 2].join("") == "..<": return "..<"
+    two = chars[i..i + 1].join("")
+    if two in ["..", "//", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "=>"]: return two
+    if "-+*/%<>=():,.[]\{}".has(chars[i]): chars[i] else: ""
+
+# inside: whether this is an expression inside a text
+tokenize(text, first_line, inside) =
+    chars = text.characters()
+    tokens: [Token] = []
+    indents = [0]
+    brackets = 0
+    i = 0
+    line = first_line
+    at_start = not inside
+    while i < chars.length:
+        c = chars[i]
+        if at_start:
+            start = i
+            while char_at(chars, i) == " " or char_at(chars, i) == "\t": i += 1
+            width = i - start
+            if i == chars.length or chars[i] == "\n" or chars[i] == "#":
+                while i < chars.length and chars[i] != "\n": i += 1
+                i += 1
+                line += 1
+            else:
+                if "\t" in chars[start..<i]: mistake(line, "use spaces, not tabs, at the start of a line")
+                if width > indents[-1]:
+                    indents.add(width)
+                    tokens.add(Token("indent", "", line))
+                while width < indents[-1]:
+                    indents.remove_last()
+                    tokens.add(Token("dedent", "", line))
+                if width != indents[-1]: mistake(line, "this line does not line up with any block above it")
+                at_start = false
+        else if c == "\n":
+            if brackets == 0:
+                tokens.add(Token("newline", "", line))
+                at_start = not inside
+            i += 1
+            line += 1
+        else if c == " ": i += 1
+        else if c == "#":
+            while i < chars.length and chars[i] != "\n": i += 1
+        else if c == "\"":
+            end = after_text(chars, i, line)
+            raw = chars[i + 1..<end - 1]
+            tokens.add(Token("text", raw.join(""), line))
+            line += raw.where(x => x == "\n").length
+            i = end
+        else if is_digit(c):
+            start = i
+            while is_digit(char_at(chars, i)): i += 1
+            kind = "number"
+            if char_at(chars, i) == "." and is_digit(char_at(chars, i + 1)):
+                kind = "decimal"
+                i += 1
+                while is_digit(char_at(chars, i)): i += 1
+            tokens.add(Token(kind, chars[start..<i].join(""), line))
+        else if is_letter(c):
+            start = i
+            while is_letter(char_at(chars, i)) or is_digit(char_at(chars, i)): i += 1
+            word = chars[start..<i].join("")
+            tokens.add(Token(if word in KEYWORDS: "symbol" else: "name", word, line))
+        else:
+            symbol = symbol_at(chars, i)
+            if symbol == "": mistake(line, "unexpected character '{c}'")
+            if symbol in ["(", "[", "\{"]: brackets += 1
+            if symbol in [")", "]", "}"]: brackets -= 1
+            tokens.add(Token("symbol", symbol, line))
+            i += symbol.length
+    if not inside:
+        if tokens.length > 0 and tokens[-1].kind != "newline": tokens.add(Token("newline", "", line))
+        for j in 1..<indents.length: tokens.add(Token("dedent", "", line))
+    tokens.add(Token("end", "", line))
+    tokens
+
+
+# ---------------------------------------------------------------- structure (parser)
+
+# One piece of the program. What parts, body and other hold depends on the kind.
+model Node:
+    kind: Text
+    line: Integer
+    name: Text = ""                                # a name, an operator, a number or plain text
+    parts: [Node] = []
+    body: [Node] = []
+    other: [Node] = []                             # what comes after else
+    flag: Boolean = false                          # if: has an else. range: includes its end
+    type: Text = ""
+    names: [Text] = []
+
+model Input:
+    name: Text
+    type: Text                                     # or "" if it can be anything
+
+model Function:
+    name: Text
+    line: Integer
+    inputs: [Input]
+    body: [Node]
+    owner: Text = ""                               # the model it belongs to
+
+model Field:
+    name: Text
+    type: Text
+    default: [Node]                                # one value, or none
+
+model Model:
+    name: Text
+    line: Integer
+    fields: [Field] = []
+    methods: {Text: Function} = {}
+    place(name) =
+        for i, field in fields:
+            if field.name == name: return i
+        -1
+
+# A function written in C
+model Outside:
+    inputs: [Input]
+    result: Text
+
+model Library:
+    line: Integer
+    path: Text
+
+model Parser:
+    tokens: [Token]
+    functions: {Text: Function} = {}
+    models: {Text: Model} = {}
+    outside: {Text: Outside} = {}
+    libraries: [Library] = []
+    i: Integer = 0
+
+    now() = tokens[i]
+    at(symbol) = tokens[i].is_symbol(symbol)
+    at_kind(kind) = tokens[i].kind == kind
+    at_any(symbols: [Text]) = tokens[i].kind == "symbol" and tokens[i].value in symbols
+
+    advance() =
+        i += 1
+        tokens[i - 1]
+
+    accept(symbol) =
+        if not at(symbol): return false
+        i += 1
+        true
+
+    # The symbol that was found, or ""
+    accept_any(symbols: [Text]) = if at_any(symbols): advance().value else: ""
+
+    describe() =
+        kind = now().kind
+        if kind == "newline": "the end of the line"
+        else if kind == "end": "the end"
+        else if kind == "indent": "an indented line"
+        else if kind == "dedent": "the end of the block"
+        else if kind == "text": "text"
+        else: "\"{now().value}\""
+
+    expect(symbol, where) =
+        if not accept(symbol): mistake(now().line, "expected \"{symbol}\" {where}, but found {describe()}")
+
+    read_name(what) =
+        if not at_kind("name"): mistake(now().line, "expected {what}, but found {describe()}")
+        advance().value
+
+    program() =
+        body: [Node] = []
+        while not at_kind("end"):
+            if starts_function():
+                read_function("")
+                end_statement()
+            else if at("model"): read_model()
+            else if at("use"): read_use()
+            else: body.add(statement_line())
+        body
+
+    starts_function() =
+        if not at_kind("name") or not tokens[i + 1].is_symbol("("): return false
+        depth = 0
+        j = i + 1
+        while not (tokens[j].kind in ["newline", "end"]):
+            if tokens[j].is_symbol("("): depth += 1
+            if tokens[j].is_symbol(")"):
+                depth -= 1
+                if depth == 0: return tokens[j + 1].is_symbol("=")
+            j += 1
+        false
+
+    read_type() =
+        if accept("["):
+            item = read_type()
+            expect("]", "to close the list type")
+            return "[{item}]"
+        if accept("\{"):
+            key = read_type()
+            expect(":", "between the key and value types")
+            item = read_type()
+            expect("}", "to close the map type")
+            return "\{{key}: {item}\}"
+        read_name("a type")
+
+    free_name(line, name) =
+        if is_builtin(name) or name in TYPES or name in functions or name in models or name in outside:
+            mistake(line, "there is already something called \"{name}\"")
+
+    read_model() =
+        line = advance().line
+        name = read_name("a model name")
+        free_name(line, name)
+        new = Model(name, line)
+        models[name] = new
+        expect(":", "after the model name")
+        open_block()
+        while not at_kind("dedent"):
+            if starts_function(): read_function(name)
+            else:
+                at_line = now().line
+                field = read_name("a field name")
+                if new.place(field) >= 0 or field in new.methods:
+                    mistake(at_line, "\"{name}\" already has something called \"{field}\"")
+                expect(":", "before the field's type")
+                type = read_type()
+                default: [Node] = []
+                if accept("="): default.add(expression())
+                new.fields.add(Field(field, type, default))
+            end_statement()
+        advance()
+
+    read_use() =
+        line = advance().line
+        if not at_kind("text"):
+            mistake(line, "libraries are not supported yet, only C files such as: use \"tools.c\":")
+        libraries.add(Library(line, advance().value))
+        expect(":", "after the file name")
+        open_block()
+        while not at_kind("dedent"):
+            at_line = now().line
+            name = read_name("a function name")
+            free_name(at_line, name)
+            expect("(", "after the function name")
+            inputs = read_inputs(at_line)
+            if inputs.any(x => x.type == ""): mistake(at_line, "the inputs of a C function need types")
+            outside[name] = Outside(inputs, if accept("="): read_type() else: "Nothing")
+            end_statement()
+        advance()
+
+    read_function(owner) =
+        line = now().line
+        name = read_name("a function name")
+        if owner == "": free_name(line, name)
+        else if name in models[owner].methods or models[owner].place(name) >= 0:
+            mistake(line, "\"{owner}\" already has something called \"{name}\"")
+        expect("(", "after the function name")
+        inputs = read_inputs(line)
+        expect("=", "before the function's body")
+        new = Function(name, line, inputs, block(), owner)
+        if owner == "": functions[name] = new
+        else: models[owner].methods[name] = new
+
+    read_inputs(line) =
+        inputs: [Input] = []
+        more = true
+        while more and not at(")"):
+            name = read_name("an input name")
+            if inputs.any(x => x.name == name): mistake(line, "two inputs are called \"{name}\"")
+            inputs.add(Input(name, if accept(":"): read_type() else: ""))
+            more = accept(",")
+        expect(")", "after the inputs")
+        inputs
+
+    open_block() =
+        if at_kind("newline"): i += 1
+        if not at_kind("indent"): mistake(now().line, "expected an indented block here")
+        i += 1
+
+    # One statement on the same line, or an indented group of statements
+    block() =
+        if not at_kind("newline"): return [statement()]
+        open_block()
+        body: [Node] = []
+        while not at_kind("dedent"): body.add(statement_line())
+        advance()
+        body
+
+    statement_line() =
+        if at_kind("indent"): mistake(now().line, "this line is indented, but no block starts here")
+        if starts_function(): mistake(now().line, "functions inside other blocks are not supported yet")
+        node = statement()
+        end_statement()
+        node
+
+    end_statement() =
+        if at_kind("newline"): i += 1
+        else if not at_kind("end") and not at_kind("dedent") and tokens[i - 1].kind != "dedent":
+            mistake(now().line, "did not expect {describe()} here")
+
+    statement() =
+        line = now().line
+        if accept("while"):
+            test = expression()
+            expect(":", "after the \"while\" test")
+            return Node("while", line, "", [test], block())
+        if accept("for"):
+            names = [read_name("a variable name")]
+            if accept(","): names.add(read_name("a variable name"))
+            expect("in", "in this loop")
+            items = read_source()
+            expect(":", "at the end of the \"for\" line")
+            return Node("for", line, "", [items], block(), [], false, "", names)
+        if accept("return"):
+            node = Node("return", line)
+            if not at_kind("newline") and not at_kind("end") and not at_kind("dedent") and not at("else"):
+                node.parts.add(expression())
+            return node
+        if at_kind("name") and tokens[i + 1].is_symbol(":"):
+            place = Node("name", line, advance().value)
+            advance()
+            type = read_type()
+            expect("=", "after the type")
+            return Node("set", line, "", [checked_target(place), expression()], [], [], false, type)
+        place = expression()
+        operator = accept_any(["=", "+=", "-=", "*=", "/="])
+        if operator == "": return Node("do", line, "", [place])
+        checked_target(place)
+        if operator == "=": Node("set", line, "", [place, expression()])
+        else: Node("change", line, operator[0], [place, expression()])
+
+    checked_target(node: Node) =
+        if not (node.kind in ["name", "field", "index"]):
+            mistake(node.line, "only a variable, a field or an item can be given a value")
+        if node.kind == "name" and (is_builtin(node.name) or node.name in functions):
+            mistake(node.line, "\"{node.name}\" is a function, so it cannot be a variable")
+        node
+
+    # A range such as 1..10, or a list, map or text
+    read_source() =
+        if at("("):                                # brackets around a range
+            start = i
+            i += 1
+            low = sum()
+            if at_any(["..", "..<"]):
+                node = range(low)
+                expect(")", "after the range")
+                return node
+            i = start
+        low = sum()
+        if at_any(["..", "..<"]): range(low) else: low
+
+    range(low: Node) =
+        token = advance()
+        high = sum()
+        Node("range", token.line, "", [low, high], [], [], token.value == "..")
+
+    expression() =
+        left = both()
+        while at("or"):
+            line = advance().line
+            left = Node("logic", line, "or", [left, both()])
+        left
+
+    both() =
+        left = negation()
+        while at("and"):
+            line = advance().line
+            left = Node("logic", line, "and", [left, negation()])
+        left
+
+    negation() =
+        line = now().line
+        if accept("not"): Node("not", line, "", [negation()]) else: comparison()
+
+    comparison() =
+        left = sum()
+        line = now().line
+        signs = ["==", "!=", "<", "<=", ">", ">="]
+        operator = accept_any(signs)
+        if operator != "":
+            left = Node("compare", line, operator, [left, sum()])
+            if at_any(signs): mistake(line, "compare two values at a time; for a range, write: x in 1..10")
+        else if accept("in"): left = Node("in", line, "", [left, read_source()])
+        left
+
+    sum() =
+        left = product()
+        while at_any(["+", "-"]):
+            token = advance()
+            left = Node("binary", token.line, token.value, [left, product()])
+        left
+
+    product() =
+        left = unary()
+        while at_any(["*", "/", "//", "%"]):
+            token = advance()
+            left = Node("binary", token.line, token.value, [left, unary()])
+        left
+
+    unary() =
+        line = now().line
+        if accept("-"): Node("negative", line, "", [unary()]) else: value_parts()
+
+    # A value, then any number of .field, .method(...) and [position]
+    value_parts() =
+        node = value()
+        while at_any([".", "["]):
+            token = advance()
+            if token.value == ".":
+                name = read_name("a field or method name")
+                node = if accept("("): Node("method", token.line, name, [node], arguments()) else: Node("field", token.line, name, [node])
+            else:
+                place = read_source()
+                expect("]", "to close the position")
+                node = Node(if place.kind == "range": "slice" else: "index", token.line, "", [node, place])
+        node
+
+    value() =
+        token = advance()
+        line = token.line
+        kind = token.kind
+        if kind == "number":
+            digits = token.value
+            while digits.length > 1 and digits.starts_with("0"): digits = digits[1..-1]
+            if digits.length > 19 or digits.length == 19 and digits > "9223372036854775807":
+                mistake(line, "this number is too large")
+            return Node("number", line, digits)
+        if kind == "decimal": return Node("decimal", line, token.value)
+        if kind == "text": return Node("text", line, "", text_parts(token.value, line))
+        if kind == "name":
+            if token.value in ["true", "false"]: return Node("boolean", line, token.value)
+            if accept("("): return Node("call", line, token.value, arguments())
+            return Node("name", line, token.value)
+        if kind == "symbol":
+            if token.value == "(":
+                inner = expression()
+                expect(")", "to close the bracket")
+                return inner
+            if token.value == "if": return condition(line)
+            if token.value == "fail":
+                expect("(", "after \"fail\"")
+                return Node("call", line, "fail", arguments())
+            if token.value == "try": mistake(line, "\"try\" is not supported yet")
+            if token.value == "[":
+                node = Node("list", line)
+                more = true
+                while more and not at("]"):
+                    node.parts.add(expression())
+                    more = accept(",")
+                expect("]", "to close the list")
+                return node
+            if token.value == "\{":
+                node = Node("map", line)
+                more = true
+                while more and not at("}"):
+                    node.parts.add(expression())
+                    expect(":", "after the key")
+                    node.parts.add(expression())
+                    more = accept(",")
+                expect("}", "to close the map")
+                return node
+        i -= 1
+        mistake(line, "expected a value, but found {describe()}")
+
+    arguments() =
+        values: [Node] = []
+        more = true
+        while more and not at(")"):
+            values.add(argument())
+            more = accept(",")
+        expect(")", "to end the call")
+        values
+
+    # A value, a small function such as x => x * 2, or .age, which is short for x => x.age
+    argument() =
+        token = now()
+        if token.is_symbol("."):
+            tokens.insert(i, Token("name", " it", token.line))
+            return Node("lambda", token.line, " it", [expression()])
+        if token.kind != "name" or not tokens[i + 1].is_symbol("=>"): return expression()
+        i += 2
+        Node("lambda", token.line, token.value, [expression()])
+
+    condition(line) =
+        test = expression()
+        expect(":", "after the \"if\" test")
+        node = Node("if", line, "", [test], block())
+        if at_kind("newline") and tokens[i + 1].is_symbol("else"): i += 1
+        if accept("else"):
+            node.flag = true
+            token = now()
+            if accept("if"): node.other.add(Node("do", token.line, "", [condition(token.line)]))
+            else:
+                expect(":", "after \"else\"")
+                node.other = block()
+        node
+
+    # Splits "Hi {name}" into plain text and expressions, each with an optional number format.
+    text_parts(raw, line) =
+        chars = raw.characters()
+        parts: [Node] = []
+        plain: [Text] = []
+        j = 0
+        while j < chars.length:
+            if chars[j] == "\\":
+                if not (chars[j + 1] in ESCAPES): mistake(line, "unknown escape \"\\{chars[j + 1]}\" in text")
+                plain.add(ESCAPES[chars[j + 1]])
+                j += 2
+            else if chars[j] == "\{":
+                start = j + 1
+                depth = 1
+                j += 1
+                while depth > 0 and j < chars.length:
+                    if chars[j] == "\"": j = after_text(chars, j, line)
+                    else:
+                        if chars[j] == "\{": depth += 1
+                        if chars[j] == "}": depth -= 1
+                        j += 1
+                if depth > 0: mistake(line, "this text has a \{ without a }; write \\\{ for a plain bracket")
+                inner = chars[start..<j - 1].join("")
+                style = number_format(inner)
+                if style != "": inner = inner[0..<inner.length - style.length - 1]
+                if plain.length > 0: parts.add(Node("plain", line, plain.join("")))
+                plain = []
+                parser = Parser(tokenize(inner, line, true))
+                parts.add(Node("show", line, style, [parser.expression()]))
+                if not parser.at_kind("end"): mistake(line, "did not expect {parser.describe()} inside \{...}")
+            else:
+                plain.add(chars[j])
+                j += 1
+        if plain.length > 0: parts.add(Node("plain", line, plain.join("")))
+        parts
+
+# The .2f in "price:.2f", or ""
+number_format(text) =
+    if not text.ends_with("f") or not text.has(":"): return ""
+    style = text.split(":")[-1]
+    digits = style.replace("+", "").replace(".", "").replace("f", "")
+    if digits.length in 1..2 and digits.characters().all(c => is_digit(c)) and style in [".{digits}f", "+.{digits}f"]: style
+    else: ""
+
+
+# ---------------------------------------------------------------- types and LLVM code
+
+# The type of a list's items or a map's values
+item_type(type) = if type[0] == "[": type[1..-2] else: type[type.find(": ") + 2..-2]
+key_type(type) = type[1..<type.find(": ")]
+is_list(type) = type.starts_with("[")
+is_map(type) = type.starts_with("\{")
+is_pointer(type) = not (type in ["Integer", "Decimal", "Boolean", "Nothing", UNKNOWN, NEVER])
+llvm_type(type) = LLVM_TYPES.get(type, "ptr")
+zero(type) = ZEROS.get(type, "null")
+
+# The type that can hold both, or "" if there is none
+join_types(a, b) =
+    if a == b: return a
+    if b in [UNKNOWN, NEVER] and a != UNKNOWN: return a
+    if a in [UNKNOWN, NEVER]: return b
+    if is_list(a) and is_list(b):
+        item = join_types(item_type(a), item_type(b))
+        return if item == "": "" else: "[{item}]"
+    if is_map(a) and is_map(b):
+        item = join_types(item_type(a), item_type(b))
+        key = join_types(key_type(a), key_type(b))
+        return if item != "" and key in ["Integer", "Text", UNKNOWN]: "\{{key}: {item}\}" else: ""
+    if a == "Integer" and b == "Decimal" or a == "Decimal" and b == "Integer": "Decimal" else: ""
+
+# Whether the parts of two list or map types agree, apart from what is not known yet
+is_same_type(a, b) =
+    if a == b or a in [UNKNOWN, NEVER] or b in [UNKNOWN, NEVER]: true
+    else if is_list(a) and is_list(b): is_same_type(item_type(a), item_type(b))
+    else if is_map(a) and is_map(b): is_same_type(key_type(a), key_type(b)) and is_same_type(item_type(a), item_type(b))
+    else: false
+
+# code is an LLVM register or constant.
+model Value:
+    type: Text
+    code: Text = ""
+
+whole(number) = Value("Integer", "{number}")
+nothing() = Value("Nothing")
+unknown() = Value(UNKNOWN, "0")
+never() = Value(NEVER, "0")
+
+# Where a field or an item is kept. where: field, list, map or ""
+model Place:
+    type: Text
+    where: Text
+    owner: Value
+    position: Value = Value("Integer", "0")
+
+# The function (or main program) being compiled
+model Scope:
+    function: Text
+    owner: Text
+    types: {Text: Text}                            # of variables, kept between passes
+    result: Text                                   # from the previous pass
+    defined: {Text: Boolean} = {}
+    locals: {Text: Boolean} = {}
+    renamed: {Text: Value} = {}                    # inputs of small functions, such as x in x => x * 2
+    returns: {Text: Boolean} = {}
+    slots: [Text] = []                             # memory set aside when the function starts
+    lines: [Text] = []
+
+# One version of a function, for one set of input types
+model Instance:
+    name: Text
+    line: Integer
+    types: {Text: Text} = {}
+    result: Text = "?"
+
+# A loop that is being written
+model Loop:
+    name: Text
+    values: [Value]
+
+# Collects the names that are given a value anywhere in these statements.
+find_assigned(body: [Node], names: {Text: Boolean}) =
+    for node in body:
+        if node.kind in ["set", "change"] and node.parts[0].kind == "name": names[node.parts[0].name] = true
+        for name in node.names: names[name] = true
+        find_assigned(node.body, names)
+        if node.kind == "do" and node.parts[0].kind == "if":
+            find_assigned(node.parts[0].body, names)
+            find_assigned(node.parts[0].other, names)
+
+main_scope(types: {Text: Text}) = Scope("", "", types, "Nothing")
+
+# Works out types by repeating the whole program until nothing changes, then keeps the LLVM code.
+model Compiler:
+    body: [Node]
+    functions: {Text: Function}
+    models: {Text: Model}
+    outside: {Text: Outside}
+    main_types: {Text: Text}
+    main: Scope
+    scope: Scope
+    shared: {Text: Boolean} = {}                   # main variables that functions read
+    instances: {Text: Instance} = {}
+    done: {Text: Boolean} = {}                     # instances compiled in this pass
+    used: {Text: Boolean} = {}
+    output: [Text] = []
+    texts: {Text: Text} = {}
+    count: Integer = 0
+    line: Integer = 0
+
+    check_types() =
+        for name, item in models:
+            for field in item.fields: check_type(field.type, item.line)
+            for other, method in item.methods: check_inputs(method)
+        for name, function in functions: check_inputs(function)
+
+    check_inputs(function: Function) =
+        for input in function.inputs:
+            if input.type != "": check_type(input.type, function.line)
+
+    check_type(type, at) =
+        if is_map(type) and not (key_type(type) in ["Integer", "Text"]): mistake(at, "the keys of a map must be Integer or Text")
+        if is_list(type) or is_map(type): check_type(item_type(type), at)
+        else if not (type in TYPES) and not (type in models):
+            mistake(at, "unknown type \"{type}\"; use {TYPES.join(", ")}, a list, a map or a model")
+
+    # Everything that is kept between passes, as text
+    state() =
+        parts = ["{main_types} {shared.keys()} {done.keys()}"]
+        for key, item in instances: parts.add("{key} {item.types} {item.result}")
+        parts.join("\n")
+
+    compile() =
+        check_types()
+        before = ""
+        after = "start"
+        while before != after:
+            before = after
+            done = {}
+            used = {}
+            output = []
+            texts = {}
+            count = 0
+            main = main_scope(main_types)
+            scope = main
+            find_assigned(body, main.locals)
+            block(body, false)
+            after = state()
+        assemble()
+
+    assemble() =
+        for key, item in instances:
+            if key in done and item.result == UNKNOWN: mistake(item.line, "cannot work out what \"{item.name}\" gives back")
+        code: [Text] = []
+        for name, function in outside:
+            inputs = function.inputs.map(x => if x.type == "Boolean": "i1 zeroext" else: llvm_type(x.type))
+            code.add("declare {llvm_type(function.result)} @\"{name}\"({inputs.join(", ")})")
+        for data, name in texts: code.add("{name} = private unnamed_addr constant {data}")
+        roots: [Text] = []
+        for name in shared.keys().sort():
+            if name in main_types:
+                type = main_types[name]
+                code.add("@\"g_{name}\" = internal global {llvm_type(type)} {zero(type)}")
+                if is_pointer(type): roots.add("    call void @rt_root(ptr @\"g_{name}\")")
+        code.add("")
+        code.add_all(output)
+        code.add("define i32 @aipl_main(i32 %count, ptr %values) \{")
+        code.add("    call void @rt_start()")
+        code.add("    call void @rt_start_arguments(i32 %count, ptr %values)")
+        code.add_all(roots)
+        for name, type in main_types:
+            if not (name in shared): code.add(declare(name, type))
+        code.add_all(main.slots)
+        code.add_all(main.lines)
+        code.add("    call void @rt_end()\n    ret i32 0\n}\n")
+        code.join("\n")
+
+    declare(name, type) = "    %\"v_{name}\" = alloca {llvm_type(type)}"
+
+    # writing code
+
+    emit(code) = scope.lines.add("    {code}")
+
+    fresh() =
+        count += 1
+        "{count}"
+
+    # Writes an instruction that gives a value.
+    produce(type, code) =
+        register = "%t{fresh()}"
+        emit("{register} = {code}")
+        Value(type, register)
+
+    slot(type) =
+        name = "%s{fresh()}"
+        scope.slots.add("    {name} = alloca {llvm_type(type)}")
+        name
+
+    label(name) = scope.lines.add("{name}:")
+    jump(name) = emit("br label %{name}")
+    branch(test: Value, yes, no) = emit("br i1 {test.code}, label %{yes}, label %{no}")
+    keep(value: Value, address) = emit("store {llvm_type(value.type)} {value.code}, ptr {address}")
+    load(type, address) = produce(type, "load {llvm_type(type)}, ptr {address}")
+
+    # Nothing after this runs, but LLVM still needs a label for whatever is written there.
+    leave(code) =
+        emit(code)
+        label("dead{fresh()}")
+
+    call(type, name, values: [Value]) =
+        inputs = values.map(v => "{llvm_type(v.type)} {v.code}").join(", ")
+        code = "call {llvm_type(type)} @\"{name}\"({inputs})"
+        if type == "Nothing":
+            emit(code)
+            return nothing()
+        produce(type, code)
+
+    # A call to support code that can stop the program, so it needs to know the line.
+    call_at(type, name, values: [Value], at) =
+        inputs = values.map(v => "{llvm_type(v.type)} {v.code}, ").join("")
+        code = "call {llvm_type(type)} @\"{name}\"({inputs}i32 {at})"
+        if type == "Nothing":
+            emit(code)
+            return nothing()
+        produce(type, code)
+
+    # C gives back true and false as a number.
+    as_test(number: Value) = produce("Boolean", "icmp ne i64 {number.code}, 0")
+
+    constant(text) =
+        shown = text.replace("\\", "\\5C").replace("\"", "\\22").replace("\n", "\\0A").replace("\r", "\\0D").replace("\t", "\\09")
+        data = "[{text.bytes().length + 1} x i8] c\"{shown}\\00\""
+        if not (data in texts): texts[data] = "@text{texts.length + 1}"
+        Value("Text", texts[data])
+
+    # Any value as the 8 bytes that lists and maps hold
+    to_item(value: Value) =
+        if value.type == "Decimal": produce("Integer", "bitcast double {value.code} to i64")
+        else if value.type == "Boolean": produce("Integer", "zext i1 {value.code} to i64")
+        else if is_pointer(value.type): produce("Integer", "ptrtoint ptr {value.code} to i64")
+        else: Value("Integer", value.code)
+
+    from_item(item: Value, type) =
+        if type == "Decimal": produce(type, "bitcast i64 {item.code} to double")
+        else if type == "Boolean": produce(type, "icmp ne i64 {item.code}, 0")
+        else if is_pointer(type): produce(type, "inttoptr i64 {item.code} to ptr")
+        else: Value(type, item.code)
+
+    # statements: each gives back true if the code after it can never run
+
+    block(nodes: [Node], tail) =
+        for j, node in nodes:
+            line = node.line
+            if statement(node, tail and j == nodes.length - 1): return true
+        false
+
+    statement(node: Node, tail) =
+        if node.kind == "set": set_value(node)
+        else if node.kind == "change": change_value(node)
+        else if node.kind == "while": return while_loop(node)
+        else if node.kind == "for": for_loop(node)
+        else if node.kind == "return": return return_value(node)
+        else: return do_value(node, tail)
+        false
+
+    set_value(node: Node) =
+        at = node.line
+        target = node.parts[0]
+        if node.type != "": check_type(node.type, at)
+        if target.kind == "name" and not is_field(target.name):
+            value = expression(node.parts[1], if node.type != "": node.type else: scope.types.get(target.name, UNKNOWN))
+            needs_value(value, at)
+            if node.type != "":
+                if join_types(node.type, value.type) != node.type:
+                    mistake(at, "\"{target.name}\" must be {a(node.type)}, not {a(value.type)}")
+                value = convert(value, node.type)
+            store(target.name, value, at)
+            return
+        if node.type != "": mistake(at, "\"{target.name}\" already has a type in its model")
+        place = find_place(target)
+        value = expression(node.parts[1], place.type)
+        needs_value(value, at)
+        put(target, place, value, at)
+
+    # x += 1 and similar. The place is worked out only once.
+    change_value(node: Node) =
+        target = node.parts[0]
+        if target.kind == "name" and not is_field(target.name):
+            store(target.name, binary(node.name, name_value(target), node.parts[1], node.line), node.line)
+            return
+        place = find_place(target)
+        put(target, place, binary(node.name, take(place, node.line), node.parts[1], node.line), node.line)
+
+    # Whether a name on its own means a field of the model whose method this is
+    is_field(name) = scope.owner != "" and not (name in scope.locals) and models[scope.owner].place(name) >= 0
+
+    find_place(target: Node) =
+        if target.kind == "name": return field_place(name_value(Node("name", target.line, "self")), target.name, target.line)
+        owner = expression(target.parts[0], UNKNOWN)
+        needs_value(owner, target.line)
+        if target.kind == "field": return field_place(owner, target.name, target.line)
+        position = expression(target.parts[1], UNKNOWN)
+        needs_value(position, target.line)
+        if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
+        if is_list(owner.type):
+            if not (position.type in ["Integer", UNKNOWN]):
+                mistake(target.line, "a position in a list is a whole number, not {a(position.type)}")
+            return Place(item_type(owner.type), "list", owner, position)
+        if is_map(owner.type):
+            refine(target.parts[0], "\{{position.type}: {UNKNOWN}\}")
+            return Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, target.line)))
+        mistake(target.line, "{a(owner.type)} has no items that can be changed")
+
+    field_place(owner: Value, name, at) =
+        if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
+        place = if owner.type in models: models[owner.type].place(name) else: -1
+        if place < 0: mistake(at, "{a(owner.type)} has nothing called \"{name}\"")
+        address = produce("Text", "getelementptr i64, ptr {owner.code}, i64 {place}")
+        Place(models[owner.type].fields[place].type, "field", address)
+
+    take(place: Place, at) =
+        if place.where == "": unknown()
+        else if place.where == "field": load(place.type, place.owner.code)
+        else:
+            from_item(call_at("Integer", if place.where == "list": "rt_get" else: "rt_map_get", [place.owner, place.position], at), place.type)
+
+    put(target: Node, place: Place, value: Value, at) =
+        if place.where == "list": refine(target.parts[0], "[{value.type}]")
+        if place.where == "map": refine(target.parts[0], "\{{key_type(place.owner.type)}: {value.type}\}")
+        if place.type != UNKNOWN and join_types(place.type, value.type) != place.type:
+            mistake(at, "this holds {a(place.type)}, so it cannot become {a(value.type)}")
+        new = convert(value, place.type)
+        if place.where == "list": call_at("Nothing", "rt_set", [place.owner, place.position, to_item(new)], at)
+        if place.where == "map": call("Nothing", "rt_map_set", [place.owner, place.position, to_item(new)])
+        if place.where == "field": keep(Value(place.type, new.code), place.owner.code)
+
+    # What is put into a list or map tells us more about the type of the variable that holds it.
+    refine(node: Node, type) =
+        if node.kind != "name" or is_field(node.name) or node.name in scope.renamed: return
+        types = if node.name in scope.locals: scope.types else: main_types
+        if not (node.name in types): return
+        better = join_types(types[node.name], type)
+        if better != "": types[node.name] = better
+
+    map_key(type, value: Value, at) =
+        wanted = key_type(type)
+        if not (value.type in ["Integer", "Text", UNKNOWN]):
+            mistake(at, "the key of a map must be a whole number or text, not {a(value.type)}")
+        if wanted == UNKNOWN: return value
+        if join_types(wanted, value.type) != wanted:
+            mistake(at, "the keys of this map are {a(wanted)}, not {a(value.type)}")
+        convert(value, wanted)
+
+    store(name, value: Value, at) =
+        old = scope.types.get(name, UNKNOWN)
+        new = join_types(old, value.type)
+        if new == "": mistake(at, "\"{name}\" already holds {a(old)}, so it cannot become {a(value.type)}")
+        if new != UNKNOWN and new != NEVER:
+            scope.types[name] = new
+            keep(convert(value, new), variable(name))
+        scope.defined[name] = true
+
+    variable(name) = if scope.function == "" and name in shared: "@\"g_{name}\"" else: "%\"v_{name}\""
+
+    while_loop(node: Node) =
+        n = fresh()
+        jump("while{n}")
+        label("while{n}")
+        test = node.parts[0]
+        branch(boolean(test, node.line, "the \"while\" test"), "body{n}", "end{n}")
+        label("body{n}")
+        before = scope.defined.copy()
+        block(node.body, false)
+        scope.defined = before
+        jump("while{n}")
+        label("end{n}")
+        test.kind == "boolean" and test.name == "true"     # there is no way to leave this loop early
+
+    for_loop(node: Node) =
+        at = node.line
+        items = node.parts[0]
+        for name in node.names:
+            if is_field(name): mistake(at, "\"{name}\" is already a field of this model; use another name in this loop")
+        before = scope.defined.copy()
+        is_range = items.kind == "range"
+        if is_range and node.names.length > 1: mistake(at, "a range gives one number at a time")
+        loop = if is_range: start_count(items, at) else: start_each(expression(items, UNKNOWN), node.names.length, at)
+        for j, name in node.names: store(name, loop.values[j], at)
+        block(node.body, false)
+        if is_range: end_count(loop) else: end_each(loop)
+        scope.defined = before
+
+    start_count(range: Node, at) =
+        low = expression(range.parts[0], UNKNOWN)
+        high = expression(range.parts[1], UNKNOWN)
+        for value in [low, high]:
+            if not (value.type in ["Integer", UNKNOWN]): mistake(at, "a loop range needs whole numbers, not {a(value.type)}")
+        n = fresh()
+        counter = slot("Integer")
+        keep(Value("Integer", low.code), counter)
+        branch(compare(if range.flag: "<=" else: "<", Value("Integer", low.code), high), "start{n}", "end{n}")
+        label("start{n}")
+        # stopping at the last number itself avoids counting past the largest number
+        last = if range.flag: high else: produce("Integer", "sub i64 {high.code}, 1")
+        jump("for{n}")
+        label("for{n}")
+        Loop(n, [load("Integer", counter), last, Value("Text", counter)])
+
+    end_count(loop: Loop) =
+        n = loop.name
+        counter = loop.values[2].code
+        now = load("Integer", counter)
+        branch(produce("Boolean", "icmp ne i64 {now.code}, {loop.values[1].code}"), "next{n}", "end{n}")
+        label("next{n}")
+        keep(produce("Integer", "add i64 {now.code}, 1"), counter)
+        jump("for{n}")
+        label("end{n}")
+
+    # Goes through a list, a map or the characters of a text. Two names get the position and item, or the key and value.
+    start_each(source: Value, names, at) =
+        needs_value(source, at)
+        items = if source.type == "Text": call("[Text]", "rt_characters", [source]) else: source
+        if items.type == UNKNOWN: return Loop("", [items, items])
+        if not is_list(items.type) and not is_map(items.type):
+            mistake(at, "cannot go through {a(items.type)}; use a range, a list, a map or text")
+        n = fresh()
+        counter = slot("Integer")
+        keep(whole(0), counter)
+        jump("each{n}")
+        label("each{n}")
+        place = load("Integer", counter)
+        if is_map(items.type): place = call("Integer", "rt_map_next", [items, place])
+        more = if is_map(items.type): compare(">=", place, whole(0)) else: compare("<", place, call("Integer", "rt_length", [items]))
+        branch(more, "item{n}", "end{n}")
+        label("item{n}")
+        keep(produce("Integer", "add i64 {place.code}, 1"), counter)
+        if is_map(items.type):
+            key = from_item(call("Integer", "rt_map_key", [items, place]), key_type(items.type))
+            if names == 1: return Loop(n, [key])
+            return Loop(n, [key, from_item(call("Integer", "rt_map_value", [items, place]), item_type(items.type))])
+        item = from_item(call("Integer", "rt_item", [items, place]), item_type(items.type))
+        Loop(n, if names == 1: [item] else: [place, item])
+
+    end_each(loop: Loop) =
+        if loop.name == "": return
+        jump("each{loop.name}")
+        label("end{loop.name}")
+
+    return_value(node: Node) =
+        if scope.function == "": mistake(node.line, "\"return\" only works inside a function")
+        if node.parts.length == 0:
+            scope.returns["Nothing"] = true
+            leave("ret void")
+            return true
+        value = expression(node.parts[0], scope.result)
+        needs_value(value, node.line)
+        give(value)
+        true
+
+    give(value: Value) =
+        scope.returns[value.type] = true
+        if scope.result in ["Nothing", NEVER]: leave("ret void")
+        else: leave("ret {llvm_type(scope.result)} {convert(value, scope.result).code}")
+
+    do_value(node: Node, tail) =
+        inner = node.parts[0]
+        if inner.kind == "if": return choose(inner, tail)
+        value = expression(inner, if tail: scope.result else: UNKNOWN)
+        if tail and value.type != "Nothing":
+            give(value)
+            return true
+        if not tail and inner.kind != "call" and inner.kind != "method":
+            mistake(node.line, "this value is not used; print it, store it or remove it")
+        value.type == NEVER
+
+    choose(node: Node, tail) =
+        test = boolean(node.parts[0], node.line, "the \"if\" test")
+        before = scope.defined.copy()
+        n = fresh()
+        branch(test, "yes{n}", "no{n}")
+        label("yes{n}")
+        yes_ends = block(node.body, tail)
+        jump("end{n}")
+        yes_defined = scope.defined
+        scope.defined = before
+        label("no{n}")
+        no_ends = if node.flag: block(node.other, tail) else: false
+        jump("end{n}")
+        label("end{n}")
+        if no_ends and not yes_ends: scope.defined = yes_defined
+        else if not yes_ends:
+            for name in scope.defined.keys():
+                if not (name in yes_defined): scope.defined.remove(name)
+        yes_ends and no_ends
+
+    # functions
+
+    call_function(function: Function, owner: [Value], arguments: [Node], at) =
+        name = function.name
+        inputs = function.inputs
+        if arguments.length != inputs.length:
+            mistake(at, "{name}({inputs.map(.name).join(", ")}) needs {inputs.length} inputs, but got {arguments.length}")
+        values = owner.copy()
+        for j, input in inputs:
+            value = expression(arguments[j], if input.type == "": UNKNOWN else: input.type)
+            needs_value(value, at)
+            if input.type != "":
+                if join_types(input.type, value.type) != input.type:
+                    mistake(at, "\"{input.name}\" must be {a(input.type)}, not {a(value.type)}")
+                value = convert(value, input.type)
+            values.add(value)
+        if values.any(v => v.type in [UNKNOWN, NEVER]): return unknown()
+        full_name = "f_{function.owner}.{name}{values.map(v => "_{v.type}").join("")}"
+        if not (full_name in instances): instances[full_name] = Instance(name, function.line)
+        instance = instances[full_name]
+        if not (full_name in done):
+            done[full_name] = true
+            used["{function.owner}.{name}"] = true
+            compile_function(function, values.map(.type), instance, full_name)
+        for j, input in inputs:                    # the function may have filled an empty list
+            type = instance.types.get(input.name, UNKNOWN)
+            if is_list(type) or is_map(type): refine(arguments[j], type)
+        if instance.result == NEVER:
+            call("Nothing", full_name, values)
+            leave("unreachable")
+            return never()
+        call(instance.result, full_name, values)
+
+    compile_function(function: Function, types: [Text], instance: Instance, full_name) =
+        outer = scope
+        outer_line = line
+        scope = Scope(function.name, function.owner, instance.types, instance.result)
+        names = if function.owner == "": [] else: ["self"]
+        names.add_all(function.inputs.map(.name))
+        find_assigned(function.body, scope.locals)
+        if function.owner != "":
+            for field in models[function.owner].fields: scope.locals.remove(field.name)
+        for j, name in names:
+            scope.locals[name] = true
+            scope.defined[name] = true
+            scope.types[name] = join_types(scope.types.get(name, UNKNOWN), types[j])
+            # a whole-number input that later becomes a decimal is converted here
+            keep(convert(Value(types[j], "%\"p_{name}\""), scope.types[name]), "%\"v_{name}\"")
+        if not block(function.body, true): scope.returns["Nothing"] = true
+        result = UNKNOWN
+        for type in scope.returns.keys().sort():
+            joined = join_types(result, type)
+            if joined == "":
+                if result == "Nothing" or type == "Nothing":
+                    mistake(function.line, "\"{function.name}\" gives a value in some cases but not in others")
+                mistake(function.line, "\"{function.name}\" gives {a(result)} in one case and {a(type)} in another")
+            result = joined
+        instance.result = result
+        is_empty = result in ["Nothing", NEVER]
+        emit(if is_empty: "ret void" else: "unreachable")
+        inputs: [Text] = []
+        for j, name in names: inputs.add("{llvm_type(types[j])} %\"p_{name}\"")
+        output.add("define internal {if is_empty: "void" else: llvm_type(result)} @\"{full_name}\"({inputs.join(", ")}) \{")
+        for name, type in scope.types: output.add(declare(name, type))
+        output.add_all(scope.slots)
+        output.add_all(scope.lines)
+        output.add("}\n")
+        scope = outer
+        line = outer_line
+
+    call_outside(name, arguments: [Node], at) =
+        function = outside[name]
+        values = arguments.map(x => expression(x, UNKNOWN))
+        new = check_inputs_of(name, values, function.inputs.map(.type), at)
+        result = call(function.result, name, new)
+        if result.type == "Text": call("Text", "rt_copy", [result]) else: result
+
+    new_item(item: Model, arguments: [Node], at) =
+        fields = item.fields
+        needed = fields.where(x => x.default.length == 0).length
+        shown = "{item.name}({fields.map(.name).join(", ")})"
+        if arguments.length < needed: mistake(at, "{shown} needs {needed} inputs or more, but got {arguments.length}")
+        if arguments.length > fields.length: mistake(at, "{shown} takes {fields.length} inputs, but got {arguments.length}")
+        values: [Value] = []
+        for j, field in fields:
+            if j >= arguments.length and field.default.length == 0: mistake(at, "\"{field.name}\" needs a value")
+            value = expression(if j < arguments.length: arguments[j] else: field.default[0], field.type)
+            needs_value(value, at)
+            if join_types(field.type, value.type) != field.type:
+                mistake(at, "\"{field.name}\" must be {a(field.type)}, not {a(value.type)}")
+            values.add(convert(value, field.type))
+        pointers = if values.any(v => is_pointer(v.type)): 1 else: 0
+        new = call(item.name, "rt_new", [whole(if fields.length == 0: 1 else: fields.length), whole(pointers)])
+        for j, value in values:
+            address = produce("Text", "getelementptr i64, ptr {new.code}, i64 {j}")
+            keep(value, address.code)
+        new
+
+    # expressions. wanted: the type that is needed, for lists and maps that are still empty
+
+    expression(node: Node, wanted) =
+        kind = node.kind
+        if kind == "name": name_value(node)
+        else if kind == "number": Value("Integer", node.name)
+        else if kind == "decimal": Value("Decimal", node.name)
+        else if kind == "boolean": Value("Boolean", node.name)
+        else if kind == "text": text_value(node)
+        else if kind == "call": call_value(node)
+        else if kind == "method": method_value(node)
+        else if kind == "field": field_value(node)
+        else if kind == "index": index_value(node)
+        else if kind == "slice": slice_value(node)
+        else if kind == "list": list_value(node, wanted)
+        else if kind == "map": map_value(node, wanted)
+        else if kind == "binary": binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line)
+        else if kind == "compare": compare_value(node)
+        else if kind == "logic": logic_value(node)
+        else if kind == "not": produce("Boolean", "xor i1 {boolean(node.parts[0], node.line, "\"not\"").code}, true")
+        else if kind == "negative": negative_value(node)
+        else if kind == "in": in_value(node)
+        else if kind == "if": if_value(node, wanted)
+        else if kind == "lambda": mistake(node.line, "a small function such as x => x * 2 only works inside map, where, any, all, sum and sort")
+        else: mistake(node.line, "a range only works in a for loop, after in, or as a position")
+
+    name_value(node: Node) =
+        name = node.name
+        if name in scope.renamed: return scope.renamed[name]
+        if is_field(name): return take(find_place(node), node.line)
+        if name in scope.locals:
+            if not (name in scope.defined): mistake(node.line, "\"{name}\" may not have a value yet")
+            type = scope.types.get(name, UNKNOWN)
+            return if type == UNKNOWN: unknown() else: load(type, variable(name))
+        if name in main.locals:
+            if not (name in main.defined):
+                mistake(node.line, "\"{name}\" may not have a value yet when \"{scope.function}\" is called")
+            shared[name] = true
+            type = main_types.get(name, UNKNOWN)
+            return if type == UNKNOWN: unknown() else: load(type, "@\"g_{name}\"")
+        if name in functions or is_builtin(name) or name in outside or name in models:
+            mistake(node.line, "\"{name}\" is a function; call it with brackets: {name}(...)")
+        mistake(node.line, "nothing is called \"{name}\"")
+
+    list_value(node: Node, wanted) =
+        type = if is_list(wanted): item_type(wanted) else: UNKNOWN
+        values: [Value] = []
+        for part in node.parts:
+            value = expression(part, type)
+            needs_value(value, node.line)
+            joined = join_types(type, value.type)
+            if joined == "": mistake(node.line, "this list holds {a(type)}, so it cannot also hold {a(value.type)}")
+            type = joined
+            values.add(value)
+        if type == NEVER: type = UNKNOWN
+        pointers = if type == UNKNOWN or is_pointer(type): 1 else: 0
+        result = call("[{type}]", "rt_list", [whole(values.length), whole(pointers)])
+        for value in values: call("Nothing", "rt_list_add", [result, to_item(convert(value, type))])
+        result
+
+    map_value(node: Node, wanted) =
+        key = if is_map(wanted): key_type(wanted) else: UNKNOWN
+        type = if is_map(wanted): item_type(wanted) else: UNKNOWN
+        values: [Value] = []
+        for j, part in node.parts:
+            if j % 2 == 0:
+                new_key = map_key("\{{key}: ?\}", expression(part, UNKNOWN), node.line)
+                key = join_types(key, new_key.type)
+                values.add(new_key)
+            else:
+                value = expression(part, type)
+                needs_value(value, node.line)
+                joined = join_types(type, value.type)
+                if joined == "": mistake(node.line, "this map holds {a(type)}, so it cannot also hold {a(value.type)}")
+                type = joined
+                values.add(value)
+        if type == NEVER: type = UNKNOWN
+        pointers = if key == "Text" or type == UNKNOWN or is_pointer(type): 1 else: 0
+        result = call("\{{key}: {type}\}", "rt_map", [whole(if key == "Text": 1 else: 0), whole(pointers)])
+        for j in 0..<values.length // 2:
+            call("Nothing", "rt_map_set", [result, to_item(values[j * 2]), to_item(convert(values[j * 2 + 1], type))])
+        result
+
+    field_value(node: Node) =
+        owner = expression(node.parts[0], UNKNOWN)
+        needs_value(owner, node.line)
+        if node.name == "length":
+            if owner.type == "Text": return call("Integer", "rt_text_length", [owner])
+            if is_list(owner.type): return call("Integer", "rt_length", [owner])
+            if is_map(owner.type): return call("Integer", "rt_map_length", [owner])
+        if owner.type in models:
+            if node.name in models[owner.type].methods:
+                mistake(node.line, "\"{node.name}\" is a function; call it with brackets: .{node.name}(...)")
+        take(field_place(owner, node.name, node.line), node.line)
+
+    index_value(node: Node) =
+        owner = expression(node.parts[0], UNKNOWN)
+        if owner.type != "Text" and owner.type != UNKNOWN and not is_list(owner.type) and not is_map(owner.type):
+            mistake(node.line, "{a(owner.type)} has no items")
+        position = expression(node.parts[1], UNKNOWN)
+        needs_value(position, node.line)
+        if owner.type == UNKNOWN: return unknown()
+        if is_map(owner.type):
+            return take(Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, node.line))), node.line)
+        if not (position.type in ["Integer", UNKNOWN]):
+            mistake(node.line, "a position in {if owner.type == "Text": "text" else: "a list"} is a whole number, not {a(position.type)}")
+        if owner.type == "Text": call_at("Text", "rt_text_get", [owner, position], node.line)
+        else: take(Place(item_type(owner.type), "list", owner, position), node.line)
+
+    slice_value(node: Node) =
+        range = node.parts[1]
+        owner = expression(node.parts[0], UNKNOWN)
+        low = expression(range.parts[0], UNKNOWN)
+        high = expression(range.parts[1], UNKNOWN)
+        for value in [low, high]:
+            if not (value.type in ["Integer", UNKNOWN]): mistake(node.line, "a position is a whole number, not {a(value.type)}")
+        if owner.type == UNKNOWN: return owner
+        if owner.type != "Text" and not is_list(owner.type): mistake(node.line, "cannot take part of {a(owner.type)}")
+        if range.flag:                             # -1 means the last item, so the item after it is past the end
+            after = produce("Integer", "add i64 {high.code}, 1")
+            last = compare("==", high, whole(-1))
+            high = produce("Integer", "select i1 {last.code}, i64 9223372036854775807, i64 {after.code}")
+        call(owner.type, if owner.type == "Text": "rt_text_slice" else: "rt_list_slice", [owner, low, high])
+
+    # methods
+
+    method_value(node: Node) =
+        name = node.name
+        at = node.line
+        given = node.body
+        owner = expression(node.parts[0], UNKNOWN)
+        needs_value(owner, at)
+        type = owner.type
+        if type == UNKNOWN:
+            for argument in given:
+                if argument.kind != "lambda": expression(argument, UNKNOWN)
+            return unknown()
+        if type in models:
+            if name in models[type].methods: return call_function(models[type].methods[name], [owner], given, at)
+        else if type == "Text":
+            if name in TEXT_METHODS: return standard(name, TEXT_METHODS[name], [owner], given, at)
+        else if is_list(type):
+            if name in ["map", "where", "any", "all", "sum", "sort"]: return with_each(name, owner, given, at)
+            if name in ["add", "insert", "add_all", "remove_last", "remove_at", "find", "join", "reverse", "copy"]:
+                return list_method(name, owner, node.parts[0], given, at)
+        else if is_map(type):
+            if name in MAP_METHODS: return map_method(name, owner, given, at)
+        mistake(at, "{a(type)} has no function called \"{name}\"")
+
+    standard(name, details: Standard, owner: [Value], arguments: [Node], at) =
+        values: [Value] = []
+        for j, argument in arguments: values.add(expression(argument, if j < details.inputs.length: details.inputs[j] else: UNKNOWN))
+        all = owner.copy()
+        all.add_all(check_inputs_of(name, values, details.inputs, at))
+        type = if details.result == "Boolean": "Integer" else: details.result
+        result = if details.can_fail: call_at(type, details.function, all, at) else: call(type, details.function, all)
+        if details.result == "Boolean": as_test(result) else: result
+
+    # Checks the inputs of a function that is not written in AIPL, and converts them.
+    check_inputs_of(name, values: [Value], wanted: [Text], at) =
+        if values.length != wanted.length:
+            mistake(at, "{name} needs {wanted.length} input{plural(wanted.length)}, but got {values.length}")
+        new: [Value] = []
+        for j, value in values:
+            if join_types(wanted[j], value.type) != wanted[j]:
+                mistake(at, "{name} needs {a(wanted[j])} here, not {a(value.type)}")
+            new.add(convert(value, wanted[j]))
+        new
+
+    # How the support code should compare two items
+    order(type, at) =
+        if is_pointer(type) and type != "Text": mistake(at, "cannot compare {a(type)} here")
+        whole(if type == "Decimal": 1 else: if type == "Text": 2 else: 0)
+
+    list_item(owner: Value, holder: Node, argument: Node, at) =
+        type = item_type(owner.type)
+        value = expression(argument, type)
+        needs_value(value, at)
+        refine(holder, "[{value.type}]")
+        joined = join_types(type, value.type)
+        # a variable's own type may still widen from whole numbers to decimals
+        if joined != type and type != UNKNOWN and (joined == "" or holder.kind != "name"):
+            mistake(at, "this list holds {a(type)}, not {a(value.type)}")
+        to_item(convert(value, type))
+
+    list_method(name, owner: Value, holder: Node, arguments: [Node], at) =
+        type = item_type(owner.type)
+        wanted = if name == "insert": 2 else: if name in ["remove_last", "reverse", "copy"]: 0 else: 1
+        if arguments.length != wanted: mistake(at, "{name} needs {wanted} input{plural(wanted)}, but got {arguments.length}")
+        if name == "add": return call("Nothing", "rt_list_add", [owner, list_item(owner, holder, arguments[0], at)])
+        if name == "insert":
+            position = check_inputs_of("the position", [expression(arguments[0], UNKNOWN)], ["Integer"], at)[0]
+            return call("Nothing", "rt_list_insert", [owner, position, list_item(owner, holder, arguments[1], at)])
+        if name == "add_all":
+            other = expression(arguments[0], owner.type)
+            refine(holder, other.type)
+            joined = join_types(owner.type, other.type)
+            if joined != owner.type and (joined == "" or holder.kind != "name"):
+                mistake(at, "add_all needs {a(owner.type)} here, not {a(other.type)}")
+            return call("Nothing", "rt_list_add_all", [owner, convert(other, owner.type)])
+        if name == "remove_last" or name == "remove_at":
+            position = if name == "remove_at": check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["Integer"], at)[0] else: whole(-1)
+            return from_item(call_at("Integer", "rt_list_remove_at", [owner, position], at), type)
+        if name == "find":
+            item = list_item(owner, holder, arguments[0], at)
+            return call("Integer", "rt_list_find", [owner, item, order(type, at)])
+        if name == "join":
+            between = check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["Text"], at)[0]
+            if type != "Text" and type != UNKNOWN: mistake(at, "join needs a list of text, not {a(owner.type)}")
+            return call("Text", "rt_list_join", [owner, between])
+        if name == "reverse": return call(owner.type, "rt_list_reverse", [owner])
+        call(owner.type, "rt_list_slice", [owner, whole(0), whole(9223372036854775807)])
+
+    map_method(name, owner: Value, arguments: [Node], at) =
+        type = item_type(owner.type)
+        wanted = MAP_METHODS[name]
+        if arguments.length != wanted: mistake(at, "{name} needs {wanted} input{plural(wanted)}, but got {arguments.length}")
+        if name == "keys": return call("[{key_type(owner.type)}]", "rt_map_keys", [owner])
+        if name == "values": return call("[{type}]", "rt_map_values", [owner])
+        if name == "copy": return call(owner.type, "rt_map_copy", [owner])
+        key = to_item(map_key(owner.type, expression(arguments[0], UNKNOWN), at))
+        if name == "remove": return as_test(call("Integer", "rt_map_remove", [owner, key]))
+        other = expression(arguments[1], type)
+        joined = join_types(type, other.type)
+        if joined == "" or type != UNKNOWN and joined != type:
+            mistake(at, "this map holds {a(type)}, so the other value cannot be {a(other.type)}")
+        from_item(call("Integer", "rt_map_get_or", [owner, key, to_item(convert(other, joined))]), joined)
+
+    # map, where, any, all, sum and sort: the small function is written straight into a loop.
+    with_each(name, owner: Value, arguments: [Node], at) =
+        if arguments.length > 1 or arguments.length == 0 and not (name in ["sum", "sort"]):
+            mistake(at, "{name} needs 1 input, but got {arguments.length}")
+        if arguments.length == 1:
+            if arguments[0].kind != "lambda": mistake(at, "{name} needs a small function, such as x => x * 2")
+        type = item_type(owner.type)
+        spot = scope.lines.length                  # the first line depends on a type that is only known after the loop
+        scope.lines.add("")
+        answer = "%t{fresh()}"
+        collected = Value("[?]", answer)
+        loop = start_each(owner, 1, at)
+        item = loop.values[0]
+        value = item
+        if arguments.length == 1:
+            before = scope.renamed
+            scope.renamed = before.copy()
+            scope.renamed[arguments[0].name] = item
+            value = expression(arguments[0].parts[0], UNKNOWN)
+            scope.renamed = before
+            needs_value(value, at)
+        if name in ["where", "any", "all"]:
+            if not (value.type in ["Boolean", UNKNOWN]):
+                mistake(at, "{name} needs true or false for each item, not {a(value.type)}")
+            value = convert(value, "Boolean")
+        total = if value.type == NEVER: UNKNOWN else: value.type
+        n = fresh()
+        if name == "any" or name == "all":
+            branch(value, if name == "any": "stop{n}" else: "go{n}", if name == "any": "go{n}" else: "stop{n}")
+            label("stop{n}")
+            keep(Value("Boolean", if name == "any": "true" else: "false"), answer)
+            jump("found{n}")
+            label("go{n}")
+        else if name == "where":
+            branch(value, "keep{n}", "go{n}")
+            label("keep{n}")
+            call("Nothing", "rt_list_add", [collected, to_item(item)])
+            jump("go{n}")
+            label("go{n}")
+        else if name == "sum":
+            number(value, at, "sum")
+            now = load(total, answer)
+            if total == "Decimal": keep(produce(total, "fadd double {now.code}, {value.code}"), answer)
+            if total == "Integer": keep(call_at(total, "rt_add", [now, value], at), answer)
+        else: call("Nothing", "rt_list_add", [collected, to_item(value)])
+        end_each(loop)
+        if name in ["any", "all", "sum"]:
+            if name != "sum":
+                jump("found{n}")
+                label("found{n}")
+            scope.slots.add("    {answer} = alloca {llvm_type(total)}")
+            scope.lines[spot] = "    store {llvm_type(total)} {if name == "all": "true" else: zero(total)}, ptr {answer}"
+            return load(total, answer)
+        new = if name == "where": type else: total
+        pointers = if new == UNKNOWN or is_pointer(new): 1 else: 0
+        scope.lines[spot] = "    {answer} = call ptr @rt_list(i64 0, i64 {pointers})"
+        if name == "sort": call(owner.type, "rt_list_sort", [owner, Value("[{new}]", answer), order(new, at)])
+        else: Value("[{new}]", answer)
+
+    # text
+
+    text_value(node: Node) =
+        if node.parts.length == 0: return constant("")
+        result = text_piece(node.parts[0])
+        for j in 1..<node.parts.length: result = call("Text", "rt_join", [result, text_piece(node.parts[j])])
+        result
+
+    text_piece(node: Node) =
+        if node.kind == "plain": return constant(node.name)
+        value = expression(node.parts[0], UNKNOWN)
+        needs_value(value, node.line)
+        if node.name == "": return value_text(value, node.line)
+        number(value, node.line, "a number format")
+        call("Text", "rt_format", [constant("%{node.name}"), convert(value, "Decimal")])
+
+    value_text(value: Value, at) =
+        type = value.type
+        if type == "Integer": return call("Text", "rt_int_text", [value])
+        if type == "Decimal": return call("Text", "rt_dec_text", [value])
+        if type == "Boolean":
+            return produce("Text", "select i1 {value.code}, ptr {constant("true").code}, ptr {constant("false").code}")
+        if is_list(type) or is_map(type):
+            for word in type.replace("[", " ").replace("]", " ").replace("\{", " ").replace("}", " ").replace(":", " ").split(" "):
+                if word in models: mistake(at, "cannot show {a(word)} as text yet; show its fields instead")
+            return call("Text", "rt_show", [value, constant(type)])
+        if type in models: mistake(at, "cannot show {a(type)} as text yet; show its fields instead")
+        convert(value, "Text")
+
+    # operators
+
+    negative_value(node: Node) =
+        value = expression(node.parts[0], UNKNOWN)
+        number(value, node.line, "\"-\"")
+        if value.type == "Decimal": produce("Decimal", "fneg double {value.code}")
+        else if value.type == "Integer": call_at("Integer", "rt_sub", [whole(0), value], node.line)
+        else: value
+
+    logic_value(node: Node) =
+        n = fresh()
+        answer = slot("Boolean")
+        left = boolean(node.parts[0], node.line, "\"{node.name}\"")
+        keep(Value("Boolean", left.code), answer)
+        if node.name == "and": branch(left, "more{n}", "end{n}") else: branch(left, "end{n}", "more{n}")
+        label("more{n}")
+        right = boolean(node.parts[1], node.line, "\"{node.name}\"")
+        keep(Value("Boolean", right.code), answer)
+        jump("end{n}")
+        label("end{n}")
+        load("Boolean", answer)
+
+    compare_value(node: Node) =
+        left = expression(node.parts[0], UNKNOWN)
+        right = expression(node.parts[1], UNKNOWN)
+        needs_value(left, node.line)
+        needs_value(right, node.line)
+        type = join_types(left.type, right.type)
+        is_equal = node.name == "==" or node.name == "!="
+        if type == "" or type == "Boolean" and not is_equal or is_pointer(type) and type != "Text":
+            mistake(node.line, "cannot compare {a(left.type)} with {a(right.type)} using {node.name}")
+        compare(node.name, convert(left, type), convert(right, type))
+
+    compare(operator, left: Value, right: Value) =
+        word = {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge"}[operator]
+        if left.type == "Decimal":
+            return produce("Boolean", "fcmp {if word == "ne": "u" else: "o"}{word} double {left.code}, {right.code}")
+        sign = if word == "eq" or word == "ne": "" else: "s"
+        if left.type == "Text":
+            return produce("Boolean", "icmp {sign}{word} i64 {call("Integer", "rt_compare", [left, right]).code}, 0")
+        produce("Boolean", "icmp {sign}{word} {llvm_type(left.type)} {left.code}, {right.code}")
+
+    in_value(node: Node) =
+        items = node.parts[1]
+        at = node.line
+        value = expression(node.parts[0], UNKNOWN)
+        if items.kind != "range": return inside(value, expression(items, UNKNOWN), at)
+        low = expression(items.parts[0], UNKNOWN)
+        high = expression(items.parts[1], UNKNOWN)
+        for x in [value, low, high]: number(x, at, "a range")
+        type = if [value, low, high].any(x => x.type == "Decimal"): "Decimal" else: "Integer"
+        above = compare(">=", convert(value, type), convert(low, type))
+        below = compare(if items.flag: "<=" else: "<", convert(value, type), convert(high, type))
+        produce("Boolean", "and i1 {above.code}, {below.code}")
+
+    # Whether a list holds an item, a map has a key or a text contains another text
+    inside(value: Value, items: Value, at) =
+        needs_value(value, at)
+        type = items.type
+        if value.type == UNKNOWN or type == UNKNOWN or type == "[?]": return Value("Boolean", "false")
+        if type == "Text" and value.type == "Text": return as_test(call("Integer", "rt_text_has", [items, value]))
+        if is_map(type):
+            return compare(">=", call("Integer", "rt_map_find", [items, to_item(map_key(type, value, at))]), whole(0))
+        if is_list(type):
+            kind = item_type(type)
+            if join_types(kind, value.type) != kind: mistake(at, "this list holds {a(kind)}, not {a(value.type)}")
+            return compare(">=", call("Integer", "rt_list_find", [items, to_item(convert(value, kind)), order(kind, at)]), whole(0))
+        mistake(at, "cannot look for {a(value.type)} in {a(type)}")
+
+    binary(operator, first: Value, second: Node, at) =
+        other = expression(second, UNKNOWN)
+        if operator == "+" and (first.type == "Text" or other.type == "Text"):
+            mistake(at, "join text by putting values inside it: \"\{first} \{second}\"")
+        number(first, at, "\"{operator}\"")
+        number(other, at, "\"{operator}\"")
+        type = if operator == "/": "Decimal" else: join_types(first.type, other.type)
+        if type == UNKNOWN: return unknown()
+        left = convert(first, type)
+        right = convert(other, type)
+        if type == "Integer":
+            name = {"+": "rt_add", "-": "rt_sub", "*": "rt_mul", "//": "rt_floordiv", "%": "rt_mod"}[operator]
+            return call_at(type, name, [left, right], at)
+        if operator == "//" or operator == "%": mistake(at, "\"{operator}\" needs whole numbers")
+        if operator == "/": return call_at(type, "rt_div", [left, right], at)
+        produce(type, "{{"+": "fadd", "-": "fsub", "*": "fmul"}[operator]} double {left.code}, {right.code}")
+
+    if_value(node: Node, wanted) =
+        at = node.line
+        is_simple = node.flag and node.body.length == 1 and node.other.length == 1
+        if is_simple: is_simple = node.body[0].kind == "do" and node.other[0].kind == "do"
+        if not is_simple: mistake(at, "an if used as a value needs one value after if and one after else")
+        test = boolean(node.parts[0], at, "the \"if\" test")
+        n = fresh()
+        branch(test, "yes{n}", "no{n}")
+        outer = scope.lines                        # both types must be known before either value can be stored
+        scope.lines = []
+        yes = expression(node.body[0].parts[0], wanted)
+        yes_lines = scope.lines
+        scope.lines = []
+        no = expression(node.other[0].parts[0], wanted)
+        no_lines = scope.lines
+        scope.lines = outer
+        needs_value(yes, at)
+        needs_value(no, at)
+        type = join_types(yes.type, no.type)
+        if type == "": mistake(at, "this if gives {a(yes.type)} or {a(no.type)}; both must be the same type")
+        answer = slot(type)
+        label("yes{n}")
+        scope.lines.add_all(yes_lines)
+        keep(convert(yes, type), answer)
+        jump("end{n}")
+        label("no{n}")
+        scope.lines.add_all(no_lines)
+        keep(convert(no, type), answer)
+        jump("end{n}")
+        label("end{n}")
+        load(type, answer)
+
+    # calls
+
+    call_value(node: Node) =
+        name = node.name
+        at = node.line
+        if name == "print": return print_values(node.parts, at)
+        if name == "check": return check_value(node.parts, at)
+        if name in functions: return call_function(functions[name], [], node.parts, at)
+        if scope.owner != "":
+            methods = models[scope.owner].methods
+            if name in methods: return call_function(methods[name], [name_value(Node("name", at, "self"))], node.parts, at)
+        if name in models: return new_item(models[name], node.parts, at)
+        if name in outside: return call_outside(name, node.parts, at)
+        if name in FUNCTIONS: return standard(name, FUNCTIONS[name], [], node.parts, at)
+        values = node.parts.map(x => expression(x, UNKNOWN))
+        if name == "fail": return stop(check_inputs_of(name, values, ["Text"], at)[0], at)
+        if name == "exit":
+            is_text = if values.length > 0: values[0].type == "Text" else: false
+            value = check_inputs_of(name, values, [if is_text: "Text" else: "Integer"], at)[0]
+            call("Nothing", if is_text: "rt_exit_message" else: "rt_exit", [value])
+            leave("unreachable")
+            return never()
+        if name in ["Integer", "Decimal", "Text"] and values.length == 1: return change_type(values[0], name, at)
+        mistake(at, "there is no function called \"{name}\"")
+
+    # Integer("5"), Decimal(2) and Text(1.5)
+    change_type(value: Value, wanted, at) =
+        needs_value(value, at)
+        if value.type in [wanted, UNKNOWN, NEVER]: return convert(value, wanted)
+        if wanted == "Text": return value_text(value, at)
+        if value.type == "Text": return call_at(wanted, if wanted == "Integer": "rt_text_to_int" else: "rt_text_to_dec", [value], at)
+        if value.type == "Decimal": return call_at(wanted, "rt_dec_to_int", [value], at)
+        if value.type != "Integer": mistake(at, "cannot turn {a(value.type)} into {a(wanted)}")
+        convert(value, wanted)
+
+    stop(message: Value, at) =
+        call_at("Nothing", "rt_fail", [message], at)
+        leave("unreachable")
+        never()
+
+    # The message is only worked out if the check does not pass.
+    check_value(arguments: [Node], at) =
+        if not (arguments.length in 1..2): mistake(at, "check needs 2 inputs, but got {arguments.length}")
+        test = check_inputs_of("check", [expression(arguments[0], UNKNOWN)], ["Boolean"], at)[0]
+        n = fresh()
+        branch(test, "passed{n}", "failed{n}")
+        label("failed{n}")
+        message = if arguments.length == 2: expression(arguments[1], UNKNOWN) else: constant("a check did not pass")
+        stop(check_inputs_of("check", [message], ["Text"], at)[0], at)
+        jump("passed{n}")
+        label("passed{n}")
+        nothing()
+
+    # Writes each piece directly, without building the whole text in memory first.
+    print_values(arguments: [Node], at) =
+        pieces: [Node] = []
+        for j, argument in arguments:
+            if j > 0: pieces.add(Node("plain", at, " "))
+            if argument.kind == "text": pieces.add_all(argument.parts)
+            else: pieces.add(Node("show", at, "", [argument]))
+        pieces.add(Node("plain", at, "\n"))
+        plain: [Text] = []
+        for piece in pieces:
+            if piece.kind == "plain": plain.add(piece.name)
+            else:
+                if plain.length > 0: call("Nothing", "rt_print", [constant(plain.join(""))])
+                plain = []
+                value = expression(piece.parts[0], UNKNOWN)
+                needs_value(value, at)
+                if piece.name != "":
+                    number(value, at, "a number format")
+                    call("Nothing", "rt_print_format", [constant("%{piece.name}"), convert(value, "Decimal")])
+                else if value.type == "Integer": call("Nothing", "rt_print_int", [value])
+                else if value.type == "Decimal": call("Nothing", "rt_print_dec", [value])
+                else: call("Nothing", "rt_print", [value_text(value, at)])
+        call("Nothing", "rt_print", [constant(plain.join(""))])
+
+    # checks
+
+    convert(value: Value, type) =
+        if value.type == type: return value
+        if value.type == "Integer" and type == "Decimal": return produce("Decimal", "sitofp i64 {value.code} to double")
+        if value.type in [UNKNOWN, NEVER]: return Value(type, zero(type))
+        if is_list(type) or is_map(type):
+            if not is_same_type(value.type, type):
+                mistake(line, "a list or map of whole numbers cannot be used as one of decimals")
+            return Value(type, value.code)
+        value
+
+    # A type in words
+    a(type) =
+        if is_list(type):
+            inner = item_type(type)
+            "a list of {MANY_NAMES.get(inner, "{inner} values")}"
+        else if is_map(type): "a map"
+        else if type in models: "a {type}"
+        else: KIND_NAMES.get(type, "an unknown value")
+
+    needs_value(value: Value, at) =
+        if value.type == "Nothing": mistake(at, "this gives no value back, so it cannot be used as one")
+
+    number(value: Value, at, what) =
+        if not (value.type in ["Integer", "Decimal", UNKNOWN]): mistake(at, "{what} needs a number, not {a(value.type)}")
+
+    boolean(node: Node, at, what) =
+        value = expression(node, UNKNOWN)
+        if not (value.type in ["Boolean", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
+        value
+
+
+# ---------------------------------------------------------------- from code to a running program
+
+# The position after the last / or \
+after_folder(path) =
+    place = 0
+    for i, c in path:
+        if c == "/" or c == "\\": place = i + 1
+    place
+
+clang(arguments: [Text]) =
+    command = ["{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}", "cc", "-mcpu=baseline", "-w"]
+    command.add_all(arguments)
+    if run_program(command) != 0: exit("Clang could not finish. This is a bug in AIPL, or in your C file.")
+
+# Takes settings such as "target-cpu"="..." out of a line, so that LLVM can merge all the code.
+without_settings(line) =
+    result = line
+    for name in ["target-cpu", "target-features", "tune-cpu"]:
+        start = " \"{name}\"=\""
+        while start in result:
+            before = result.split(start)[0]
+            rest = result[before.length + start.length..-1]
+            result = "{before}{rest[rest.find("\"") + 1..-1]}"
+    result
+
+# A C file as LLVM code. It is translated once, then kept until the file changes.
+c_code(path, is_support) =
+    folder = "{home()}/cache"
+    make_folder(folder)
+    name = path[after_folder(path)..-1]
+    current = read(path)
+    if file_exists("{folder}/{name}") and file_exists("{folder}/{name}.ll"):
+        if read("{folder}/{name}") == current: return read("{folder}/{name}.ll")
+    new = "{folder}/{random(1, 1000000000)}"
+    clang(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
+    lines: [Text] = []
+    for line in read("{new}.ll").lines():
+        if line.starts_with("attributes "): lines.add(without_settings(line))
+        else if is_support and line.starts_with("define ") and not line.starts_with("define internal "):
+            lines.add(line.replace("define dso_local ", "define ").replace("define ", "define internal "))
+        else: lines.add(line)
+    code = "{lines.join("\n")}\n"
+    write("{new}.ll", code)
+    write(new, current)
+    move_file("{new}.ll", "{folder}/{name}.ll")
+    move_file(new, "{folder}/{name}")
+    code
+
+MAIN = "
+define i32 @main(i32 %count, ptr %values) \{
+    call void @rt_main_arguments(i32 %count, ptr %values)
+    %all = load i32, ptr @argument_count
+    %list = load ptr, ptr @argument_values
+    %result = call i32 @aipl_main(i32 %all, ptr %list)
+    ret i32 %result
+}
+"
+
+add_code(code) =
+    problem = llvm_add(code)
+    if problem != "": exit("LLVM rejected AIPL's output. This is a bug in AIPL:\n{problem}")
+
+inputs = arguments()
+if inputs.length < 2: exit(HELP)
+command = inputs[0]
+if not (command in ["run", "build", "llvm"]): exit(HELP)
+path = inputs[1]
+file_name = path[after_folder(path)..-1]
+if not file_exists(path): exit("cannot read {path}: there is no such file")
+source = read(path).replace("\r\n", "\n")
+
+parser = Parser(tokenize(source, 1, false))
+body = parser.program()
+main_types: {Text: Text} = {}
+empty = main_scope(main_types)
+compiler = Compiler(body, parser.functions, parser.models, parser.outside, main_types, empty, empty)
+code = compiler.compile()
+
+unused: [Function] = []
+for name, function in parser.functions:
+    if not (".{name}" in compiler.used): unused.add(function)
+for name, item in parser.models:
+    for method_name, method in item.methods:
+        if not ("{name}.{method_name}" in compiler.used): unused.add(method)
+for function in unused.sort(.line): warn("note: \"{function.name}\" on line {function.line} is never used, so it was not checked")
+
+if command == "llvm":
+    print(code)
+    exit(0)
+
+folder = path[0..<after_folder(path)]
+for library in parser.libraries:
+    if not file_exists("{folder}{library.path}"):
+        exit("{file_name}, line {library.line}: cannot find the C file {library.path}")
+
+if not file_exists("{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}"):
+    exit("AIPL needs LLVM and Clang. Run setup.cmd in {home()} once to download them.")
+llvm_library = {"windows": "llvmlite.dll", "mac": "libllvmlite.dylib", "linux": "libllvmlite.so"}[system_name()]
+if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM from {home()}/tools/llvm")
+add_code("{c_code("{home()}/runtime.c", true)}\n{code}{if command == "build": MAIN else: ""}")
+for library in parser.libraries: add_code(c_code("{folder}{library.path}", false))
+
+if command == "run": exit(llvm_run(inputs[2..-1]))
+
+is_windows = system_name() == "windows"
+program = if path.ends_with(".aipl"): path[0..<path.length - 5] else: "{path}.out"
+if is_windows: program = "{program}.exe"
+part = "{home()}/cache/{random(1, 1000000000)}.o"
+if llvm_save(part) == 0: exit("cannot write {part}")
+# a program that is running cannot be deleted, but it can be moved out of the way
+if file_exists(program) and not delete_file(program): move_file(program, "{part}.old")
+clang(if is_windows: [part, "-o", program, "-s", "-Wl,--stack,{STACK}", "-lshell32"] else: [part, "-o", program, "-s", "-lm"])
+delete_file(part)
+print("created {program}")

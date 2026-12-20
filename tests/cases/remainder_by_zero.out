@@ -1,0 +1,2 @@
+error on line 2: cannot divide by zero
+exit 1

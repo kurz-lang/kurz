@@ -1,0 +1,4 @@
+int = 1
+main = 2
+static = int + main
+print(static)

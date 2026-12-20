@@ -1,0 +1,2 @@
+error on line 1: cannot read missing.txt
+exit 1

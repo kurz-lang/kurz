@@ -1,0 +1,5 @@
+f(n) =
+    if n > 1: return
+    print("small")
+f(1)
+f(2)

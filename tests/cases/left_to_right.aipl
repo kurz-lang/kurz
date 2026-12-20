@@ -1,0 +1,5 @@
+say(n) =
+    print("say", n)
+    n
+add(a, b) = a - b
+print(add(say(1), say(2)), say(5) > say(4))

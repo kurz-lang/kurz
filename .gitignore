@@ -1,2 +1,6 @@
 __pycache__/
 *.exe
+!/aipl.exe
+*.pdb
+/tools/
+/cache/

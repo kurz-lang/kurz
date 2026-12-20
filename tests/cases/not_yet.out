@@ -1,0 +1,3 @@
+not_yet.aipl, line 1: libraries are not supported yet, only C files such as: use "tools.c":
+    use web
+exit 1

@@ -1,0 +1,9 @@
+items = []
+for i in 1..5: items.add(i * i)
+print(items, items.length, items[-1], items[1..2], 9 in items)
+items[0] = 100
+items[1] += 5
+print(items.sort(), items.reverse(), items.find(16), items.remove_last())
+items.insert(1, 7)
+print(items.remove_at(0), items, items[1..<-1], items[2..-1], items[9..20])
+print([1, 2.5], [true], [[1], []], [].length)

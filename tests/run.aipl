@@ -1,0 +1,82 @@
+# Tests the compiler. From the AIPL folder: aipl run tests/run.aipl
+#
+# Each name in cases.txt stands for a program in the cases folder. name.out holds what it should show,
+# and name.in what the user types, if anything. Working programs are tested twice: run from memory and built.
+#
+# To test faster, start several parts at the same time, such as: aipl run tests/run.aipl 1 4 (part 1 of 4)
+
+COMPILER = if file_exists("aipl.exe"): "./aipl.exe" else: "./aipl"
+make_folder("cache")
+PART = if arguments().length == 2: Integer(arguments()[0]) else: 1
+PARTS = if arguments().length == 2: Integer(arguments()[1]) else: 1
+OUTPUT = "cache/test_output_{PART}.txt"
+EXAMPLE = "cache/part{PART}"
+make_folder(EXAMPLE)
+problems = []
+
+# What a program shows, followed by its exit code if it did not end normally
+shown_by(command: [Text], input) =
+    code = run_with_files(command, input, OUTPUT)
+    shown = read(OUTPUT).replace("\r\n", "\n")
+    if code == 0: shown else: "{shown}exit {code}\n"
+
+expect(name, shown, wanted) =
+    if shown != wanted: problems.add("{name}\n  wanted: {wanted.trim()}\n  shown:  {shown.trim()}")
+
+from_page(text) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
+
+# 1. The programs in the cases folder
+all_names = read("tests/cases.txt").lines()
+names = []
+for i, name in all_names:
+    if i % PARTS == PART - 1: names.add(name)
+for name in names:
+    path = "tests/cases/{name}"
+    input = if file_exists("{path}.in"): "{path}.in" else: ""
+    wanted = read("{path}.out")
+    expect(name, shown_by([COMPILER, "run", "{path}.aipl"], input), wanted)
+    if not wanted.has("{name}.aipl, line"):
+        made = shown_by([COMPILER, "build", "{path}.aipl"], "")
+        program = if COMPILER == "./aipl.exe": "{path}.exe" else: path
+        if file_exists(program):
+            expect("{name} (built)", shown_by([program], input), wanted)
+            delete_file(program)
+        else: problems.add("{name} (built)\n  {made}")
+print("{names.length} programs tested")
+
+# 2. The examples in the documentation
+examples = 0
+number = 0
+kind = ""
+example = ""
+for block in read("index.html").replace("\r\n", "\n").split("<pre class=\""):
+    if block.has("</pre>") and not block.starts_with("<!"):
+        this_kind = block[0..<block.find("\">")]
+        if this_kind in ["run", "bad", "code"]: number += 1
+        content = from_page(block.split("</pre>")[0][this_kind.length + 2..-1])
+        is_mine = number % PARTS == PART - 1
+        if is_mine and this_kind in ["run", "bad", "code"]:
+            example = content
+            examples += 1
+            write("{EXAMPLE}/example.aipl", content)
+            if this_kind == "code": expect("documentation", "{run_with_files([COMPILER, "llvm", "{EXAMPLE}/example.aipl"], "", OUTPUT)}", "0")
+        if is_mine and this_kind in ["out", "msg"]:
+            wanted = if kind == "run": "{content}\n" else: "{content}\nexit 1\n"
+            expect("documentation: {example}", shown_by([COMPILER, "run", "{EXAMPLE}/example.aipl"], ""), wanted)
+        kind = this_kind
+print("{examples} examples from the documentation tested")
+
+# 3. The compiler can compile itself, and the result gives the same code
+if PART == PARTS:
+    run_with_files([COMPILER, "llvm", "aipl.aipl"], "", OUTPUT)
+    first = read(OUTPUT)
+    write("cache/aipl.aipl", read("aipl.aipl"))
+    write("cache/llvm.c", read("llvm.c"))
+    run_program([COMPILER, "build", "cache/aipl.aipl"])
+    run_with_files([if COMPILER == "./aipl.exe": "cache/aipl.exe" else: "cache/aipl", "llvm", "aipl.aipl"], "", OUTPUT)
+    expect("the compiler compiling itself", if read(OUTPUT) == first and first.length > 100000: "same" else: "different", "same")
+    print("The compiler compiled itself")
+
+for problem in problems: print("FAILED {problem}")
+if problems.length > 0: exit("{problems.length} tests failed")
+print("All tests passed")

@@ -1,0 +1,9 @@
+f(n) =
+    x = if n > 0: n else: fail("small")
+    y = 1.5 + (if x > 1: x else: 0)
+    y
+g() =
+    z = fail("never")
+    print(z, z + 1)
+print(f(2))
+if f(1) < 0: g()

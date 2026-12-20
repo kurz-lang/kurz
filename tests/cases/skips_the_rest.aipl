@@ -1,0 +1,5 @@
+loud() =
+    print("ran")
+    true
+if false and loud(): print("no")
+if true or loud(): print("yes")

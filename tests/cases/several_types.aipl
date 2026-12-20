@@ -1,0 +1,2 @@
+twice(x) = x * 2
+print(twice(4), twice(1.5))

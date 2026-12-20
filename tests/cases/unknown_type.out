@@ -1,0 +1,3 @@
+unknown_type.aipl, line 1: unknown type "Txt"; use Integer, Decimal, Boolean, Text, a list, a map or a model
+    model User:
+exit 1

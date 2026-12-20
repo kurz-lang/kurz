@@ -1,0 +1,8 @@
+# first
+x = 1  # note
+
+    # odd indent
+if x == 1:
+
+    print(x)
+# end

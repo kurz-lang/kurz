@@ -1,0 +1,3 @@
+list_item_type.aipl, line 2: this list holds a whole number, not text
+    x.add("a")
+exit 1

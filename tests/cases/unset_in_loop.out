@@ -1,0 +1,3 @@
+unset_in_loop.aipl, line 2: "x" may not have a value yet
+    print(x)
+exit 1

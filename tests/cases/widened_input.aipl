@@ -1,0 +1,4 @@
+half(n) =
+    n = n / 2
+    n
+print(half(5))

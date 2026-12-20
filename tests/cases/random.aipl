@@ -1,0 +1,4 @@
+ok = true
+for i in 1..1000:
+    if not (random(1, 6) in 1..6): ok = false
+print(ok, random(4, 4))

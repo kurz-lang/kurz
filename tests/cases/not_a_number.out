@@ -1,0 +1,2 @@
+error on line 1: "4x" is not a whole number
+exit 1

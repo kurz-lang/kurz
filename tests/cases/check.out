@@ -1,0 +1,2 @@
+error on line 2: age is below zero
+exit 1

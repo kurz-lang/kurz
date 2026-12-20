@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIPL documentation</title>
-<!-- tests/test_aipl.py runs every example here: "run" is followed by its output, "bad" by its error message. -->
+<!-- tests/run.aipl runs every example here: "run" is followed by its output, "bad" by its error message. -->
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#17181a,#ececee);--soft:light-dark(#5a5d63,#a5a8ae);
 --panel:light-dark(#e9eaec,#222427);--line:light-dark(#d0d2d6,#3a3d42);--accent:light-dark(#c43c00,#ff7a3d);--string:light-dark(#0b6b50,#7fd1b2)}
@@ -46,7 +46,7 @@ th{font-weight:600}td code{overflow-wrap:normal}
 <div>
 <h1>AIPL documentation</h1>
 <p>AIPL is a small, readable programming language designed to use fewer AI tokens. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
-<p><strong>It is at an early stage.</strong> The core language works today. Lists, maps, models and libraries are <a href="#planned">planned</a>.</p>
+<p>The compiler is written in AIPL itself. <strong>It is at an early stage:</strong> web, database and error handling features are <a href="#planned">planned</a>.</p>
 </div>
 <pre class="code">secret = random(1, 100)
 guess = 0
@@ -67,8 +67,13 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#operators">Operators</a>
 <a href="#if">Choices</a>
 <a href="#loops">Loops</a>
+<a href="#lists">Lists</a>
+<a href="#maps">Maps</a>
 <a href="#functions">Functions</a>
+<a href="#models">Models</a>
 <a href="#builtins">Built-in functions</a>
+<a href="#files">Files and programs</a>
+<a href="#c">Using C code</a>
 <a href="#errors">Errors</a>
 <a href="#keywords">Keywords</a>
 <a href="#compiler">How it compiles</a>
@@ -79,21 +84,21 @@ print("Correct! Tries: {tries}")</pre>
 <main>
 
 <h2 id="start">Get started</h2>
-<p>You need Python 3. The <code>pip</code> command below installs the two packages AIPL uses: <code>llvmlite</code>, which contains LLVM, and <code>ziglang</code>, which contains the Clang compiler. You do not need to install a C compiler yourself.</p>
+<p>You need 64-bit Windows. Run these commands in a terminal:</p>
 <pre class="shell">git clone https://github.com/TheAbdullahSaleem/AIPL.git
 cd AIPL
-python -m pip install -r requirements.txt
-python aipl.py run examples/game.aipl</pre>
+.\setup.cmd
+.\aipl run examples\game.aipl</pre>
+<p><code>setup.cmd</code> downloads LLVM and Clang, about 140 MB, into the <code>tools</code> folder. You only need it once, and it does not install anything elsewhere.</p>
 <div class="scroll"><table>
 <tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>python aipl.py run game.aipl</code></td><td>Runs the program straight from memory, without creating a program file</td></tr>
-<tr><td><code>python aipl.py build game.aipl</code></td><td>Creates <code>game.exe</code> beside the source file (<code>game</code> on other systems)</td></tr>
-<tr><td><code>python aipl.py llvm game.aipl</code></td><td>Shows the LLVM code made from your program</td></tr>
+<tr><td><code>.\aipl run game.aipl</code></td><td>Runs the program straight from memory, without creating a program file. Anything after the file name is passed to your program</td></tr>
+<tr><td><code>.\aipl build game.aipl</code></td><td>Creates <code>game.exe</code> beside the source file. It runs without AIPL</td></tr>
+<tr><td><code>.\aipl llvm game.aipl</code></td><td>Shows the LLVM code made from your program</td></tr>
 </table></div>
 <p>The first <code>run</code> takes a few extra seconds. The first <code>build</code> can take several minutes while Clang prepares its libraries; after that, small programs build in a second or two.</p>
-<p>A built program runs without Python or AIPL. So far, AIPL has been tested only on 64-bit Windows with Python 3.14.</p>
 <h3>Your first program</h3>
-<p>Save this as <code>hello.aipl</code>, then run it with <code>python aipl.py run hello.aipl</code>.</p>
+<p>Save this as <code>hello.aipl</code>, then run it with <code>.\aipl run hello.aipl</code>.</p>
 <pre class="run">name = "Ana"
 print("Hello {name}!")</pre>
 <pre class="out">Hello Ana!</pre>
@@ -114,8 +119,11 @@ print(name, age, price, ready)</pre>
 <tr><td><code>Decimal</code></td><td>Numbers with a decimal point (64-bit floating point, so not exact for money)</td><td><code>4.5</code></td></tr>
 <tr><td><code>Boolean</code></td><td>True or false</td><td><code>true</code></td></tr>
 <tr><td><code>Text</code></td><td>Any text, in double quotes</td><td><code>"Ana"</code></td></tr>
+<tr><td><code>[Integer]</code></td><td>A <a href="#lists">list</a> of any one type</td><td><code>[1, 2, 3]</code></td></tr>
+<tr><td><code>{Text: Integer}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
 </table></div>
 <p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value.</p>
+<p>You rarely need to write a type, but you can: <code>scores: [Decimal] = []</code>. To change a value's type, use <code>Integer("42")</code>, <code>Decimal("2.5")</code> or <code>Text(42)</code>. <code>Integer(3.9)</code> drops the decimal part and gives 3.</p>
 
 <h2 id="text">Text</h2>
 <p>Put any value inside text with <code>{ }</code>. This is also how you join pieces of text; <code>+</code> is only for numbers.</p>
@@ -131,8 +139,28 @@ A plain bracket: { and a quote: "</pre>
 <tr><th>Write</th><th>To get</th></tr>
 <tr><td><code>{x:.2f}</code></td><td>A number with 2 decimal places (any number of digits works)</td></tr>
 <tr><td><code>{x:+.2f}</code></td><td>The same, always showing + or -</td></tr>
-<tr><td><code>\n</code> and <code>\t</code></td><td>A new line and a tab</td></tr>
+<tr><td><code>\n</code>, <code>\t</code> and <code>\r</code></td><td>A new line, a tab and a carriage return</td></tr>
 <tr><td><code>\"</code> <code>\\</code> <code>\{</code> <code>\}</code></td><td>The character itself</td></tr>
+</table></div>
+
+<p>Text can also continue over several lines. Positions count characters from 0, and negative positions count from the end.</p>
+<pre class="run">name = "Zoë Smith"
+print(name.length, name[0], name[-1], name[0..2])
+print(name.upper(), name.find("Smith"), name.split(" "))
+print(name.replace("Smith", "Jones"), "Zo" in name)</pre>
+<pre class="out">9 Z h Zoë
+ZOë SMITH 4 ["Zoë", "Smith"]
+Zoë Jones true</pre>
+<div class="scroll"><table>
+<tr><th>On a text</th><th>What it gives</th></tr>
+<tr><td><code>.length</code></td><td>The number of characters</td></tr>
+<tr><td><code>.has(part)</code> <code>.starts_with(part)</code> <code>.ends_with(part)</code></td><td>True or false</td></tr>
+<tr><td><code>.find(part)</code></td><td>The position of the first match, or -1</td></tr>
+<tr><td><code>.replace(old, new)</code></td><td>A copy with every match replaced</td></tr>
+<tr><td><code>.trim()</code></td><td>A copy without spaces at the ends</td></tr>
+<tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters (A to Z only)</td></tr>
+<tr><td><code>.split(" ")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text</td></tr>
+<tr><td><code>.bytes()</code></td><td>A list of the numbers the text is stored as (UTF-8)</td></tr>
 </table></div>
 
 <h2 id="operators">Operators</h2>
@@ -144,6 +172,7 @@ A plain bracket: { and a quote: "</pre>
 <tr><td><code>%</code></td><td>Remainder of whole numbers</td></tr>
 <tr><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Compare two values; text is compared character by character</td></tr>
 <tr><td><code>x in 1..10</code></td><td>True when x is from 1 to 10. <code>1..&lt;10</code> leaves out 10</td></tr>
+<tr><td><code>x in items</code></td><td>True when a list has the item, a map has the key or a text has the part</td></tr>
 <tr><td><code>and</code> <code>or</code> <code>not</code></td><td>Combine true and false</td></tr>
 </table></div>
 <pre class="run">print(10 / 4, 7 // 2, -7 // 2, 7 % 3)
@@ -176,6 +205,10 @@ print("Ticket: {ticket}")</pre>
 <pre class="out">1 squared is 1
 2 squared is 4
 3 squared is 9</pre>
+<p><code>for</code> also goes through the items of a list, the keys of a map or the characters of a text. With two names, you get the position and the item, or the key and the value.</p>
+<pre class="run">for i, name in ["Ana", "Bo"]: print(i, name)</pre>
+<pre class="out">0 Ana
+1 Bo</pre>
 <p><code>while</code> repeats as long as its test is true.</p>
 <pre class="run">number = 100
 steps = 0
@@ -185,6 +218,60 @@ while number &gt; 1:
 print(steps)</pre>
 <pre class="out">6</pre>
 <p>There is no <code>break</code> or <code>continue</code>. To leave a loop early, put it in a function and use <code>return</code>.</p>
+
+<h2 id="lists">Lists</h2>
+<p>A list holds any number of items of one type. Positions start at 0, and <code>-1</code> is the last item.</p>
+<pre class="run">numbers = [5, 2, 9]
+numbers.add(4)
+numbers[0] = 7
+print(numbers, numbers.length, numbers[-1], numbers[0..1])
+print(numbers.sort(), numbers.sum(), 9 in numbers)</pre>
+<pre class="out">[7, 2, 9, 4] 4 4 [7, 2]
+[2, 4, 7, 9] 22 true</pre>
+<p>Some list functions take a small function, written <code>x =&gt; ...</code>. When you only need a field, <code>.age</code> is short for <code>x =&gt; x.age</code>.</p>
+<pre class="run">numbers = [5, 2, 9]
+print(numbers.map(x =&gt; x * 10))
+print(numbers.where(x =&gt; x &gt; 4), numbers.any(x =&gt; x &gt; 8), numbers.all(x =&gt; x &gt; 8))
+print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))</pre>
+<pre class="out">[50, 20, 90]
+[5, 9] true false
+[9, 5, 2] 8.0</pre>
+<div class="scroll"><table>
+<tr><th>On a list</th><th>What it does</th></tr>
+<tr><td><code>.length</code></td><td>The number of items</td></tr>
+<tr><td><code>.add(item)</code> <code>.add_all(list)</code></td><td>Adds to the end</td></tr>
+<tr><td><code>.insert(position, item)</code></td><td>Adds before that position</td></tr>
+<tr><td><code>.remove_last()</code> <code>.remove_at(position)</code></td><td>Takes an item out and gives it back</td></tr>
+<tr><td><code>.find(item)</code></td><td>The position of the first match, or -1</td></tr>
+<tr><td><code>.sort()</code> <code>.reverse()</code> <code>.copy()</code></td><td>Gives a new list and leaves the old one as it was</td></tr>
+<tr><td><code>.join(", ")</code></td><td>Joins a list of text into one text</td></tr>
+<tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result</td></tr>
+<tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test</td></tr>
+<tr><td><code>.any(x =&gt; ...)</code> <code>.all(x =&gt; ...)</code></td><td>Whether any or all items pass a test</td></tr>
+<tr><td><code>.sum()</code> <code>.sum(x =&gt; ...)</code></td><td>Adds up the items or the results</td></tr>
+<tr><td><code>.sort(x =&gt; ...)</code></td><td>Sorts by the result</td></tr>
+</table></div>
+<p>Lists, maps and models are shared, not copied, when you store them in another variable or give them to a function. Use <code>.copy()</code> for a separate list or map.</p>
+
+<h2 id="maps">Maps</h2>
+<p>A map finds a value by its key. Keys are text or whole numbers, and stay in the order they were added.</p>
+<pre class="run">ages = {"Ana": 30, "Bo": 25}
+ages["Cy"] = 41
+ages["Bo"] += 1
+for name, age in ages: print(name, age)
+print("Ana" in ages, ages.get("Dee", 0), ages.length)</pre>
+<pre class="out">Ana 30
+Bo 26
+Cy 41
+true 0 3</pre>
+<div class="scroll"><table>
+<tr><th>On a map</th><th>What it does</th></tr>
+<tr><td><code>ages["Ana"]</code></td><td>The value; stops the program if the key is missing</td></tr>
+<tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
+<tr><td><code>.remove(key)</code></td><td>Removes the key and gives back whether it was there</td></tr>
+<tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
+<tr><td><code>.length</code> <code>.copy()</code></td><td>The number of keys, and a separate copy</td></tr>
+</table></div>
 
 <h2 id="functions">Functions</h2>
 <p>Write the name, its inputs, then <code>=</code>. A function gives back its last value.</p>
@@ -210,6 +297,26 @@ B</pre>
 print(factorial(10))</pre>
 <pre class="out">3628800</pre>
 
+<h2 id="models">Models</h2>
+<p>A model is your own type. Give each field a type and, if you like, a value to start with. Functions inside a model use its fields by name, and <code>self</code> is the whole item.</p>
+<pre class="run">model Account:
+    owner: Text
+    balance: Decimal = 0
+    history: [Text] = []
+    deposit(amount) =
+        check(amount &gt; 0, "the amount must be above zero")
+        balance += amount
+        history.add("deposit {amount}")
+
+ana = Account("Ana")
+bo = Account("Bo", 50)
+ana.deposit(20)
+print("{ana.owner} has {ana.balance:.2f}", ana.history)
+print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
+<pre class="out">Ana has 20.00 ["deposit 20"]
+["Ana", "Bo"] 70.0</pre>
+<p>Inside a model's function, setting a name that is also a field changes the field.</p>
+
 <h2 id="builtins">Built-in functions</h2>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it does</th></tr>
@@ -218,12 +325,47 @@ print(factorial(10))</pre>
 <tr><td><code>ask_number("Age? ")</code></td><td>Gives back a whole number, asking again until it gets one</td></tr>
 <tr><td><code>random(1, 6)</code></td><td>Gives a random whole number from 1 to 6, both included. Not suitable for passwords or security</td></tr>
 <tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. The message is optional</td></tr>
-<tr><td><code>fail("message")</code></td><td>Stops the program with the message</td></tr>
+<tr><td><code>fail("message")</code></td><td>Stops the program with the message and the line number</td></tr>
+<tr><td><code>exit("message")</code> <code>exit(0)</code></td><td>Ends the program with a message for the user, or with an exit code</td></tr>
 </table></div>
 <pre class="code">name = ask("Name? ")
 age = ask_number("Age? ")
 check(age in 0..130, "that age is not possible")
 print("{name} will be {age + 1} next year")</pre>
+
+<h2 id="files">Files and programs</h2>
+<pre class="run">write("notes.txt", "first\nsecond\n")
+for line in read("notes.txt").lines(): print(line)
+print(delete_file("notes.txt"), file_exists("notes.txt"))</pre>
+<pre class="out">first
+second
+true false</pre>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>read(path)</code></td><td>The text in a file</td></tr>
+<tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
+<tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
+<tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
+<tr><td><code>arguments()</code></td><td>A list of what was typed after the program's name</td></tr>
+<tr><td><code>run_program(["git", "status"])</code></td><td>Runs another program and gives back its exit code, or -1 if it cannot start</td></tr>
+<tr><td><code>run_with_files(command, input, output)</code></td><td>The same, with its input read from a file (<code>""</code> for none) and everything it shows saved to a file</td></tr>
+<tr><td><code>warn("message")</code></td><td>Shows a message on the error output</td></tr>
+</table></div>
+
+<h2 id="c">Using C code</h2>
+<p>Name a C file after <code>use</code>, then list the functions you need with their types. The file is compiled for you.</p>
+<pre class="plan">use "tools.c":
+    cube(x: Integer) = Integer
+    greet(name: Text)
+
+print(cube(3))</pre>
+<div class="scroll"><table>
+<tr><th>AIPL type</th><th>C type</th></tr>
+<tr><td><code>Integer</code></td><td><code>int64_t</code></td></tr>
+<tr><td><code>Decimal</code></td><td><code>double</code></td></tr>
+<tr><td><code>Boolean</code></td><td><code>bool</code></td></tr>
+<tr><td><code>Text</code></td><td><code>const char *</code>, UTF-8; AIPL copies any text you give back</td></tr>
+</table></div>
 
 <h2 id="errors">Errors</h2>
 <p>AIPL finds many mistakes before the program runs, and shows the line where each was found.</p>
@@ -246,17 +388,18 @@ print(big + 1)</pre>
 <p>A program that stops this way ends with exit code 1. There is no way to catch an error yet; that is what <code>try</code> is planned for.</p>
 
 <h2 id="keywords">Keywords</h2>
-<p>AIPL has 13 keywords. Ten work now:</p>
-<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code></p>
-<p>Three are reserved for planned features: <code>model</code> <code>use</code> <code>try</code></p>
+<p>AIPL has 13 keywords. Twelve work now:</p>
+<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code> <code>model</code> <code>use</code></p>
+<p><code>try</code> is reserved for a planned feature.</p>
 <h3>Layout rules</h3>
 <ul>
 <li>Indentation marks a block. Use spaces, not tabs; four is the usual style.</li>
-<li>Each statement goes on its own line. A line can continue inside open <code>( )</code>.</li>
+<li>Each statement goes on its own line. A line can continue inside open <code>( )</code>, <code>[ ]</code> or <code>{ }</code>.</li>
 <li>Names use letters, digits and <code>_</code>, and cannot start with a digit.</li>
 </ul>
 
 <h2 id="compiler">How it compiles</h2>
+<p>The compiler, <code>aipl.aipl</code>, is an AIPL program that can compile itself.</p>
 <ol>
 <li><strong>Read:</strong> the source is split into words and symbols, then into a tree of statements.</li>
 <li><strong>Work out types:</strong> the compiler goes over the whole program until every type is settled. It makes a separate version of a function for each set of input types.</li>
@@ -266,24 +409,31 @@ print(big + 1)</pre>
 </ol>
 <div class="scroll"><table>
 <tr><th>File</th><th>Contents</th></tr>
-<tr><td><code>aipl.py</code></td><td>The compiler</td></tr>
-<tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, input and errors</td></tr>
-<tr><td><code>requirements.txt</code></td><td>The two Python packages AIPL needs</td></tr>
+<tr><td><code>aipl.aipl</code></td><td>The compiler, written in AIPL</td></tr>
+<tr><td><code>aipl.exe</code></td><td>The compiler, ready to use</td></tr>
+<tr><td><code>llvm.c</code></td><td>Connects the compiler to LLVM</td></tr>
+<tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files and errors</td></tr>
+<tr><td><code>setup.cmd</code></td><td>Downloads LLVM and Clang</td></tr>
 <tr><td><code>examples/</code></td><td>Programs to try</td></tr>
-<tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>python -m unittest discover tests</code></td></tr>
+<tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>.\aipl run tests\run.aipl</code></td></tr>
 <tr><td><code>benchmark/</code></td><td>The token comparison with other languages, including its full results</td></tr>
 </table></div>
+
+<h3>Memory</h3>
+<p>You never free memory yourself. From time to time, the program finds the text, lists, maps and models that nothing uses any more and reuses their memory.</p>
+<h3>Changing the compiler</h3>
+<p>After editing <code>aipl.aipl</code>, rebuild it with <code>.\aipl build aipl.aipl</code>, then run the tests.</p>
 
 <h2 id="results">Speed and tokens</h2>
 <h3>Speed</h3>
 <p>Seconds to count the prime numbers below 5 million, using the same method in each language. Lower is better.</p>
 <div class="bars">
-<span>C</span><i style="width:8%"></i><span>6.78</span>
-<span>AIPL, built</span><i class="us" style="width:8.3%"></i><span>7.07</span>
-<span>AIPL, from memory</span><i class="us" style="width:9.1%"></i><span>7.74</span>
+<span>C</span><i style="width:7.9%"></i><span>6.70</span>
+<span>AIPL, built</span><i class="us" style="width:8%"></i><span>6.76</span>
+<span>AIPL, from memory</span><i class="us" style="width:8.1%"></i><span>6.89</span>
 <span>Python</span><i style="width:100%"></i><span>84.98</span>
 </div>
-<p>The “from memory” time includes starting AIPL and compiling the program. This is one number-heavy program on one computer. The C and AIPL times are the middle result of five runs; Python was timed once, earlier. Other programs may compare differently.</p>
+<p>The “from memory” time includes compiling the program. This is one number-heavy program on one computer. The C and AIPL times are the middle result of five runs; Python was timed once, earlier. Other programs may compare differently.</p>
 <h3>Tokens</h3>
 <p>These figures compare hand-written programs in a <strong>draft of the full AIPL language</strong>, not what the compiler supports today. They show the average saving per task, using OpenAI's o200k_base tokenizer.</p>
 <div class="scroll"><table>
@@ -299,9 +449,11 @@ print(big + 1)</pre>
 
 <h2 id="limits">Current limits</h2>
 <ul>
-<li>There are no lists, maps, models, libraries, files or web features yet.</li>
-<li>Functions cannot be written inside other blocks or passed as values.</li>
-<li>Memory used for newly built text is not released until the program ends, so a long-running program can slowly use more.</li>
+<li>AIPL is ready to use only on 64-bit Windows. The code is written with Linux and Mac in mind, but has not been tested there.</li>
+<li>There is no <code>try</code>, and there are no web, database, JSON or CSV features yet.</li>
+<li>Small functions such as <code>x =&gt; x * 2</code> only work inside the list functions shown above. They cannot be stored or passed to your own functions.</li>
+<li>Functions cannot be written inside other blocks.</li>
+<li>Models cannot be shown with <code>print</code>; show their fields instead.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 <li>A function that calls itself forever crashes without a clear message.</li>
 </ul>
@@ -309,9 +461,8 @@ print(big + 1)</pre>
 <h2 id="planned">Planned</h2>
 <p class="note"><strong>None of this works yet,</strong> and the syntax may change.</p>
 <ol>
-<li>Lists, maps and automatic memory management</li>
-<li><code>model</code> for your own data types, and <code>try</code> for handling errors</li>
-<li>Files, JSON and CSV</li>
+<li><code>try</code> for handling errors, and rules inside models</li>
+<li>JSON and CSV</li>
 <li><code>use database</code>, with changes undone automatically when a function fails</li>
 <li><code>use web</code> for servers and web requests</li>
 </ol>
