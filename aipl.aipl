@@ -394,12 +394,9 @@ model Parser:
         if not at_kind("indent"): mistake(now().line, "expected an indented block here")
         i += 1
 
-    # After a statement: whether a semicolon and another statement follow
+    # After a statement: whether a semicolon and another statement follow. A semicolon at the end changes nothing.
     more_statements() =
-        if not accept(";"): return false
-        if at_kind("newline") or at_kind("end") or at_kind("dedent"):
-            mistake(tokens[i - 1].line, "\";\" goes between two statements, not at the end of a line")
-        true
+        accept(";") and not (at_kind("newline") or at_kind("end") or at_kind("dedent") or at("else"))
 
     # Statements on the same line, or an indented group of statements
     block() =
@@ -422,6 +419,7 @@ model Parser:
         node
 
     end_statement() =
+        accept(";")
         if at_kind("newline"): i += 1
         else if not at_kind("end") and not at_kind("dedent") and tokens[i - 1].kind != "dedent":
             mistake(now().line, "did not expect {describe()} here")
