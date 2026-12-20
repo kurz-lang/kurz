@@ -1,0 +1,27 @@
+tokens = []
+at(symbols) = tokens and tokens[0] in symbols
+
+factor() =
+    token = tokens.remove_at(0)
+    if token == "-": return -factor()
+    if token != "(": return float(token)
+    value = total()
+    tokens.remove_at(0)
+    value
+
+product() =
+    value = factor()
+    while at("*/"): if tokens.remove_at(0) == "*": value *= factor() else: value /= factor()
+    value
+
+total() =
+    value = product()
+    while at("+-"): if tokens.remove_at(0) == "+": value += product() else: value -= product()
+    value
+
+calculate(text) =
+    for symbol in "+-*/()": text = text.replace(symbol, " {symbol} ")
+    tokens.add_all(text.split())
+    total()
+
+for text in ["2 + 3 * (4 - 1)", "10 / 4", "-(2 + 3) * 2"]: print("{calculate(text):.2f}")

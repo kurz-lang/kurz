@@ -9,6 +9,10 @@ Current target: 40% fewer than Python.
 - `python benchmark/run.py`: runs the solutions and checks them (its header lists what it needs)
 - `python benchmark/count.py`: counts tokens, after `pip install tiktoken "tokenizers<1"`
 
+**This folder is mostly about the early draft.** For the language as it works today, see `today/`: run
+`python benchmark/today/check.py`. It uses 14% fewer tokens than Python on average, 32% fewer than Nim, 36% fewer
+than TypeScript, 51% fewer than Go and 58% fewer than C.
+
 ## Main finding
 
 | Average saving against Python (OpenAI o200k_base) | |

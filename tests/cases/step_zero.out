@@ -1,0 +1,2 @@
+error on line 1: the step of a range cannot be 0
+exit 1

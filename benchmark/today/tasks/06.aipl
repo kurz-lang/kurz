@@ -1,0 +1,2 @@
+for region, total in read_csv("sales.csv").group(.region).map(.sum(int(.units) * float(.price))).top():
+    print("{region} {total:.2f}")

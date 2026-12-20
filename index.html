@@ -68,8 +68,6 @@ tr:last-child td{border-bottom:0}
 th{font-weight:600;font-size:14px;background:var(--panel)}td code{overflow-wrap:normal}
 tr:hover td:not([rowspan]){background:color-mix(in srgb,var(--panel) 45%,transparent)}
 .note{background:var(--panel);padding:14px 18px;border-radius:10px;max-width:none}
-.bars{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;margin:16px 0}
-.bars i{display:block;height:20px;border-radius:4px;background:var(--soft)}.bars .us{background:var(--accent)}
 dialog{width:min(620px,calc(100% - 32px));max-width:none;margin:12vh auto auto;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);overflow:hidden}
 dialog::backdrop{background:#0008}
 dialog input{font:inherit;font-size:18px;width:100%;padding:14px 18px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;outline:0!important}
@@ -255,7 +253,9 @@ Zoë Jones true</pre>
 <tr><td><code>.replace(old, new)</code></td><td>A copy with every match replaced</td></tr>
 <tr><td><code>.trim()</code></td><td>A copy without spaces at the ends</td></tr>
 <tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters (A to Z only)</td></tr>
-<tr><td><code>.split(" ")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text</td></tr>
+<tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
+<tr><td><code>.words()</code></td><td>A list of the words, without spaces, commas and other signs</td></tr>
+<tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row</td></tr>
 <tr><td><code>.bytes()</code></td><td>A list of the numbers the text is stored as (UTF-8)</td></tr>
 </table></div>
 
@@ -268,7 +268,7 @@ Zoë Jones true</pre>
 <tr><td><code>%</code></td><td>Remainder of whole numbers</td></tr>
 <tr><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Compare two values; text is compared character by character</td></tr>
 <tr><td><code>x in 1..10</code></td><td>True when x is from 1 to 10. <code>1..&lt;10</code> leaves out 10</td></tr>
-<tr><td><code>x in items</code></td><td>True when a list has the item, a map has the key or a text has the part</td></tr>
+<tr><td><code>x in items</code></td><td>True when a list has the item, a map has the key or a text has the part. <code>x not in items</code> is the opposite</td></tr>
 <tr><td><code>and</code> <code>or</code> <code>not</code></td><td>Combine true and false</td></tr>
 </table></div>
 <pre class="run">print(10 / 4, 7 // 2, -7 // 2, 7 % 3)
@@ -295,12 +295,22 @@ ticket = if age &lt; 18: 5 else: 9
 print("Ticket: {ticket}")</pre>
 <pre class="out">Ticket: 5</pre>
 
+<p>In a test, text, a list or a map counts as true if there is something in it.</p>
+<pre class="run">names = ["Ana"]
+missing = ""
+if names and not missing: print("ready")</pre>
+<pre class="out">ready</pre>
+
 <h2 id="loops">Loops</h2>
-<p><code>for</code> counts through whole numbers. <code>1..3</code> includes the 3; <code>1..&lt;3</code> stops before it. If the first number is larger, the loop does not run.</p>
+<p><code>for</code> counts through whole numbers. <code>1..3</code> includes the 3; <code>1..&lt;3</code> stops before it. If the first number is larger, the loop does not run. Add <code>by</code> to count in other steps, or backwards.</p>
 <pre class="run">for n in 1..3: print("{n} squared is {n * n}")</pre>
 <pre class="out">1 squared is 1
 2 squared is 4
 3 squared is 9</pre>
+<pre class="run">for n in 10..0 by -5: print(n)</pre>
+<pre class="out">10
+5
+0</pre>
 <p><code>for</code> also goes through the items of a list, the keys of a map or the characters of a text. With two names, you get the position and the item, or the key and the value.</p>
 <pre class="run">for i, name in ["Ana", "Bo"]: print(i, name)</pre>
 <pre class="out">0 Ana
@@ -313,7 +323,14 @@ while number &gt; 1:
     steps++
 print(steps)</pre>
 <pre class="out">6</pre>
-<p>There is no <code>break</code> or <code>continue</code>. To leave a loop early, put it in a function and use <code>return</code>.</p>
+<p><code>break</code> leaves the loop, and <code>continue</code> goes on with the next round.</p>
+<pre class="run">for n in 1..100:
+    if n % 2 == 1: continue
+    if n &gt; 6: break
+    print(n)</pre>
+<pre class="out">2
+4
+6</pre>
 
 <h2 id="lists">Lists</h2>
 <p>A list holds any number of items of one type. Positions start at 0, and <code>-1</code> is the last item.</p>
@@ -324,7 +341,7 @@ print(numbers, numbers.length, numbers[-1], numbers[0..1])
 print(numbers.sort(), numbers.sum(), 9 in numbers)</pre>
 <pre class="out">[7, 2, 9, 4] 4 4 [7, 2]
 [2, 4, 7, 9] 22 true</pre>
-<p>Some list functions take a small function, written <code>x =&gt; ...</code>. When you only need a field, <code>.age</code> is short for <code>x =&gt; x.age</code>.</p>
+<p>Some list functions take a small function, written <code>x =&gt; ...</code>. Inside such a call, <code>.age</code> is short for the <code>age</code> of each item: <code>people.map(.age)</code> means <code>people.map(x =&gt; x.age)</code>, and <code>people.sort(-.age)</code> puts the oldest first.</p>
 <pre class="run">numbers = [5, 2, 9]
 print(numbers.map(x =&gt; x * 10))
 print(numbers.where(x =&gt; x &gt; 4), numbers.any(x =&gt; x &gt; 8), numbers.all(x =&gt; x &gt; 8))
@@ -340,13 +357,26 @@ print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))</pre>
 <tr><td><code>.remove_last()</code> <code>.remove_at(position)</code></td><td>Takes an item out and gives it back</td></tr>
 <tr><td><code>.find(item)</code></td><td>The position of the first match, or -1</td></tr>
 <tr><td><code>.sort()</code> <code>.reverse()</code> <code>.copy()</code></td><td>Gives a new list and leaves the old one as it was</td></tr>
-<tr><td><code>.join(", ")</code></td><td>Joins a list of text into one text</td></tr>
+<tr><td><code>.join(", ")</code></td><td>Joins the items into one text</td></tr>
 <tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result</td></tr>
 <tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test</td></tr>
 <tr><td><code>.any(x =&gt; ...)</code> <code>.all(x =&gt; ...)</code></td><td>Whether any or all items pass a test</td></tr>
 <tr><td><code>.sum()</code> <code>.sum(x =&gt; ...)</code></td><td>Adds up the items or the results</td></tr>
 <tr><td><code>.sort(x =&gt; ...)</code></td><td>Sorts by the result</td></tr>
+<tr><td><code>.min()</code> <code>.max()</code> <code>.max(x =&gt; ...)</code></td><td>The smallest or largest item, or the item with the smallest or largest result</td></tr>
+<tr><td><code>.average()</code> <code>.average(x =&gt; ...)</code></td><td>The average of the items or the results</td></tr>
+<tr><td><code>.top(3)</code> <code>.top()</code></td><td>The 3 largest items, or all of them, largest first</td></tr>
+<tr><td><code>.count()</code> <code>.count(x =&gt; ...)</code></td><td>A map with how often each item or result is there. With a test, such as <code>x =&gt; x &gt; 5</code>, the number of items that pass</td></tr>
+<tr><td><code>.group(x =&gt; ...)</code></td><td>A map with a list of the items for each result</td></tr>
 </table></div>
+<pre class="run">words = "the cat and the dog".words()
+print(words.count(), words.max(.length))
+print(words.group(.length))</pre>
+<pre class="out">{"the": 2, "cat": 1, "and": 1, "dog": 1} the
+{3: ["the", "cat", "and", "the", "dog"]}</pre>
+<p>A range in brackets is a list too.</p>
+<pre class="run">print((1..5).map(x =&gt; x * x), (0..20 by 5))</pre>
+<pre class="out">[1, 4, 9, 16, 25] [0, 5, 10, 15, 20]</pre>
 <p>Lists, maps and models are shared, not copied, when you store them in another variable or give them to a function. Use <code>.copy()</code> for a separate list or map.</p>
 
 <h2 id="maps">Maps</h2>
@@ -371,12 +401,20 @@ print(user["name"], user)</pre>
 <p class="note">With <code>:</code>, a word without quotes is a variable. If <code>key</code> holds <code>"Ana"</code>, then <code>{key: 30}</code> means <code>{"Ana": 30}</code>, but <code>{key = 30}</code> means <code>{"key": 30}</code>.</p>
 <div class="scroll"><table>
 <tr><th>On a map</th><th>What it does</th></tr>
-<tr><td><code>ages["Ana"]</code></td><td>The value; stops the program if the key is missing</td></tr>
+<tr><td><code>ages["Ana"]</code> <code>ages.Ana</code></td><td>The value; stops the program if the key is missing</td></tr>
+<tr><td><code>ages["Ana"] += 1</code></td><td>Adds to the value. A missing key starts from 0. <code>-=</code> and <code>++</code> work too</td></tr>
 <tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
 <tr><td><code>.remove(key)</code></td><td>Removes the key and gives back whether it was there</td></tr>
 <tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
 <tr><td><code>.length</code> <code>.copy()</code></td><td>The number of keys, and a separate copy</td></tr>
+<tr><td><code>.map(x =&gt; ...)</code></td><td>The same keys, with each value changed</td></tr>
+<tr><td><code>.sort()</code> <code>.top(3)</code> <code>.top()</code></td><td>A copy in the order of its keys, or with the largest values first</td></tr>
 </table></div>
+<pre class="run">counts = {}
+for word in "red blue red".words(): counts[word]++
+for word, count in counts.top(): print(word, count)</pre>
+<pre class="out">red 2
+blue 1</pre>
 
 <h2 id="functions">Functions</h2>
 <p>Write the name, its inputs, then <code>=</code>. A function gives back its last value.</p>
@@ -454,7 +492,7 @@ print("{ana.owner} has {ana.balance:.2f}", ana.history)
 print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
 <pre class="out">Ana has 20.00 ["deposit 20"]
 ["Ana", "Bo"] 70.0</pre>
-<p>Inside a model's function, setting a name that is also a field changes the field.</p>
+<p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
 
 <h2 id="tests">Tests</h2>
 <p>A test checks that your code does what you expect. Write tests in the same file as the code: the word <code>test</code>, a name in quotes, then one or more <code>check</code>s. Run them with <code>.\aipl test example.aipl</code>.</p>
@@ -490,6 +528,7 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <tr><td><code>print(a, b, ...)</code></td><td>Shows the values with a space between them, then starts a new line</td></tr>
 <tr><td><code>ask("Name? ")</code></td><td>Shows the question and gives back the typed text</td></tr>
 <tr><td><code>ask_number("Age? ")</code></td><td>Gives back a whole number, asking again until it gets one</td></tr>
+<tr><td><code>min(a, b)</code> <code>max(a, b)</code></td><td>The smallest or largest of two or more values</td></tr>
 <tr><td><code>random(1, 6)</code></td><td>Gives a random whole number from 1 to 6, both included. Not suitable for passwords or security</td></tr>
 <tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. Without a message, it shows the code that was checked and the values it compared</td></tr>
 <tr><td><code>fail("message")</code></td><td>Stops the program with the message and the line number</td></tr>
@@ -510,6 +549,7 @@ true false</pre>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it does</th></tr>
 <tr><td><code>read(path)</code></td><td>The text in a file</td></tr>
+<tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
 <tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
 <tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
 <tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
@@ -555,8 +595,8 @@ print(big + 1)</pre>
 <p>A program that stops this way ends with exit code 1. There is no way to catch an error yet; that is what <code>try</code> is planned for.</p>
 
 <h2 id="keywords">Keywords</h2>
-<p>AIPL has 14 keywords. Thirteen work now:</p>
-<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code> <code>model</code> <code>use</code> <code>lambda</code></p>
+<p>AIPL has 16 keywords. Fifteen work now:</p>
+<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code> <code>model</code> <code>use</code> <code>lambda</code></p>
 <p><code>try</code> is reserved for a planned feature.</p>
 <h3>Layout rules</h3>
 <ul>
@@ -617,31 +657,35 @@ print(big + 1)</pre>
 
 <h2 id="results">Speed and tokens</h2>
 <h3>Speed</h3>
-<p>Seconds to count the prime numbers below 5 million, using the same method in each language. Lower is better.</p>
-<div class="bars">
-<span>C</span><i style="width:7.9%"></i><span>6.70</span>
-<span>AIPL, built</span><i class="us" style="width:8%"></i><span>6.76</span>
-<span>AIPL, from memory</span><i class="us" style="width:8.1%"></i><span>6.89</span>
-<span>Python</span><i style="width:100%"></i><span>84.98</span>
-</div>
-<p>The “from memory” time includes compiling the program. This is one number-heavy program on one computer. The C and AIPL times are the middle result of five runs; Python was timed once, earlier. Other programs may compare differently.</p>
+<p>Seconds for seven kinds of work, done the same way in each language. Lower is better.</p>
+<div class="scroll"><table>
+<tr><th>Work</th><th>AIPL, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
+<tr><td>Prime numbers</td><td><strong>0.48</strong></td><td>0.54</td><td>0.63</td><td>15.33</td></tr>
+<tr><td>Function calls</td><td><strong>0.24</strong></td><td>0.20</td><td>0.79</td><td>12.31</td></tr>
+<tr><td>Matrix maths</td><td><strong>0.13</strong></td><td>0.06</td><td>0.23</td><td>3.79</td></tr>
+<tr><td>Sorting</td><td><strong>0.18</strong></td><td>0.23</td><td>0.64</td><td>1.26</td></tr>
+<tr><td>Counting with a map</td><td><strong>0.44</strong></td><td>0.58</td><td>1.02</td><td>2.67</td></tr>
+<tr><td>Many small objects</td><td><strong>0.67</strong></td><td>0.31</td><td>0.55</td><td>4.21</td></tr>
+<tr><td>Text</td><td><strong>0.19</strong></td><td>0.10</td><td>0.59</td><td>0.56</td></tr>
+</table></div>
+<p>Each number is the middle result of seven runs on one Windows computer (three for Python), including the time to start. <code>aipl run</code> also compiles the program, which added 0.2 to 0.5 seconds. AIPL checks every sum, position and piece of memory, which C does not; that is most of the difference where C is faster. Other programs and computers will give other numbers.</p>
 <h3>Tokens</h3>
-<p>These figures compare hand-written programs in a <strong>draft of the full AIPL language</strong>, not what the compiler supports today. They show the average saving per task, using OpenAI's o200k_base tokenizer.</p>
+<p>The average saving per task, using OpenAI's o200k_base tokenizer. All the AIPL programs run with today's compiler and give the same output as the others.</p>
 <div class="scroll"><table>
 <tr><th>Tasks</th><th>Compared with</th><th>Tokens saved</th></tr>
-<tr><td>10 new tasks, written after the draft was fixed</td><td>Python</td><td><strong>23%</strong></td></tr>
-<tr><td rowspan="5">20 tasks used to design the draft</td><td>Python</td><td>40%</td></tr>
-<tr><td>TypeScript</td><td>52%</td></tr>
-<tr><td>Go</td><td>65%</td></tr>
-<tr><td>Nim (17 of the tasks)</td><td>47%</td></tr>
-<tr><td>C (14 of the tasks)</td><td>65%</td></tr>
+<tr><td>10 new tasks, written after the language was settled</td><td>Python</td><td><strong>14%</strong></td></tr>
+<tr><td>20 tasks used while designing the language</td><td>Python</td><td>14%</td></tr>
+<tr><td rowspan="4">13 of those tasks</td><td>Nim</td><td>32%</td></tr>
+<tr><td>TypeScript</td><td>36%</td></tr>
+<tr><td>Go</td><td>51%</td></tr>
+<tr><td>C</td><td>58%</td></tr>
 </table></div>
-<p>The 23% is the fairer figure, because the draft was not adjusted to suit those tasks. Most of the saving comes from planned built-in features such as web, files and data. Programs that are mostly logic save only about 1–5%. The same author wrote the language, the tasks and all the solutions.</p>
+<p>The saving depends on the program. Working with data saves the most, up to about 60% against Python. Programs that are mostly logic are about the same size as in Python. Tasks that need the web, a database or JSON are left out, because AIPL cannot do them yet. The same author wrote the language, the tasks and all the solutions, which are in the <code>benchmark/today</code> folder.</p>
 
 <h2 id="limits">Current limits</h2>
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
-<li>There is no <code>try</code>, and there are no web, database, JSON or CSV features yet.</li>
+<li>There is no <code>try</code>, and there are no web, database or JSON features yet.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
 <li>Lists, maps and models cannot be compared with <code>==</code>.</li>
@@ -654,7 +698,7 @@ print(big + 1)</pre>
 <p class="note"><strong>None of this works yet,</strong> and the syntax may change.</p>
 <ol>
 <li><code>try</code> for handling errors, and rules inside models</li>
-<li>JSON and CSV</li>
+<li>JSON</li>
 <li><code>use database</code>, with changes undone automatically when a function fails</li>
 <li><code>use web</code> for servers and web requests</li>
 </ol>
@@ -687,7 +731,7 @@ transfer(source, target, amount: Positive) =
 </dialog>
 <script>
 {
-  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|return|and|or|not|model|use|try|fail|lambda)\b|(λ)/g;
+  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|break|continue|return|and|or|not|model|use|try|fail|lambda)\b|(λ)/g;
   const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.test, pre.plan")) {
     let html = "", last = 0;

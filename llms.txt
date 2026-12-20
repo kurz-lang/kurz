@@ -41,19 +41,20 @@ Sum: 17.20 ["cake", "milk"]
 - `x = 5` creates or changes a variable. `x := 5` only creates one (an error if it exists). `PI :: 3.14` is a constant. With types: `x: int = 5`, `MAX : int : 100`.
 - Join text by putting values inside it: `"{first} {last}"`. `+` is only for numbers. Formats: `{x:.2f}`, `{x:+.2f}`. Write `\{` for a plain bracket.
 - Operators: `+ - * /` (always float), `//` (rounds down), `%`, `== != < <= > >=`, `and or not`, `in`, `+= -= *= /=`, `x++` (only as its own statement).
-- Ranges: `1..10` includes 10, `1..<10` does not. They work in `for` and after `in`: `x in 1..10`.
+- Ranges: `1..10` includes 10, `1..<10` does not. Steps: `10..0 by -2`. They work in `for` and after `in`: `x in 1..10`. In brackets they are lists: `(1..5).map(x => x * x)`.
+- `x not in items`. In a test, text, a list or a map is true if it is not empty: `if items and not name:`.
 - Choices: `if a: ... else if b: ... else: ...`. As a value: `size = if n > 9: "big" else: "small"`.
-- Loops: `for n in 1..3:`, `for item in items:`, `for i, item in items:`, `for key, value in ages:`, `while test:`.
+- Loops: `for n in 1..3:`, `for item in items:`, `for i, item in items:`, `for key, value in ages:`, `while test:`. `break` and `continue` work.
 - Functions: `name(a, b) = value`, or `name(a, b) =` with an indented block. The last value is the result; `return` finishes early. Functions can read the main program's variables but not set them.
 - Functions are values: `double = x => x * 2`, `add = (a, b) => a + b`, `go = () => print("go")`, `items.map(double)`, `run(double, 5)`, `actions["add"](1, 2)`. `x => ...` holds one value or call, and remembers the variables of the function around it. For more statements, write a normal function and use its name.
-- Models: fields with types, then functions that use the fields by name. `self` is the whole item. Create one with `Item("tea", 2.5)`, in the order of the fields.
+- Models: fields with types (`x, y: float` gives both the same type), then functions that use the fields by name. `self` is the whole item. Create one with `Item("tea", 2.5)`, in the order of the fields.
 - Tests go in the same file, at the top level: `test "add works": check(add(2, 3) == 5)`, or an indented block. The main program does not run in tests: they can use functions, models and constants with fixed values (`MAX :: 100`).
 - Lists, maps and models are shared, not copied. They cannot be compared with `==`; compare lists as text: `"{items}" == "[1, 2]"`. Positions start at 0; `-1` is the last. `items[0..2]` is a part.
 
 ## Text functions
 
 - `.length` `.has(part)` `.starts_with(part)` `.ends_with(part)` `.find(part)` (-1 if missing) `.replace(old, new)` `.trim()` `.lower()` `.upper()`
-- `.split(" ")` `.lines()` `.characters()` `.bytes()` give lists
+- `.split(",")` `.split()` (at spaces) `.words()` (without commas and other signs) `.lines()` `.characters()` `.bytes()` give lists; `.repeat(3)`
 - Change type: `int("42")` `float("2.5")` `text(42)`
 
 ## List functions
@@ -61,19 +62,22 @@ Sum: 17.20 ["cake", "milk"]
 - `.length` `.add(item)` `.add_all(list)` `.insert(position, item)` `.remove_last()` `.remove_at(position)` `.find(item)` (-1 if missing) `.join(", ")`
 - `.sort()` `.reverse()` `.copy()` give a new list
 - `.map(x => ...)` `.where(x => ...)` `.any(x => ...)` `.all(x => ...)` `.sum()` `.sum(x => ...)` `.sort(x => ...)`
-- `.age` is short for `x => x.age`: `people.map(.age)`
+- `.min()` `.max()` `.average()` `.max(x => ...)` (the item with the largest result) `.top(3)` (largest first; `.top()` for all)
+- `.count()` gives a map of how often each item is there; `.count(.city)` counts by result; `.count(x => x > 5)` gives the number that pass; `.group(.city)` gives a map with a list for each result
+- `.age` is short for `x => x.age`: `people.map(.age)`, `people.sort(-.age)`, `rows.sum(float(.price))`
 
 ## Map functions
 
-- `ages["Ana"]` (stops if missing) `ages["Ana"] = 30` `"Ana" in ages` `.get(key, other)` `.remove(key)` `.keys()` `.values()` `.length` `.copy()`
+- `ages["Ana"]` (stops if missing) `ages["Ana"] = 30` `"Ana" in ages` `.get(key, other)` `.remove(key)` `.keys()` `.values()` `.length` `.copy()` `.map(x => ...)` (changes the values) `.sort()` (by key) `.top(3)` (largest values first)
+- `counts[word] += 1` starts a missing key from 0. `row.name` is short for `row["name"]`.
 - Simple text keys need no quotes with `=`: `{name = "Ana", city = "Lahore"}` is `{"name": "Ana", "city": "Lahore"}`. With `:`, a word is a variable. Commas at the ends of lines are optional in maps and lists.
 - Keys are text or int and keep the order in which they were added.
 
 ## Built-in functions
 
-- `print(a, b)` `ask("Name? ")` `ask_number("Age? ")` `random(1, 6)` (includes both)
+- `print(a, b)` `ask("Name? ")` `ask_number("Age? ")` `random(1, 6)` (includes both) `min(a, b)` `max(a, b)`
 - `check(test, "message")` stops if the test is false; `fail("message")` stops with an error; `exit("message")` or `exit(0)` ends the program
-- `read(path)` `write(path, text)` `file_exists(path)` `delete_file(path)` `move_file(from, to)` `make_folder(path)`
+- `read(path)` `read_csv(path)` (a list of maps; every value is text: `int(row.units)`) `write(path, text)` `file_exists(path)` `delete_file(path)` `move_file(from, to)` `make_folder(path)`
 - `arguments()` `run_program(["git", "status"])` `warn("message")` (shown on the error output)
 
 ## C code
@@ -87,8 +91,7 @@ C types: int is `int64_t`, float is `double` (not C's `float`), bool `bool`, tex
 
 ## What AIPL does not have
 
-- No `break` or `continue`: put the loop in a function and `return`.
-- No `try`, web, database, JSON, CSV, dates or imports of other AIPL files yet.
+- No `try`, web, database, JSON, dates or imports of other AIPL files yet.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `len()`, `str()`, single quotes or `+` on text.
 - Model fields cannot hold functions. Built-in functions need wrapping to be used as values: `x => print(x)`.
 - No functions inside functions, and models cannot be printed: print their fields.

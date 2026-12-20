@@ -1,0 +1,1 @@
+for word, count in read("text.txt").lower().words().count().sort().top(5): print(word, count)

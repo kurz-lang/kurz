@@ -1,0 +1,17 @@
+SIZE = 300
+make(k) =
+    rows: [[float]] = []
+    for i in 0..<SIZE:
+        row: [float] = []
+        for j in 0..<SIZE: row.add((i * j + k) % 10)
+        rows.add(row)
+    rows
+a = make(1)
+b = make(2)
+total = 0.0
+for i in 0..<SIZE:
+    for j in 0..<SIZE:
+        sum = 0.0
+        for k in 0..<SIZE: sum += a[i][k] * b[k][j]
+        total += sum
+print("{total:.1f}")

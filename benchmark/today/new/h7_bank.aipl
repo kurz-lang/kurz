@@ -1,0 +1,21 @@
+model Account:
+    owner: text
+    balance: int = 0
+    history: [text] = []
+
+    deposit(amount) =
+        balance += amount
+        history.add("+{amount}")
+
+    withdraw(amount) =
+        if amount > balance:
+            print("{owner} has only {balance}")
+            return
+        balance -= amount
+        history.add("-{amount}")
+
+ana = Account("Ana")
+ana.deposit(100)
+ana.withdraw(30)
+ana.withdraw(500)
+print(ana.balance, ana.history.join(" "))

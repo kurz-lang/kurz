@@ -406,10 +406,21 @@ static void write_dec(char *buffer, size_t size, double x) {
     if (__builtin_isfinite(x) && !strpbrk(buffer, ".e")) strcat(buffer, ".0");
 }
 
+/* Writes a whole number without an end mark. Gives back its length. */
+static size_t write_int(char *buffer, int64_t x) {
+    char digits[20];
+    size_t count = 0, length = 0;
+    uint64_t rest = x < 0 ? -(uint64_t)x : (uint64_t)x;
+    do digits[count++] = (char)('0' + rest % 10);
+    while (rest /= 10);
+    if (x < 0) buffer[length++] = '-';
+    while (count) buffer[length++] = digits[--count];
+    return length;
+}
+
 Text rt_int_text(int64_t x) {
     char buffer[32];
-    write_text(buffer, sizeof buffer, "%" PRId64, x);
-    return rt_copy(buffer);
+    return copy_part(buffer, write_int(buffer, x));
 }
 
 Text rt_dec_text(double x) {
@@ -422,6 +433,40 @@ Text rt_format(Text format, double x) {
     int size = write_text(NULL, 0, format, x) + 1;
     char *result = rt_alloc(size, false);
     write_text(result, size, format, x);
+    return result;
+}
+
+/* One text from several pieces. kinds has a letter for each: t for text, i for int, f for float. */
+Text rt_build(int64_t count, Text kinds, int64_t *pieces) {
+    char small[512];
+    size_t size = 1;
+    for (int64_t i = 0; i < count; i++) size += kinds[i] == 't' ? strlen((Text)pieces[i]) : 40;
+    char *result = size <= sizeof small ? small : rt_alloc(size, false), *end = result;
+    for (int64_t i = 0; i < count; i++) {
+        if (kinds[i] == 'i') {
+            end += write_int(end, pieces[i]);
+        } else if (kinds[i] == 'f') {
+            double x;
+            memcpy(&x, &pieces[i], 8);
+            write_dec(end, 40, x);
+            end += strlen(end);
+        } else {
+            size_t length = strlen((Text)pieces[i]);
+            memcpy(end, (Text)pieces[i], length);
+            end += length;
+        }
+    }
+    *end = '\0';
+    return result == small ? copy_part(small, end - small) : result;
+}
+
+Text rt_repeat(Text text, int64_t times) {
+    size_t length = strlen(text);
+    if (times <= 0 || !length) return "";
+    if ((uint64_t)times > (uint64_t)PTRDIFF_MAX / length) out_of_memory();
+    char *result = rt_alloc(length * (size_t)times + 1, false);
+    for (int64_t i = 0; i < times; i++) memcpy(result + i * length, text, length);
+    result[length * (size_t)times] = '\0';
     return result;
 }
 
@@ -448,15 +493,16 @@ int64_t rt_text_length(Text text) {
     return length;
 }
 
-static int64_t position(int64_t i, int64_t length, int line) {
-    if (i < 0) i += length;
-    if (i < 0 || i >= length) {
-        char message[96];
-        write_text(message, sizeof message, "there is no item %" PRId64 "; there are %" PRId64,
-                   i < 0 ? i - length : i, length);
-        rt_fail(message, line);
-    }
-    return i;
+RARE static void no_item(int64_t i, int64_t length, int line) {
+    char message[96];
+    write_text(message, sizeof message, "there is no item %" PRId64 "; there are %" PRId64, i, length);
+    rt_fail(message, line);
+}
+
+static inline int64_t position(int64_t i, int64_t length, int line) {
+    int64_t place = i < 0 ? i + length : i;
+    if ((uint64_t)place >= (uint64_t)length) no_item(i, length, line);
+    return place;
 }
 
 /* Ranges count from the end when negative, and stop at the ends. */
@@ -587,7 +633,12 @@ static int compare_items(int64_t a, int64_t b, int64_t kind) {
 }
 
 List *rt_list(int64_t capacity, int64_t pointers) {
-    List *list = rt_alloc(sizeof(List), true);
+    bool together = capacity > 0 && capacity <= 8; /* a few items are kept right behind the list itself */
+    List *list = rt_alloc(sizeof(List) + (together ? (size_t)capacity * 8 : 0), true);
+    if (together) {
+        *list = (List){0, capacity, (int64_t *)(list + 1), pointers};
+        return list;
+    }
     list->pointers = pointers;
     if (capacity) list->items = rt_alloc((size_t)capacity * 8, pointers);
     list->capacity = capacity;
@@ -662,9 +713,13 @@ int64_t rt_list_find(List *list, int64_t item, int64_t kind) {
     return -1;
 }
 
-/* A sorted copy of the list, in the order of the keys. Equal items keep their order. */
+/* A sorted copy of the list, in the order of the keys. Equal items keep their order. With BACKWARDS added to the
+   kind, the largest comes first. */
+enum { BACKWARDS = 4 };
+
 List *rt_list_sort(List *list, List *key_list, int64_t kind) {
-    int64_t length = list->length;
+    int64_t length = list->length, sign = kind & BACKWARDS ? -1 : 1;
+    kind &= ~(int64_t)BACKWARDS;
     List *result = rt_list_slice(list, 0, length), *keys = rt_list_slice(key_list, 0, length);
     List *result2 = rt_list(length, list->pointers), *keys2 = rt_list(length, keys->pointers);
     int64_t *a = result->items, *ka = keys->items, *b = result2->items, *kb = keys2->items;
@@ -673,7 +728,7 @@ List *rt_list_sort(List *list, List *key_list, int64_t kind) {
             int64_t middle = start + width < length ? start + width : length;
             int64_t end = middle + width < length ? middle + width : length;
             for (int64_t i = start, j = middle, to = start; to < end; to++) {
-                int64_t from = i < middle && (j >= end || compare_items(ka[i], ka[j], kind) <= 0) ? i++ : j++;
+                int64_t from = i < middle && (j >= end || sign * compare_items(ka[i], ka[j], kind) <= 0) ? i++ : j++;
                 b[to] = a[from];
                 kb[to] = ka[from];
             }
@@ -709,9 +764,52 @@ Text rt_list_join(List *list, Text between) {
     return result;
 }
 
+List *rt_list_top(List *list, int64_t kind, int64_t count) {
+    return rt_list_slice(rt_list_sort(list, list, kind | BACKWARDS), 0, count < 0 ? 0 : count);
+}
+
+/* The item with the smallest key (sign -1) or the largest (sign 1). If several have it, the first one. */
+int64_t rt_list_best(List *list, List *keys, int64_t kind, int64_t sign, int line) {
+    if (!list->length) rt_fail("this list is empty, so it has no smallest or largest item", line);
+    int64_t best = 0;
+    for (int64_t i = 1; i < list->length; i++) {
+        if (sign * compare_items(keys->items[i], keys->items[best], kind) > 0) best = i;
+    }
+    return list->items[best];
+}
+
+double rt_average(double total, int64_t count, int line) {
+    if (!count) rt_fail("this list is empty, so it has no average", line);
+    return total / count;
+}
+
+int64_t rt_count_true(List *list) {
+    int64_t count = 0;
+    for (int64_t i = 0; i < list->length; i++) count += list->items[i];
+    return count;
+}
+
+/* How many numbers a range has. closed: it includes its end */
+int64_t rt_steps(int64_t low, int64_t high, int64_t step, int64_t closed, int line) {
+    if (step == 0) rt_fail("the step of a range cannot be 0", line);
+    if (step > 0 ? low > high : low < high) return 0;
+    uint64_t distance = step > 0 ? (uint64_t)high - (uint64_t)low : (uint64_t)low - (uint64_t)high;
+    if (!closed && !distance--) return 0;
+    return (int64_t)(distance / (step > 0 ? (uint64_t)step : -(uint64_t)step)) + 1;
+}
+
+List *rt_range(int64_t low, int64_t high, int64_t step, int64_t closed, int line) {
+    int64_t count = rt_steps(low, high, step, closed, line);
+    if (count < 0 || count > INT64_MAX / 16) out_of_memory();
+    List *list = rt_list(count, false);
+    for (int64_t i = 0; i < count; i++) list->items[i] = low + i * step;
+    list->length = count;
+    return list;
+}
+
 List *rt_characters(Text text) {
     static char single[128][2];
-    List *list = rt_list(0, true);
+    List *list = rt_list((int64_t)strlen(text), true);
     while (*text) {
         size_t length = skip(text, 1) - text;
         if (length == 1 && (unsigned char)*text < 128) {
@@ -742,6 +840,18 @@ List *rt_split(Text text, Text between, int line) {
     return list;
 }
 
+/* The parts between spaces, tabs and line ends */
+List *rt_split_spaces(Text text) {
+    List *list = rt_list(0, true);
+    while (*text) {
+        while (is_space(*text)) text++;
+        Text start = text;
+        while (*text && !is_space(*text)) text++;
+        if (text > start) rt_list_add(list, (int64_t)copy_part(start, text - start));
+    }
+    return list;
+}
+
 List *rt_lines(Text text) {
     List *list = rt_list(0, true);
     while (*text) {
@@ -749,6 +859,22 @@ List *rt_lines(Text text) {
         if (end && text[end - 1] == '\r') end--;
         rt_list_add(list, (int64_t)copy_part(text, end));
         text += length + (text[length] == '\n');
+    }
+    return list;
+}
+
+/* The words in a text: letters, digits, _ and ' inside a word. Everything else is left out. */
+static bool in_word(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || (unsigned char)c >= 128;
+}
+
+List *rt_words(Text text) {
+    List *list = rt_list(0, true);
+    while (*text) {
+        while (*text && !in_word(*text)) text++;
+        Text start = text;
+        while (in_word(*text) || (*text == '\'' && text > start && in_word(text[1]))) text++;
+        if (text > start) rt_list_add(list, (int64_t)copy_part(start, text - start));
     }
     return list;
 }
@@ -773,7 +899,7 @@ Map *rt_map(int64_t text_keys, int64_t pointers) {
     return map;
 }
 
-static uint64_t hash_key(Map *map, int64_t key) {
+static inline uint64_t hash_key(Map *map, int64_t key) {
     uint64_t hash = 14695981039346656037u;
     if (map->text_keys) {
         for (Text c = (Text)key; *c; c++) hash = (hash ^ (unsigned char)*c) * 1099511628211u;
@@ -820,17 +946,21 @@ static void make_room(Map *map) {
     for (int64_t i = 0; i < count; i++) place_entry(map, i);
 }
 
-void rt_map_set(Map *map, int64_t key, int64_t value) {
+/* Where the value of a key is kept. A new key starts with 0. */
+int64_t *rt_map_place(Map *map, int64_t key) {
     uint64_t hash = hash_key(map, key);
     int64_t found = find_entry(map, key, hash);
-    if (found >= 0) {
-        map->entries[found].value = value;
-        return;
-    }
+    if (found >= 0) return &map->entries[found].value;
     if (map->used == map->capacity) make_room(map);
-    map->entries[map->used] = (Entry){key, value, hash};
+    Entry *entry = &map->entries[map->used];
+    *entry = (Entry){key, 0, hash};
     place_entry(map, map->used++);
     map->length++;
+    return &entry->value;
+}
+
+void rt_map_set(Map *map, int64_t key, int64_t value) {
+    *rt_map_place(map, key) = value;
 }
 
 int64_t rt_map_find(Map *map, int64_t key) {
@@ -898,6 +1028,42 @@ List *rt_map_values(Map *map) {
     return list;
 }
 
+/* How often each item is in the list */
+Map *rt_list_count(List *keys, int64_t text_keys) {
+    Map *map = rt_map(text_keys, text_keys);
+    for (int64_t i = 0; i < keys->length; i++) ++*rt_map_place(map, keys->items[i]);
+    return map;
+}
+
+/* A list of the items for each key */
+Map *rt_list_group(List *list, List *keys, int64_t text_keys) {
+    Map *map = rt_map(text_keys, true);
+    for (int64_t i = 0; i < keys->length; i++) {
+        int64_t *group = rt_map_place(map, keys->items[i]);
+        if (!*group) *group = (int64_t)rt_list(0, list->pointers);
+        rt_list_add((List *)*group, list->items[i]);
+    }
+    return map;
+}
+
+/* The same keys with other values */
+Map *rt_map_with(Map *map, List *values) {
+    Map *result = rt_map(map->text_keys, map->text_keys || values->pointers);
+    for (int64_t i = -1, j = 0; (i = rt_map_next(map, i + 1)) >= 0;) rt_map_set(result, map->entries[i].key, values->items[j++]);
+    return result;
+}
+
+/* A copy in the order of its keys, or with the largest values first */
+Map *rt_map_sort(Map *map, int64_t by_value, int64_t kind, int64_t count) {
+    List *keys = rt_map_keys(map);
+    keys = rt_list_sort(keys, by_value ? rt_map_values(map) : keys, by_value ? kind | BACKWARDS : kind);
+    Map *result = rt_map(map->text_keys, map->pointers);
+    for (int64_t i = 0; i < keys->length && i < count; i++) {
+        rt_map_set(result, keys->items[i], map->entries[rt_map_find(map, keys->items[i])].value);
+    }
+    return result;
+}
+
 /* Lists and maps as text, such as [1, 2] or {"a": 1}. The type says how to read each item. */
 static Text after_type(Text type) {
     int depth = 0;
@@ -948,6 +1114,13 @@ Text rt_show(void *value, Text type) {
     return rt_list_join(parts, "");
 }
 
+/* Each item as text. The type is int, float or bool. */
+List *rt_list_texts(List *list, Text type) {
+    List *result = rt_list(list->length, true);
+    for (int64_t i = 0; i < list->length; i++) show(result, list->items[i], type);
+    return result;
+}
+
 /* Output */
 void rt_print(Text text) {
     fputs(text, stdout);
@@ -955,7 +1128,7 @@ void rt_print(Text text) {
 
 void rt_print_int(int64_t x) {
     char buffer[32];
-    write_text(buffer, sizeof buffer, "%" PRId64, x);
+    buffer[write_int(buffer, x)] = '\0';
     fputs(buffer, stdout);
 }
 
@@ -1059,6 +1232,53 @@ Text rt_read(Text path, int line) {
     free(data);
     if (strlen(result) != length - start) rt_fail(rt_join(path, " is not a text file"), line);
     return result;
+}
+
+/* One cell of a CSV file. Moves the text to the comma or line end after it. */
+static Text csv_cell(Text *text) {
+    Text from = *text;
+    if (*from != '"') {
+        size_t length = strcspn(from, ",\n");
+        *text = from + length;
+        if (length && from[length] != ',' && from[length - 1] == '\r') length--;
+        return copy_part(from, length);
+    }
+    Text close = ++from;
+    while (*close && (*close != '"' || close[1] == '"')) close += *close == '"' ? 2 : 1;
+    char *cell = rt_alloc(close - from + 1, false), *end = cell;
+    for (; from < close; from += *from == '"' ? 2 : 1) *end++ = *from;
+    *end = '\0';
+    *text = close + strcspn(close, ",\n");
+    return cell;
+}
+
+/* A CSV file as a list of maps. The first line holds the names of the columns. */
+List *rt_read_csv(Text path, int line) {
+    Text text = rt_read(path, line);
+    List *rows = rt_list(0, true), *names = NULL;
+    while (*text) {
+        List *cells = rt_list(0, true);
+        rt_list_add(cells, (int64_t)csv_cell(&text));
+        while (*text == ',') {
+            text++;
+            rt_list_add(cells, (int64_t)csv_cell(&text));
+        }
+        if (*text) text++;
+        if (cells->length == 1 && !*(Text)cells->items[0]) continue; /* an empty line */
+        if (!names) {
+            names = cells;
+            continue;
+        }
+        if (cells->length > names->length) {
+            rt_fail(rt_join(path, " has a row with more values than there are columns"), line);
+        }
+        Map *row = rt_map(true, true);
+        for (int64_t i = 0; i < names->length; i++) {
+            rt_map_set(row, names->items[i], i < cells->length ? cells->items[i] : (int64_t)"");
+        }
+        rt_list_add(rows, (int64_t)row);
+    }
+    return rows;
 }
 
 void rt_write(Text path, Text text, int line) {

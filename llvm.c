@@ -175,7 +175,9 @@ static Ref optimise(Text code_model, Text triple_end) {
     GetTarget(module, &triple);
     snprintf(full, sizeof full, "%s%s", triple, triple_end);
     Ref target = GetTargetFromTriple(triple, &problem);
-    Ref machine = target ? CreateTargetMachine(target, full, "", "", 2, "pic", code_model, 0, 0, "") : NULL;
+    /* Any 64-bit Intel or AMD processor. Naming it lets LLVM use what is fastest on them, such as quicker division. */
+    Text processor = strncmp(triple, "x86_64", 6) == 0 ? "x86-64" : "";
+    Ref machine = target ? CreateTargetMachine(target, full, processor, "", 2, "pic", code_model, 0, 0, "") : NULL;
     if (!machine) {
         fprintf(stderr, "LLVM does not support %s\n", triple);
         exit(1);

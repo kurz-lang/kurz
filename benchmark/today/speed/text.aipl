@@ -1,0 +1,10 @@
+lines: [text] = []
+for i in 1..300000: lines.add("{i},name{i % 100},{i * 7 % 1000}")
+data = lines.join("\n")
+total = 0
+long = 0
+for line in data.lines():
+    parts = line.split(",")
+    total += int(parts[2])
+    if parts[1].upper().replace("NAME", "") == "42": long += 1
+print(data.length, total, long)

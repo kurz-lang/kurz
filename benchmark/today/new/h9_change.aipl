@@ -1,0 +1,9 @@
+change(amount, coins) =
+    best = [0]
+    for total in 1..amount:
+        options = coins.where(x => x <= total).map(x => best[total - x]).where(x => x >= 0)
+        best.add(if options: options.min() + 1 else: -1)
+    best[amount]
+
+print(change(63, [1, 5, 10, 21, 25]))
+print(if change(7, [2, 4]) < 0: "impossible" else: "possible")

@@ -3,6 +3,7 @@ always_stops
 arithmetic
 bad_indent
 bare_return
+break_outside
 chained
 check
 comments
@@ -23,6 +24,7 @@ if_value
 input
 input_count
 input_type
+is_empty
 lambda
 largest_number
 left_to_right
@@ -38,6 +40,7 @@ missing_block
 missing_colon
 mixed_list
 mixed_results
+mixed_returns
 model_inputs
 models
 mutual_recursion
@@ -59,8 +62,10 @@ reads_main_variables
 recursion
 remainder_by_zero
 several_types
+short_ways
 skips_the_rest
 small_functions
+step_zero
 test_type
 tests
 text
