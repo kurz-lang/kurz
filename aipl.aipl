@@ -1750,7 +1750,8 @@ model Compiler:
         label("passed{n}")
         nothing()
 
-    # Writes each piece directly, without building the whole text in memory first.
+    # Writes each piece directly, without building the whole text in memory first. All the values are worked out
+    # before anything is written, because a function that gives one of them may print something itself.
     print_values(arguments: [Node], at) =
         pieces: [Node] = []
         for j, argument in arguments:
@@ -1758,20 +1759,28 @@ model Compiler:
             if argument.kind == "text": pieces.add_all(argument.parts)
             else: pieces.add(Node("show", at, "", [argument]))
         pieces.add(Node("plain", at, "\n"))
+        values: [Value] = []
+        for piece in pieces.where(x => x.kind != "plain"):
+            value = expression(piece.parts[0], UNKNOWN)
+            needs_value(value, at)
+            if piece.name != "":
+                number(value, at, "a number format")
+                value = convert(value, "Decimal")
+            else if not (value.type in ["Integer", "Decimal"]): value = value_text(value, at)
+            values.add(value)
         plain: [Text] = []
+        next = 0
         for piece in pieces:
             if piece.kind == "plain": plain.add(piece.name)
             else:
                 if plain.length > 0: call("Nothing", "rt_print", [constant(plain.join(""))])
                 plain = []
-                value = expression(piece.parts[0], UNKNOWN)
-                needs_value(value, at)
-                if piece.name != "":
-                    number(value, at, "a number format")
-                    call("Nothing", "rt_print_format", [constant("%{piece.name}"), convert(value, "Decimal")])
+                value = values[next]
+                next += 1
+                if piece.name != "": call("Nothing", "rt_print_format", [constant("%{piece.name}"), value])
                 else if value.type == "Integer": call("Nothing", "rt_print_int", [value])
                 else if value.type == "Decimal": call("Nothing", "rt_print_dec", [value])
-                else: call("Nothing", "rt_print", [value_text(value, at)])
+                else: call("Nothing", "rt_print", [value])
         call("Nothing", "rt_print", [constant(plain.join(""))])
 
     # checks

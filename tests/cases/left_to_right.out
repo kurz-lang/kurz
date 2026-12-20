@@ -1,5 +1,5 @@
 say 1
 say 2
--1 say 5
+say 5
 say 4
-true
+-1 true
