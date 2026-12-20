@@ -66,5 +66,5 @@ jobs:
           $start node run.js ../aipl.vsix > output.txt 2>&1 && code=0 || code=$?
           cat output.txt
           [ $code = 0 ] && echo "::notice::$(grep -E 'took|The extension works' output.txt | tr '\n' ' ')"
-          [ $code = 0 ] || tail -25 output.txt | sed 's/^/::error::/'
+          [ $code = 0 ] || grep -v '^ *$' output.txt | tail -10 | sed 's/^/::error::/'
           exit $code
