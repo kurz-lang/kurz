@@ -1,0 +1,15 @@
+passed  add works
+FAILED  add handles negatives, line 12: add(-2, -3) == -5 + 1
+        left: -5, right: -4
+FAILED  several steps, line 17: wrong name: NAMES[0] == "Bob"
+        left: "Ann", right: "Bob"
+passed  constant
+FAILED  error inside, line 19: there is no item 9; there are 2
+FAILED  divide, line 22: cannot divide by zero
+FAILED  exit: bye
+FAILED  exit code: the program ended with exit
+FAILED  plain bool, line 25: NAMES.any(x => x == "Zed")
+passed  memory
+passed  deep
+4 passed, 7 failed
+exit 1

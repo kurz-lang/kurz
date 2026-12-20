@@ -1,0 +1,33 @@
+MAX :: 100
+NAMES :: ["Ann", "Bob"]
+add(a, b) = a + b
+# run and build leave the tests out; aipl test runs only them
+only_test(x) = x * 2
+name = "main"
+print("main program {name}")
+test = 3
+print(test)
+
+test "add works": check(add(2, 3) == 5)
+test "add handles negatives": check(add(-2, -3) ==
+    -5 + 1)
+test "several steps":
+    items = [3, 1].sort()
+    check("{items}" == "[1, 3]")
+    check(NAMES[0] == "Bob", "wrong name")
+test "constant": check(only_test(MAX) == 200)
+test "error inside": print(NAMES[9])
+test "divide":
+    z = 0
+    print(5 / z)
+test "exit": exit("bye")
+test "exit code": exit(0)
+test "plain bool": check(NAMES.any(x => x == "Zed"))
+test "memory":
+    total = 0
+    for i in 1..300000:
+        words = ["a{i}", "b{i}"]
+        total += words.length
+    check(total == 600000)
+deep(n) = if n == 0: 0 else: 1 + deep(n - 1)
+test "deep": check(deep(50000) == 50000)

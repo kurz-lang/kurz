@@ -128,6 +128,7 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#maps">Maps</a>
 <a href="#functions">Functions</a>
 <a href="#models">Models</a>
+<a href="#tests">Tests</a>
 <b>Built in</b>
 <a href="#builtins">Functions</a>
 <a href="#files">Files and programs</a>
@@ -167,6 +168,7 @@ cd AIPL
 <tr><td><code>.\aipl run game.aipl</code></td><td>Runs the program straight from memory, without creating a program file. Anything after the file name is passed to your program</td></tr>
 <tr><td><code>.\aipl build game.aipl</code></td><td>Creates <code>game.exe</code> (<code>game</code> on Linux and Mac) beside the source file. It runs without AIPL</td></tr>
 <tr><td><code>.\aipl build game.aipl linux-x64</code></td><td>Creates a program for another system: <code>windows-x64</code>, <code>linux-x64</code>, <code>linux-arm64</code>, <code>mac-arm64</code> (Apple chips) or <code>mac-x64</code> (Intel)</td></tr>
+<tr><td><code>.\aipl test game.aipl</code></td><td>Runs the <a href="#tests">tests</a> in the file</td></tr>
 <tr><td><code>.\aipl llvm game.aipl</code></td><td>Shows the LLVM code made from your program</td></tr>
 </table></div>
 <p>The first <code>run</code> takes a few extra seconds. The first <code>build</code> can take several minutes while Clang prepares its libraries; after that, small programs build in a second or two.</p>
@@ -454,6 +456,34 @@ print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
 ["Ana", "Bo"] 70.0</pre>
 <p>Inside a model's function, setting a name that is also a field changes the field.</p>
 
+<h2 id="tests">Tests</h2>
+<p>A test checks that your code does what you expect. Write tests in the same file as the code: the word <code>test</code>, a name in quotes, then one or more <code>check</code>s. Run them with <code>.\aipl test example.aipl</code>.</p>
+<pre class="test">MAX :: 100
+
+add(a, b) = a + b
+limit(n) = if n &gt; MAX: MAX else: n
+
+test "add works": check(add(2, 3) == 5)
+
+test "limit keeps small numbers":
+    n = limit(40)
+    check(n == 40)
+
+test "limit stops at the maximum": check(limit(500) == 500)</pre>
+<pre class="out">passed  add works
+passed  limit keeps small numbers
+FAILED  limit stops at the maximum, line 12: limit(500) == 500
+        left: 100, right: 500
+2 passed, 1 failed</pre>
+<p>A failed check shows both values it compared. A test stops at its first problem, including errors such as dividing by zero, and the other tests still run. If any test fails, the exit code is 1.</p>
+<ul>
+<li><code>run</code> and <code>build</code> leave tests out, so they do not make your program slower or bigger. Their code is not fully checked then either.</li>
+<li>The main program does not run during tests. They can use your functions, your models, and constants with fixed values, such as <code>MAX :: 100</code>. Make any other values inside the test.</li>
+<li>Add a message if you like: <code>check(total == 5, "wrong total")</code>.</li>
+<li>Lists cannot be compared with <code>==</code> yet. Compare them as text: <code>check("{items}" == "[1, 2]")</code>.</li>
+<li><code>test</code> is not a keyword, so you can still use it as a name.</li>
+</ul>
+
 <h2 id="builtins">Built-in functions</h2>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it does</th></tr>
@@ -461,7 +491,7 @@ print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
 <tr><td><code>ask("Name? ")</code></td><td>Shows the question and gives back the typed text</td></tr>
 <tr><td><code>ask_number("Age? ")</code></td><td>Gives back a whole number, asking again until it gets one</td></tr>
 <tr><td><code>random(1, 6)</code></td><td>Gives a random whole number from 1 to 6, both included. Not suitable for passwords or security</td></tr>
-<tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. The message is optional</td></tr>
+<tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. Without a message, it shows the code that was checked and the values it compared</td></tr>
 <tr><td><code>fail("message")</code></td><td>Stops the program with the message and the line number</td></tr>
 <tr><td><code>exit("message")</code> <code>exit(0)</code></td><td>Ends the program with a message for the user, or with an exit code</td></tr>
 </table></div>
@@ -614,6 +644,7 @@ print(big + 1)</pre>
 <li>There is no <code>try</code>, and there are no web, database, JSON or CSV features yet.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
+<li>Lists, maps and models cannot be compared with <code>==</code>.</li>
 <li>Models cannot be shown with <code>print</code>; show their fields instead.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 <li>A function that calls itself forever crashes without a clear message.</li>
@@ -658,7 +689,7 @@ transfer(source, target, amount: Positive) =
 {
   const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|return|and|or|not|model|use|try|fail|lambda)\b|(λ)/g;
   const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.plan")) {
+  for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.test, pre.plan")) {
     let html = "", last = 0;
     const text = pre.textContent;
     for (const m of text.matchAll(word)) {

@@ -1,7 +1,7 @@
 # Tests the compiler. From the AIPL folder: aipl run tests/run.aipl
 #
 # Each name in cases.txt stands for a program in the cases folder. name.out holds what it should show,
-# and name.in what the user types, if anything. Working programs are tested twice: run from memory and built.
+# and name.in what the user types, if anything. name.tests holds what "aipl test" should show. Working programs are tested twice: run from memory and built.
 #
 # To test faster, start several parts at the same time, such as: aipl run tests/run.aipl 1 4 (part 1 of 4)
 
@@ -35,6 +35,7 @@ for name in names:
     input = if file_exists("{path}.in"): "{path}.in" else: ""
     wanted = read("{path}.out")
     expect(name, shown_by([COMPILER, "run", "{path}.aipl"], input), wanted)
+    if file_exists("{path}.tests"): expect("{name} (tests)", shown_by([COMPILER, "test", "{path}.aipl"], ""), read("{path}.tests"))
     if not wanted.has("{name}.aipl, line"):
         made = shown_by([COMPILER, "build", "{path}.aipl"], "")
         program = if COMPILER == "./aipl.exe": "{path}.exe" else: path
@@ -52,17 +53,17 @@ example = ""
 for block in read("index.html").replace("\r\n", "\n").split("<pre class=\""):
     if block.has("</pre>") and not block.starts_with("<!"):
         this_kind = block[0..<block.find("\">")]
-        if this_kind in ["run", "bad", "code"]: number += 1
+        if this_kind in ["run", "bad", "code", "test"]: number += 1
         content = from_page(block.split("</pre>")[0][this_kind.length + 2..-1])
         is_mine = number % PARTS == PART - 1
-        if is_mine and this_kind in ["run", "bad", "code"]:
+        if is_mine and this_kind in ["run", "bad", "code", "test"]:
             example = content
             examples += 1
             write("{EXAMPLE}/example.aipl", content)
             if this_kind == "code": expect("documentation", "{run_with_files([COMPILER, "llvm", "{EXAMPLE}/example.aipl"], "", OUTPUT)}", "0")
         if is_mine and this_kind in ["out", "msg"]:
             wanted = if kind == "run": "{content}\n" else: "{content}\nexit 1\n"
-            expect("documentation: {example}", shown_by([COMPILER, "run", "{EXAMPLE}/example.aipl"], ""), wanted)
+            expect("documentation: {example}", shown_by([COMPILER, if kind == "test": "test" else: "run", "{EXAMPLE}/example.aipl"], ""), wanted)
         kind = this_kind
 print("{examples} examples from the documentation tested")
 

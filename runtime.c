@@ -39,7 +39,11 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
     return length;
 }
 
+static Text test_name; /* the test that is running, or NULL */
+RARE static void test_failed(Text message, int line);
+
 RARE void rt_fail(Text message, int line) {
+    if (test_name) test_failed(message, line);
     fflush(stdout);
     char number[16];
     write_text(number, sizeof number, "%d", line);
@@ -966,11 +970,13 @@ void rt_print_dec(double x) {
 }
 
 void rt_exit(int64_t code) {
+    if (test_name) test_failed("the program ended with exit", 0);
     fflush(stdout);
     _Exit((int)code);
 }
 
 void rt_exit_message(Text message) {
+    if (test_name) test_failed(message, 0);
     fflush(stdout);
     fputs(message, stderr);
     fputs("\n", stderr);
@@ -1094,6 +1100,90 @@ static char **argument_values;
 void rt_start_arguments(int count, char **values) {
     argument_count = count;
     argument_values = values;
+}
+
+/* Tests. Each one runs in its own thread, so a test that fails can stop without ending the others. */
+enum { TEST_STACK = 64 * 1024 * 1024 };
+typedef void Test(void);
+static int64_t passed, failed;
+
+#ifdef _WIN32
+static void end_test(void) {
+    ExitThread(0);
+}
+#else
+static int test_pipe[2];
+
+/* Tells the main thread to go on. A test that failed stays where it is until the program ends. */
+static void end_test(void) {
+    if (write(test_pipe[1], "", 1) != 1) _Exit(1);
+    for (;;) pause();
+}
+#endif
+
+RARE static void test_failed(Text message, int line) {
+    fputs("FAILED  ", stdout);
+    fputs(test_name, stdout);
+    if (line) {
+        char place[32];
+        write_text(place, sizeof place, ", line %d", line);
+        fputs(place, stdout);
+    }
+    fputs(": ", stdout);
+    fputs(message, stdout);
+    fputs("\n", stdout);
+    fflush(stdout);
+    failed++;
+    end_test();
+    _Exit(1);
+}
+
+#ifdef _WIN32
+static DWORD WINAPI start_test(void *test) {
+#else
+static void *start_test(void *test) {
+#endif
+    find_stack();
+    ((Test *)test)();
+    fputs("passed  ", stdout);
+    fputs(test_name, stdout);
+    fputs("\n", stdout);
+    fflush(stdout);
+    passed++;
+    end_test();
+    return 0;
+}
+
+void rt_test(Text name, Test *test) {
+    char *base = stack_base;
+    test_name = name;
+#ifdef _WIN32
+    HANDLE thread = CreateThread(NULL, TEST_STACK, start_test, (void *)test, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    if (!thread) out_of_memory();
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+#else
+    char done;
+    pthread_attr_t settings;
+    pthread_t thread;
+    pthread_attr_init(&settings);
+    pthread_attr_setstacksize(&settings, TEST_STACK);
+    if (pipe(test_pipe) || pthread_create(&thread, &settings, start_test, (void *)test)) out_of_memory();
+    while (read(test_pipe[0], &done, 1) != 1) {}
+    close(test_pipe[0]);
+    close(test_pipe[1]);
+#endif
+    test_name = NULL;
+    stack_base = base;
+}
+
+/* Shows the totals. Gives back the exit code. */
+int rt_tests_end(void) {
+    char line[80];
+    write_text(line, sizeof line, "%" PRId64 " passed, %" PRId64 " failed\n", passed, failed);
+    fputs(line, stdout);
+    fflush(stdout);
+    return failed != 0;
 }
 
 /* Starts a built program. Functions that call themselves many times need a large stack: on Windows that is a

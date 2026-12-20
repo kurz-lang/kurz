@@ -11,6 +11,7 @@ use "llvm.c":
 HELP = "The AIPL compiler.
 
     aipl run game.aipl       run straight from memory, without creating a program file
+    aipl test game.aipl      run the tests in this file
     aipl build game.aipl     create game.exe (or game)
     aipl build game.aipl linux-x64
                              create a program for another system: windows-x64, linux-x64, linux-arm64,
@@ -92,6 +93,7 @@ model Token:
     kind: text
     value: text
     line: int
+    place: int = -1                                # of a symbol: its position in the source, if it is known
     is_symbol(symbol) = kind == "symbol" and value == symbol
 
 is_digit(c) = c >= "0" and c <= "9"
@@ -185,7 +187,7 @@ tokenize(text, first_line, inside) =
             if symbol == "": mistake(line, "unexpected character '{c}'")
             if symbol in ["(", "[", "\{"]: brackets += 1
             if symbol in [")", "]", "}"]: brackets -= 1
-            tokens.add(Token("symbol", symbol, line))
+            tokens.add(Token("symbol", symbol, line, if inside: -1 else: i))
             i += symbol.length
     if not inside:
         if tokens.length > 0 and tokens[-1].kind != "newline": tokens.add(Token("newline", "", line))
@@ -208,6 +210,7 @@ model Node:
     type: text = ""
     names: [text] = []
 
+# kind "call": type is the source of what check is given.
 # kind "lambda": type is the key of its function in SMALL_FUNCTIONS. When it is as simple as x => x * 2, name is
 # its input and parts has its value.
 
@@ -262,6 +265,7 @@ model Parser:
     models: {text: Model} = {}
     outside: {text: Outside} = {}
     libraries: [Library] = []
+    tests: [Function] = []
     i: int = 0
     # Whether a block on the same line can hold several statements. An "if" that gives a value cannot:
     # in x = if ready: 1 else: 2; y = 3, the last part is a separate statement.
@@ -308,9 +312,22 @@ model Parser:
                 read_function("")
                 end_statement()
             else if at("model"): read_model()
+            else if starts_test(): read_test()
             else if at("use"): read_use()
             else: body.add(statement_line())
         body
+
+    # test "name": ... The word test has no meaning anywhere else.
+    starts_test() = at_kind("name") and now().value == "test" and tokens[i + 1].kind == "text"
+
+    read_test() =
+        line = advance().line
+        name = text_parts(advance().value, line)
+        if name.length != 1 or name.any(x => x.kind != "plain"): mistake(line, "the name of a test must be plain text")
+        expect(":", "after the name of the test")
+        joins = true
+        tests.add(Function(name[0].name, line, [], block()))
+        end_statement()
 
     starts_function() = at_kind("name") and brackets_before("=", i + 1)
 
@@ -435,6 +452,7 @@ model Parser:
     statement_line() =
         if at_kind("indent"): mistake(now().line, "this line is indented, but no block starts here")
         if starts_function(): mistake(now().line, "functions inside other blocks are not supported yet")
+        if starts_test(): mistake(now().line, "a test cannot be inside another block")
         node = statement()
         if not more_statements(): end_statement()
         node
@@ -619,7 +637,10 @@ model Parser:
         if kind == "text": return Node("text", line, "", text_parts(token.value, line))
         if kind == "name":
             if token.value in ["true", "false"]: return Node("boolean", line, token.value)
-            if accept("("): return Node("call", line, token.value, arguments())
+            if accept("("):
+                start = i - 1
+                given = arguments()
+                return Node("call", line, token.value, given, [], [], false, if token.value == "check": first_input(start) else: "")
             return Node("name", line, token.value)
         if kind == "symbol":
             if token.value == "(":
@@ -666,6 +687,19 @@ model Parser:
                 return node
         i -= 1
         mistake(line, "expected a value, but found {describe()}")
+
+    # The source of the first input of a call whose "(" is at this position, on one line
+    first_input(start) =
+        depth = 0
+        j = start
+        while depth > 0 or j == start:
+            if tokens[j].kind == "symbol":
+                if tokens[j].value in ["(", "[", "\{"]: depth++
+                if tokens[j].value in [")", "]", "}"]: depth -= 1
+                if tokens[j].value == "," and depth == 1: depth = 0
+            j++
+        if tokens[start].place < 0: return ""
+        source[tokens[start].place + 1..<tokens[j - 1].place].lines().map(x => x.trim()).join(" ").trim()
 
     # Whether the next word or symbol is the first one on its line. A text can itself go over several lines.
     starts_line() =
@@ -902,6 +936,9 @@ model Compiler:
     main_types: {text: text}
     main: Scope
     scope: Scope
+    testing: bool
+    tests: [Function]
+    skipped: {text: bool}                       # main variables that do not exist while testing
     shared: {text: bool} = {}                   # main variables that functions read
     instances: {text: Instance} = {}
     done: {text: bool} = {}                     # instances compiled in this pass
@@ -957,6 +994,10 @@ model Compiler:
             scope = main
             find_assigned(body, main.locals)
             block(body, false)
+            for j, test in tests:
+                instance = version(test, "test {j + 1}", [])
+                if instance.result == "bool": mistake(test.body[-1].line, "this result is not used; put it in check(...)")
+                emit("call void @rt_test(ptr {constant(test.name).code}, ptr @\"{instance.full_name}\")")
             after = state()
         assemble()
 
@@ -986,7 +1027,7 @@ model Compiler:
             if not (name in shared): code.add(declare(name, type))
         code.add_all(main.slots)
         code.add_all(main.lines)
-        code.add("    call void @rt_end()\n    ret i32 0\n}\n")
+        code.add(if testing: "    %failed = call i32 @rt_tests_end()\n    ret i32 %failed\n}\n" else: "    call void @rt_end()\n    ret i32 0\n}\n")
         code.join("\n")
 
     declare(name, type) = "    %\"v_{name}\" = alloca {llvm_type(type)}"
@@ -1578,6 +1619,8 @@ model Compiler:
             type = main_types.get(name, UNKNOWN)
             return if type == UNKNOWN: unknown() else: load(type, "@\"g_{name}\"")
         if name in functions: return named_value(name)
+        if name in skipped:
+            mistake(node.line, "\"{name}\" belongs to the main program, which does not run in tests; give it a fixed value with :: to use it here")
         if is_builtin(name) or name in outside or name in models or name in TYPES:
             mistake(node.line, "to use \"{name}\" as a value, put it in a small function: x => {name}(x)")
         mistake(node.line, "nothing is called \"{name}\"")
@@ -1884,9 +1927,9 @@ model Compiler:
         label("end{n}")
         load("bool", answer)
 
-    compare_value(node: Node) =
-        left = expression(node.parts[0], UNKNOWN)
-        right = expression(node.parts[1], UNKNOWN)
+    compare_value(node: Node) = compare_sides(node, expression(node.parts[0], UNKNOWN), expression(node.parts[1], UNKNOWN))
+
+    compare_sides(node: Node, left: Value, right: Value) =
         needs_value(left, node.line)
         needs_value(right, node.line)
         type = join_types(left.type, right.type)
@@ -1989,7 +2032,7 @@ model Compiler:
             type = if name in scope.renamed: scope.renamed[name].type else: scope.types.get(name, UNKNOWN)
             if is_function(type): return call_variable(node)
         if name == "print": return print_values(node.parts, at)
-        if name == "check": return check_value(node.parts, at)
+        if name == "check": return check_value(node, at)
         if name in functions: return call_function(functions[name], [], node.parts, at)
         if scope.owner != "":
             methods = models[scope.owner].methods
@@ -1997,7 +2040,7 @@ model Compiler:
         if name in models: return new_item(models[name], node.parts, at)
         if name in outside: return call_outside(name, node.parts, at)
         if name in FUNCTIONS: return standard(name, FUNCTIONS[name], [], node.parts, at)
-        is_variable = name in scope.renamed or name in scope.locals or name in main.locals
+        is_variable = name in scope.renamed or name in scope.locals or name in main.locals or name in skipped
         if is_variable and not (name in ["int", "float", "text"]): return call_variable(node)
         values = node.parts.map(x => expression(x, UNKNOWN))
         if name == "fail": return stop(check_inputs_of(name, values, ["text"], at)[0], at)
@@ -2030,17 +2073,39 @@ model Compiler:
         never()
 
     # The message is only worked out if the check does not pass.
-    check_value(arguments: [Node], at) =
-        if not (arguments.length in 1..2): mistake(at, "check needs 2 inputs, but got {arguments.length}")
-        test = check_inputs_of("check", [expression(arguments[0], UNKNOWN)], ["bool"], at)[0]
+    check_value(node: Node, at) =
+        given = node.parts
+        if not (given.length in 1..2): mistake(at, "check needs 2 inputs, but got {given.length}")
+        first = given[0]
+        sides: [Value] = []
+        if first.kind == "compare": sides = first.parts.map(x => expression(x, UNKNOWN))
+        value = if first.kind == "compare": compare_sides(first, sides[0], sides[1]) else: expression(first, UNKNOWN)
+        test = check_inputs_of("check", [value], ["bool"], at)[0]
         n = fresh()
         branch(test, "passed{n}", "failed{n}")
         label("failed{n}")
-        message = if arguments.length == 2: expression(arguments[1], UNKNOWN) else: constant("a check did not pass")
-        stop(check_inputs_of("check", [message], ["text"], at)[0], at)
+        message = if given.length == 2: expression(given[1], UNKNOWN) else: constant("a check did not pass")
+        message = check_inputs_of("check", [message], ["text"], at)[0]
+        if node.type != "" and (testing or given.length == 1):
+            shown = if testing and given.length == 1: "" else: ": "
+            if shown == "": message = constant(node.type) else: message = join_texts([message, constant("{shown}{node.type}")])
+            if sides.length == 2:
+                start = if testing: "\n        left: " else: " (left: "
+                message = join_texts([message, constant(start), side(sides[0], at), constant(", right: "), side(sides[1], at)])
+                if not testing: message = join_texts([message, constant(")")])
+        stop(message, at)
         jump("passed{n}")
         label("passed{n}")
         nothing()
+
+    join_texts(pieces: [Value]) =
+        result = pieces[0]
+        for piece in pieces[1..-1]: result = call("text", "rt_join", [result, piece])
+        result
+
+    # One side of a comparison, for the message of a check that did not pass
+    side(value: Value, at) =
+        if value.type == "text": join_texts([constant("\""), value, constant("\"")]) else: value_text(value, at)
 
     # Writes each piece directly, without building the whole text in memory first. All the values are worked out
     # before anything is written, because a function that gives one of them may print something itself.
@@ -2184,7 +2249,7 @@ add_code(code) =
 inputs = arguments()
 if inputs.length < 2: exit(HELP)
 command = inputs[0]
-if not (command in ["run", "build", "llvm"]): exit(HELP)
+if not (command in ["run", "test", "build", "llvm"]): exit(HELP)
 path = inputs[1]
 target = if command == "build" and inputs.length > 2: inputs[2] else: ""
 if target != "" and not (target in TARGETS): exit("cannot build for \"{target}\"; use {TARGETS.keys().join(", ")}")
@@ -2230,24 +2295,65 @@ check_function(function: Function, fields) =
     for input in function.inputs: known[input.name] = "variable"
     check_names(function.body, known, fields)
 
+for test in parser.tests: check_function(test, [])
 check_names(body, {}, [])
 for name, function in parser.functions: check_function(function, [])
 for name, item in parser.models:
     for method_name, method in item.methods: check_function(method, item.fields.map(.name))
 
+# While testing, the main program does not run. Only its constants with fixed values exist.
+is_fixed(node: Node, constants: {text: bool}) =
+    if node.kind == "name": return node.name in constants or node.name in parser.functions
+    if node.kind == "call" and not (node.name in parser.models or node.name in TYPES): return false
+    if node.kind in ["method", "apply"]: return false
+    node.kind == "lambda" or node.parts.all(x => is_fixed(x, constants))
+
+testing = command == "test"
+skipped: {text: bool} = {}
+if testing:
+    if parser.tests.length == 0: exit("{file_name} has no tests; write one like this: test \"adding\": check(1 + 1 == 2)")
+    constants: {text: bool} = {}
+    fixed: [Node] = []
+    find_assigned(body, skipped)
+    for node in body:
+        is_constant = node.kind == "set" and node.name == "::"
+        if is_constant: is_constant = is_fixed(node.parts[1], constants)
+        if is_constant:
+            fixed.add(node)
+            constants[node.parts[0].name] = true
+            skipped.remove(node.parts[0].name)
+    body = fixed
+
 main_types: {text: text} = {}
 empty = main_scope(main_types)
-compiler = Compiler(body, parser.functions, parser.models, parser.outside, main_types, empty, empty)
+compiler = Compiler(body, parser.functions, parser.models, parser.outside, main_types, empty, empty, testing, if testing: parser.tests else: [], skipped)
 code = compiler.compile()
 
+# Everything that the tests reach, so that run and build do not call it unused
+find_tested(nodes: [Node], tested: {text: bool}) =
+    for node in nodes:
+        name = if node.kind == "lambda": node.type else: node.name
+        if not (name in tested):
+            tested[name] = true
+            if name in parser.functions: find_tested(parser.functions[name].body, tested)
+            if name in SMALL_FUNCTIONS: find_tested(SMALL_FUNCTIONS[name].body, tested)
+            for model_name, item in parser.models:
+                if name in item.methods: find_tested(item.methods[name].body, tested)
+        find_tested(node.parts, tested)
+        find_tested(node.body, tested)
+        find_tested(node.other, tested)
+
+tested: {text: bool} = {}
+for test in parser.tests: find_tested(test.body, tested)
 unused: [Function] = []
 for name, function in parser.functions:
-    if not (".{name}" in compiler.used): unused.add(function)
+    if not (".{name}" in compiler.used or name in tested): unused.add(function)
 for name, item in parser.models:
     for method_name, method in item.methods:
-        if not ("{name}.{method_name}" in compiler.used): unused.add(method)
+        if not ("{name}.{method_name}" in compiler.used or method_name in tested): unused.add(method)
 for key, function in SMALL_FUNCTIONS:
-    if not (key in compiler.used) and not unused.any(x => x.line == function.line): unused.add(function)
+    if not (key in compiler.used or key in tested) and not unused.any(x => x.line == function.line): unused.add(function)
+if testing: unused = []
 for function in unused.sort(.line): warn("note: \"{function.name}\" on line {function.line} is never used, so it was not checked")
 
 if command == "llvm":
@@ -2284,7 +2390,7 @@ if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM
 add_code("{c_code("{home()}/runtime.c", true, "")}\n{code}{if command == "build": MAIN else: ""}")
 for library in parser.libraries: add_code(c_code("{folder}{library.path}", false, ""))
 
-if command == "run": exit(llvm_run(inputs[2..-1]))
+if command != "build": exit(llvm_run(inputs[2..-1]))
 
 is_windows = system_name() == "windows"
 program = program_file(path, is_windows)

@@ -62,6 +62,7 @@ several_types
 skips_the_rest
 small_functions
 test_type
+tests
 text
 text_order
 text_plus
