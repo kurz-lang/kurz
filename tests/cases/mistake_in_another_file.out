@@ -1,3 +1,3 @@
-several_files/mistake.aipl, line 2: "/" needs a number, not text
+shared_files/mistake.aipl, line 2: "/" needs a number, not text
     half(x) = x / 2
 exit 1

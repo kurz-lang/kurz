@@ -7,6 +7,7 @@ use "llvm.c":
     llvm_add(code: text) = text                    # gives back the problem, if any
     llvm_run(arguments: [text]) = int          # gives back the exit code
     llvm_save(path: text) = int                # 1 if it worked
+    is_folder(path: text) = int                # 1 if it is one
 
 HELP = "The AIPL compiler.
 
@@ -3045,6 +3046,7 @@ if command != "build": exit(llvm_run(inputs[2..-1]))
 
 is_windows = system_name() == "windows"
 program = program_file(path, is_windows)
+if is_folder(program) == 1: program = "{program}.out"    # bank.aipl can have a folder called bank beside it
 part = "{home()}/cache/{random(1, 1000000000)}.o"
 if llvm_save(part) == 0: exit("cannot write {part}")
 # a program that is running cannot be deleted, but it can be moved out of the way

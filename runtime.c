@@ -1290,7 +1290,12 @@ static FILE *open_file(Text path, Text mode) {
 #endif
 }
 
+/* A folder is not a file. On Linux and Mac, a folder could be opened like one. */
 int64_t rt_file_exists(Text path) {
+#ifndef _WIN32
+    struct stat details;
+    if (stat(path, &details) || S_ISDIR(details.st_mode)) return false;
+#endif
     FILE *file = open_file(path, "rb");
     if (file) fclose(file);
     return file != NULL;

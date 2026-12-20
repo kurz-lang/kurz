@@ -1,4 +1,4 @@
-use "several_files/bank.aipl"
+use "shared_files/bank.aipl"
 
 ana = open_account("ana")
 ana.take(30)

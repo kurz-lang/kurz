@@ -11,6 +11,7 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -226,4 +227,14 @@ int64_t llvm_save(Text path) {
     if (!file) return 0;
     size_t size = GetBufferSize(memory), written = fwrite(GetBufferStart(memory), 1, size, file);
     return fclose(file) == 0 && written == size;
+}
+
+/* Whether a program file cannot get this name, because a folder has it */
+int64_t is_folder(Text path) {
+#ifdef _WIN32
+    return 0; /* program files end in .exe there */
+#else
+    struct stat details;
+    return stat(path, &details) == 0 && S_ISDIR(details.st_mode);
+#endif
 }

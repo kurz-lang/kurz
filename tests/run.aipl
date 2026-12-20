@@ -67,7 +67,15 @@ for block in read("index.html").replace("\r\n", "\n").split("<pre class=\""):
         kind = this_kind
 print("{examples} examples from the documentation tested")
 
-# 3. The compiler can compile itself, and the result gives the same code
+# 3. Building a program leaves a folder with the same name alone
+if PART == PARTS:
+    make_folder("cache/same_name")
+    write("cache/same_name/keep.txt", "here")
+    write("cache/same_name.aipl", "print(1)")
+    run_program([COMPILER, "build", "cache/same_name.aipl"])
+    expect("a folder with the name of the program", "{file_exists("cache/same_name/keep.txt")} {file_exists("cache/same_name")}", "true false")
+
+# 4. The compiler can compile itself, and the result gives the same code
 if PART == PARTS:
     run_with_files([COMPILER, "llvm", "aipl.aipl"], "", OUTPUT)
     first = read(OUTPUT)
