@@ -53,7 +53,7 @@ guess = 0
 tries = 0
 while guess != secret:
     guess = ask_number("Guess 1-100: ")
-    tries += 1
+    tries++
     if guess &lt; secret: print("Too low")
     if guess &gt; secret: print("Too high")
 print("Correct! Tries: {tries}")</pre>
@@ -122,7 +122,7 @@ age = 30
 price = 4.5
 name = "Ana"
 ready = true
-age += 1
+age++
 print(name, age, price, ready)</pre>
 <pre class="out">Ana 31 4.5 true</pre>
 <div class="scroll"><table>
@@ -134,7 +134,7 @@ print(name, age, price, ready)</pre>
 <tr><td><code>[Integer]</code></td><td>A <a href="#lists">list</a> of any one type</td><td><code>[1, 2, 3]</code></td></tr>
 <tr><td><code>{Text: Integer}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
 </table></div>
-<p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value.</p>
+<p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
 <p>You rarely need to write a type, but you can: <code>scores: [Decimal] = []</code>. To change a value's type, use <code>Integer("42")</code>, <code>Decimal("2.5")</code> or <code>Text(42)</code>. <code>Integer(3.9)</code> drops the decimal part and gives 3.</p>
 
 <h2 id="text">Text</h2>
@@ -226,7 +226,7 @@ print("Ticket: {ticket}")</pre>
 steps = 0
 while number &gt; 1:
     number = number // 2
-    steps += 1
+    steps++
 print(steps)</pre>
 <pre class="out">6</pre>
 <p>There is no <code>break</code> or <code>continue</code>. To leave a loop early, put it in a function and use <code>return</code>.</p>
@@ -269,7 +269,7 @@ print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))</pre>
 <p>A map finds a value by its key. Keys are text or whole numbers, and stay in the order they were added.</p>
 <pre class="run">ages = {"Ana": 30, "Bo": 25}
 ages["Cy"] = 41
-ages["Bo"] += 1
+ages["Bo"]++
 for name, age in ages: print(name, age)
 print("Ana" in ages, ages.get("Dee", 0), ages.length)</pre>
 <pre class="out">Ana 30
