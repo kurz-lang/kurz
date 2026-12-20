@@ -97,6 +97,10 @@ cd AIPL
 <tr><td><code>.\aipl llvm game.aipl</code></td><td>Shows the LLVM code made from your program</td></tr>
 </table></div>
 <p>The first <code>run</code> takes a few extra seconds. The first <code>build</code> can take several minutes while Clang prepares its libraries; after that, small programs build in a second or two.</p>
+<h3>The play button in VS Code</h3>
+<p>Install the AIPL extension once, from the AIPL folder:</p>
+<pre class="shell">code --install-extension vscode\aipl.vsix</pre>
+<p>Then open any <code>.aipl</code> file and click <strong>▷ Run AIPL File</strong> at the top right. The button beside it builds an <code>.exe</code>. Your code is coloured too. If your programs are outside the AIPL folder, set <code>aipl.path</code> in the VS Code settings to where <code>aipl.exe</code> is.</p>
 <h3>Your first program</h3>
 <p>Save this as <code>hello.aipl</code>, then run it with <code>.\aipl run hello.aipl</code>.</p>
 <pre class="run">name = "Ana"
@@ -414,6 +418,7 @@ print(big + 1)</pre>
 <tr><td><code>llvm.c</code></td><td>Connects the compiler to LLVM</td></tr>
 <tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files and errors</td></tr>
 <tr><td><code>setup.cmd</code></td><td>Downloads LLVM and Clang</td></tr>
+<tr><td><code>vscode/</code></td><td>The VS Code extension</td></tr>
 <tr><td><code>examples/</code></td><td>Programs to try</td></tr>
 <tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>.\aipl run tests\run.aipl</code></td></tr>
 <tr><td><code>benchmark/</code></td><td>The token comparison with other languages, including its full results</td></tr>
