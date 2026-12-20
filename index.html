@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIPL documentation</title>
+<!-- tests/test_aipl.py runs every example here: "run" is followed by its output, "bad" by its error message. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#17181a,#ececee);--soft:light-dark(#5a5d63,#a5a8ae);
+--panel:light-dark(#e9eaec,#222427);--line:light-dark(#d0d2d6,#3a3d42);--accent:light-dark(#c43c00,#ff7a3d);--string:light-dark(#0b6b50,#7fd1b2)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+header{background:var(--panel);padding:56px max(5vw,20px)}
+header>div{max-width:1180px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:40px;align-items:center}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.08;margin:0 0 16px;font-weight:600}
+h2{font-size:28px;line-height:1.2;margin:64px 0 12px;font-weight:600}
+h3{font-size:19px;margin:32px 0 8px;font-weight:600}
+p,ul,ol{max-width:68ch}li{margin:4px 0}
+header p{font-size:18px;margin:0 0 16px}
+.page{max-width:1180px;width:calc(100% - 2*max(5vw,20px));margin:auto;padding-bottom:80px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+nav{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto;padding:64px 0 24px}
+nav a{display:block;padding:5px 0;color:var(--soft);text-decoration:none;font-size:15px}
+nav a:hover,nav a:focus{color:var(--accent);text-decoration:underline}
+code,pre{font-family:"Geist Mono",Consolas,ui-monospace,monospace;font-size:14.5px}
+code{background:var(--panel);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--panel);padding:16px 18px;margin:12px 0;border-radius:6px;overflow-x:auto;line-height:1.55;tab-size:4}
+header pre{background:var(--bg);margin:0}
+pre.out,pre.msg{background:none;border:1px solid var(--line);margin-top:-6px;color:var(--soft)}
+pre.out::before,pre.msg::before{content:"Output";display:block;font:13px/1.6 Geist,"Segoe UI",system-ui,sans-serif}
+pre.msg::before{content:"Error message"}
+.k{color:var(--accent)}.s{color:var(--string)}.c{color:var(--soft)}
+.scroll{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 16px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}td code{overflow-wrap:normal}
+.note{background:var(--panel);padding:14px 18px;border-radius:6px;max-width:none}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;margin:16px 0}
+.bars i{display:block;height:20px;background:var(--soft)}.bars .us{background:var(--accent)}
+@media(max-width:820px){.page{display:block}nav{position:static;max-height:none;padding:32px 0 0;columns:2}}
+</style>
+</head>
+<body>
+<header><div>
+<div>
+<h1>AIPL documentation</h1>
+<p>AIPL is a small, readable programming language designed to use fewer AI tokens. Its compiler turns your program into C, then into a native program.</p>
+<p><strong>It is at an early stage.</strong> The core language works today. Lists, maps, models and libraries are <a href="#planned">planned</a>.</p>
+</div>
+<pre class="code">secret = random(1, 100)
+guess = 0
+tries = 0
+while guess != secret:
+    guess = ask_number("Guess 1-100: ")
+    tries += 1
+    if guess &lt; secret: print("Too low")
+    if guess &gt; secret: print("Too high")
+print("Correct! Tries: {tries}")</pre>
+</div></header>
+
+<div class="page">
+<nav aria-label="Contents">
+<a href="#start">Get started</a>
+<a href="#values">Values and variables</a>
+<a href="#text">Text</a>
+<a href="#operators">Operators</a>
+<a href="#if">Choices</a>
+<a href="#loops">Loops</a>
+<a href="#functions">Functions</a>
+<a href="#builtins">Built-in functions</a>
+<a href="#errors">Errors</a>
+<a href="#keywords">Keywords</a>
+<a href="#compiler">How it compiles</a>
+<a href="#results">Speed and tokens</a>
+<a href="#limits">Current limits</a>
+<a href="#planned">Planned</a>
+</nav>
+<main>
+
+<h2 id="start">Get started</h2>
+<p>You need Python 3 to run the compiler, and a C compiler such as GCC for it to use. On Windows, GCC is available from <a href="https://www.msys2.org">MSYS2</a>. AIPL looks for <code>gcc</code>, <code>clang</code> or <code>cc</code> on your PATH, then in the usual MSYS2 folders.</p>
+<pre class="shell">git clone https://github.com/TheAbdullahSaleem/AIPL.git
+cd AIPL
+python aipl.py run examples/game.aipl</pre>
+<div class="scroll"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>python aipl.py run game.aipl</code></td><td>Compiles the program and runs it</td></tr>
+<tr><td><code>python aipl.py build game.aipl</code></td><td>Creates <code>game.exe</code> beside the source file (<code>game</code> on other systems)</td></tr>
+<tr><td><code>python aipl.py c game.aipl</code></td><td>Shows the C code made from your program</td></tr>
+</table></div>
+<p>A built program runs without Python or AIPL. So far, AIPL has been tested only on Windows with GCC.</p>
+<h3>Your first program</h3>
+<p>Save this as <code>hello.aipl</code>, then run it with <code>python aipl.py run hello.aipl</code>.</p>
+<pre class="run">name = "Ana"
+print("Hello {name}!")</pre>
+<pre class="out">Hello Ana!</pre>
+
+<h2 id="values">Values and variables</h2>
+<p>Use <code>=</code> to give a variable a value. AIPL works out its type.</p>
+<pre class="run"># Everything after # is a comment
+age = 30
+price = 4.5
+name = "Ana"
+ready = true
+age += 1
+print(name, age, price, ready)</pre>
+<pre class="out">Ana 31 4.5 true</pre>
+<div class="scroll"><table>
+<tr><th>Type</th><th>Holds</th><th>Example</th></tr>
+<tr><td><code>Integer</code></td><td>Whole numbers up to about 9.2 quintillion, positive or negative (64-bit)</td><td><code>42</code></td></tr>
+<tr><td><code>Decimal</code></td><td>Numbers with a decimal point (64-bit floating point, so not exact for money)</td><td><code>4.5</code></td></tr>
+<tr><td><code>Boolean</code></td><td>True or false</td><td><code>true</code></td></tr>
+<tr><td><code>Text</code></td><td>Any text, in double quotes</td><td><code>"Ana"</code></td></tr>
+</table></div>
+<p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value.</p>
+
+<h2 id="text">Text</h2>
+<p>Put any value inside text with <code>{ }</code>. This is also how you join pieces of text; <code>+</code> is only for numbers.</p>
+<pre class="run">item = "tea"
+price = 2.5
+print("{item} costs {price:.2f}, two cost {price * 2:.2f}")
+print("change: {price:+.1f}")
+print("A plain bracket: \{ and a quote: \"")</pre>
+<pre class="out">tea costs 2.50, two cost 5.00
+change: +2.5
+A plain bracket: { and a quote: "</pre>
+<div class="scroll"><table>
+<tr><th>Write</th><th>To get</th></tr>
+<tr><td><code>{x:.2f}</code></td><td>A number with 2 decimal places (any number of digits works)</td></tr>
+<tr><td><code>{x:+.2f}</code></td><td>The same, always showing + or -</td></tr>
+<tr><td><code>\n</code> and <code>\t</code></td><td>A new line and a tab</td></tr>
+<tr><td><code>\"</code> <code>\\</code> <code>\{</code> <code>\}</code></td><td>The character itself</td></tr>
+</table></div>
+
+<h2 id="operators">Operators</h2>
+<div class="scroll"><table>
+<tr><th>Operators</th><th>Meaning</th></tr>
+<tr><td><code>+</code> <code>-</code> <code>*</code></td><td>Add, subtract, multiply</td></tr>
+<tr><td><code>/</code></td><td>Divide; always gives a decimal</td></tr>
+<tr><td><code>//</code></td><td>Divide whole numbers and round down</td></tr>
+<tr><td><code>%</code></td><td>Remainder of whole numbers</td></tr>
+<tr><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Compare two values; text is compared character by character</td></tr>
+<tr><td><code>x in 1..10</code></td><td>True when x is from 1 to 10. <code>1..&lt;10</code> leaves out 10</td></tr>
+<tr><td><code>and</code> <code>or</code> <code>not</code></td><td>Combine true and false</td></tr>
+</table></div>
+<pre class="run">print(10 / 4, 7 // 2, -7 // 2, 7 % 3)
+print(5 in 1..5, 5 in 1..&lt;5)
+print(2 + 3 * 4, (2 + 3) * 4)</pre>
+<pre class="out">2.5 3 -4 1
+true false
+14 20</pre>
+<p>From first to last, AIPL works out: minus signs, then <code>* / // %</code>, then <code>+ -</code>, then comparisons and <code>in</code>, then <code>not</code>, <code>and</code>, <code>or</code>. Use brackets to change the order.</p>
+
+<h2 id="if">Choices</h2>
+<p>Put one statement after the colon, or several on indented lines below it.</p>
+<pre class="run">age = 15
+if age &lt; 13:
+    print("child")
+else if age &lt; 20:
+    print("teenager")
+else:
+    print("adult")</pre>
+<pre class="out">teenager</pre>
+<p>An <code>if</code> can also give a value. It then needs an <code>else</code>.</p>
+<pre class="run">age = 15
+ticket = if age &lt; 18: 5 else: 9
+print("Ticket: {ticket}")</pre>
+<pre class="out">Ticket: 5</pre>
+
+<h2 id="loops">Loops</h2>
+<p><code>for</code> counts through whole numbers. <code>1..3</code> includes the 3; <code>1..&lt;3</code> stops before it. If the first number is larger, the loop does not run.</p>
+<pre class="run">for n in 1..3: print("{n} squared is {n * n}")</pre>
+<pre class="out">1 squared is 1
+2 squared is 4
+3 squared is 9</pre>
+<p><code>while</code> repeats as long as its test is true.</p>
+<pre class="run">number = 100
+steps = 0
+while number &gt; 1:
+    number = number // 2
+    steps += 1
+print(steps)</pre>
+<pre class="out">6</pre>
+<p>There is no <code>break</code> or <code>continue</code>. To leave a loop early, put it in a function and use <code>return</code>.</p>
+
+<h2 id="functions">Functions</h2>
+<p>Write the name, its inputs, then <code>=</code>. A function gives back its last value.</p>
+<pre class="run">area(width, height) = width * height
+
+grade(score) =
+    if score &gt;= 80: return "A"
+    if score &gt;= 60: return "B"
+    "C"
+
+print(area(3, 4), area(1.5, 2))
+print(grade(72))</pre>
+<pre class="out">12 3.0
+B</pre>
+<ul>
+<li>Use <code>return</code> to finish early.</li>
+<li>Functions can be used before the line where they are written, and can call themselves.</li>
+<li>One function can work with several types, like <code>area</code> above.</li>
+<li>To require a type, add it after the input: <code>half(x: Decimal) = x / 2</code>.</li>
+<li>A function can read the main program's variables. Setting a name inside a function creates a separate variable.</li>
+</ul>
+<pre class="run">factorial(n) = if n &lt;= 1: 1 else: n * factorial(n - 1)
+print(factorial(10))</pre>
+<pre class="out">3628800</pre>
+
+<h2 id="builtins">Built-in functions</h2>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>print(a, b, ...)</code></td><td>Shows the values with a space between them, then starts a new line</td></tr>
+<tr><td><code>ask("Name? ")</code></td><td>Shows the question and gives back the typed text</td></tr>
+<tr><td><code>ask_number("Age? ")</code></td><td>Gives back a whole number, asking again until it gets one</td></tr>
+<tr><td><code>random(1, 6)</code></td><td>Gives a random whole number from 1 to 6, both included. Not suitable for passwords or security</td></tr>
+<tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. The message is optional</td></tr>
+<tr><td><code>fail("message")</code></td><td>Stops the program with the message</td></tr>
+</table></div>
+<pre class="code">name = ask("Name? ")
+age = ask_number("Age? ")
+check(age in 0..130, "that age is not possible")
+print("{name} will be {age + 1} next year")</pre>
+
+<h2 id="errors">Errors</h2>
+<p>AIPL finds many mistakes before the program runs, and shows the line where each was found.</p>
+<pre class="bad">age = 30
+print(aeg)</pre>
+<pre class="msg">example.aipl, line 2: nothing is called "aeg"
+    print(aeg)</pre>
+<pre class="bad">count = 1
+count = "one"</pre>
+<pre class="msg">example.aipl, line 2: "count" already holds a whole number, so it cannot become text
+    count = "one"</pre>
+<p>It also reports variables that may not have a value yet, wrong input types, wrong numbers of inputs and results that are never used.</p>
+<p>Other problems only appear while the program runs. The program then stops instead of carrying on with a wrong result.</p>
+<pre class="bad">people = 0
+print(100 / people)</pre>
+<pre class="msg">error on line 2: cannot divide by zero</pre>
+<pre class="bad">big = 9223372036854775807
+print(big + 1)</pre>
+<pre class="msg">error on line 2: the number is too large</pre>
+<p>A program that stops this way ends with exit code 1. There is no way to catch an error yet; that is what <code>try</code> is planned for.</p>
+
+<h2 id="keywords">Keywords</h2>
+<p>AIPL has 13 keywords. Ten work now:</p>
+<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code></p>
+<p>Three are reserved for planned features: <code>model</code> <code>use</code> <code>try</code></p>
+<h3>Layout rules</h3>
+<ul>
+<li>Indentation marks a block. Use spaces, not tabs; four is the usual style.</li>
+<li>Each statement goes on its own line. A line can continue inside open <code>( )</code>.</li>
+<li>Names use letters, digits and <code>_</code>, and cannot start with a digit.</li>
+</ul>
+
+<h2 id="compiler">How it compiles</h2>
+<ol>
+<li><strong>Read:</strong> the source is split into words and symbols, then into a tree of statements.</li>
+<li><strong>Work out types:</strong> the compiler goes over the whole program until every type is settled. It makes a separate version of a function for each set of input types.</li>
+<li><strong>Write C:</strong> the result is combined with the support code in <code>runtime.c</code>.</li>
+<li><strong>Build:</strong> GCC or Clang turns the C into an optimised native program.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>File</th><th>Contents</th></tr>
+<tr><td><code>aipl.py</code></td><td>The compiler</td></tr>
+<tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, input and errors</td></tr>
+<tr><td><code>examples/</code></td><td>Programs to try</td></tr>
+<tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>python -m unittest discover tests</code></td></tr>
+<tr><td><code>benchmark/</code></td><td>The token comparison with other languages, including its full results</td></tr>
+</table></div>
+
+<h2 id="results">Speed and tokens</h2>
+<h3>Speed</h3>
+<p>Seconds to count the prime numbers below 5 million, using the same method in each language. Lower is better.</p>
+<div class="bars">
+<span>C</span><i style="width:8.1%"></i><span>6.85</span>
+<span>AIPL</span><i class="us" style="width:8.8%"></i><span>7.51</span>
+<span>Python</span><i style="width:100%"></i><span>84.98</span>
+</div>
+<p>This is one number-heavy program on one computer. C and AIPL are the middle result of five runs; Python was timed once. Other programs may compare differently.</p>
+<h3>Tokens</h3>
+<p>These figures compare hand-written programs in a <strong>draft of the full AIPL language</strong>, not what the compiler supports today. They show the average saving per task, using OpenAI's o200k_base tokenizer.</p>
+<div class="scroll"><table>
+<tr><th>Tasks</th><th>Compared with</th><th>Tokens saved</th></tr>
+<tr><td>10 new tasks, written after the draft was fixed</td><td>Python</td><td><strong>23%</strong></td></tr>
+<tr><td rowspan="5">20 tasks used to design the draft</td><td>Python</td><td>40%</td></tr>
+<tr><td>TypeScript</td><td>52%</td></tr>
+<tr><td>Go</td><td>65%</td></tr>
+<tr><td>Nim (17 of the tasks)</td><td>47%</td></tr>
+<tr><td>C (14 of the tasks)</td><td>65%</td></tr>
+</table></div>
+<p>The 23% is the fairer figure, because the draft was not adjusted to suit those tasks. Most of the saving comes from planned built-in features such as web, files and data. Programs that are mostly logic save only about 1–5%. The same author wrote the language, the tasks and all the solutions.</p>
+
+<h2 id="limits">Current limits</h2>
+<ul>
+<li>There are no lists, maps, models, libraries, files or web features yet.</li>
+<li>Functions cannot be written inside other blocks or passed as values.</li>
+<li>Memory used for newly built text is not released until the program ends, so a long-running program can slowly use more.</li>
+<li>A function that is never called is not checked. The compiler prints a note naming it.</li>
+<li>A function that calls itself forever crashes without a clear message.</li>
+</ul>
+
+<h2 id="planned">Planned</h2>
+<p class="note"><strong>None of this works yet,</strong> and the syntax may change.</p>
+<ol>
+<li>Lists, maps and automatic memory management</li>
+<li><code>model</code> for your own data types, and <code>try</code> for handling errors</li>
+<li>Files, JSON and CSV</li>
+<li><code>use database</code>, with changes undone automatically when a function fails</li>
+<li><code>use web</code> for servers and web requests</li>
+</ol>
+<p>This is the intended style for a small bank that saves to a database:</p>
+<pre class="plan">use database
+
+model Entry:
+    amount: Money
+    note: Text
+
+model Account:
+    owner: Text
+    entries: [Entry] = []
+    balance() = entries.sum(.amount)
+    check(balance() &gt;= 0, "not enough money")
+    post(amount, note) = entries.add(Entry(amount, note))
+
+accounts = table("bank.db", Account)
+
+deposit(id, amount: Positive) = accounts[id].post(amount, "deposit")
+withdraw(id, amount: Positive) = accounts[id].post(-amount, "withdrawal")
+transfer(source, target, amount: Positive) =
+    accounts[source].post(-amount, "to account {target}")
+    accounts[target].post(amount, "from account {source}")</pre>
+</main>
+</div>
+<script>
+{
+  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|return|and|or|not|model|use|try|fail)\b/g;
+  const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.plan")) {
+    let html = "", last = 0;
+    const text = pre.textContent;
+    for (const m of text.matchAll(word)) {
+      html += safe(text.slice(last, m.index)) + `<span class="${m[1] ? "c" : m[2] ? "s" : "k"}">${safe(m[0])}</span>`;
+      last = m.index + m[0].length;
+    }
+    pre.innerHTML = html + safe(text.slice(last));
+  }
+}
+</script>
+</body>
+</html>

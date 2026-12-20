@@ -1,5 +1,7 @@
 """Compiles small AIPL programs and checks what they print. Run: python -m unittest discover tests"""
 
+import html
+import re
 import subprocess
 import sys
 import tempfile
@@ -121,6 +123,29 @@ class Tests(unittest.TestCase):
                     aipl.to_c(source)
                 self.assertIn(message, str(caught.exception))
                 self.assertEqual(caught.exception.line, line)
+
+    def test_documentation(self):
+        """Every example in index.html does what the page says."""
+        page = (ROOT / "index.html").read_text(encoding="utf-8")
+        pattern = r'<pre class="(run|bad)">(.*?)</pre>\s*<pre class="(?:out|msg)">(.*?)</pre>'
+        examples = [(kind, html.unescape(source), html.unescape(shown))
+                    for kind, source, shown in re.findall(pattern, page, re.DOTALL)]
+        self.assertEqual(len(examples), len(re.findall(r'<pre class="(?:run|bad)">', page)))
+
+        def result(source):
+            try:
+                code, output, error = run_program(source, "")
+            except aipl.AiplError as e:
+                return "bad", f"example.aipl, line {e.line}: {e}\n    {source.splitlines()[e.line - 1].strip()}"
+            return ("bad", error.strip()) if code else ("run", output.removesuffix("\n"))
+
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(result, [source for _, source, _ in examples]))
+        for (kind, source, shown), actual in zip(examples, results):
+            with self.subTest(source):
+                self.assertEqual(actual, (kind, shown))
+        for source in re.findall(r'<pre class="code">(.*?)</pre>', page, re.DOTALL):
+            aipl.to_c(html.unescape(source))
 
     def test_game(self):
         """Play the guessing game to the end by halving the range each time."""

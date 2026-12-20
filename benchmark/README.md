@@ -25,7 +25,7 @@ plain logic such as tasks 26, 27, 29 and 30 saves only 1-5%.
 - Token counts come from real tokenizers: two from OpenAI, plus Qwen2.5-Coder and DeepSeek-V3.
   Claude's tokenizer is not included.
 - All 101 Python, TypeScript, Go, Nim and C programs pass their checks, including the web servers.
-- AIPL programs cannot be run, because there is no compiler yet.
+- The AIPL programs here cannot be run yet: they use features the compiler does not support so far.
 - Tasks 21-30 have only AIPL and Python versions. Nim has 17 of tasks 1-20, and C has 14.
 
 ## Limits of this comparison
