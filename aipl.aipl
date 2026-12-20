@@ -435,6 +435,7 @@ model Parser:
             type = read_type()
             expect("=", "after the type")
             return Node("set", line, "", [checked_target(place), expression()], [], [], false, type)
+        if accept("++"): return Node("change", line, "+", [checked_target(expression()), Node("number", line, "1")])
         place = expression()
         operator = accept_any(["=", "++", "+=", "-=", "*=", "/="])
         if operator == "": return Node("do", line, "", [place])

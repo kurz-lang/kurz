@@ -134,7 +134,7 @@ print(name, age, price, ready)</pre>
 <tr><td><code>[Integer]</code></td><td>A <a href="#lists">list</a> of any one type</td><td><code>[1, 2, 3]</code></td></tr>
 <tr><td><code>{Text: Integer}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
 </table></div>
-<p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
+<p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> or <code>++age</code> adds 1. Both work on variables, fields and items, on a line of its own.</p>
 <p>You rarely need to write a type, but you can: <code>scores: [Decimal] = []</code>. To change a value's type, use <code>Integer("42")</code>, <code>Decimal("2.5")</code> or <code>Text(42)</code>. <code>Integer(3.9)</code> drops the decimal part and gives 3.</p>
 
 <h2 id="text">Text</h2>
