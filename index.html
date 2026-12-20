@@ -390,6 +390,40 @@ B</pre>
 <pre class="run">factorial(n) = if n &lt;= 1: 1 else: n * factorial(n - 1)
 print(factorial(10))</pre>
 <pre class="out">3628800</pre>
+<h3>Functions as values</h3>
+<p>You can store a function in a variable, a list or a map, and give it to another function. Use the name of a function without brackets, or write a small one on the spot with <code>=&gt;</code>.</p>
+<pre class="run">twice(action, x) = action(action(x))
+triple(x) = x * 3
+
+double = x =&gt; x * 2
+print(twice(double, 5), twice(triple, 5), [1, 2].map(triple))
+
+actions = {"add": (a, b) =&gt; a + b, "subtract": (a, b) =&gt; a - b}
+for name, action in actions: print(name, action(6, 2))</pre>
+<pre class="out">20 45 [3, 6]
+add 8
+subtract 4</pre>
+<p>A small function remembers the inputs and variables of the function it was made in.</p>
+<pre class="run">make_adder(amount) = x =&gt; x + amount
+
+add_five = make_adder(5)
+print(add_five(1), make_adder(100)(1))</pre>
+<pre class="out">6 101</pre>
+<p>If you know Python, you can also write <code>lambda</code>, or <code>λ</code> for short. Unlike <code>=&gt;</code>, it can have several statements.</p>
+<pre class="run">area = lambda width, height: width * height
+greet = λ(name):
+    print("Hello {name}")
+    print("Welcome")
+greet("Ana")
+print(area(3, 4))</pre>
+<pre class="out">Hello Ana
+Welcome
+12</pre>
+<ul>
+<li>With no inputs, write <code>() =&gt; ...</code> or <code>lambda: ...</code>.</li>
+<li>Remembered values are the ones from when the small function was made. Variables of the main program, apart from those of a <code>for</code> loop, are read each time it is called.</li>
+<li>Everything after <code>lambda ...:</code> on the same line belongs to it, including statements after <code>;</code>.</li>
+</ul>
 
 <h2 id="models">Models</h2>
 <p>A model is your own type. Give each field a type and, if you like, a value to start with. Functions inside a model use its fields by name, and <code>self</code> is the whole item.</p>
@@ -482,8 +516,8 @@ print(big + 1)</pre>
 <p>A program that stops this way ends with exit code 1. There is no way to catch an error yet; that is what <code>try</code> is planned for.</p>
 
 <h2 id="keywords">Keywords</h2>
-<p>AIPL has 13 keywords. Twelve work now:</p>
-<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code> <code>model</code> <code>use</code></p>
+<p>AIPL has 14 keywords. Thirteen work now:</p>
+<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>fail</code> <code>model</code> <code>use</code> <code>lambda</code></p>
 <p><code>try</code> is reserved for a planned feature.</p>
 <h3>Layout rules</h3>
 <ul>
@@ -569,7 +603,7 @@ print(big + 1)</pre>
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
 <li>There is no <code>try</code>, and there are no web, database, JSON or CSV features yet.</li>
-<li>Small functions such as <code>x =&gt; x * 2</code> only work inside the list functions shown above. They cannot be stored or passed to your own functions.</li>
+<li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
 <li>Models cannot be shown with <code>print</code>; show their fields instead.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
@@ -613,7 +647,7 @@ transfer(source, target, amount: Positive) =
 </dialog>
 <script>
 {
-  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|return|and|or|not|model|use|try|fail)\b/g;
+  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|return|and|or|not|model|use|try|fail|lambda)\b|(λ)/g;
   const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.plan")) {
     let html = "", last = 0;

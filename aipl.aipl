@@ -17,7 +17,7 @@ HELP = "The AIPL compiler.
                              mac-arm64 (Apple chips) or mac-x64 (Intel)
     aipl llvm game.aipl      show the generated LLVM code"
 
-KEYWORDS = "if else for in while return and or not model use try fail".split(" ")
+KEYWORDS = "if else for in while return and or not model use try fail lambda".split(" ")
 TYPES = ["int", "float", "bool", "text"]
 OLD_TYPES = {"Integer": "int", "Decimal": "float", "Boolean": "bool", "Text": "text"}    # before they were renamed
 LLVM_TYPES = {"int": "i64", "float": "double", "bool": "i1", "text": "ptr", "Nothing": "void", "?": "i64", "!": "i64"}
@@ -172,6 +172,9 @@ tokenize(text, first_line, inside) =
                 i += 1
                 while is_digit(char_at(chars, i)): i += 1
             tokens.add(Token(kind, chars[start..<i].join(""), line))
+        else if c == "λ":                          # another way to write lambda
+            tokens.add(Token("symbol", "lambda", line))
+            i++
         else if is_letter(c):
             start = i
             while is_letter(char_at(chars, i)) or is_digit(char_at(chars, i)): i += 1
@@ -204,6 +207,9 @@ model Node:
     flag: bool = false                          # if: has an else. range: includes its end
     type: text = ""
     names: [text] = []
+
+# kind "lambda": type is the key of its function in SMALL_FUNCTIONS. When it is as simple as x => x * 2, name is
+# its input and parts has its value.
 
 model Input:
     name: text
@@ -239,6 +245,16 @@ model Outside:
 model Library:
     line: int
     path: text
+
+# Functions without a name, such as x => x * 2
+SMALL_FUNCTIONS: {text: Function} = {}
+
+small_function(line, inputs: [Input], body: [Node]) =
+    key = "#{SMALL_FUNCTIONS.length + 1}"
+    SMALL_FUNCTIONS[key] = Function("the small function", line, inputs, body)
+    is_simple = inputs.length == 1 and body.length == 1
+    if is_simple: is_simple = inputs[0].type == "" and body[0].kind == "do"
+    Node("lambda", line, if is_simple: inputs[0].name else: "", if is_simple: body[0].parts else: [], [], [], is_simple, key)
 
 model Parser:
     tokens: [Token]
@@ -295,15 +311,18 @@ model Parser:
             else: body.add(statement_line())
         body
 
-    starts_function() =
-        if not at_kind("name") or not tokens[i + 1].is_symbol("("): return false
+    starts_function() = at_kind("name") and brackets_before("=", i + 1)
+
+    # Whether there are brackets at this place, followed by the symbol
+    brackets_before(symbol, place) =
+        if not tokens[place].is_symbol("("): return false
         depth = 0
-        j = i + 1
+        j = place
         while not (tokens[j].kind in ["newline", "end"]):
             if tokens[j].is_symbol("("): depth += 1
             if tokens[j].is_symbol(")"):
                 depth -= 1
-                if depth == 0: return tokens[j + 1].is_symbol("=")
+                if depth == 0: return tokens[j + 1].is_symbol(symbol)
             j += 1
         false
 
@@ -492,11 +511,41 @@ model Parser:
         Node("range", token.line, "", [low, high], [], [], token.value == "..")
 
     expression() =
+        line = now().line
+        if accept("lambda"): return long_function(line)
+        inputs: [Input] = []
+        is_small = at_kind("name") and tokens[i + 1].is_symbol("=>")
+        if is_small: inputs.add(Input(advance().value, ""))
+        else if brackets_before("=>", i):
+            is_small = true
+            advance()
+            inputs = read_inputs(line)
+        if is_small:
+            advance()
+            return small_function(line, inputs, [Node("do", line, "", [expression()])])
         left = both()
         while at("or"):
             line = advance().line
             left = Node("logic", line, "or", [left, both()])
         left
+
+    # lambda x: x * 2, or with several statements. The word lambda has been read.
+    long_function(line) =
+        inputs: [Input] = []
+        if accept("("): inputs = read_inputs(line)
+        else:
+            more = not at(":")
+            while more:
+                name = read_name("an input name")
+                if inputs.any(x => x.name == name): mistake(line, "two inputs are called \"{name}\"")
+                inputs.add(Input(name, ""))
+                more = accept(",")
+        expect(":", "after the inputs of \"lambda\"")
+        outer = joins
+        joins = true
+        body = block()
+        joins = outer
+        small_function(line, inputs, body)
 
     both() =
         left = negation()
@@ -541,9 +590,10 @@ model Parser:
     # A value, then any number of .field, .method(...) and [position]
     value_parts() =
         node = value()
-        while at_any([".", "["]):
+        while at_any([".", "[", "("]):
             token = advance()
-            if token.value == ".":
+            if token.value == "(": node = Node("apply", token.line, "", [node], arguments())
+            else if token.value == ".":
                 name = read_name("a field or method name")
                 node = if accept("("): Node("method", token.line, name, [node], arguments()) else: Node("field", token.line, name, [node])
             else:
@@ -613,10 +663,8 @@ model Parser:
         token = now()
         if token.is_symbol("."):
             tokens.insert(i, Token("name", " it", token.line))
-            return Node("lambda", token.line, " it", [expression()])
-        if token.kind != "name" or not tokens[i + 1].is_symbol("=>"): return expression()
-        i += 2
-        Node("lambda", token.line, token.value, [expression()])
+            return small_function(token.line, [Input(" it", "")], [Node("do", token.line, "", [expression()])])
+        expression()
 
     condition(line) =
         many = joins
@@ -692,11 +740,41 @@ is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEV
 llvm_type(type) = LLVM_TYPES.get(type, "ptr")
 zero(type) = ZEROS.get(type, "null")
 
+# The type of a function that is stored or passed on is "=>" and the number of a small function or of a named one.
+# Functions that the same variable, input or list can hold are in one group, and any of them may be called there.
+GROUPS: {text: text} = {}
+is_function(type) = type.starts_with("=>")
+
+group(number) =
+    result = number
+    while GROUPS.get(result, result) != result: result = GROUPS[result]
+    result
+
+join_groups(a, b) =
+    first = group(a)
+    second = group(b)
+    if int(first) < int(second): GROUPS[second] = first
+    if int(first) > int(second): GROUPS[first] = second
+
+# The same type with the number of each group, or without any numbers
+with_groups(type, has_numbers) =
+    if not type.has("=>"): return type
+    parts = type.split("=>")
+    result = parts[0]
+    for part in parts[1..-1]:
+        size = 0
+        while size < part.length and is_digit(part[size]): size++
+        result = "{result}=>{if has_numbers: group(part[0..<size]) else: ""}{part[size..-1]}"
+    result
+
 # The type that can hold both, or "" if there is none
 join_types(a, b) =
     if a == b: return a
     if b in [UNKNOWN, NEVER] and a != UNKNOWN: return a
     if a in [UNKNOWN, NEVER]: return b
+    if is_function(a) and is_function(b):
+        join_groups(a[2..-1], b[2..-1])
+        return a
     if is_list(a) and is_list(b):
         item = join_types(item_type(a), item_type(b))
         return if item == "": "" else: "[{item}]"
@@ -708,7 +786,7 @@ join_types(a, b) =
 
 # Whether the parts of two list or map types agree, apart from what is not known yet
 is_same_type(a, b) =
-    if a == b or a in [UNKNOWN, NEVER] or b in [UNKNOWN, NEVER]: true
+    if a == b or a in [UNKNOWN, NEVER] or b in [UNKNOWN, NEVER] or is_function(a) and is_function(b): true
     else if is_list(a) and is_list(b): is_same_type(item_type(a), item_type(b))
     else if is_map(a) and is_map(b): is_same_type(key_type(a), key_type(b)) and is_same_type(item_type(a), item_type(b))
     else: false
@@ -742,13 +820,34 @@ model Scope:
     returns: {text: bool} = {}
     slots: [text] = []                             # memory set aside when the function starts
     lines: [text] = []
+    version: text = ""                             # the full name of the function
+    loops: {text: bool} = {}                       # names that the loops around this place give a value
 
 # One version of a function, for one set of input types
 model Instance:
     name: text
     line: int
+    full_name: text
     types: {text: text} = {}
     result: text = "?"
+
+# A function as a value: its number in memory, then the values it remembers from the place where it was made
+model Closure:
+    function: Function                             # its last inputs are the remembered values
+    name: text
+    inputs: int                                    # without the remembered values
+    key: text                                      # in SMALL_FUNCTIONS, or ""
+    remembered: [text] = []
+    types: {text: text} = {}                       # of the remembered values, kept between passes
+
+# Collects every name that is used in these statements.
+find_names(nodes: [Node], names: {text: bool}) =
+    for node in nodes:
+        if node.kind in ["name", "call"]: names[node.name] = true
+        if node.kind == "lambda": find_names(SMALL_FUNCTIONS[node.type].body, names)
+        else: find_names(node.parts, names)
+        find_names(node.body, names)
+        find_names(node.other, names)
 
 # A loop that is being written
 model Loop:
@@ -780,6 +879,10 @@ model Compiler:
     instances: {text: Instance} = {}
     done: {text: bool} = {}                     # instances compiled in this pass
     used: {text: bool} = {}
+    closures: {text: Closure} = {}              # by number
+    closure_numbers: {text: text} = {}
+    made: {text: bool} = {}                     # closures made in this pass
+    made_before: {text: bool} = {}              # and in the one before
     output: [text] = []
     texts: {text: text} = {}
     count: int = 0
@@ -790,6 +893,7 @@ model Compiler:
             for field in item.fields: check_type(field.type, item.line)
             for other, method in item.methods: check_inputs(method)
         for name, function in functions: check_inputs(function)
+        for key, function in SMALL_FUNCTIONS: check_inputs(function)
 
     check_inputs(function: Function) =
         for input in function.inputs:
@@ -805,6 +909,8 @@ model Compiler:
     state() =
         parts = ["{main_types} {shared.keys()} {done.keys()}"]
         for key, item in instances: parts.add("{key} {item.types} {item.result}")
+        for key, closure in closures: parts.add("{key} {closure.types}")
+        parts.add("{made.keys()} {GROUPS}")
         parts.join("\n")
 
     compile() =
@@ -815,6 +921,8 @@ model Compiler:
             before = after
             done = {}
             used = {}
+            made_before = made
+            made = {}
             output = []
             texts = {}
             count = 0
@@ -833,6 +941,8 @@ model Compiler:
             inputs = function.inputs.map(x => if x.type == "bool": "i1 zeroext" else: llvm_type(x.type))
             code.add("declare {llvm_type(function.result)} @\"{name}\"({inputs.join(", ")})")
         for data, name in texts: code.add("{name} = private unnamed_addr constant {data}")
+        for number in made.keys():
+            if closures[number].remembered.length == 0: code.add("@function{number} = private constant i64 {number}")
         roots: [text] = []
         for name in shared.keys().sort():
             if name in main_types:
@@ -1059,13 +1169,18 @@ model Compiler:
         for name in node.names:
             if is_field(name): mistake(at, "\"{name}\" is already a field of this model; use another name in this loop")
         before = scope.defined.copy()
+        loops = scope.loops
         is_range = items.kind == "range"
         if is_range and node.names.length > 1: mistake(at, "a range gives one number at a time")
         loop = if is_range: start_count(items, at) else: start_each(expression(items, UNKNOWN), node.names.length, at)
-        for j, name in node.names: store(name, loop.values[j], at)
+        scope.loops = loops.copy()
+        for j, name in node.names:
+            store(name, loop.values[j], at)
+            scope.loops[name] = true
         block(node.body, false)
         if is_range: end_count(loop) else: end_each(loop)
         scope.defined = before
+        scope.loops = loops
 
     start_count(range: Node, at) =
         low = expression(range.parts[0], UNKNOWN)
@@ -1146,7 +1261,7 @@ model Compiler:
         if tail and value.type != "Nothing":
             give(value)
             return true
-        if not tail and inner.kind != "call" and inner.kind != "method":
+        if not tail and not (inner.kind in ["call", "method", "apply"]):
             mistake(node.line, "this value is not used; print it, store it or remove it")
         value.type == NEVER
 
@@ -1178,35 +1293,161 @@ model Compiler:
         if arguments.length != inputs.length:
             mistake(at, "{name}({inputs.map(.name).join(", ")}) needs {inputs.length} inputs, but got {arguments.length}")
         values = owner.copy()
-        for j, input in inputs:
-            value = expression(arguments[j], if input.type == "": UNKNOWN else: input.type)
-            needs_value(value, at)
-            if input.type != "":
-                if join_types(input.type, value.type) != input.type:
-                    mistake(at, "\"{input.name}\" must be {a(input.type)}, not {a(value.type)}")
-                value = convert(value, input.type)
-            values.add(value)
+        for j, input in inputs: values.add(fit(input, expression(arguments[j], if input.type == "": UNKNOWN else: input.type), at))
         if values.any(v => v.type in [UNKNOWN, NEVER]): return unknown()
-        full_name = "f_{function.owner}.{name}{values.map(v => "_{v.type}").join("")}"
-        if not (full_name in instances): instances[full_name] = Instance(name, function.line)
+        instance = version(function, name, values)
+        for j, input in inputs: filled(arguments[j], instance, input.name)
+        call_version(instance, values)
+
+    # A value for an input, which may need a certain type
+    fit(input: Input, value: Value, at) =
+        needs_value(value, at)
+        if input.type == "": return value
+        if join_types(input.type, value.type) != input.type:
+            mistake(at, "\"{input.name}\" must be {a(input.type)}, not {a(value.type)}")
+        convert(value, input.type)
+
+    # A function may have filled an empty list that it was given.
+    filled(node: Node, instance: Instance, name) =
+        type = instance.types.get(name, UNKNOWN)
+        if is_list(type) or is_map(type): refine(node, type)
+
+    # The version of a function for these types of inputs, compiled once in each pass
+    version(function: Function, name, values: [Value]) =
+        types = values.map(v => with_groups(v.type, true))
+        full_name = "f_{function.owner}.{name}{types.map(x => "_{x}").join("")}"
+        if not (full_name in instances): instances[full_name] = Instance(function.name, function.line, full_name)
         instance = instances[full_name]
         if not (full_name in done):
             done[full_name] = true
             used["{function.owner}.{name}"] = true
-            compile_function(function, values.map(.type), instance, full_name)
-        for j, input in inputs:                    # the function may have filled an empty list
-            type = instance.types.get(input.name, UNKNOWN)
-            if is_list(type) or is_map(type): refine(arguments[j], type)
+            compile_function(function, types, instance, full_name)
+        instance
+
+    call_version(instance: Instance, values: [Value]) =
         if instance.result == NEVER:
-            call("Nothing", full_name, values)
+            call("Nothing", instance.full_name, values)
             leave("unreachable")
             return never()
-        call(instance.result, full_name, values)
+        call(instance.result, instance.full_name, values)
+
+    # functions as values
+
+    # x => x * rate. It remembers the variables of the function around it and of the loops around it.
+    small_value(node: Node) =
+        function = SMALL_FUNCTIONS[node.type]
+        names: {text: bool} = {}
+        own: {text: bool} = {}
+        find_names(function.body, names)
+        find_assigned(function.body, own)
+        for input in function.inputs: own[input.name] = true
+        remembered: [text] = []
+        if scope.owner != "": remembered.add("self")
+        for name in names.keys():
+            is_local = name in scope.renamed or (if scope.function == "": name in scope.loops else: name in scope.locals and name in scope.defined)
+            if is_local and name != "self" and not (name in own) and not is_field(name): remembered.add(name)
+        key = "{node.type} {with_groups(scope.version, false)}"
+        if not (key in closure_numbers):
+            number = "{closures.length + 1}"
+            closure_numbers[key] = number
+            inputs = function.inputs.copy()
+            for name in remembered:
+                if name != "self": inputs.add(Input(name, ""))
+            whole_function = Function(function.name, function.line, inputs, function.body, scope.owner)
+            closures[number] = Closure(whole_function, "=>{number}", function.inputs.length, node.type, remembered)
+        number = closure_numbers[key]
+        closure = closures[number]
+        made[number] = true
+        if remembered.length == 0: return Value("=>{group(number)}", "@function{number}")
+        result = call("=>{group(number)}", "rt_new", [whole(remembered.length + 1), whole(1)])
+        keep(Value("int", number), result.code)
+        for j, name in closure.remembered:
+            holder = Node("name", node.line, name)
+            value = name_value(holder)
+            type = join_types(closure.types.get(name, UNKNOWN), value.type)
+            if type == "": mistake(node.line, "\"{name}\" has different types when this small function is made")
+            closure.types[name] = type
+            if name != "self": refine(holder, type)
+            keep(convert(value, type), produce("text", "getelementptr i64, ptr {result.code}, i64 {j + 1}").code)
+        result
+
+    # A function's name, used as a value
+    named_value(name) =
+        if not (name in closure_numbers):
+            closure_numbers[name] = "{closures.length + 1}"
+            closures[closure_numbers[name]] = Closure(functions[name], name, functions[name].inputs.length, "")
+        number = closure_numbers[name]
+        made[number] = true
+        Value("=>{group(number)}", "@function{number}")
+
+    # Calls a function that is held in a variable, a list or a map. Usually the compiler knows which one it is;
+    # otherwise the program looks at its number.
+    call_held(held: Value, values: [Value], arguments: [Node], at) =
+        needs_value(held, at)
+        if held.type in [UNKNOWN, NEVER]: return unknown()
+        if not is_function(held.type): mistake(at, "{a(held.type)} cannot be called, because it is not a function")
+        wanted = group(held.type[2..-1])
+        numbers = closures.keys().where(x => (x in made or x in made_before) and group(x) == wanted)
+        if numbers.length == 0: return unknown()
+        if numbers.length == 1: return call_closure(closures[numbers[0]], held, values, arguments, at)
+        found = load("int", held.code)
+        outer = scope.lines                        # all the types must be known before any value can be stored
+        results: [Value] = []
+        pieces: [[text]] = []
+        type = UNKNOWN
+        for number in numbers:
+            scope.lines = []
+            value = call_closure(closures[number], held, values, arguments, at)
+            results.add(value)
+            pieces.add(scope.lines)
+            if value.type == "Nothing" or type == "Nothing": type = "Nothing"
+            else:
+                joined = join_types(type, value.type)
+                if joined == "": mistake(at, "one function that can be called here gives {a(type)} and another gives {a(value.type)}")
+                type = joined
+        scope.lines = outer
+        n = fresh()
+        answer = if type == "Nothing": "" else: slot(type)
+        for j, number in numbers:
+            if j < numbers.length - 1:
+                branch(compare("==", found, Value("int", number)), "is{n}_{j}", "not{n}_{j}")
+                label("is{n}_{j}")
+            scope.lines.add_all(pieces[j])
+            if type != "Nothing": keep(convert(results[j], type), answer)
+            jump("end{n}")
+            if j < numbers.length - 1: label("not{n}_{j}")
+        label("end{n}")
+        if type == "Nothing": nothing() else: load(type, answer)
+
+    call_closure(closure: Closure, held: Value, values: [Value], arguments: [Node], at) =
+        function = closure.function
+        if values.length != closure.inputs:
+            names = function.inputs.where(x => not (x.name in closure.remembered)).map(.name).join(", ")
+            mistake(at, "this calls a function with the inputs ({names.replace(" it", "it")}), but gives it {values.length}")
+        kept: {text: Value} = {}
+        for j, name in closure.remembered:
+            type = closure.types.get(name, UNKNOWN)
+            if type == UNKNOWN: return unknown()
+            kept[name] = load(type, produce("text", "getelementptr i64, ptr {held.code}, i64 {j + 1}").code)
+        all: [Value] = []
+        if "self" in kept: all.add(kept["self"])
+        for j, value in values: all.add(fit(function.inputs[j], value, at))
+        for name, value in kept:
+            if name != "self": all.add(value)
+        if all.any(v => v.type in [UNKNOWN, NEVER]): return unknown()
+        used[closure.key] = true
+        instance = version(function, closure.name, all)
+        for j, argument in arguments: filled(argument, instance, function.inputs[j].name)
+        for name in closure.remembered:
+            type = instance.types.get(name, UNKNOWN)
+            if is_list(type) or is_map(type): closure.types[name] = join_types(closure.types[name], type)
+        call_version(instance, all)
 
     compile_function(function: Function, types: [text], instance: Instance, full_name) =
         outer = scope
         outer_line = line
         scope = Scope(function.name, function.owner, instance.types, instance.result)
+        scope.version = full_name
         names = if function.owner == "": [] else: ["self"]
         names.add_all(function.inputs.map(.name))
         find_assigned(function.body, scope.locals)
@@ -1291,7 +1532,8 @@ model Compiler:
         else if kind == "negative": negative_value(node)
         else if kind == "in": in_value(node)
         else if kind == "if": if_value(node, wanted)
-        else if kind == "lambda": mistake(node.line, "a small function such as x => x * 2 only works inside map, where, any, all, sum and sort")
+        else if kind == "lambda": small_value(node)
+        else if kind == "apply": call_held(expression(node.parts[0], UNKNOWN), node.body.map(x => expression(x, UNKNOWN)), node.body, node.line)
         else: mistake(node.line, "a range only works in a for loop, after in, or as a position")
 
     name_value(node: Node) =
@@ -1308,8 +1550,9 @@ model Compiler:
             shared[name] = true
             type = main_types.get(name, UNKNOWN)
             return if type == UNKNOWN: unknown() else: load(type, "@\"g_{name}\"")
-        if name in functions or is_builtin(name) or name in outside or name in models:
-            mistake(node.line, "\"{name}\" is a function; call it with brackets: {name}(...)")
+        if name in functions: return named_value(name)
+        if is_builtin(name) or name in outside or name in models or name in TYPES:
+            mistake(node.line, "to use \"{name}\" as a value, put it in a small function: x => {name}(x)")
         mistake(node.line, "nothing is called \"{name}\"")
 
     list_value(node: Node, wanted) =
@@ -1402,8 +1645,7 @@ model Compiler:
         needs_value(owner, at)
         type = owner.type
         if type == UNKNOWN:
-            for argument in given:
-                if argument.kind != "lambda": expression(argument, UNKNOWN)
+            for argument in given: expression(argument, UNKNOWN)
             return unknown()
         if type in models:
             if name in models[type].methods: return call_function(models[type].methods[name], [owner], given, at)
@@ -1500,8 +1742,12 @@ model Compiler:
     with_each(name, owner: Value, arguments: [Node], at) =
         if arguments.length > 1 or arguments.length == 0 and not (name in ["sum", "sort"]):
             mistake(at, "{name} needs 1 input, but got {arguments.length}")
-        if arguments.length == 1:
-            if arguments[0].kind != "lambda": mistake(at, "{name} needs a small function, such as x => x * 2")
+        held = nothing()
+        is_simple = arguments.length == 1
+        if is_simple: is_simple = arguments[0].kind == "lambda" and arguments[0].flag
+        if arguments.length == 1 and not is_simple:
+            held = expression(arguments[0], UNKNOWN)
+            if not is_function(held.type) and held.type != UNKNOWN: mistake(at, "{name} needs a function, such as x => x * 2")
         type = item_type(owner.type)
         spot = scope.lines.length                  # the first line depends on a type that is only known after the loop
         scope.lines.add("")
@@ -1510,12 +1756,16 @@ model Compiler:
         loop = start_each(owner, 1, at)
         item = loop.values[0]
         value = item
-        if arguments.length == 1:
+        if is_simple:
+            used[arguments[0].type] = true
             before = scope.renamed
             scope.renamed = before.copy()
             scope.renamed[arguments[0].name] = item
             value = expression(arguments[0].parts[0], UNKNOWN)
             scope.renamed = before
+            needs_value(value, at)
+        else if arguments.length == 1:
+            value = call_held(held, [item], [], at)
             needs_value(value, at)
         if name in ["where", "any", "all"]:
             if not (value.type in ["bool", UNKNOWN]):
@@ -1577,6 +1827,7 @@ model Compiler:
         if type == "float": return call("text", "rt_dec_text", [value])
         if type == "bool":
             return produce("text", "select i1 {value.code}, ptr {constant("true").code}, ptr {constant("false").code}")
+        if type.has("=>"): mistake(at, "cannot show a function as text; to call it, add brackets: (...)")
         if is_list(type) or is_map(type):
             for word in type.replace("[", " ").replace("]", " ").replace("\{", " ").replace("}", " ").replace(":", " ").split(" "):
                 if word in models: mistake(at, "cannot show {a(word)} as text yet; show its fields instead")
@@ -1707,6 +1958,9 @@ model Compiler:
     call_value(node: Node) =
         name = node.name
         at = node.line
+        if name in scope.renamed or name in scope.locals:
+            type = if name in scope.renamed: scope.renamed[name].type else: scope.types.get(name, UNKNOWN)
+            if is_function(type): return call_variable(node)
         if name == "print": return print_values(node.parts, at)
         if name == "check": return check_value(node.parts, at)
         if name in functions: return call_function(functions[name], [], node.parts, at)
@@ -1716,6 +1970,8 @@ model Compiler:
         if name in models: return new_item(models[name], node.parts, at)
         if name in outside: return call_outside(name, node.parts, at)
         if name in FUNCTIONS: return standard(name, FUNCTIONS[name], [], node.parts, at)
+        is_variable = name in scope.renamed or name in scope.locals or name in main.locals
+        if is_variable and not (name in ["int", "float", "text"]): return call_variable(node)
         values = node.parts.map(x => expression(x, UNKNOWN))
         if name == "fail": return stop(check_inputs_of(name, values, ["text"], at)[0], at)
         if name == "exit":
@@ -1726,6 +1982,10 @@ model Compiler:
             return never()
         if name in ["int", "float", "text"] and values.length == 1: return change_type(values[0], name, at)
         mistake(at, "there is no function called \"{name}\"{if name in OLD_TYPES: "; use {OLD_TYPES[name]}" else: ""}")
+
+    call_variable(node: Node) =
+        held = name_value(node)
+        call_held(held, node.parts.map(x => expression(x, UNKNOWN)), node.parts, node.line)
 
     # int("5"), float(2) and text(1.5)
     change_type(value: Value, wanted, at) =
@@ -1798,13 +2058,15 @@ model Compiler:
             if not is_same_type(value.type, type):
                 mistake(line, "a list or map of whole numbers cannot be used as one of decimals")
             return Value(type, value.code)
+        if is_function(type) and is_function(value.type): return Value(type, value.code)
         value
 
     # A type in words
     a(type) =
-        if is_list(type):
+        if is_function(type): "a function"
+        else if is_list(type):
             inner = item_type(type)
-            "a list of {MANY_NAMES.get(inner, "{inner} values")}"
+            "a list of {if inner.has("=>"): "functions" else: MANY_NAMES.get(inner, "{inner} values")}"
         else if is_map(type): "a map"
         else if type in models: "a {type}"
         else: KIND_NAMES.get(type, "an unknown value")
@@ -1927,6 +2189,7 @@ check_names(nodes: [Node], known: {text: text}, fields: [text]) =
             else:
                 if old == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
                 if node.kind == "set" and not (name in fields): known[name] = "variable"
+        else if node.kind == "lambda": check_function(SMALL_FUNCTIONS[node.type], fields)
         else:
             check_names(node.parts, known, fields)
             for name in node.names:
@@ -1956,6 +2219,8 @@ for name, function in parser.functions:
 for name, item in parser.models:
     for method_name, method in item.methods:
         if not ("{name}.{method_name}" in compiler.used): unused.add(method)
+for key, function in SMALL_FUNCTIONS:
+    if not (key in compiler.used) and not unused.any(x => x.line == function.line): unused.add(function)
 for function in unused.sort(.line): warn("note: \"{function.name}\" on line {function.line} is never used, so it was not checked")
 
 if command == "llvm":

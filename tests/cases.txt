@@ -14,11 +14,16 @@ else_if
 fail
 filled_by_a_function
 formats
+function_as_text
+function_inputs
+function_memory
+function_values
 huge_number
 if_value
 input
 input_count
 input_type
+lambda
 largest_number
 left_to_right
 list_item_type

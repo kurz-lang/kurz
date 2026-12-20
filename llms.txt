@@ -45,6 +45,7 @@ Sum: 17.20 ["cake", "milk"]
 - Choices: `if a: ... else if b: ... else: ...`. As a value: `size = if n > 9: "big" else: "small"`.
 - Loops: `for n in 1..3:`, `for item in items:`, `for i, item in items:`, `for key, value in ages:`, `while test:`.
 - Functions: `name(a, b) = value`, or `name(a, b) =` with an indented block. The last value is the result; `return` finishes early. Functions can read the main program's variables but not set them.
+- Functions are values: `double = x => x * 2`, `add = (a, b) => a + b`, `go = () => print("go")`, `items.map(double)`, `run(double, 5)`, `actions["add"](1, 2)`. `x => ...` holds one value or call, and remembers the variables of the function around it. For more statements, write a normal function and use its name.
 - Models: fields with types, then functions that use the fields by name. `self` is the whole item. Create one with `Item("tea", 2.5)`, in the order of the fields.
 - Lists, maps and models are shared, not copied. Positions start at 0; `-1` is the last. `items[0..2]` is a part.
 
@@ -87,5 +88,5 @@ C types: int is `int64_t`, float is `double` (not C's `float`), bool `bool`, tex
 - No `break` or `continue`: put the loop in a function and `return`.
 - No `try`, web, database, JSON, CSV, dates or imports of other AIPL files yet.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `len()`, `str()`, single quotes or `+` on text.
-- `x => ...` works only inside the list functions above. It cannot be stored or passed to your own functions.
+- Model fields cannot hold functions. Built-in functions need wrapping to be used as values: `x => print(x)`.
 - No functions inside functions, and models cannot be printed: print their fields.
