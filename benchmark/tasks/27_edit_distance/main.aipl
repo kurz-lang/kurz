@@ -1,0 +1,11 @@
+distance(a, b) =
+    previous = [0..b.length]
+    for i, x in a:
+        current = [i + 1]
+        for j, y in b:
+            current.add min(previous[j + 1] + 1, current[j] + 1, previous[j] + (0 if x == y else 1))
+        previous = current
+    previous[-1]
+
+print distance("kitten", "sitting")
+print distance("flaw", "lawn")

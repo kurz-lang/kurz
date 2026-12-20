@@ -1,0 +1,4 @@
+error: not enough pear: have 2, need 5
+error: unknown item: kiwi
+apple 2
+pear 2

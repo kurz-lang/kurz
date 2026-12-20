@@ -1,0 +1,6 @@
+region,product,units,price
+north,apple,10,1.5
+south,pear,4,2.25
+north,pear,2,2.25
+east,apple,20,1.5
+south,apple,6,1.5

@@ -1,0 +1,12 @@
+model Person:
+    name: Text where .length > 0 else "name is required"
+    age: Integer where it >= 0 else "age must be at least 0"
+    email: Text where .contains("@") else "email must contain @"
+
+valid = 0
+for i, row in read_json("people.json"):
+    try:
+        Person(row)
+        valid += 1
+    else error: print "row {i + 1}: {error}"
+print "valid: {valid}"

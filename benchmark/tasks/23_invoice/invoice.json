@@ -1,0 +1,8 @@
+{
+  "customer": "Ana",
+  "tax": 0.1,
+  "lines": [
+    {"item": "pen", "quantity": 3, "price": 1.5},
+    {"item": "book", "quantity": 2, "price": 12.25}
+  ]
+}

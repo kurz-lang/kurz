@@ -1,0 +1,10 @@
+model Todo(text: Text, done = false)
+
+todos = saved("todos.json", [Todo])
+
+command add(text) = todos.add Todo(text)
+command done(number: Integer) = todos[number - 1].done = true
+command list() =
+    for i, todo in todos:
+        mark = "x" if todo.done else " "
+        print "{i + 1} [{mark}] {todo.text}"

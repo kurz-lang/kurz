@@ -1,0 +1,16 @@
+model Cache(size, items = {}):
+    get(key) =
+        value = items.remove(key) or return none
+        items[key] = value
+    put(key, value) =
+        items.remove key
+        items[key] = value
+        if items.length > size: items.remove_first()
+
+cache = Cache(2)
+cache.put "a", 1
+cache.put "b", 2
+print cache.get("a")
+cache.put "c", 3
+print cache.get("b")
+print cache.get("c")

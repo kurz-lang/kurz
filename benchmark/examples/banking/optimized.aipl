@@ -1,0 +1,31 @@
+use database
+
+model Entry:
+    amount: Money
+    note: Text
+
+model Account:
+    owner: Text
+    entries: [Entry] = []
+    balance() = entries.sum(.amount)
+    check(balance() >= 0, "not enough money")
+    post(amount, note) = entries.add(Entry(amount, note))
+
+accounts = table("bank.db", Account)
+
+deposit(id, amount: Positive) = accounts[id].post(amount, "deposit")
+withdraw(id, amount: Positive) = accounts[id].post(-amount, "withdrawal")
+transfer(source, target, amount: Positive) =
+    accounts[source].post(-amount, "to account {target}")
+    accounts[target].post(amount, "from account {source}")
+
+ana = accounts.add(Account("Ana")).id
+bo = accounts.add(Account("Bo")).id
+deposit(ana, 100)
+withdraw(ana, 25.50)
+transfer(ana, bo, 30)
+for attempt in [() => withdraw(bo, 50), () => transfer(ana, 9, 1), () => deposit(ana, -5)]:
+    try attempt() else error: print("error: {error}")
+for account in accounts.all():
+    print("{account.owner} {account.balance():.2f}")
+    for entry in account.entries: print("  {entry.amount:+.2f} {entry.note}")

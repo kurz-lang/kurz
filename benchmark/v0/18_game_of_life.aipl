@@ -1,0 +1,9 @@
+size = 6
+
+step(cells) =
+    neighbours = cells.flat_map((x, y) => grid(-1..1, -1..1).map((dx, dy) => ((x + dx) % size, (y + dy) % size))).count()
+    neighbours.where(.value == 3 or (.value == 4 and .key in cells)).keys
+
+cells = [(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)]
+repeat 4: cells = step(cells)
+for y in 0..<size: print (0..<size).map(x => if (x, y) in cells: "#" else: ".").join()

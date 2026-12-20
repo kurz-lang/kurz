@@ -1,0 +1,17 @@
+width, height = 100, 50
+
+model Ball:
+    x: Decimal
+    y: Decimal
+    dx: Decimal
+    dy: Decimal
+    move(time) =
+        x += dx * time
+        y += dy * time
+        if not 0 <= x <= width: x, dx = x.clamp(0, width), -dx
+        if not 0 <= y <= height: y, dy = y.clamp(0, height), -dy
+
+balls = [Ball(10, 10, 30, 20), Ball(90, 40, -25, 15)]
+repeat 100:
+    for ball in balls: ball.move(0.1)
+for ball in balls: print "{ball.x:.2f} {ball.y:.2f}"

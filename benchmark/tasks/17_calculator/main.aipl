@@ -1,0 +1,28 @@
+calculate(text) =
+    tokens = text.find_all("[0-9.]+|[-+*/()]")
+
+    factor() =
+        token = tokens.next()
+        if token == "-": return -factor()
+        if token != "(": return Decimal(token)
+        value = sum()
+        tokens.next()
+        value
+
+    product() =
+        value = factor()
+        while sign = tokens.next_if("*", "/"):
+            if sign == "*": value *= factor()
+            else: value /= factor()
+        value
+
+    sum() =
+        value = product()
+        while sign = tokens.next_if("+", "-"):
+            if sign == "+": value += product()
+            else: value -= product()
+        value
+
+    sum()
+
+for text in "2 + 3 * (4 - 1)", "10 / 4", "-(2 + 3) * 2": print calculate(text):.2f

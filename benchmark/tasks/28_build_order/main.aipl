@@ -1,0 +1,16 @@
+build_order(needs) =
+    order = []
+    visiting = []
+
+    visit(name) =
+        if name in order: return
+        if name in visiting: fail "cycle at {name}"
+        visiting.add name
+        needs[name].each(visit)
+        order.add name
+
+    needs.keys.each(visit)
+    order
+
+for needs in {app: ["db", "web"], web: ["http"], db: [], http: []}, {a: ["b"], b: ["a"]}:
+    try print build_order(needs).join(" ") else print "error:", error

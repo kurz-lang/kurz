@@ -1,0 +1,14 @@
+model Inventory(stock = Counts()):
+    add(item, amount) = stock[item] += amount
+    remove(item, amount) =
+        have = stock[item]
+        if item not in stock: fail "unknown item: {item}"
+        if have < amount: fail "not enough {item}: have {have}, need {amount}"
+        stock[item] = have - amount
+
+shop = Inventory()
+shop.add "apple", 5
+shop.add "pear", 2
+for item, amount in {apple: 3, pear: 5, kiwi: 1}:
+    try shop.remove(item, amount) else print "error:", error
+for item, amount in shop.stock: print item, amount
