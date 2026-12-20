@@ -49,6 +49,9 @@ PROGRAMS = {
     "text order": ('print("a" < "b", "a" == "a", "b" != "b")', "", "true true false"),
     "comments": ("# first\nx = 1  # note\n\n    # odd indent\nif x == 1:\n\n    print(x)\n# end", "", "1"),
     "C names": ("int = 1\nmain = 2\nstatic = int + main\nprint(static)", "", "3"),
+    "never reached": ('f(n) =\n    x = if n > 0: n else: fail("small")\n    y = 1.5 + (if x > 1: x else: 0)\n    y\n'
+                      'g() =\n    z = fail("never")\n    print(z, z + 1)\nprint(f(2))\nif f(1) < 0: g()', "", "3.5"),
+    "deep calls": ("deep(n) = if n == 0: 0 else: 1 + deep(n - 1)\nprint(deep(1000000))", "", "1000000"),
     "random": ("ok = true\nfor i in 1..1000:\n    if not (random(1, 6) in 1..6): ok = false\nprint(ok, random(4, 4))",
                "", "true 4"),
 }
@@ -89,38 +92,62 @@ MISTAKES = {
 }
 
 
-def run_program(source, text):
-    code, _ = aipl.to_c(source)
+def run_program(source, text="", build=False):
+    """Run from memory or as a built program, and return the exit code, output and errors."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
-        program = Path(temp) / "test.exe"
-        aipl.build(code, program)
-        result = subprocess.run([str(program)], input=text.encode(), capture_output=True, timeout=30)
-    return result.returncode, result.stdout.decode().replace("\r\n", "\n"), result.stderr.decode()
+        path = Path(temp) / "example.aipl"
+        path.write_text(source, encoding="utf-8")
+        if build:
+            command = [str(path.with_suffix(".exe"))]
+            aipl.build(aipl.to_llvm(source)[0], command[0])
+        else:
+            command = [sys.executable, str(ROOT / "aipl.py"), "run", str(path)]
+        result = subprocess.run(command, input=text.encode(), capture_output=True, timeout=60)
+    return result.returncode, *(out.decode().replace("\r\n", "\n") for out in (result.stdout, result.stderr))
+
+
+def run_all(jobs, build=False):
+    """Run several (program, input) pairs, a few at a time."""
+    with ThreadPoolExecutor(4) as pool:
+        return list(pool.map(lambda job: run_program(*job, build), jobs))
 
 
 class Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        aipl.support_code()  # prepare this once, before several programs need it
+
     def test_programs(self):
-        with ThreadPoolExecutor(4) as pool:
-            jobs = {name: pool.submit(run_program, case[0], case[1]) for name, case in PROGRAMS.items()}
-        for name, job in jobs.items():
+        self.check_programs(build=False)
+
+    def test_built_programs(self):
+        self.check_programs(build=True)
+
+    def check_programs(self, build):
+        results = run_all([case[:2] for case in PROGRAMS.values()], build)
+        for (name, case), result in zip(PROGRAMS.items(), results):
             with self.subTest(name):
-                self.assertEqual(job.result(), (0, PROGRAMS[name][2] + "\n", ""))
+                self.assertEqual(result, (0, case[2] + "\n", ""))
 
     def test_stops(self):
-        with ThreadPoolExecutor(4) as pool:
-            jobs = {name: pool.submit(run_program, case[0], "") for name, case in STOPS.items()}
-        for name, job in jobs.items():
+        self.check_stops(build=False)
+
+    def test_built_stops(self):
+        self.check_stops(build=True)
+
+    def check_stops(self, build):
+        results = run_all([(case[0], "") for case in STOPS.values()], build)
+        for (name, (_, message, line)), (code, _, error) in zip(STOPS.items(), results):
             with self.subTest(name):
-                code, _, error = job.result()
                 self.assertEqual(code, 1)
-                self.assertIn(f"line {STOPS[name][2]}: ", error)
-                self.assertIn(STOPS[name][1], error)
+                self.assertIn(f"error on line {line}: ", error)
+                self.assertIn(message, error)
 
     def test_mistakes(self):
         for name, (source, message, line) in MISTAKES.items():
             with self.subTest(name):
                 with self.assertRaises(aipl.AiplError) as caught:
-                    aipl.to_c(source)
+                    aipl.to_llvm(source)
                 self.assertIn(message, str(caught.exception))
                 self.assertEqual(caught.exception.line, line)
 
@@ -132,47 +159,38 @@ class Tests(unittest.TestCase):
                     for kind, source, shown in re.findall(pattern, page, re.DOTALL)]
         self.assertEqual(len(examples), len(re.findall(r'<pre class="(?:run|bad)">', page)))
 
-        def result(source):
-            try:
-                code, output, error = run_program(source, "")
-            except aipl.AiplError as e:
-                return "bad", f"example.aipl, line {e.line}: {e}\n    {source.splitlines()[e.line - 1].strip()}"
-            return ("bad", error.strip()) if code else ("run", output.removesuffix("\n"))
-
-        with ThreadPoolExecutor(4) as pool:
-            results = list(pool.map(result, [source for _, source, _ in examples]))
+        results = run_all([(source, "") for _, source, _ in examples])
         for (kind, source, shown), actual in zip(examples, results):
             with self.subTest(source):
-                self.assertEqual(actual, (kind, shown))
+                code, output, error = actual
+                self.assertEqual((code, output, error), (0, shown + "\n", "") if kind == "run" else (1, "", shown + "\n"))
         for source in re.findall(r'<pre class="code">(.*?)</pre>', page, re.DOTALL):
-            aipl.to_c(html.unescape(source))
+            aipl.to_llvm(html.unescape(source))
 
     def test_game(self):
         """Play the guessing game to the end by halving the range each time."""
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
-            program = Path(temp) / "game.exe"
-            aipl.build(aipl.to_c((ROOT / "examples/game.aipl").read_text())[0], program)
-            with subprocess.Popen([str(program)], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as game:
-                def read():
-                    seen = b""
-                    while not seen.endswith(b"Guess 1-100: "):
-                        if not (byte := game.stdout.read(1)):
-                            break
-                        seen += byte
-                    return seen.decode()
-
-                read()
-                low, high, tries = 1, 100, 0
-                while True:
-                    self.assertLessEqual(low, high)
-                    guess, tries = (low + high) // 2, tries + 1
-                    game.stdin.write(f"{guess}\n".encode())
-                    game.stdin.flush()
-                    answer = read()
-                    if "Correct" in answer:
+        command = [sys.executable, str(ROOT / "aipl.py"), "run", str(ROOT / "examples/game.aipl")]
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as game:
+            def read():
+                seen = b""
+                while not seen.endswith(b"Guess 1-100: "):
+                    if not (byte := game.stdout.read(1)):
                         break
-                    low, high = (guess + 1, high) if "low" in answer else (low, guess - 1)
-                self.assertIn(f"Correct! Tries: {tries}", answer)
+                    seen += byte
+                return seen.decode()
+
+            read()
+            low, high, tries = 1, 100, 0
+            while True:
+                self.assertLessEqual(low, high)
+                guess, tries = (low + high) // 2, tries + 1
+                game.stdin.write(f"{guess}\n".encode())
+                game.stdin.flush()
+                answer = read()
+                if "Correct" in answer:
+                    break
+                low, high = (guess + 1, high) if "low" in answer else (low, guess - 1)
+            self.assertIn(f"Correct! Tries: {tries}", answer)
 
 
 if __name__ == "__main__":

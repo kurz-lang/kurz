@@ -1,23 +1,30 @@
-"""The AIPL compiler: turns .aipl source into C, then into a native program.
+"""The AIPL compiler: turns .aipl source into LLVM code, then runs it or creates a native program.
 
-    python aipl.py run game.aipl       compile and run
+    python aipl.py run game.aipl       run straight from memory, without creating a program file
     python aipl.py build game.aipl     create game.exe (or game)
-    python aipl.py c game.aipl         show the generated C
+    python aipl.py llvm game.aipl      show the generated LLVM code
 """
 
+import ctypes
+import hashlib
+import importlib.metadata
 import os
+import platform
 import re
-import shutil
+import signal
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from typing import NamedTuple
 
 KEYWORDS = set("if else for in while return and or not model use try fail".split())
 LATER = {"model": "models", "use": "libraries", "try": "try"}
-C_TYPES = {"Integer": "int64_t", "Decimal": "double", "Boolean": "bool", "Text": "Text", "Nothing": "void"}
-EMPTY = {"Integer": "0", "Decimal": "0", "Boolean": "false", "Text": '""'}
+TYPES = ("Integer", "Decimal", "Boolean", "Text")
+LLVM_TYPES = {"Integer": "i64", "Decimal": "double", "Boolean": "i1", "Text": "ptr", "Nothing": "void"}
+STACK = 255 * 1024 * 1024  # bytes: room for functions that call themselves many times
 BUILTINS = {"print", "ask", "ask_number", "random", "check"}
 UNKNOWN = "?"  # not worked out yet: only seen before the last pass
 NEVER = "!"  # fail(...) never gives a value
@@ -199,8 +206,8 @@ class Parser:
                 raise AiplError(line, f'two inputs are called "{param}"')
             if self.accept(":"):
                 kind = self.name("a type")
-                if kind not in EMPTY:
-                    raise AiplError(line, f'unknown type "{kind}"; the types so far are {", ".join(EMPTY)}')
+                if kind not in TYPES:
+                    raise AiplError(line, f'unknown type "{kind}"; the types so far are {", ".join(TYPES)}')
             params.append((param, kind))
             if not self.accept(","):
                 break
@@ -412,12 +419,11 @@ class Parser:
         return parts + [plain] * bool(plain)
 
 
-# ---------------------------------------------------------------- types and C code
+# ---------------------------------------------------------------- types and LLVM code
 
 class Value(NamedTuple):
     type: str
-    code: str
-    calls: bool = False  # may ask, print or change something, so its order matters
+    code: str  # an LLVM register or constant
 
 
 class Scope:
@@ -430,15 +436,8 @@ class Scope:
         self.defined = set()
         self.locals = set()
         self.returns = set()
+        self.slots = []  # memory for temporary values, set aside when the function starts
         self.lines = []
-
-
-def c_text(text):
-    out = ""
-    for byte in text.encode("utf-8"):
-        plain = 32 <= byte < 127 and byte not in b'"\\?'
-        out += chr(byte) if plain else f"\\{byte:03o}"
-    return f'"{out}"'
 
 
 def assigned(body):
@@ -457,7 +456,7 @@ def assigned(body):
 
 
 class Compiler:
-    """Works out types by repeating the whole program until nothing changes, then keeps the C code."""
+    """Works out types by repeating the whole program until nothing changes, then keeps the LLVM code."""
 
     def __init__(self, body, functions):
         self.body = body
@@ -465,12 +464,11 @@ class Compiler:
         self.main_types = {}
         self.shared = set()  # main variables that functions read
         self.instances = {}  # (function, input types) -> {"types", "result"}
-        self.temporary = 0
 
     def compile(self):
         before = None
         while True:
-            self.done, self.output = set(), []
+            self.done, self.output, self.texts, self.count = set(), [], {}, 0
             self.main = self.scope = Scope(None, self.main_types, "Nothing")
             self.main.locals = assigned(self.body)
             self.block(self.body, tail=False)
@@ -483,23 +481,73 @@ class Compiler:
         for (name, _), info in self.instances.items():
             if info["result"] == UNKNOWN:
                 raise AiplError(self.functions[name].line, f'cannot work out what "{name}" gives back')
-        shared = [self.declare(n, self.main_types[n], "static ", "g_") for n in sorted(self.shared)]
-        own = [self.declare(n, t, "    ") for n, t in self.main_types.items() if n not in self.shared]
-        main = ["int main(void) {", "    rt_start();"] + own + self.main.lines + ["    return 0;", "}"]
-        prototypes = [head + ";" for head, _ in self.output]
-        bodies = [line for head, lines in self.output for line in [head + " {"] + lines + ["}", ""]]
-        return "\n".join(shared + prototypes + [""] + bodies + main) + "\n"
+        texts = [f"{name} = private unnamed_addr constant {value}" for value, name in self.texts.items()]
+        shared = [f'@"g_{n}" = internal global {self.llvm(self.main_types[n])} {self.zero(self.main_types[n])}'
+                  for n in sorted(self.shared) if n in self.main_types]
+        own = [self.declare(n, t) for n, t in self.main_types.items() if n not in self.shared]
+        main = ["define i32 @aipl_main() {", "    call void @rt_start()"] + own + self.main.slots + self.main.lines
+        main += ["    call void @rt_end()", "    ret i32 0", "}"]
+        return "\n".join(texts + shared + [""] + self.output + main) + "\n"
 
-    @staticmethod
-    def declare(name, kind, before, prefix="v_"):
-        return f"{before}{C_TYPES[kind]} {prefix}{name} UNUSED = {EMPTY[kind]};"
+    def declare(self, name, kind):
+        return f'    %"v_{name}" = alloca {self.llvm(kind)}'
+
+    # writing code
 
     def emit(self, code):
         self.scope.lines.append("    " + code)
 
     def fresh(self):
-        self.temporary += 1
-        return f"t{self.temporary}"
+        self.count += 1
+        return str(self.count)
+
+    def produce(self, kind, code):
+        """Write an instruction that gives a value."""
+        register = "%t" + self.fresh()
+        self.emit(f"{register} = {code}")
+        return Value(kind, register)
+
+    def slot(self, kind):
+        name = "%s" + self.fresh()
+        self.scope.slots.append(f"    {name} = alloca {self.llvm(kind)}")
+        return name
+
+    def label(self, name):
+        self.scope.lines.append(name + ":")
+
+    def jump(self, name):
+        self.emit(f"br label %{name}")
+
+    def branch(self, test, yes, no):
+        self.emit(f"br i1 {test.code}, label %{yes}, label %{no}")
+
+    def leave(self, code):
+        """Nothing after this runs, but LLVM still needs a label for whatever is written there."""
+        self.emit(code)
+        self.label("dead" + self.fresh())
+
+    def call(self, kind, name, *values, line=None):
+        inputs = [f"{self.llvm(v.type)} {v.code}" for v in values]
+        inputs += [f"i32 {line}"] * (line is not None)
+        code = f'call {self.llvm(kind)} @"{name}"({", ".join(inputs)})'
+        if kind == "Nothing":
+            self.emit(code)
+            return Value(kind, "")
+        return self.produce(kind, code)
+
+    def text(self, text):
+        data = text.encode("utf-8")
+        shown = "".join(chr(b) if 32 <= b < 127 and b not in b'"\\' else f"\\{b:02X}" for b in data)
+        value = f'[{len(data) + 1} x i8] c"{shown}\\00"'
+        return Value("Text", self.texts.setdefault(value, f"@text{len(self.texts) + 1}"))
+
+    @staticmethod
+    def llvm(kind):
+        return LLVM_TYPES.get(kind, "i64")
+
+    @staticmethod
+    def zero(kind):
+        return {"Decimal": "0.0", "Boolean": "false", "Text": "null"}.get(kind, "0")
 
     # statements: each returns True if the code after it can never run
 
@@ -520,24 +568,26 @@ class Compiler:
         new = self.join(old, value.type)
         if new is None:
             raise AiplError(line, f'"{name}" already holds {self.a(old)}, so it cannot become {self.a(value.type)}')
-        if new == NEVER:
-            new = UNKNOWN
-        if new != UNKNOWN:
+        if new not in (UNKNOWN, NEVER):
             self.scope.types[name] = new
-        self.emit(f"{self.variable(name)} = {self.convert(value, new)};")
+            self.emit(f"store {self.llvm(new)} {self.convert(value, new).code}, ptr {self.variable(name)}")
         self.scope.defined.add(name)
 
     def variable(self, name):
-        return ("g_" if self.scope is self.main and name in self.shared else "v_") + name
+        return f'@"g_{name}"' if self.scope is self.main and name in self.shared else f'%"v_{name}"'
 
     def do_while(self, node, tail):
         _, line, test, body = node
-        test = self.boolean(test, line, 'the "while" test')
-        self.emit(f"while ({test.code}) {{")
+        n = self.fresh()
+        self.jump(f"while{n}")
+        self.label(f"while{n}")
+        self.branch(self.boolean(test, line, 'the "while" test'), f"body{n}", f"end{n}")
+        self.label(f"body{n}")
         before = set(self.scope.defined)
         self.block(body, tail=False)
         self.scope.defined = before
-        self.emit("}")
+        self.jump(f"while{n}")
+        self.label(f"end{n}")
 
     def do_for(self, node, tail):
         _, line, name, (low, high, includes_end), body = node
@@ -545,16 +595,27 @@ class Compiler:
         for value in low, high:
             if value.type not in ("Integer", UNKNOWN):
                 raise AiplError(line, f"a loop range needs whole numbers, not {self.a(value.type)}")
-        start, end, i = self.fresh(), self.fresh(), self.fresh()
-        self.emit(f"{{ int64_t {start} = {low.code}, {end} = {high.code};")
-        step = "<=" if includes_end else "<"
-        # stopping at the end itself avoids counting past the largest number
-        self.emit(f"if ({start} {step} {end}) for (int64_t {i} = {start}; ; {i}++) {{")
+        n, counter = self.fresh(), self.slot("Integer")
+        self.emit(f"store i64 {low.code}, ptr {counter}")
+        test = self.produce("Boolean", f"icmp {'sle' if includes_end else 'slt'} i64 {low.code}, {high.code}")
+        self.branch(test, f"start{n}", f"end{n}")
+        self.label(f"start{n}")
+        # stopping at the last number itself avoids counting past the largest number
+        last = high if includes_end else self.produce("Integer", f"sub i64 {high.code}, 1")
+        self.jump(f"for{n}")
+        self.label(f"for{n}")
         before = set(self.scope.defined)
-        self.store(name, Value("Integer", i), line)
+        self.store(name, self.produce("Integer", f"load i64, ptr {counter}"), line)
         self.block(body, tail=False)
         self.scope.defined = before
-        self.emit(f"if ({i} == {end}{'' if includes_end else ' - 1'}) break; }} }}")
+        now = self.produce("Integer", f"load i64, ptr {counter}")
+        more = self.produce("Boolean", f"icmp ne i64 {now.code}, {last.code}")
+        self.branch(more, f"next{n}", f"end{n}")
+        self.label(f"next{n}")
+        following = self.produce("Integer", f"add i64 {now.code}, 1")
+        self.emit(f"store i64 {following.code}, ptr {counter}")
+        self.jump(f"for{n}")
+        self.label(f"end{n}")
 
     def do_return(self, node, tail):
         _, line, expression = node
@@ -562,44 +623,46 @@ class Compiler:
             raise AiplError(line, '"return" only works inside a function')
         if expression is None:
             self.scope.returns.add("Nothing")
-            self.emit("return;" if self.scope.result == "Nothing" else "")
+            self.leave("ret void")
             return True
         value = self.expression(expression)
         self.needs_value(value, line)
-        self.give(value, line)
+        self.give(value)
         return True
 
-    def give(self, value, line):
+    def give(self, value):
         self.scope.returns.add(value.type)
         wanted = self.scope.result
-        self.emit(f"return {self.convert(value, wanted)};" if value.type != NEVER else value.code + ";")
+        if wanted == "Nothing":  # only a value that never arrives can get here in the last pass
+            self.leave("ret void")
+        else:
+            self.leave(f"ret {self.llvm(wanted)} {self.convert(value, wanted).code}")
 
     def do_do(self, node, tail):
         _, line, expression = node
         if expression[0] == "if":
             return self.choose(expression, tail)
         value = self.expression(expression)
-        if tail and value.type not in ("Nothing", UNKNOWN):
-            self.give(value, line)
+        if tail and value.type != "Nothing":
+            self.give(value)
             return True
         if not tail and expression[0] != "call":
             raise AiplError(line, "this value is not used; print it, store it or remove it")
-        self.emit(value.code + ";")
-        if tail and value.type == UNKNOWN:  # a call to a function still being worked out
-            self.scope.returns.add(UNKNOWN)
-            return True
         return value.type == NEVER
 
     def choose(self, node, tail):
         _, line, test, yes, no = node
         test = self.boolean(test, line, 'the "if" test')
-        before = set(self.scope.defined)
-        self.emit(f"if ({test.code}) {{")
+        before, n = set(self.scope.defined), self.fresh()
+        self.branch(test, f"yes{n}", f"no{n}")
+        self.label(f"yes{n}")
         yes_ends = self.block(yes, tail)
+        self.jump(f"end{n}")
         yes_defined, self.scope.defined = self.scope.defined, set(before)
-        self.emit("} else {")
+        self.label(f"no{n}")
         no_ends = self.block(no, tail) if no else False
-        self.emit("}")
+        self.jump(f"end{n}")
+        self.label(f"end{n}")
         no_defined = self.scope.defined
         self.scope.defined = (no_defined if yes_ends else yes_defined if no_ends else yes_defined & no_defined)
         return yes_ends and no_ends
@@ -616,19 +679,19 @@ class Compiler:
             self.needs_value(value, line)
             if wanted and self.join(value.type, wanted) != wanted:
                 raise AiplError(line, f'"{param}" must be {self.a(wanted)}, not {self.a(value.type)}')
-            values.append(Value(wanted, self.convert(value, wanted), value.calls) if wanted else value)
+            values.append(self.convert(value, wanted) if wanted else value)
         types = tuple(v.type for v in values)
         if UNKNOWN in types or NEVER in types:
-            return Value(UNKNOWN, "0", True)
+            return Value(UNKNOWN, "0")
         key = name, types
         info = self.instances.setdefault(key, {"types": {}, "result": UNKNOWN})
-        c_name = f"f_{name}" + "".join("_" + t for t in types)
+        full_name = f"f_{name}" + "".join("_" + t for t in types)
         if key not in self.done:
             self.done.add(key)
-            self.compile_function(function, types, info, c_name)
-        return self.ordered(values, lambda codes: f"{c_name}({', '.join(codes)})", info["result"], True)
+            self.compile_function(function, types, info, full_name)
+        return self.call(info["result"], full_name, *values)
 
-    def compile_function(self, function, types, info, c_name):
+    def compile_function(self, function, types, info, full_name):
         outer, self.scope = self.scope, Scope(function, info["types"], info["result"])
         scope = self.scope
         params = [p for p, _ in function.params]
@@ -636,6 +699,9 @@ class Compiler:
         scope.defined = set(params)
         for param, kind in zip(params, types):
             scope.types[param] = self.join(scope.types.get(param, UNKNOWN), kind)
+            # a whole-number input that later becomes a decimal is converted here
+            value = self.convert(Value(kind, f'%"p_{param}"'), scope.types[param])
+            self.emit(f'store {self.llvm(value.type)} {value.code}, ptr %"v_{param}"')
         if not self.block(function.body, tail=True):
             scope.returns.add("Nothing")
         result = UNKNOWN
@@ -648,13 +714,11 @@ class Compiler:
                                                f"and {self.a(kind)} in another")
             result = joined
         info["result"] = "Nothing" if result == NEVER else result
+        self.emit("ret void" if info["result"] == "Nothing" else "unreachable")
         self.scope = outer
-        # a whole-number input that later becomes a decimal needs its own variable
-        inputs = ", ".join(f"{C_TYPES[t]} p_{p}" for p, t in zip(params, types)) or "void"
-        head = f"static {C_TYPES.get(info['result'], 'void')} {c_name}({inputs})"
-        start = [self.declare(n, t, "    ") for n, t in scope.types.items()]
-        start += [f"    v_{p} = p_{p};" for p in params]
-        self.output.append((head, start + scope.lines))
+        inputs = ", ".join(f'{self.llvm(t)} %"p_{p}"' for p, t in zip(params, types))
+        self.output.append(f'define internal {self.llvm(info["result"])} @"{full_name}"({inputs}) {{')
+        self.output += [self.declare(n, t) for n, t in scope.types.items()] + scope.slots + scope.lines + ["}", ""]
 
     # expressions
 
@@ -662,10 +726,10 @@ class Compiler:
         return getattr(self, "get_" + node[0])(node)
 
     def get_number(self, node):
-        return Value("Integer", f"INT64_C({node[2]})")
+        return Value("Integer", str(int(node[2])))
 
     def get_decimal(self, node):
-        return Value("Decimal", node[2])
+        return Value("Decimal", "0x" + struct.pack(">d", float(node[2])).hex().upper())
 
     def get_boolean(self, node):
         return Value("Boolean", node[2])
@@ -676,56 +740,74 @@ class Compiler:
         if name in scope.locals:
             if name not in scope.defined:
                 raise AiplError(line, f'"{name}" may not have a value yet')
-            return Value(scope.types.get(name, UNKNOWN), self.variable(name))
-        if scope is not self.main and name in self.main.locals:
+            kind, place = scope.types.get(name, UNKNOWN), self.variable(name)
+        elif name in self.main.locals:
             if name not in self.main.defined:
                 raise AiplError(line, f'"{name}" may not have a value yet when "{scope.function.name}" is called')
             self.shared.add(name)
-            return Value(self.main_types.get(name, UNKNOWN), "g_" + name)
-        if name in self.functions or name in BUILTINS:
+            kind, place = self.main_types.get(name, UNKNOWN), f'@"g_{name}"'
+        elif name in self.functions or name in BUILTINS:
             raise AiplError(line, f'"{name}" is a function; call it with brackets: {name}(...)')
-        raise AiplError(line, f'nothing is called "{name}"')
+        else:
+            raise AiplError(line, f'nothing is called "{name}"')
+        if kind == UNKNOWN:
+            return Value(UNKNOWN, "0")
+        return self.produce(kind, f"load {self.llvm(kind)}, ptr {place}")
 
     def get_text(self, node):
         _, line, parts = node
-        if not parts:
-            return Value("Text", '""')
-        pieces = [self.piece(part, line) for part in parts]
-        result = pieces[0]
-        for piece in pieces[1:]:
-            result = self.ordered([result, piece], lambda c: f"rt_join({c[0]}, {c[1]})", "Text")
+        result = None
+        for part in parts or [""]:
+            piece = self.text(part) if isinstance(part, str) else self.as_text(part, line)
+            result = self.call("Text", "rt_join", result, piece) if result else piece
         return result
 
-    def piece(self, part, line):
-        if isinstance(part, str):
-            return Value("Text", c_text(part))
-        value = self.expression(part[0])
+    def as_text(self, part, line):
+        node, style = part
+        value = self.expression(node)
         self.needs_value(value, line)
-        return self.as_text(value, part[1], line)
-
-    def as_text(self, value, style, line):
         if style:
-            number = self.number(value, line, "a number format")
-            return Value("Text", f'rt_format("%{style}", {self.convert(number, "Decimal")})', value.calls)
-        convert = {"Integer": "rt_int_text", "Decimal": "rt_dec_text", "Boolean": "rt_bool_text"}.get(value.type)
-        return Value("Text", f"{convert}({value.code})", value.calls) if convert else value
+            number = self.convert(self.number(value, line, "a number format"), "Decimal")
+            return self.call("Text", "rt_format", self.text("%" + style), number)
+        if value.type == "Integer":
+            return self.call("Text", "rt_int_text", value)
+        if value.type == "Decimal":
+            return self.call("Text", "rt_dec_text", value)
+        return self.word(value)
+
+    def word(self, value):
+        """Text as it is; true and false as text."""
+        if value.type != "Boolean":
+            return self.convert(value, "Text")
+        yes, no = self.text("true"), self.text("false")
+        return self.produce("Text", f"select i1 {value.code}, ptr {yes.code}, ptr {no.code}")
 
     def get_negative(self, node):
         _, line, inner = node
         value = self.number(self.expression(inner), line, '"-"')
+        if value.type == "Decimal":
+            return self.produce("Decimal", f"fneg double {value.code}")
         if value.type == "Integer":
-            return Value("Integer", f"rt_sub(0, {value.code}, {line})", value.calls)
-        return Value(value.type, f"(-{value.code})", value.calls)
+            return self.call("Integer", "rt_sub", Value("Integer", "0"), value, line=line)
+        return value
 
     def get_not(self, node):
         value = self.boolean(node[2], node[1], '"not"')
-        return Value("Boolean", f"(!{value.code})", value.calls)
+        return self.produce("Boolean", f"xor i1 {value.code}, true")
 
     def get_logic(self, node):
         _, line, operator, left, right = node
         word = '"and"' if operator == "&&" else '"or"'
-        left, right = self.boolean(left, line, word), self.boolean(right, line, word)
-        return Value("Boolean", f"({left.code} {operator} {right.code})", left.calls or right.calls)
+        n, answer = self.fresh(), self.slot("Boolean")
+        left = self.boolean(left, line, word)
+        self.emit(f"store i1 {left.code}, ptr {answer}")
+        self.branch(left, *([f"more{n}", f"end{n}"] if operator == "&&" else [f"end{n}", f"more{n}"]))
+        self.label(f"more{n}")
+        right = self.boolean(right, line, word)
+        self.emit(f"store i1 {right.code}, ptr {answer}")
+        self.jump(f"end{n}")
+        self.label(f"end{n}")
+        return self.produce("Boolean", f"load i1, ptr {answer}")
 
     def get_compare(self, node):
         _, line, operator, left, right = node
@@ -735,18 +817,25 @@ class Compiler:
         kind = self.join(left.type, right.type)
         if kind is None or (kind == "Boolean" and operator not in ("==", "!=")):
             raise AiplError(line, f"cannot compare {self.a(left.type)} with {self.a(right.type)} using {operator}")
-        pair = [Value(kind, self.convert(v, kind), v.calls) for v in (left, right)]
-        pattern = "(strcmp({0}, {1}) {2} 0)" if kind == "Text" else "({0} {2} {1})"
-        return self.ordered(pair, lambda c: pattern.format(*c, operator), "Boolean")
+        return self.compare(operator, self.convert(left, kind), self.convert(right, kind))
+
+    def compare(self, operator, left, right):
+        word = {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge"}[operator]
+        if left.type == "Decimal":
+            word = "une" if word == "ne" else "o" + word
+            return self.produce("Boolean", f"fcmp {word} double {left.code}, {right.code}")
+        if left.type == "Text":
+            left, right = self.call("Integer", "rt_compare", left, right), Value("Integer", "0")
+        word = word if word in ("eq", "ne") else "s" + word
+        return self.produce("Boolean", f"icmp {word} {self.llvm(left.type)} {left.code}, {right.code}")
 
     def get_in(self, node):
         _, line, value, (low, high, includes_end) = node
         values = [self.number(self.expression(v), line, "a range") for v in (value, low, high)]
         kind = "Decimal" if any(v.type == "Decimal" for v in values) else "Integer"
-        values = [Value(kind, self.convert(v, kind), v.calls) for v in values]
-        function = "rt_in_dec" if kind == "Decimal" else "rt_in_int"
-        end = "true" if includes_end else "false"
-        return self.ordered(values, lambda c: f"{function}({', '.join(c)}, {end})", "Boolean")
+        value, low, high = (self.convert(v, kind) for v in values)
+        above, below = self.compare(">=", value, low), self.compare("<=" if includes_end else "<", value, high)
+        return self.produce("Boolean", f"and i1 {above.code}, {below.code}")
 
     def get_binary(self, node):
         _, line, operator, left, right = node
@@ -756,52 +845,63 @@ class Compiler:
         left, right = (self.number(v, line, f'"{operator}"') for v in (left, right))
         kind = "Decimal" if operator == "/" else self.join(left.type, right.type)
         if kind == UNKNOWN:
-            return Value(UNKNOWN, "0", True)
-        pair = [Value(kind, self.convert(v, kind), v.calls) for v in (left, right)]
+            return Value(UNKNOWN, "0")
+        left, right = self.convert(left, kind), self.convert(right, kind)
         if kind == "Integer":
             name = {"+": "add", "-": "sub", "*": "mul", "//": "floordiv", "%": "mod"}[operator]
-            return self.ordered(pair, lambda c: f"rt_{name}({c[0]}, {c[1]}, {line})", kind)
+            return self.call(kind, "rt_" + name, left, right, line=line)
         if operator in ("//", "%"):
             raise AiplError(line, f'"{operator}" needs whole numbers')
         if operator == "/":
-            return self.ordered(pair, lambda c: f"rt_div({c[0]}, {c[1]}, {line})", kind)
-        return self.ordered(pair, lambda c: f"({c[0]} {operator} {c[1]})", kind)
+            return self.call(kind, "rt_div", left, right, line=line)
+        name = {"+": "fadd", "-": "fsub", "*": "fmul"}[operator]
+        return self.produce(kind, f"{name} double {left.code}, {right.code}")
 
     def get_if(self, node):
         _, line, test, yes, no = node
         if not no or any(len(side) != 1 or side[0][0] != "do" for side in (yes, no)):
             raise AiplError(line, "an if used as a value needs one value after if and one after else")
-        test = self.boolean(test, line, 'the "if" test')
-        yes, no = self.expression(yes[0][2]), self.expression(no[0][2])
-        for value in yes, no:
+        test, n = self.boolean(test, line, 'the "if" test'), self.fresh()
+        self.branch(test, f"yes{n}", f"no{n}")
+        outer, sides = self.scope.lines, []
+        for side in yes, no:  # both types must be known before either value can be stored
+            self.scope.lines = []
+            value = self.expression(side[0][2])
             self.needs_value(value, line)
+            sides.append((value, self.scope.lines))
+        self.scope.lines = outer
+        (yes, _), (no, _) = sides
         kind = self.join(yes.type, no.type)
         if kind is None:
             raise AiplError(line, f"this if gives {self.a(yes.type)} or {self.a(no.type)}; both must be the same type")
-        code = f"({test.code} ? {self.convert(yes, kind)} : {self.convert(no, kind)})"
-        return Value(kind, code, test.calls or yes.calls or no.calls)
+        answer = self.slot(kind)
+        for name, (value, lines) in zip(("yes", "no"), sides):
+            self.label(name + n)
+            self.scope.lines += lines
+            self.emit(f"store {self.llvm(kind)} {self.convert(value, kind).code}, ptr {answer}")
+            self.jump(f"end{n}")
+        self.label(f"end{n}")
+        return self.produce(kind, f"load {self.llvm(kind)}, ptr {answer}")
 
     def get_call(self, node):
         _, line, name, arguments = node
-        values = [] if name == "print" else [self.expression(a) for a in arguments]
-        if name in self.functions:
-            return self.call_function(name, values, line)
         if name == "print":
             return self.print(arguments, line)
+        if name == "check":
+            return self.check(arguments, line)
+        values = [self.expression(a) for a in arguments]
+        if name in self.functions:
+            return self.call_function(name, values, line)
         if name == "fail":
             self.inputs(name, values, ["Text"], line)
-            return Value(NEVER, f"rt_fail({values[0].code}, {line})", True)
-        if name == "check":
-            if len(values) == 1:
-                values.append(Value("Text", '"a check did not pass"'))
-            self.inputs(name, values, ["Boolean", "Text"], line)
-            return Value("Nothing", f"do {{ if (!{values[0].code}) rt_fail({values[1].code}, {line}); }} while (0)", True)
+            return self.stop(values[0], line)
         if name in ("ask", "ask_number"):
             self.inputs(name, values, ["Text"], line)
-            return Value("Text" if name == "ask" else "Integer", f"rt_{name}({values[0].code}, {line})", True)
+            question = self.convert(values[0], "Text")
+            return self.call("Text" if name == "ask" else "Integer", "rt_" + name, question, line=line)
         if name == "random":
             self.inputs(name, values, ["Integer", "Integer"], line)
-            return self.ordered(values, lambda c: f"rt_random({c[0]}, {c[1]}, {line})", "Integer", True)
+            return self.call("Integer", "rt_random", *values, line=line)
         raise AiplError(line, f'there is no function called "{name}"')
 
     def inputs(self, name, values, wanted, line):
@@ -811,43 +911,56 @@ class Compiler:
             if value.type not in (kind, UNKNOWN):
                 raise AiplError(line, f"{name} needs {self.a(kind)} here, not {self.a(value.type)}")
 
+    def stop(self, message, line):
+        self.call("Nothing", "rt_fail", self.convert(message, "Text"), line=line)
+        self.leave("unreachable")
+        return Value(NEVER, "0")
+
+    def check(self, arguments, line):
+        """The message is only worked out if the check does not pass."""
+        if len(arguments) == 1:
+            arguments = arguments + [("text", line, ["a check did not pass"])]
+        if len(arguments) != 2:
+            raise AiplError(line, f"check needs 2 inputs, but got {len(arguments)}")
+        test, n = self.expression(arguments[0]), self.fresh()
+        self.inputs("check", [test], ["Boolean"], line)
+        self.branch(test, f"passed{n}", f"failed{n}")
+        self.label(f"failed{n}")
+        message = self.expression(arguments[1])
+        self.inputs("check", [message], ["Text"], line)
+        self.stop(message, line)
+        self.jump(f"passed{n}")
+        self.label(f"passed{n}")
+        return Value("Nothing", "")
+
     def print(self, arguments, line):
         """Write each piece directly, without building the whole text in memory first."""
         parts = []
         for i, node in enumerate(arguments):
             parts += [" "] * (i > 0) + (node[2] if node[0] == "text" else [(node, None)])
-        code, plain = [], ""
+        plain = ""
         for part in parts + ["\n"]:
             if isinstance(part, str):
                 plain += part
                 continue
             if plain:
-                code.append(f"fputs({c_text(plain)}, stdout)")
+                self.call("Nothing", "rt_print", self.text(plain))
                 plain = ""
             value = self.expression(part[0])
             self.needs_value(value, line)
             if part[1]:
-                number = self.number(value, line, "a number format")
-                code.append(f'printf("%{part[1]}", {self.convert(number, "Decimal")})')
+                number = self.convert(self.number(value, line, "a number format"), "Decimal")
+                self.call("Nothing", "rt_print_format", self.text("%" + part[1]), number)
             elif value.type == "Integer":
-                code.append(f'printf("%" PRId64, {value.code})')
+                self.call("Nothing", "rt_print_int", value)
             elif value.type == "Decimal":
-                code.append(f"rt_print_dec({value.code})")
+                self.call("Nothing", "rt_print_dec", value)
             else:
-                code.append(f"fputs({self.as_text(value, None, line).code}, stdout)")
-        code.append(f"fputs({c_text(plain)}, stdout)")
-        return Value("Nothing", "; ".join(code), True)
+                self.call("Nothing", "rt_print", self.word(value))
+        self.call("Nothing", "rt_print", self.text(plain))
+        return Value("Nothing", "")
 
     # helpers
-
-    def ordered(self, values, build, kind, calls=False):
-        """C may work out inputs in any order. AIPL always goes left to right."""
-        calls = calls or any(v.calls for v in values)
-        if len(values) < 2 or not any(v.calls for v in values):
-            return Value(kind, build([v.code for v in values]), calls)
-        names = [self.fresh() for _ in values]
-        saved = " ".join(f"{C_TYPES.get(v.type, 'int64_t')} {n} = {v.code};" for n, v in zip(names, values))
-        return Value(kind, f"({{ {saved} {build(names)}; }})", calls)
 
     @staticmethod
     def join(a, b):
@@ -858,13 +971,12 @@ class Compiler:
             return b
         return "Decimal" if {a, b} == {"Integer", "Decimal"} else None
 
-    @staticmethod
-    def convert(value, kind):
-        if value.type == NEVER:
-            return f"({{ {value.code}; ({C_TYPES.get(kind, 'int64_t')}){EMPTY.get(kind, '0')}; }})"
+    def convert(self, value, kind):
         if value.type == "Integer" and kind == "Decimal":
-            return f"((double){value.code})"
-        return value.code
+            return self.produce("Decimal", f"sitofp i64 {value.code} to double")
+        if value.type in (UNKNOWN, NEVER):  # code that never runs, or that a later pass replaces
+            return Value(kind, self.zero(kind))
+        return value
 
     @staticmethod
     def a(kind):
@@ -888,9 +1000,9 @@ class Compiler:
         return value
 
 
-# ---------------------------------------------------------------- command line
+# ---------------------------------------------------------------- LLVM: from code to a running program
 
-def to_c(source):
+def to_llvm(source):
     body, functions = Parser(tokenize(source.replace("\r\n", "\n"))).program()
     compiler = Compiler(body, functions)
     code = compiler.compile()
@@ -899,33 +1011,100 @@ def to_c(source):
     return code, [f'note: "{f.name}" on line {f.line} is never used, so it was not checked' for f in unused]
 
 
-def find_c_compiler():
-    for name in ("gcc", "clang", "cc"):
-        if path := shutil.which(name):
-            return path
-    for path in ("C:/msys64/ucrt64/bin/gcc.exe", "C:/msys64/mingw64/bin/gcc.exe"):
-        if Path(path).exists():
-            return path
-    sys.exit("AIPL needs a C compiler. On Windows, install GCC from https://www.msys2.org")
+def llvm():
+    try:
+        import llvmlite.binding as binding
+        import ziglang  # noqa: F401
+    except ImportError:
+        sys.exit(f'AIPL needs two packages. Install them with:\n    "{sys.executable}" -m pip install -r '
+                 f'"{Path(__file__).parent / "requirements.txt"}"')
+    binding.initialize_native_target()
+    binding.initialize_native_asmprinter()
+    return binding
+
+
+def clang(*arguments):
+    """The Clang inside the ziglang package. "baseline" keeps programs usable on older processors."""
+    result = subprocess.run([sys.executable, "-m", "ziglang", "cc", "-mcpu=baseline", *map(str, arguments)],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode:
+        sys.exit("Clang could not finish. This is a bug in AIPL:\n" + result.stderr)
+
+
+def support_code():
+    """runtime.c as LLVM code. It is translated once, then kept until runtime.c or Clang changes."""
+    source = Path(__file__).parent / "runtime.c"
+    version = f"{importlib.metadata.version('ziglang')} {sys.platform} {platform.machine()}"
+    key = hashlib.sha256(source.read_bytes() + version.encode()).hexdigest()[:16]
+    saved = source.parent / "__pycache__" / f"runtime-{key}.ll"
+    if not saved.exists():
+        saved.parent.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=saved.parent) as temp:
+            new = Path(temp) / "runtime.ll"
+            clang("-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-S", "-emit-llvm", source, "-o", new)
+            code = new.read_text(encoding="utf-8")
+            # with the same settings everywhere, LLVM can merge the support code into the program
+            code = re.sub(r' "(target-cpu|target-features|tune-cpu)"="[^"]*"', "", code)
+            code = re.sub(r"^define (dso_local |internal )?", "define internal ", code, flags=re.MULTILINE)
+            new.write_text(code, encoding="utf-8")
+            os.replace(new, saved)
+    return saved.read_text(encoding="utf-8")
+
+
+def optimise(code, codemodel):
+    """Join the program to the support code and let LLVM improve the result."""
+    binding = llvm()
+    try:
+        module = binding.parse_assembly(support_code() + "\n" + code)
+        module.verify()
+    except RuntimeError as error:
+        sys.exit(f"LLVM rejected AIPL's output. This is a bug in AIPL:\n{error}")
+    machine = binding.Target.from_triple(module.triple).create_target_machine(opt=2, reloc="pic", codemodel=codemodel)
+    module.data_layout = str(machine.target_data)
+    passes = binding.create_pass_builder(machine, binding.create_pipeline_tuning_options(speed_level=2))
+    passes.getModulePassManager().run(module, passes)
+    return binding, module, machine
+
+
+def run(code):
+    """Run the program straight from memory. Returns its exit code."""
+    binding, module, machine = optimise(code, "jitdefault")
+    if os.name == "nt":
+        # take every system function from the same library, so they share one output
+        libraries = [ctypes.WinDLL(name) for name in ("ucrtbase", "kernel32")]
+        for function in module.functions:
+            for library in libraries if function.is_declaration else ():
+                if found := getattr(library, function.name, None):
+                    binding.add_symbol(function.name, ctypes.cast(found, ctypes.c_void_p).value)
+                    break
+        grow_stack = getattr(ctypes.WinDLL("ntdll"), "__chkstk")
+        binding.add_symbol("___chkstk_ms", ctypes.cast(grow_stack, ctypes.c_void_p).value)
+    engine = binding.create_mcjit_compiler(module, machine)
+    engine.finalize_object()
+    start = ctypes.CFUNCTYPE(ctypes.c_int)(engine.get_function_address("aipl_main"))
+    signal.signal(signal.SIGINT, signal.SIG_DFL)  # let Ctrl+C stop the program
+    sys.stdout.flush()
+    result = []
+    threading.stack_size(STACK)
+    thread = threading.Thread(target=lambda: result.append(start()))
+    thread.start()
+    thread.join()
+    return result[0]
 
 
 def build(code, program):
-    compiler = find_c_compiler()
-    runtime = (Path(__file__).parent / "runtime.c").read_text(encoding="utf-8")
+    """Create a program file that runs without AIPL, Python or LLVM."""
+    code += "\ndefine i32 @main() {\n    %result = call i32 @aipl_main()\n    ret i32 %result\n}\n"
+    _, module, machine = optimise(code, "default")
     with tempfile.TemporaryDirectory() as temp:
-        source = Path(temp) / "program.c"
-        source.write_text(runtime + "\n/* The program */\n" + code, encoding="utf-8")
-        command = [compiler, "-std=gnu17", "-O2", str(source), "-o", str(program), "-lm"]
-        if os.name == "nt":
-            command += ["-static", "-Wl,--stack,268435456"]
-        path = str(Path(compiler).parent) + os.pathsep + os.environ.get("PATH", "")
-        result = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "PATH": path})
-    if result.returncode:
-        sys.exit("The C compiler rejected AIPL's output. This is a bug in AIPL:\n" + result.stderr)
+        part = Path(temp) / "program.o"
+        part.write_bytes(machine.emit_object(module))
+        stack = [f"-Wl,--stack,{STACK}"] if os.name == "nt" else []
+        clang(part, "-o", program, "-s", "-lm", *stack)
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("run", "build", "c"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("run", "build", "llvm"):
         sys.exit(__doc__)
     command, path = sys.argv[1], Path(sys.argv[2])
     try:
@@ -933,28 +1112,21 @@ def main():
     except OSError as error:
         sys.exit(f"cannot read {path}: {error.strerror}")
     try:
-        code, notes = to_c(source)
+        code, notes = to_llvm(source)
     except AiplError as error:
         lines = source.splitlines()
         shown = lines[error.line - 1].strip() if error.line <= len(lines) else ""
         sys.exit(f"{path.name}, line {error.line}: {error}\n    {shown}")
     for note in notes:
-        print(note, file=sys.stderr)
-    suffix = ".exe" if os.name == "nt" else ""
-    if command == "c":
+        print(note, file=sys.stderr, flush=True)
+    if command == "llvm":
         print(code)
     elif command == "build":
-        program = path.with_suffix(suffix)
+        program = path.with_suffix(".exe" if os.name == "nt" else "")
         build(code, program)
         print(f"created {program}")
     else:
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
-            program = Path(temp) / f"{path.stem}{suffix}"
-            build(code, program)
-            try:
-                sys.exit(subprocess.run([str(program)]).returncode)
-            except KeyboardInterrupt:
-                sys.exit(130)
+        sys.exit(run(code))
 
 
 if __name__ == "__main__":

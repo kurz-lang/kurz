@@ -45,7 +45,7 @@ th{font-weight:600}td code{overflow-wrap:normal}
 <header><div>
 <div>
 <h1>AIPL documentation</h1>
-<p>AIPL is a small, readable programming language designed to use fewer AI tokens. Its compiler turns your program into C, then into a native program.</p>
+<p>AIPL is a small, readable programming language designed to use fewer AI tokens. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
 <p><strong>It is at an early stage.</strong> The core language works today. Lists, maps, models and libraries are <a href="#planned">planned</a>.</p>
 </div>
 <pre class="code">secret = random(1, 100)
@@ -79,17 +79,19 @@ print("Correct! Tries: {tries}")</pre>
 <main>
 
 <h2 id="start">Get started</h2>
-<p>You need Python 3 to run the compiler, and a C compiler such as GCC for it to use. On Windows, GCC is available from <a href="https://www.msys2.org">MSYS2</a>. AIPL looks for <code>gcc</code>, <code>clang</code> or <code>cc</code> on your PATH, then in the usual MSYS2 folders.</p>
+<p>You need Python 3. The <code>pip</code> command below installs the two packages AIPL uses: <code>llvmlite</code>, which contains LLVM, and <code>ziglang</code>, which contains the Clang compiler. You do not need to install a C compiler yourself.</p>
 <pre class="shell">git clone https://github.com/TheAbdullahSaleem/AIPL.git
 cd AIPL
+python -m pip install -r requirements.txt
 python aipl.py run examples/game.aipl</pre>
 <div class="scroll"><table>
 <tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>python aipl.py run game.aipl</code></td><td>Compiles the program and runs it</td></tr>
+<tr><td><code>python aipl.py run game.aipl</code></td><td>Runs the program straight from memory, without creating a program file</td></tr>
 <tr><td><code>python aipl.py build game.aipl</code></td><td>Creates <code>game.exe</code> beside the source file (<code>game</code> on other systems)</td></tr>
-<tr><td><code>python aipl.py c game.aipl</code></td><td>Shows the C code made from your program</td></tr>
+<tr><td><code>python aipl.py llvm game.aipl</code></td><td>Shows the LLVM code made from your program</td></tr>
 </table></div>
-<p>A built program runs without Python or AIPL. So far, AIPL has been tested only on Windows with GCC.</p>
+<p>The first <code>run</code> takes a few extra seconds. The first <code>build</code> can take several minutes while Clang prepares its libraries; after that, small programs build in a second or two.</p>
+<p>A built program runs without Python or AIPL. So far, AIPL has been tested only on 64-bit Windows with Python 3.14.</p>
 <h3>Your first program</h3>
 <p>Save this as <code>hello.aipl</code>, then run it with <code>python aipl.py run hello.aipl</code>.</p>
 <pre class="run">name = "Ana"
@@ -258,13 +260,15 @@ print(big + 1)</pre>
 <ol>
 <li><strong>Read:</strong> the source is split into words and symbols, then into a tree of statements.</li>
 <li><strong>Work out types:</strong> the compiler goes over the whole program until every type is settled. It makes a separate version of a function for each set of input types.</li>
-<li><strong>Write C:</strong> the result is combined with the support code in <code>runtime.c</code>.</li>
-<li><strong>Build:</strong> GCC or Clang turns the C into an optimised native program.</li>
+<li><strong>Write LLVM code:</strong> the program becomes simple low-level instructions, joined to the support code in <code>runtime.c</code>. Clang translates that file to LLVM code once, and the result is reused.</li>
+<li><strong>Optimise:</strong> LLVM improves the whole program and turns it into machine code.</li>
+<li><strong>Run or build:</strong> <code>run</code> starts the machine code directly in memory. <code>build</code> saves it as a program file.</li>
 </ol>
 <div class="scroll"><table>
 <tr><th>File</th><th>Contents</th></tr>
 <tr><td><code>aipl.py</code></td><td>The compiler</td></tr>
 <tr><td><code>runtime.c</code></td><td>C support code for arithmetic, text, input and errors</td></tr>
+<tr><td><code>requirements.txt</code></td><td>The two Python packages AIPL needs</td></tr>
 <tr><td><code>examples/</code></td><td>Programs to try</td></tr>
 <tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>python -m unittest discover tests</code></td></tr>
 <tr><td><code>benchmark/</code></td><td>The token comparison with other languages, including its full results</td></tr>
@@ -274,11 +278,12 @@ print(big + 1)</pre>
 <h3>Speed</h3>
 <p>Seconds to count the prime numbers below 5 million, using the same method in each language. Lower is better.</p>
 <div class="bars">
-<span>C</span><i style="width:8.1%"></i><span>6.85</span>
-<span>AIPL</span><i class="us" style="width:8.8%"></i><span>7.51</span>
+<span>C</span><i style="width:8%"></i><span>6.78</span>
+<span>AIPL, built</span><i class="us" style="width:8.3%"></i><span>7.07</span>
+<span>AIPL, from memory</span><i class="us" style="width:9.1%"></i><span>7.74</span>
 <span>Python</span><i style="width:100%"></i><span>84.98</span>
 </div>
-<p>This is one number-heavy program on one computer. C and AIPL are the middle result of five runs; Python was timed once. Other programs may compare differently.</p>
+<p>The “from memory” time includes starting AIPL and compiling the program. This is one number-heavy program on one computer. The C and AIPL times are the middle result of five runs; Python was timed once, earlier. Other programs may compare differently.</p>
 <h3>Tokens</h3>
 <p>These figures compare hand-written programs in a <strong>draft of the full AIPL language</strong>, not what the compiler supports today. They show the average saving per task, using OpenAI's o200k_base tokenizer.</p>
 <div class="scroll"><table>
