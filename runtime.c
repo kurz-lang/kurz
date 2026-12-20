@@ -1096,8 +1096,26 @@ void rt_start_arguments(int count, char **values) {
     argument_values = values;
 }
 
-/* For built programs: the inputs after the program's own name, as UTF-8. */
-void rt_main_arguments(int count, char **values) {
+/* Starts a built program. Functions that call themselves many times need a large stack: on Windows that is a
+   setting of the program file, and elsewhere the program runs in a thread that has one. */
+typedef int Start(int count, char **values);
+
+#ifndef _WIN32
+typedef struct Launch {
+    Start *start;
+    int count;
+    char **values;
+    int result;
+} Launch;
+
+static void *launch(void *data) {
+    Launch *launch = data;
+    launch->result = launch->start(launch->count, launch->values);
+    return NULL;
+}
+#endif
+
+int rt_main(int count, char **values, Start *start) {
 #ifdef _WIN32
     wchar_t **parts = CommandLineToArgvW(GetCommandLineW(), &count);
     values = malloc((size_t)count * sizeof *values);
@@ -1106,8 +1124,17 @@ void rt_main_arguments(int count, char **values) {
         values[i] = malloc((size_t)size);
         WideCharToMultiByte(CP_UTF8, 0, parts[i], -1, values[i], size, NULL, NULL);
     }
+    return start(count - 1, values + 1);
+#else
+    Launch program = {start, count - 1, values + 1, 1};
+    pthread_attr_t settings;
+    pthread_t thread;
+    pthread_attr_init(&settings);
+    pthread_attr_setstacksize(&settings, 255 * 1024 * 1024);
+    if (pthread_create(&thread, &settings, launch, &program)) return start(program.count, program.values);
+    pthread_join(thread, NULL);
+    return program.result;
 #endif
-    rt_start_arguments(count - 1, values + 1);
 }
 
 List *rt_arguments(void) {

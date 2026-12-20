@@ -12,6 +12,9 @@ HELP = "The AIPL compiler.
 
     aipl run game.aipl       run straight from memory, without creating a program file
     aipl build game.aipl     create game.exe (or game)
+    aipl build game.aipl linux-x64
+                             create a program for another system: windows-x64, linux-x64, linux-arm64,
+                             mac-arm64 (Apple chips) or mac-x64 (Intel)
     aipl llvm game.aipl      show the generated LLVM code"
 
 KEYWORDS = "if else for in while return and or not model use try fail".split(" ")
@@ -21,6 +24,14 @@ ZEROS = {"Integer": "0", "Decimal": "0.0", "Boolean": "false", "?": "0", "!": "0
 KIND_NAMES = {"Integer": "a whole number", "Decimal": "a decimal number", "Text": "text", "Boolean": "true or false", "Nothing": "nothing"}
 MANY_NAMES = {"Integer": "whole numbers", "Decimal": "decimal numbers", "Text": "text", "Boolean": "true or false values", "?": "unknown values"}
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\"": "\"", "\\": "\\", "\{": "\{", "}": "}"}
+# names for other systems, and what Clang calls them
+TARGETS = {
+    "windows-x64": "x86_64-windows-gnu",
+    "linux-x64": "x86_64-linux-gnu.2.28",
+    "linux-arm64": "aarch64-linux-gnu.2.28",
+    "mac-arm64": "aarch64-macos.13.0",
+    "mac-x64": "x86_64-macos.13.0"
+}
 STACK = 267386880                                  # bytes: room for functions that call themselves many times
 UNKNOWN = "?"                                      # not worked out yet: only seen before the last pass
 NEVER = "!"                                        # fail(...) never gives a value
@@ -1799,16 +1810,19 @@ without_settings(line) =
             result = "{before}{rest[rest.find("\"") + 1..-1]}"
     result
 
-# A C file as LLVM code. It is translated once, then kept until the file changes.
-c_code(path, is_support) =
-    folder = "{home()}/cache"
+# A C file as LLVM code. It is translated once, then kept until the file changes. target: "" for this computer
+c_code(path, is_support, target) =
+    make_folder("{home()}/cache")
+    folder = if target == "": "{home()}/cache" else: "{home()}/cache/{target}"
     make_folder(folder)
     name = path[after_folder(path)..-1]
     current = read(path)
     if file_exists("{folder}/{name}") and file_exists("{folder}/{name}.ll"):
         if read("{folder}/{name}") == current: return read("{folder}/{name}.ll")
     new = "{folder}/{random(1, 1000000000)}"
-    clang(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
+    options = if target == "": [] else: ["-target", TARGETS[target]]
+    options.add_all(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
+    clang(options)
     lines: [Text] = []
     for line in read("{new}.ll").lines():
         if line.starts_with("attributes "): lines.add(without_settings(line))
@@ -1824,13 +1838,19 @@ c_code(path, is_support) =
 
 MAIN = "
 define i32 @main(i32 %count, ptr %values) \{
-    call void @rt_main_arguments(i32 %count, ptr %values)
-    %all = load i32, ptr @argument_count
-    %list = load ptr, ptr @argument_values
-    %result = call i32 @aipl_main(i32 %all, ptr %list)
+    %result = call i32 @rt_main(i32 %count, ptr %values, ptr @aipl_main)
     ret i32 %result
 }
 "
+
+# Settings for turning compiled code into a program file
+link_options(is_windows) =
+    if is_windows: ["-s", "-Wl,--stack,{STACK}", "-lshell32"] else: ["-s", "-lm", "-lpthread", "-ldl"]
+
+# The program file for game.aipl is game.exe on Windows, and game elsewhere.
+program_file(path, is_windows) =
+    name = if path.ends_with(".aipl"): path[0..<path.length - 5] else: "{path}.out"
+    if is_windows: "{name}.exe" else: name
 
 add_code(code) =
     problem = llvm_add(code)
@@ -1841,6 +1861,8 @@ if inputs.length < 2: exit(HELP)
 command = inputs[0]
 if not (command in ["run", "build", "llvm"]): exit(HELP)
 path = inputs[1]
+target = if command == "build" and inputs.length > 2: inputs[2] else: ""
+if target != "" and not (target in TARGETS): exit("cannot build for \"{target}\"; use {TARGETS.keys().join(", ")}")
 file_name = path[after_folder(path)..-1]
 if not file_exists(path): exit("cannot read {path}: there is no such file")
 source = read(path).replace("\r\n", "\n")
@@ -1870,21 +1892,40 @@ for library in parser.libraries:
         exit("{file_name}, line {library.line}: cannot find the C file {library.path}")
 
 if not file_exists("{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}"):
-    exit("AIPL needs LLVM and Clang. Run setup.cmd in {home()} once to download them.")
+    exit("AIPL needs LLVM and Clang. Run {if system_name() == "windows": "setup.cmd" else: "setup.sh"} in {home()} once to download them.")
+
+# For another system, Clang does the work of LLVM as well.
+if target != "":
+    all_code = "{home()}/cache/{random(1, 1000000000)}.ll"
+    support = c_code("{home()}/runtime.c", true, target)
+    write(all_code, "{support}\n{code}{MAIN}")
+    for_windows = target.starts_with("windows")
+    other_program = "{program_file(path, for_windows)}"
+    if not for_windows: other_program = "{other_program}-{target}"
+    options = ["-target", TARGETS[target], "-std=gnu17", "-O2", "-fno-sanitize=undefined", all_code]
+    for library in parser.libraries: options.add("{folder}{library.path}")
+    options.add_all(["-o", other_program])
+    options.add_all(link_options(for_windows))
+    clang(options)
+    delete_file(all_code)
+    print("created {other_program}")
+    exit(0)
+
 llvm_library = {"windows": "llvmlite.dll", "mac": "libllvmlite.dylib", "linux": "libllvmlite.so"}[system_name()]
 if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM from {home()}/tools/llvm")
-add_code("{c_code("{home()}/runtime.c", true)}\n{code}{if command == "build": MAIN else: ""}")
-for library in parser.libraries: add_code(c_code("{folder}{library.path}", false))
+add_code("{c_code("{home()}/runtime.c", true, "")}\n{code}{if command == "build": MAIN else: ""}")
+for library in parser.libraries: add_code(c_code("{folder}{library.path}", false, ""))
 
 if command == "run": exit(llvm_run(inputs[2..-1]))
 
 is_windows = system_name() == "windows"
-program = if path.ends_with(".aipl"): path[0..<path.length - 5] else: "{path}.out"
-if is_windows: program = "{program}.exe"
+program = program_file(path, is_windows)
 part = "{home()}/cache/{random(1, 1000000000)}.o"
 if llvm_save(part) == 0: exit("cannot write {part}")
 # a program that is running cannot be deleted, but it can be moved out of the way
 if file_exists(program) and not delete_file(program): move_file(program, "{part}.old")
-clang(if is_windows: [part, "-o", program, "-s", "-Wl,--stack,{STACK}", "-lshell32"] else: [part, "-o", program, "-s", "-lm"])
+link = [part, "-o", program]
+link.add_all(link_options(is_windows))
+clang(link)
 delete_file(part)
 print("created {program}")

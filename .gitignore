@@ -4,3 +4,7 @@ __pycache__/
 *.pdb
 /tools/
 /cache/
+/aipl
+/aipl.new
+/aipl-*
+node_modules/

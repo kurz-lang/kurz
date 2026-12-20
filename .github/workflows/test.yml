@@ -1,0 +1,47 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up
+        if: runner.os != 'Windows'
+        run: ./setup.sh
+      - name: Set up
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: setup.cmd
+      - name: Test the compiler
+        shell: bash
+        run: |
+          aipl=./aipl
+          [ "$RUNNER_OS" = Windows ] && aipl=./aipl.exe
+          $aipl run examples/primes.aipl
+          $aipl build examples/primes.aipl
+          for part in 1 2 3 4; do
+            $aipl run tests/run.aipl $part 4 > part$part.txt 2>&1 &
+            jobs[$part]=$!
+          done
+          failed=0
+          for part in 1 2 3 4; do
+            wait ${jobs[$part]} || failed=1
+            cat part$part.txt
+            grep FAILED part$part.txt | head -10 | while read -r line; do echo "::error::$line"; done
+            tail -1 part$part.txt | sed 's/^/::notice::/'
+          done
+          exit $failed
+      - name: Run a program built for Intel Macs
+        if: runner.os == 'macOS'
+        run: |
+          ./aipl build examples/primes.aipl mac-x64
+          arch -x86_64 examples/primes-mac-x64
