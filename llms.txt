@@ -10,7 +10,7 @@ Run a program with `aipl run file.aipl`; build a program file with `aipl build f
 model Item:
     name: Text
     price: Decimal
-    count: Integer = 1
+    count: int = 1
     total() = price * count
 
 most_expensive(items) = items.sort(x => -x.total())[0]
@@ -36,9 +36,9 @@ Sum: 17.20 ["cake", "milk"]
 ## Rules
 
 - Blocks are indented by 4 spaces after `:` or after a function's `=`. One short statement can go on the same line. `#` starts a comment.
-- Types are worked out for you: Integer (64-bit), Decimal, Boolean (`true`, `false`), Text (double quotes only), lists `[Integer]`, maps `{Text: Integer}`, models. A variable keeps its type.
+- Types are worked out for you: int (64-bit), Decimal, Boolean (`true`, `false`), Text (double quotes only), lists `[int]`, maps `{Text: int}`, models. A variable keeps its type.
 - Write a type only when needed: `scores: [Decimal] = []`, or on an input: `half(x: Decimal) = x / 2`.
-- `x = 5` creates or changes a variable. `x := 5` only creates one (an error if it exists). `PI :: 3.14` is a constant. With types: `x: Integer = 5`, `MAX : Integer : 100`.
+- `x = 5` creates or changes a variable. `x := 5` only creates one (an error if it exists). `PI :: 3.14` is a constant. With types: `x: int = 5`, `MAX : int : 100`.
 - Join text by putting values inside it: `"{first} {last}"`. `+` is only for numbers. Formats: `{x:.2f}`, `{x:+.2f}`. Write `\{` for a plain bracket.
 - Operators: `+ - * /` (always Decimal), `//` (rounds down), `%`, `== != < <= > >=`, `and or not`, `in`, `+= -= *= /=`, `x++` (only as its own statement).
 - Ranges: `1..10` includes 10, `1..<10` does not. They work in `for` and after `in`: `x in 1..10`.
@@ -52,7 +52,7 @@ Sum: 17.20 ["cake", "milk"]
 
 - `.length` `.has(part)` `.starts_with(part)` `.ends_with(part)` `.find(part)` (-1 if missing) `.replace(old, new)` `.trim()` `.lower()` `.upper()`
 - `.split(" ")` `.lines()` `.characters()` `.bytes()` give lists
-- Change type: `Integer("42")` `Decimal("2.5")` `Text(42)`
+- Change type: `int("42")` `Decimal("2.5")` `Text(42)`
 
 ## List functions
 
@@ -64,7 +64,7 @@ Sum: 17.20 ["cake", "milk"]
 ## Map functions
 
 - `ages["Ana"]` (stops if missing) `ages["Ana"] = 30` `"Ana" in ages` `.get(key, other)` `.remove(key)` `.keys()` `.values()` `.length` `.copy()`
-- Keys are Text or Integer and keep the order in which they were added.
+- Keys are Text or int and keep the order in which they were added.
 
 ## Built-in functions
 
@@ -77,10 +77,10 @@ Sum: 17.20 ["cake", "milk"]
 
 ```
 use "tools.c":
-    cube(x: Integer) = Integer
+    cube(x: int) = int
 ```
 
-C types: Integer is `int64_t`, Decimal `double`, Boolean `bool`, Text `const char *`.
+C types: int is `int64_t`, Decimal `double`, Boolean `bool`, Text `const char *`.
 
 ## What AIPL does not have
 

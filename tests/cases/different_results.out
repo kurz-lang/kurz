@@ -1,3 +1,3 @@
-different_results.aipl, line 1: "f" gives a whole number in one case and text in another
+different_results.aipl, line 1: "f" gives text in one case and a whole number in another
     f(x) = if x > 0: 1 else: "a"
 exit 1

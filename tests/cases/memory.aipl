@@ -1,5 +1,5 @@
 model Node:
-    value: Integer
+    value: int
     children: [Node] = []
 tree(depth) =
     node = Node(depth)

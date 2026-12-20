@@ -1,1 +1,1 @@
-print(Integer("4x"))
+print(int("4x"))
