@@ -8,3 +8,5 @@ __pycache__/
 /aipl.new
 /aipl-*
 node_modules/
+/vscode/aipl/
+/vscode/LICENSE

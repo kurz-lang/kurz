@@ -13,7 +13,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Set up
         if: runner.os != 'Windows'
         run: ./setup.sh
@@ -26,8 +26,14 @@ jobs:
         run: |
           aipl=./aipl
           [ "$RUNNER_OS" = Windows ] && aipl=./aipl.exe
-          $aipl run examples/primes.aipl
-          $aipl build examples/primes.aipl
+          # shows the output of a command, also beside the failed step if there was a problem
+          try() {
+            "$@" > output.txt 2>&1 && code=0 || code=$?
+            cat output.txt
+            [ $code = 0 ] || { head -10 output.txt | sed 's/^/::error::/'; echo "::error::exit $code: $*"; exit 1; }
+          }
+          try $aipl run examples/primes.aipl
+          try $aipl build examples/primes.aipl
           for part in 1 2 3 4; do
             $aipl run tests/run.aipl $part 4 > part$part.txt 2>&1 &
             jobs[$part]=$!
@@ -36,7 +42,7 @@ jobs:
           for part in 1 2 3 4; do
             wait ${jobs[$part]} || failed=1
             cat part$part.txt
-            grep FAILED part$part.txt | head -10 | while read -r line; do echo "::error::$line"; done
+            grep -A3 FAILED part$part.txt | head -12 | sed 's/^/::error::/' || true
             tail -1 part$part.txt | sed 's/^/::notice::/'
           done
           exit $failed
@@ -45,3 +51,20 @@ jobs:
         run: |
           ./aipl build examples/primes.aipl mac-x64
           arch -x86_64 examples/primes-mac-x64
+      - uses: actions/setup-node@v5
+        if: matrix.os != 'ubuntu-24.04-arm'
+        with:
+          node-version: 22
+      - name: Test the extension in VS Code
+        if: matrix.os != 'ubuntu-24.04-arm'
+        shell: bash
+        working-directory: vscode/test
+        run: |
+          npm install --no-save --no-audit --no-fund @vscode/test-electron@2
+          start=
+          [ "$RUNNER_OS" = Linux ] && start="xvfb-run -a"
+          $start node run.js ../aipl.vsix > output.txt 2>&1 && code=0 || code=$?
+          cat output.txt
+          [ $code = 0 ] && echo "::notice::$(grep -E 'took|The extension works' output.txt | tr '\n' ' ')"
+          [ $code = 0 ] || tail -25 output.txt | sed 's/^/::error::/'
+          exit $code

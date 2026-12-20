@@ -5,7 +5,7 @@
 #
 # To test faster, start several parts at the same time, such as: aipl run tests/run.aipl 1 4 (part 1 of 4)
 
-COMPILER = if file_exists("aipl.exe"): "./aipl.exe" else: "./aipl"
+COMPILER = if file_exists("aipl"): "./aipl" else: "./aipl.exe"
 make_folder("cache")
 PART = if arguments().length == 2: Integer(arguments()[0]) else: 1
 PARTS = if arguments().length == 2: Integer(arguments()[1]) else: 1
