@@ -189,14 +189,14 @@ print(name, age, price, ready)</pre>
 <div class="scroll"><table>
 <tr><th>Type</th><th>Holds</th><th>Example</th></tr>
 <tr><td><code>int</code></td><td>Whole numbers up to about 9.2 quintillion, positive or negative (64-bit)</td><td><code>42</code></td></tr>
-<tr><td><code>Decimal</code></td><td>Numbers with a decimal point (64-bit floating point, so not exact for money)</td><td><code>4.5</code></td></tr>
-<tr><td><code>Boolean</code></td><td>True or false</td><td><code>true</code></td></tr>
-<tr><td><code>Text</code></td><td>Any text, in double quotes</td><td><code>"Ana"</code></td></tr>
+<tr><td><code>float</code></td><td>Numbers with a decimal point (64-bit floating point, so not exact for money)</td><td><code>4.5</code></td></tr>
+<tr><td><code>bool</code></td><td>True or false</td><td><code>true</code></td></tr>
+<tr><td><code>text</code></td><td>Any text, in double quotes</td><td><code>"Ana"</code></td></tr>
 <tr><td><code>[int]</code></td><td>A <a href="#lists">list</a> of any one type</td><td><code>[1, 2, 3]</code></td></tr>
-<tr><td><code>{Text: int}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
+<tr><td><code>{text: int}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
 </table></div>
 <p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> or <code>++age</code> adds 1. Both work on variables, fields and items, on a line of its own.</p>
-<p>You rarely need to write a type, but you can: <code>scores: [Decimal] = []</code>. To change a value's type, use <code>int("42")</code>, <code>Decimal("2.5")</code> or <code>Text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3.</p>
+<p>You rarely need to write a type, but you can: <code>scores: [float] = []</code>. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3.</p>
 <h3>New variables and constants</h3>
 <p><code>=</code> is all you need. Two other signs help you catch mistakes:</p>
 <pre class="run">score := 5
@@ -384,7 +384,7 @@ B</pre>
 <li>Use <code>return</code> to finish early.</li>
 <li>Functions can be used before the line where they are written, and can call themselves.</li>
 <li>One function can work with several types, like <code>area</code> above.</li>
-<li>To require a type, add it after the input: <code>half(x: Decimal) = x / 2</code>.</li>
+<li>To require a type, add it after the input: <code>half(x: float) = x / 2</code>.</li>
 <li>A function can read the main program's variables. Setting a name inside a function creates a separate variable.</li>
 </ul>
 <pre class="run">factorial(n) = if n &lt;= 1: 1 else: n * factorial(n - 1)
@@ -394,9 +394,9 @@ print(factorial(10))</pre>
 <h2 id="models">Models</h2>
 <p>A model is your own type. Give each field a type and, if you like, a value to start with. Functions inside a model use its fields by name, and <code>self</code> is the whole item.</p>
 <pre class="run">model Account:
-    owner: Text
-    balance: Decimal = 0
-    history: [Text] = []
+    owner: text
+    balance: float = 0
+    history: [text] = []
     deposit(amount) =
         check(amount &gt; 0, "the amount must be above zero")
         balance += amount
@@ -450,15 +450,15 @@ true false</pre>
 <p>Name a C file after <code>use</code>, then list the functions you need with their types. The file is compiled for you.</p>
 <pre class="plan">use "tools.c":
     cube(x: int) = int
-    greet(name: Text)
+    greet(name: text)
 
 print(cube(3))</pre>
 <div class="scroll"><table>
 <tr><th>AIPL type</th><th>C type</th></tr>
 <tr><td><code>int</code></td><td><code>int64_t</code></td></tr>
-<tr><td><code>Decimal</code></td><td><code>double</code></td></tr>
-<tr><td><code>Boolean</code></td><td><code>bool</code></td></tr>
-<tr><td><code>Text</code></td><td><code>const char *</code>, UTF-8; AIPL copies any text you give back</td></tr>
+<tr><td><code>float</code></td><td><code>double</code>, not C's <code>float</code></td></tr>
+<tr><td><code>bool</code></td><td><code>bool</code></td></tr>
+<tr><td><code>text</code></td><td><code>const char *</code>, UTF-8; AIPL copies any text you give back</td></tr>
 </table></div>
 
 <h2 id="errors">Errors</h2>
@@ -589,10 +589,10 @@ print(big + 1)</pre>
 
 model Entry:
     amount: Money
-    note: Text
+    note: text
 
 model Account:
-    owner: Text
+    owner: text
     entries: [Entry] = []
     balance() = entries.sum(.amount)
     check(balance() &gt;= 0, "not enough money")

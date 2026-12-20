@@ -1,12 +1,12 @@
 # The AIPL compiler, written in AIPL. It turns .aipl source into LLVM code, then runs it or creates a native program.
 
 use "llvm.c":
-    home() = Text                                  # the folder that holds runtime.c and the tools
-    system_name() = Text                                # windows, mac or linux
-    llvm_start(library: Text) = int            # 1 if it worked
-    llvm_add(code: Text) = Text                    # gives back the problem, if any
-    llvm_run(arguments: [Text]) = int          # gives back the exit code
-    llvm_save(path: Text) = int                # 1 if it worked
+    home() = text                                  # the folder that holds runtime.c and the tools
+    system_name() = text                                # windows, mac or linux
+    llvm_start(library: text) = int            # 1 if it worked
+    llvm_add(code: text) = text                    # gives back the problem, if any
+    llvm_run(arguments: [text]) = int          # gives back the exit code
+    llvm_save(path: text) = int                # 1 if it worked
 
 HELP = "The AIPL compiler.
 
@@ -18,11 +18,12 @@ HELP = "The AIPL compiler.
     aipl llvm game.aipl      show the generated LLVM code"
 
 KEYWORDS = "if else for in while return and or not model use try fail".split(" ")
-TYPES = ["int", "Decimal", "Boolean", "Text"]
-LLVM_TYPES = {"int": "i64", "Decimal": "double", "Boolean": "i1", "Text": "ptr", "Nothing": "void", "?": "i64", "!": "i64"}
-ZEROS = {"int": "0", "Decimal": "0.0", "Boolean": "false", "?": "0", "!": "0"}
-KIND_NAMES = {"int": "a whole number", "Decimal": "a decimal number", "Text": "text", "Boolean": "true or false", "Nothing": "nothing"}
-MANY_NAMES = {"int": "whole numbers", "Decimal": "decimal numbers", "Text": "text", "Boolean": "true or false values", "?": "unknown values"}
+TYPES = ["int", "float", "bool", "text"]
+OLD_TYPES = {"Integer": "int", "Decimal": "float", "Boolean": "bool", "Text": "text"}    # before they were renamed
+LLVM_TYPES = {"int": "i64", "float": "double", "bool": "i1", "text": "ptr", "Nothing": "void", "?": "i64", "!": "i64"}
+ZEROS = {"int": "0", "float": "0.0", "bool": "false", "?": "0", "!": "0"}
+KIND_NAMES = {"int": "a whole number", "float": "a decimal number", "text": "text", "bool": "true or false", "Nothing": "nothing"}
+MANY_NAMES = {"int": "whole numbers", "float": "decimal numbers", "text": "text", "bool": "true or false values", "?": "unknown values"}
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\"": "\"", "\\": "\\", "\{": "\{", "}": "}"}
 # names for other systems, and what Clang calls them
 TARGETS = {
@@ -38,38 +39,38 @@ NEVER = "!"                                        # fail(...) never gives a val
 
 # A function that the support code in runtime.c provides
 model Standard:
-    inputs: [Text]
-    result: Text
-    function: Text
-    can_fail: Boolean = false
+    inputs: [text]
+    result: text
+    function: text
+    can_fail: bool = false
 
 FUNCTIONS = {
-    "ask": Standard(["Text"], "Text", "rt_ask", true),
-    "ask_number": Standard(["Text"], "int", "rt_ask_number", true),
+    "ask": Standard(["text"], "text", "rt_ask", true),
+    "ask_number": Standard(["text"], "int", "rt_ask_number", true),
     "random": Standard(["int", "int"], "int", "rt_random", true),
-    "read": Standard(["Text"], "Text", "rt_read", true),
-    "write": Standard(["Text", "Text"], "Nothing", "rt_write", true),
-    "file_exists": Standard(["Text"], "Boolean", "rt_file_exists"),
-    "delete_file": Standard(["Text"], "Boolean", "rt_delete_file"),
-    "move_file": Standard(["Text", "Text"], "Boolean", "rt_move_file"),
-    "make_folder": Standard(["Text"], "Boolean", "rt_make_folder"),
-    "arguments": Standard([], "[Text]", "rt_arguments"),
-    "run_program": Standard(["[Text]"], "int", "rt_run_program"),
-    "run_with_files": Standard(["[Text]", "Text", "Text"], "int", "rt_run_with_files"),
-    "warn": Standard(["Text"], "Nothing", "rt_warn")
+    "read": Standard(["text"], "text", "rt_read", true),
+    "write": Standard(["text", "text"], "Nothing", "rt_write", true),
+    "file_exists": Standard(["text"], "bool", "rt_file_exists"),
+    "delete_file": Standard(["text"], "bool", "rt_delete_file"),
+    "move_file": Standard(["text", "text"], "bool", "rt_move_file"),
+    "make_folder": Standard(["text"], "bool", "rt_make_folder"),
+    "arguments": Standard([], "[text]", "rt_arguments"),
+    "run_program": Standard(["[text]"], "int", "rt_run_program"),
+    "run_with_files": Standard(["[text]", "text", "text"], "int", "rt_run_with_files"),
+    "warn": Standard(["text"], "Nothing", "rt_warn")
 }
 TEXT_METHODS = {
-    "has": Standard(["Text"], "Boolean", "rt_text_has"),
-    "starts_with": Standard(["Text"], "Boolean", "rt_starts_with"),
-    "ends_with": Standard(["Text"], "Boolean", "rt_ends_with"),
-    "find": Standard(["Text"], "int", "rt_find"),
-    "replace": Standard(["Text", "Text"], "Text", "rt_replace"),
-    "trim": Standard([], "Text", "rt_trim"),
-    "lower": Standard([], "Text", "rt_lower"),
-    "upper": Standard([], "Text", "rt_upper"),
-    "split": Standard(["Text"], "[Text]", "rt_split", true),
-    "lines": Standard([], "[Text]", "rt_lines"),
-    "characters": Standard([], "[Text]", "rt_characters"),
+    "has": Standard(["text"], "bool", "rt_text_has"),
+    "starts_with": Standard(["text"], "bool", "rt_starts_with"),
+    "ends_with": Standard(["text"], "bool", "rt_ends_with"),
+    "find": Standard(["text"], "int", "rt_find"),
+    "replace": Standard(["text", "text"], "text", "rt_replace"),
+    "trim": Standard([], "text", "rt_trim"),
+    "lower": Standard([], "text", "rt_lower"),
+    "upper": Standard([], "text", "rt_upper"),
+    "split": Standard(["text"], "[text]", "rt_split", true),
+    "lines": Standard([], "[text]", "rt_lines"),
+    "characters": Standard([], "[text]", "rt_characters"),
     "bytes": Standard([], "[int]", "rt_bytes")
 }
 MAP_METHODS = {"get": 2, "remove": 1, "keys": 0, "values": 0, "copy": 0}
@@ -88,17 +89,17 @@ mistake(line, message) =
 
 # kind: number, decimal, text, name, symbol (keywords too), newline, indent, dedent, end
 model Token:
-    kind: Text
-    value: Text
+    kind: text
+    value: text
     line: int
     is_symbol(symbol) = kind == "symbol" and value == symbol
 
 is_digit(c) = c >= "0" and c <= "9"
 is_letter(c) = c >= "a" and c <= "z" or c >= "A" and c <= "Z" or c == "_" or c > "~"
-char_at(chars: [Text], i) = if i < chars.length: chars[i] else: ""
+char_at(chars: [text], i) = if i < chars.length: chars[i] else: ""
 
 # The position after the closing quote. Quotes inside a { } belong to the inner expression.
-after_text(chars: [Text], start, line) =
+after_text(chars: [text], start, line) =
     i = start + 1
     depth = 0
     while i < chars.length:
@@ -112,7 +113,7 @@ after_text(chars: [Text], start, line) =
         i += 1
     mistake(line, "this text has no closing \"")
 
-symbol_at(chars: [Text], i) =
+symbol_at(chars: [text], i) =
     if chars[i..i + 2].join("") == "..<": return "..<"
     two = chars[i..i + 1].join("")
     if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "=>", ":=", "::"]: return two
@@ -194,37 +195,37 @@ tokenize(text, first_line, inside) =
 
 # One piece of the program. What parts, body and other hold depends on the kind.
 model Node:
-    kind: Text
+    kind: text
     line: int
-    name: Text = ""                                # a name, an operator, a number or plain text. set: ":=", "::" or ""
+    name: text = ""                                # a name, an operator, a number or plain text. set: ":=", "::" or ""
     parts: [Node] = []
     body: [Node] = []
     other: [Node] = []                             # what comes after else
-    flag: Boolean = false                          # if: has an else. range: includes its end
-    type: Text = ""
-    names: [Text] = []
+    flag: bool = false                          # if: has an else. range: includes its end
+    type: text = ""
+    names: [text] = []
 
 model Input:
-    name: Text
-    type: Text                                     # or "" if it can be anything
+    name: text
+    type: text                                     # or "" if it can be anything
 
 model Function:
-    name: Text
+    name: text
     line: int
     inputs: [Input]
     body: [Node]
-    owner: Text = ""                               # the model it belongs to
+    owner: text = ""                               # the model it belongs to
 
 model Field:
-    name: Text
-    type: Text
+    name: text
+    type: text
     default: [Node]                                # one value, or none
 
 model Model:
-    name: Text
+    name: text
     line: int
     fields: [Field] = []
-    methods: {Text: Function} = {}
+    methods: {text: Function} = {}
     place(name) =
         for i, field in fields:
             if field.name == name: return i
@@ -233,27 +234,27 @@ model Model:
 # A function written in C
 model Outside:
     inputs: [Input]
-    result: Text
+    result: text
 
 model Library:
     line: int
-    path: Text
+    path: text
 
 model Parser:
     tokens: [Token]
-    functions: {Text: Function} = {}
-    models: {Text: Model} = {}
-    outside: {Text: Outside} = {}
+    functions: {text: Function} = {}
+    models: {text: Model} = {}
+    outside: {text: Outside} = {}
     libraries: [Library] = []
     i: int = 0
     # Whether a block on the same line can hold several statements. An "if" that gives a value cannot:
     # in x = if ready: 1 else: 2; y = 3, the last part is a separate statement.
-    joins: Boolean = false
+    joins: bool = false
 
     now() = tokens[i]
     at(symbol) = tokens[i].is_symbol(symbol)
     at_kind(kind) = tokens[i].kind == kind
-    at_any(symbols: [Text]) = tokens[i].kind == "symbol" and tokens[i].value in symbols
+    at_any(symbols: [text]) = tokens[i].kind == "symbol" and tokens[i].value in symbols
 
     advance() =
         i += 1
@@ -265,7 +266,7 @@ model Parser:
         true
 
     # The symbol that was found, or ""
-    accept_any(symbols: [Text]) = if at_any(symbols): advance().value else: ""
+    accept_any(symbols: [text]) = if at_any(symbols): advance().value else: ""
 
     describe() =
         kind = now().kind
@@ -639,7 +640,7 @@ model Parser:
     text_parts(raw, line) =
         chars = raw.characters()
         parts: [Node] = []
-        plain: [Text] = []
+        plain: [text] = []
         j = 0
         while j < chars.length:
             if chars[j] == "\\":
@@ -687,7 +688,7 @@ item_type(type) = if type[0] == "[": type[1..-2] else: type[type.find(": ") + 2.
 key_type(type) = type[1..<type.find(": ")]
 is_list(type) = type.starts_with("[")
 is_map(type) = type.starts_with("\{")
-is_pointer(type) = not (type in ["int", "Decimal", "Boolean", "Nothing", UNKNOWN, NEVER])
+is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER])
 llvm_type(type) = LLVM_TYPES.get(type, "ptr")
 zero(type) = ZEROS.get(type, "null")
 
@@ -702,8 +703,8 @@ join_types(a, b) =
     if is_map(a) and is_map(b):
         item = join_types(item_type(a), item_type(b))
         key = join_types(key_type(a), key_type(b))
-        return if item != "" and key in ["int", "Text", UNKNOWN]: "\{{key}: {item}\}" else: ""
-    if a == "int" and b == "Decimal" or a == "Decimal" and b == "int": "Decimal" else: ""
+        return if item != "" and key in ["int", "text", UNKNOWN]: "\{{key}: {item}\}" else: ""
+    if a == "int" and b == "float" or a == "float" and b == "int": "float" else: ""
 
 # Whether the parts of two list or map types agree, apart from what is not known yet
 is_same_type(a, b) =
@@ -714,8 +715,8 @@ is_same_type(a, b) =
 
 # code is an LLVM register or constant.
 model Value:
-    type: Text
-    code: Text = ""
+    type: text
+    code: text = ""
 
 whole(number) = Value("int", "{number}")
 nothing() = Value("Nothing")
@@ -724,38 +725,38 @@ never() = Value(NEVER, "0")
 
 # Where a field or an item is kept. where: field, list, map or ""
 model Place:
-    type: Text
-    where: Text
+    type: text
+    where: text
     owner: Value
     position: Value = Value("int", "0")
 
 # The function (or main program) being compiled
 model Scope:
-    function: Text
-    owner: Text
-    types: {Text: Text}                            # of variables, kept between passes
-    result: Text                                   # from the previous pass
-    defined: {Text: Boolean} = {}
-    locals: {Text: Boolean} = {}
-    renamed: {Text: Value} = {}                    # inputs of small functions, such as x in x => x * 2
-    returns: {Text: Boolean} = {}
-    slots: [Text] = []                             # memory set aside when the function starts
-    lines: [Text] = []
+    function: text
+    owner: text
+    types: {text: text}                            # of variables, kept between passes
+    result: text                                   # from the previous pass
+    defined: {text: bool} = {}
+    locals: {text: bool} = {}
+    renamed: {text: Value} = {}                    # inputs of small functions, such as x in x => x * 2
+    returns: {text: bool} = {}
+    slots: [text] = []                             # memory set aside when the function starts
+    lines: [text] = []
 
 # One version of a function, for one set of input types
 model Instance:
-    name: Text
+    name: text
     line: int
-    types: {Text: Text} = {}
-    result: Text = "?"
+    types: {text: text} = {}
+    result: text = "?"
 
 # A loop that is being written
 model Loop:
-    name: Text
+    name: text
     values: [Value]
 
 # Collects the names that are given a value anywhere in these statements.
-find_assigned(body: [Node], names: {Text: Boolean}) =
+find_assigned(body: [Node], names: {text: bool}) =
     for node in body:
         if node.kind in ["set", "change"] and node.parts[0].kind == "name": names[node.parts[0].name] = true
         for name in node.names: names[name] = true
@@ -764,23 +765,23 @@ find_assigned(body: [Node], names: {Text: Boolean}) =
             find_assigned(node.parts[0].body, names)
             find_assigned(node.parts[0].other, names)
 
-main_scope(types: {Text: Text}) = Scope("", "", types, "Nothing")
+main_scope(types: {text: text}) = Scope("", "", types, "Nothing")
 
 # Works out types by repeating the whole program until nothing changes, then keeps the LLVM code.
 model Compiler:
     body: [Node]
-    functions: {Text: Function}
-    models: {Text: Model}
-    outside: {Text: Outside}
-    main_types: {Text: Text}
+    functions: {text: Function}
+    models: {text: Model}
+    outside: {text: Outside}
+    main_types: {text: text}
     main: Scope
     scope: Scope
-    shared: {Text: Boolean} = {}                   # main variables that functions read
-    instances: {Text: Instance} = {}
-    done: {Text: Boolean} = {}                     # instances compiled in this pass
-    used: {Text: Boolean} = {}
-    output: [Text] = []
-    texts: {Text: Text} = {}
+    shared: {text: bool} = {}                   # main variables that functions read
+    instances: {text: Instance} = {}
+    done: {text: bool} = {}                     # instances compiled in this pass
+    used: {text: bool} = {}
+    output: [text] = []
+    texts: {text: text} = {}
     count: int = 0
     line: int = 0
 
@@ -795,7 +796,7 @@ model Compiler:
             if input.type != "": check_type(input.type, function.line)
 
     check_type(type, at) =
-        if is_map(type) and not (key_type(type) in ["int", "Text"]): mistake(at, "the keys of a map must be int or Text")
+        if is_map(type) and not (key_type(type) in ["int", "text"]): mistake(at, "the keys of a map must be int or text")
         if is_list(type) or is_map(type): check_type(item_type(type), at)
         else if not (type in TYPES) and not (type in models):
             mistake(at, "unknown type \"{type}\"; use {TYPES.join(", ")}, a list, a map or a model")
@@ -827,12 +828,12 @@ model Compiler:
     assemble() =
         for key, item in instances:
             if key in done and item.result == UNKNOWN: mistake(item.line, "cannot work out what \"{item.name}\" gives back")
-        code: [Text] = []
+        code: [text] = []
         for name, function in outside:
-            inputs = function.inputs.map(x => if x.type == "Boolean": "i1 zeroext" else: llvm_type(x.type))
+            inputs = function.inputs.map(x => if x.type == "bool": "i1 zeroext" else: llvm_type(x.type))
             code.add("declare {llvm_type(function.result)} @\"{name}\"({inputs.join(", ")})")
         for data, name in texts: code.add("{name} = private unnamed_addr constant {data}")
-        roots: [Text] = []
+        roots: [text] = []
         for name in shared.keys().sort():
             if name in main_types:
                 type = main_types[name]
@@ -901,24 +902,24 @@ model Compiler:
         produce(type, code)
 
     # C gives back true and false as a number.
-    as_test(number: Value) = produce("Boolean", "icmp ne i64 {number.code}, 0")
+    as_test(number: Value) = produce("bool", "icmp ne i64 {number.code}, 0")
 
     constant(text) =
         shown = text.replace("\\", "\\5C").replace("\"", "\\22").replace("\n", "\\0A").replace("\r", "\\0D").replace("\t", "\\09")
         data = "[{text.bytes().length + 1} x i8] c\"{shown}\\00\""
         if not (data in texts): texts[data] = "@text{texts.length + 1}"
-        Value("Text", texts[data])
+        Value("text", texts[data])
 
     # Any value as the 8 bytes that lists and maps hold
     to_item(value: Value) =
-        if value.type == "Decimal": produce("int", "bitcast double {value.code} to i64")
-        else if value.type == "Boolean": produce("int", "zext i1 {value.code} to i64")
+        if value.type == "float": produce("int", "bitcast double {value.code} to i64")
+        else if value.type == "bool": produce("int", "zext i1 {value.code} to i64")
         else if is_pointer(value.type): produce("int", "ptrtoint ptr {value.code} to i64")
         else: Value("int", value.code)
 
     from_item(item: Value, type) =
-        if type == "Decimal": produce(type, "bitcast i64 {item.code} to double")
-        else if type == "Boolean": produce(type, "icmp ne i64 {item.code}, 0")
+        if type == "float": produce(type, "bitcast i64 {item.code} to double")
+        else if type == "bool": produce(type, "icmp ne i64 {item.code}, 0")
         else if is_pointer(type): produce(type, "inttoptr i64 {item.code} to ptr")
         else: Value(type, item.code)
 
@@ -991,7 +992,7 @@ model Compiler:
         if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
         place = if owner.type in models: models[owner.type].place(name) else: -1
         if place < 0: mistake(at, "{a(owner.type)} has nothing called \"{name}\"")
-        address = produce("Text", "getelementptr i64, ptr {owner.code}, i64 {place}")
+        address = produce("text", "getelementptr i64, ptr {owner.code}, i64 {place}")
         Place(models[owner.type].fields[place].type, "field", address)
 
     take(place: Place, at) =
@@ -1020,7 +1021,7 @@ model Compiler:
 
     map_key(type, value: Value, at) =
         wanted = key_type(type)
-        if not (value.type in ["int", "Text", UNKNOWN]):
+        if not (value.type in ["int", "text", UNKNOWN]):
             mistake(at, "the key of a map must be a whole number or text, not {a(value.type)}")
         if wanted == UNKNOWN: return value
         if join_types(wanted, value.type) != wanted:
@@ -1080,13 +1081,13 @@ model Compiler:
         last = if range.flag: high else: produce("int", "sub i64 {high.code}, 1")
         jump("for{n}")
         label("for{n}")
-        Loop(n, [load("int", counter), last, Value("Text", counter)])
+        Loop(n, [load("int", counter), last, Value("text", counter)])
 
     end_count(loop: Loop) =
         n = loop.name
         counter = loop.values[2].code
         now = load("int", counter)
-        branch(produce("Boolean", "icmp ne i64 {now.code}, {loop.values[1].code}"), "next{n}", "end{n}")
+        branch(produce("bool", "icmp ne i64 {now.code}, {loop.values[1].code}"), "next{n}", "end{n}")
         label("next{n}")
         keep(produce("int", "add i64 {now.code}, 1"), counter)
         jump("for{n}")
@@ -1095,7 +1096,7 @@ model Compiler:
     # Goes through a list, a map or the characters of a text. Two names get the position and item, or the key and value.
     start_each(source: Value, names, at) =
         needs_value(source, at)
-        items = if source.type == "Text": call("[Text]", "rt_characters", [source]) else: source
+        items = if source.type == "text": call("[text]", "rt_characters", [source]) else: source
         if items.type == UNKNOWN: return Loop("", [items, items])
         if not is_list(items.type) and not is_map(items.type):
             mistake(at, "cannot go through {a(items.type)}; use a range, a list, a map or text")
@@ -1202,7 +1203,7 @@ model Compiler:
             return never()
         call(instance.result, full_name, values)
 
-    compile_function(function: Function, types: [Text], instance: Instance, full_name) =
+    compile_function(function: Function, types: [text], instance: Instance, full_name) =
         outer = scope
         outer_line = line
         scope = Scope(function.name, function.owner, instance.types, instance.result)
@@ -1229,7 +1230,7 @@ model Compiler:
         instance.result = result
         is_empty = result in ["Nothing", NEVER]
         emit(if is_empty: "ret void" else: "unreachable")
-        inputs: [Text] = []
+        inputs: [text] = []
         for j, name in names: inputs.add("{llvm_type(types[j])} %\"p_{name}\"")
         output.add("define internal {if is_empty: "void" else: llvm_type(result)} @\"{full_name}\"({inputs.join(", ")}) \{")
         for name, type in scope.types: output.add(declare(name, type))
@@ -1244,7 +1245,7 @@ model Compiler:
         values = arguments.map(x => expression(x, UNKNOWN))
         new = check_inputs_of(name, values, function.inputs.map(.type), at)
         result = call(function.result, name, new)
-        if result.type == "Text": call("Text", "rt_copy", [result]) else: result
+        if result.type == "text": call("text", "rt_copy", [result]) else: result
 
     new_item(item: Model, arguments: [Node], at) =
         fields = item.fields
@@ -1263,7 +1264,7 @@ model Compiler:
         pointers = if values.any(v => is_pointer(v.type)): 1 else: 0
         new = call(item.name, "rt_new", [whole(if fields.length == 0: 1 else: fields.length), whole(pointers)])
         for j, value in values:
-            address = produce("Text", "getelementptr i64, ptr {new.code}, i64 {j}")
+            address = produce("text", "getelementptr i64, ptr {new.code}, i64 {j}")
             keep(value, address.code)
         new
 
@@ -1273,8 +1274,8 @@ model Compiler:
         kind = node.kind
         if kind == "name": name_value(node)
         else if kind == "number": Value("int", node.name)
-        else if kind == "decimal": Value("Decimal", node.name)
-        else if kind == "boolean": Value("Boolean", node.name)
+        else if kind == "decimal": Value("float", node.name)
+        else if kind == "boolean": Value("bool", node.name)
         else if kind == "text": text_value(node)
         else if kind == "call": call_value(node)
         else if kind == "method": method_value(node)
@@ -1286,7 +1287,7 @@ model Compiler:
         else if kind == "binary": binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line)
         else if kind == "compare": compare_value(node)
         else if kind == "logic": logic_value(node)
-        else if kind == "not": produce("Boolean", "xor i1 {boolean(node.parts[0], node.line, "\"not\"").code}, true")
+        else if kind == "not": produce("bool", "xor i1 {boolean(node.parts[0], node.line, "\"not\"").code}, true")
         else if kind == "negative": negative_value(node)
         else if kind == "in": in_value(node)
         else if kind == "if": if_value(node, wanted)
@@ -1344,8 +1345,8 @@ model Compiler:
                 type = joined
                 values.add(value)
         if type == NEVER: type = UNKNOWN
-        pointers = if key == "Text" or type == UNKNOWN or is_pointer(type): 1 else: 0
-        result = call("\{{key}: {type}\}", "rt_map", [whole(if key == "Text": 1 else: 0), whole(pointers)])
+        pointers = if key == "text" or type == UNKNOWN or is_pointer(type): 1 else: 0
+        result = call("\{{key}: {type}\}", "rt_map", [whole(if key == "text": 1 else: 0), whole(pointers)])
         for j in 0..<values.length // 2:
             call("Nothing", "rt_map_set", [result, to_item(values[j * 2]), to_item(convert(values[j * 2 + 1], type))])
         result
@@ -1354,7 +1355,7 @@ model Compiler:
         owner = expression(node.parts[0], UNKNOWN)
         needs_value(owner, node.line)
         if node.name == "length":
-            if owner.type == "Text": return call("int", "rt_text_length", [owner])
+            if owner.type == "text": return call("int", "rt_text_length", [owner])
             if is_list(owner.type): return call("int", "rt_length", [owner])
             if is_map(owner.type): return call("int", "rt_map_length", [owner])
         if owner.type in models:
@@ -1364,7 +1365,7 @@ model Compiler:
 
     index_value(node: Node) =
         owner = expression(node.parts[0], UNKNOWN)
-        if owner.type != "Text" and owner.type != UNKNOWN and not is_list(owner.type) and not is_map(owner.type):
+        if owner.type != "text" and owner.type != UNKNOWN and not is_list(owner.type) and not is_map(owner.type):
             mistake(node.line, "{a(owner.type)} has no items")
         position = expression(node.parts[1], UNKNOWN)
         needs_value(position, node.line)
@@ -1372,8 +1373,8 @@ model Compiler:
         if is_map(owner.type):
             return take(Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, node.line))), node.line)
         if not (position.type in ["int", UNKNOWN]):
-            mistake(node.line, "a position in {if owner.type == "Text": "text" else: "a list"} is a whole number, not {a(position.type)}")
-        if owner.type == "Text": call_at("Text", "rt_text_get", [owner, position], node.line)
+            mistake(node.line, "a position in {if owner.type == "text": "text" else: "a list"} is a whole number, not {a(position.type)}")
+        if owner.type == "text": call_at("text", "rt_text_get", [owner, position], node.line)
         else: take(Place(item_type(owner.type), "list", owner, position), node.line)
 
     slice_value(node: Node) =
@@ -1384,12 +1385,12 @@ model Compiler:
         for value in [low, high]:
             if not (value.type in ["int", UNKNOWN]): mistake(node.line, "a position is a whole number, not {a(value.type)}")
         if owner.type == UNKNOWN: return owner
-        if owner.type != "Text" and not is_list(owner.type): mistake(node.line, "cannot take part of {a(owner.type)}")
+        if owner.type != "text" and not is_list(owner.type): mistake(node.line, "cannot take part of {a(owner.type)}")
         if range.flag:                             # -1 means the last item, so the item after it is past the end
             after = produce("int", "add i64 {high.code}, 1")
             last = compare("==", high, whole(-1))
             high = produce("int", "select i1 {last.code}, i64 9223372036854775807, i64 {after.code}")
-        call(owner.type, if owner.type == "Text": "rt_text_slice" else: "rt_list_slice", [owner, low, high])
+        call(owner.type, if owner.type == "text": "rt_text_slice" else: "rt_list_slice", [owner, low, high])
 
     # methods
 
@@ -1406,7 +1407,7 @@ model Compiler:
             return unknown()
         if type in models:
             if name in models[type].methods: return call_function(models[type].methods[name], [owner], given, at)
-        else if type == "Text":
+        else if type == "text":
             if name in TEXT_METHODS: return standard(name, TEXT_METHODS[name], [owner], given, at)
         else if is_list(type):
             if name in ["map", "where", "any", "all", "sum", "sort"]: return with_each(name, owner, given, at)
@@ -1421,12 +1422,12 @@ model Compiler:
         for j, argument in arguments: values.add(expression(argument, if j < details.inputs.length: details.inputs[j] else: UNKNOWN))
         all = owner.copy()
         all.add_all(check_inputs_of(name, values, details.inputs, at))
-        type = if details.result == "Boolean": "int" else: details.result
+        type = if details.result == "bool": "int" else: details.result
         result = if details.can_fail: call_at(type, details.function, all, at) else: call(type, details.function, all)
-        if details.result == "Boolean": as_test(result) else: result
+        if details.result == "bool": as_test(result) else: result
 
     # Checks the inputs of a function that is not written in AIPL, and converts them.
-    check_inputs_of(name, values: [Value], wanted: [Text], at) =
+    check_inputs_of(name, values: [Value], wanted: [text], at) =
         if values.length != wanted.length:
             mistake(at, "{name} needs {wanted.length} input{plural(wanted.length)}, but got {values.length}")
         new: [Value] = []
@@ -1438,8 +1439,8 @@ model Compiler:
 
     # How the support code should compare two items
     order(type, at) =
-        if is_pointer(type) and type != "Text": mistake(at, "cannot compare {a(type)} here")
-        whole(if type == "Decimal": 1 else: if type == "Text": 2 else: 0)
+        if is_pointer(type) and type != "text": mistake(at, "cannot compare {a(type)} here")
+        whole(if type == "float": 1 else: if type == "text": 2 else: 0)
 
     list_item(owner: Value, holder: Node, argument: Node, at) =
         type = item_type(owner.type)
@@ -1474,9 +1475,9 @@ model Compiler:
             item = list_item(owner, holder, arguments[0], at)
             return call("int", "rt_list_find", [owner, item, order(type, at)])
         if name == "join":
-            between = check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["Text"], at)[0]
-            if type != "Text" and type != UNKNOWN: mistake(at, "join needs a list of text, not {a(owner.type)}")
-            return call("Text", "rt_list_join", [owner, between])
+            between = check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["text"], at)[0]
+            if type != "text" and type != UNKNOWN: mistake(at, "join needs a list of text, not {a(owner.type)}")
+            return call("text", "rt_list_join", [owner, between])
         if name == "reverse": return call(owner.type, "rt_list_reverse", [owner])
         call(owner.type, "rt_list_slice", [owner, whole(0), whole(9223372036854775807)])
 
@@ -1517,15 +1518,15 @@ model Compiler:
             scope.renamed = before
             needs_value(value, at)
         if name in ["where", "any", "all"]:
-            if not (value.type in ["Boolean", UNKNOWN]):
+            if not (value.type in ["bool", UNKNOWN]):
                 mistake(at, "{name} needs true or false for each item, not {a(value.type)}")
-            value = convert(value, "Boolean")
+            value = convert(value, "bool")
         total = if value.type == NEVER: UNKNOWN else: value.type
         n = fresh()
         if name == "any" or name == "all":
             branch(value, if name == "any": "stop{n}" else: "go{n}", if name == "any": "go{n}" else: "stop{n}")
             label("stop{n}")
-            keep(Value("Boolean", if name == "any": "true" else: "false"), answer)
+            keep(Value("bool", if name == "any": "true" else: "false"), answer)
             jump("found{n}")
             label("go{n}")
         else if name == "where":
@@ -1537,7 +1538,7 @@ model Compiler:
         else if name == "sum":
             number(value, at, "sum")
             now = load(total, answer)
-            if total == "Decimal": keep(produce(total, "fadd double {now.code}, {value.code}"), answer)
+            if total == "float": keep(produce(total, "fadd double {now.code}, {value.code}"), answer)
             if total == "int": keep(call_at(total, "rt_add", [now, value], at), answer)
         else: call("Nothing", "rt_list_add", [collected, to_item(value)])
         end_each(loop)
@@ -1559,7 +1560,7 @@ model Compiler:
     text_value(node: Node) =
         if node.parts.length == 0: return constant("")
         result = text_piece(node.parts[0])
-        for j in 1..<node.parts.length: result = call("Text", "rt_join", [result, text_piece(node.parts[j])])
+        for j in 1..<node.parts.length: result = call("text", "rt_join", [result, text_piece(node.parts[j])])
         result
 
     text_piece(node: Node) =
@@ -1568,42 +1569,42 @@ model Compiler:
         needs_value(value, node.line)
         if node.name == "": return value_text(value, node.line)
         number(value, node.line, "a number format")
-        call("Text", "rt_format", [constant("%{node.name}"), convert(value, "Decimal")])
+        call("text", "rt_format", [constant("%{node.name}"), convert(value, "float")])
 
     value_text(value: Value, at) =
         type = value.type
-        if type == "int": return call("Text", "rt_int_text", [value])
-        if type == "Decimal": return call("Text", "rt_dec_text", [value])
-        if type == "Boolean":
-            return produce("Text", "select i1 {value.code}, ptr {constant("true").code}, ptr {constant("false").code}")
+        if type == "int": return call("text", "rt_int_text", [value])
+        if type == "float": return call("text", "rt_dec_text", [value])
+        if type == "bool":
+            return produce("text", "select i1 {value.code}, ptr {constant("true").code}, ptr {constant("false").code}")
         if is_list(type) or is_map(type):
             for word in type.replace("[", " ").replace("]", " ").replace("\{", " ").replace("}", " ").replace(":", " ").split(" "):
                 if word in models: mistake(at, "cannot show {a(word)} as text yet; show its fields instead")
-            return call("Text", "rt_show", [value, constant(type)])
+            return call("text", "rt_show", [value, constant(type)])
         if type in models: mistake(at, "cannot show {a(type)} as text yet; show its fields instead")
-        convert(value, "Text")
+        convert(value, "text")
 
     # operators
 
     negative_value(node: Node) =
         value = expression(node.parts[0], UNKNOWN)
         number(value, node.line, "\"-\"")
-        if value.type == "Decimal": produce("Decimal", "fneg double {value.code}")
+        if value.type == "float": produce("float", "fneg double {value.code}")
         else if value.type == "int": call_at("int", "rt_sub", [whole(0), value], node.line)
         else: value
 
     logic_value(node: Node) =
         n = fresh()
-        answer = slot("Boolean")
+        answer = slot("bool")
         left = boolean(node.parts[0], node.line, "\"{node.name}\"")
-        keep(Value("Boolean", left.code), answer)
+        keep(Value("bool", left.code), answer)
         if node.name == "and": branch(left, "more{n}", "end{n}") else: branch(left, "end{n}", "more{n}")
         label("more{n}")
         right = boolean(node.parts[1], node.line, "\"{node.name}\"")
-        keep(Value("Boolean", right.code), answer)
+        keep(Value("bool", right.code), answer)
         jump("end{n}")
         label("end{n}")
-        load("Boolean", answer)
+        load("bool", answer)
 
     compare_value(node: Node) =
         left = expression(node.parts[0], UNKNOWN)
@@ -1612,18 +1613,18 @@ model Compiler:
         needs_value(right, node.line)
         type = join_types(left.type, right.type)
         is_equal = node.name == "==" or node.name == "!="
-        if type == "" or type == "Boolean" and not is_equal or is_pointer(type) and type != "Text":
+        if type == "" or type == "bool" and not is_equal or is_pointer(type) and type != "text":
             mistake(node.line, "cannot compare {a(left.type)} with {a(right.type)} using {node.name}")
         compare(node.name, convert(left, type), convert(right, type))
 
     compare(operator, left: Value, right: Value) =
         word = {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge"}[operator]
-        if left.type == "Decimal":
-            return produce("Boolean", "fcmp {if word == "ne": "u" else: "o"}{word} double {left.code}, {right.code}")
+        if left.type == "float":
+            return produce("bool", "fcmp {if word == "ne": "u" else: "o"}{word} double {left.code}, {right.code}")
         sign = if word == "eq" or word == "ne": "" else: "s"
-        if left.type == "Text":
-            return produce("Boolean", "icmp {sign}{word} i64 {call("int", "rt_compare", [left, right]).code}, 0")
-        produce("Boolean", "icmp {sign}{word} {llvm_type(left.type)} {left.code}, {right.code}")
+        if left.type == "text":
+            return produce("bool", "icmp {sign}{word} i64 {call("int", "rt_compare", [left, right]).code}, 0")
+        produce("bool", "icmp {sign}{word} {llvm_type(left.type)} {left.code}, {right.code}")
 
     in_value(node: Node) =
         items = node.parts[1]
@@ -1633,17 +1634,17 @@ model Compiler:
         low = expression(items.parts[0], UNKNOWN)
         high = expression(items.parts[1], UNKNOWN)
         for x in [value, low, high]: number(x, at, "a range")
-        type = if [value, low, high].any(x => x.type == "Decimal"): "Decimal" else: "int"
+        type = if [value, low, high].any(x => x.type == "float"): "float" else: "int"
         above = compare(">=", convert(value, type), convert(low, type))
         below = compare(if items.flag: "<=" else: "<", convert(value, type), convert(high, type))
-        produce("Boolean", "and i1 {above.code}, {below.code}")
+        produce("bool", "and i1 {above.code}, {below.code}")
 
     # Whether a list holds an item, a map has a key or a text contains another text
     inside(value: Value, items: Value, at) =
         needs_value(value, at)
         type = items.type
-        if value.type == UNKNOWN or type == UNKNOWN or type == "[?]": return Value("Boolean", "false")
-        if type == "Text" and value.type == "Text": return as_test(call("int", "rt_text_has", [items, value]))
+        if value.type == UNKNOWN or type == UNKNOWN or type == "[?]": return Value("bool", "false")
+        if type == "text" and value.type == "text": return as_test(call("int", "rt_text_has", [items, value]))
         if is_map(type):
             return compare(">=", call("int", "rt_map_find", [items, to_item(map_key(type, value, at))]), whole(0))
         if is_list(type):
@@ -1654,11 +1655,11 @@ model Compiler:
 
     binary(operator, first: Value, second: Node, at) =
         other = expression(second, UNKNOWN)
-        if operator == "+" and (first.type == "Text" or other.type == "Text"):
+        if operator == "+" and (first.type == "text" or other.type == "text"):
             mistake(at, "join text by putting values inside it: \"\{first} \{second}\"")
         number(first, at, "\"{operator}\"")
         number(other, at, "\"{operator}\"")
-        type = if operator == "/": "Decimal" else: join_types(first.type, other.type)
+        type = if operator == "/": "float" else: join_types(first.type, other.type)
         if type == UNKNOWN: return unknown()
         left = convert(first, type)
         right = convert(other, type)
@@ -1716,23 +1717,23 @@ model Compiler:
         if name in outside: return call_outside(name, node.parts, at)
         if name in FUNCTIONS: return standard(name, FUNCTIONS[name], [], node.parts, at)
         values = node.parts.map(x => expression(x, UNKNOWN))
-        if name == "fail": return stop(check_inputs_of(name, values, ["Text"], at)[0], at)
+        if name == "fail": return stop(check_inputs_of(name, values, ["text"], at)[0], at)
         if name == "exit":
-            is_text = if values.length > 0: values[0].type == "Text" else: false
-            value = check_inputs_of(name, values, [if is_text: "Text" else: "int"], at)[0]
+            is_text = if values.length > 0: values[0].type == "text" else: false
+            value = check_inputs_of(name, values, [if is_text: "text" else: "int"], at)[0]
             call("Nothing", if is_text: "rt_exit_message" else: "rt_exit", [value])
             leave("unreachable")
             return never()
-        if name in ["int", "Decimal", "Text"] and values.length == 1: return change_type(values[0], name, at)
-        mistake(at, "there is no function called \"{name}\"{if name == "Integer": "; use int" else: ""}")
+        if name in ["int", "float", "text"] and values.length == 1: return change_type(values[0], name, at)
+        mistake(at, "there is no function called \"{name}\"{if name in OLD_TYPES: "; use {OLD_TYPES[name]}" else: ""}")
 
-    # int("5"), Decimal(2) and Text(1.5)
+    # int("5"), float(2) and text(1.5)
     change_type(value: Value, wanted, at) =
         needs_value(value, at)
         if value.type in [wanted, UNKNOWN, NEVER]: return convert(value, wanted)
-        if wanted == "Text": return value_text(value, at)
-        if value.type == "Text": return call_at(wanted, if wanted == "int": "rt_text_to_int" else: "rt_text_to_dec", [value], at)
-        if value.type == "Decimal": return call_at(wanted, "rt_dec_to_int", [value], at)
+        if wanted == "text": return value_text(value, at)
+        if value.type == "text": return call_at(wanted, if wanted == "int": "rt_text_to_int" else: "rt_text_to_dec", [value], at)
+        if value.type == "float": return call_at(wanted, "rt_dec_to_int", [value], at)
         if value.type != "int": mistake(at, "cannot turn {a(value.type)} into {a(wanted)}")
         convert(value, wanted)
 
@@ -1744,12 +1745,12 @@ model Compiler:
     # The message is only worked out if the check does not pass.
     check_value(arguments: [Node], at) =
         if not (arguments.length in 1..2): mistake(at, "check needs 2 inputs, but got {arguments.length}")
-        test = check_inputs_of("check", [expression(arguments[0], UNKNOWN)], ["Boolean"], at)[0]
+        test = check_inputs_of("check", [expression(arguments[0], UNKNOWN)], ["bool"], at)[0]
         n = fresh()
         branch(test, "passed{n}", "failed{n}")
         label("failed{n}")
         message = if arguments.length == 2: expression(arguments[1], UNKNOWN) else: constant("a check did not pass")
-        stop(check_inputs_of("check", [message], ["Text"], at)[0], at)
+        stop(check_inputs_of("check", [message], ["text"], at)[0], at)
         jump("passed{n}")
         label("passed{n}")
         nothing()
@@ -1769,10 +1770,10 @@ model Compiler:
             needs_value(value, at)
             if piece.name != "":
                 number(value, at, "a number format")
-                value = convert(value, "Decimal")
-            else if not (value.type in ["int", "Decimal"]): value = value_text(value, at)
+                value = convert(value, "float")
+            else if not (value.type in ["int", "float"]): value = value_text(value, at)
             values.add(value)
-        plain: [Text] = []
+        plain: [text] = []
         next = 0
         for piece in pieces:
             if piece.kind == "plain": plain.add(piece.name)
@@ -1783,7 +1784,7 @@ model Compiler:
                 next += 1
                 if piece.name != "": call("Nothing", "rt_print_format", [constant("%{piece.name}"), value])
                 else if value.type == "int": call("Nothing", "rt_print_int", [value])
-                else if value.type == "Decimal": call("Nothing", "rt_print_dec", [value])
+                else if value.type == "float": call("Nothing", "rt_print_dec", [value])
                 else: call("Nothing", "rt_print", [value])
         call("Nothing", "rt_print", [constant(plain.join(""))])
 
@@ -1791,7 +1792,7 @@ model Compiler:
 
     convert(value: Value, type) =
         if value.type == type: return value
-        if value.type == "int" and type == "Decimal": return produce("Decimal", "sitofp i64 {value.code} to double")
+        if value.type == "int" and type == "float": return produce("float", "sitofp i64 {value.code} to double")
         if value.type in [UNKNOWN, NEVER]: return Value(type, zero(type))
         if is_list(type) or is_map(type):
             if not is_same_type(value.type, type):
@@ -1812,11 +1813,11 @@ model Compiler:
         if value.type == "Nothing": mistake(at, "this gives no value back, so it cannot be used as one")
 
     number(value: Value, at, what) =
-        if not (value.type in ["int", "Decimal", UNKNOWN]): mistake(at, "{what} needs a number, not {a(value.type)}")
+        if not (value.type in ["int", "float", UNKNOWN]): mistake(at, "{what} needs a number, not {a(value.type)}")
 
     boolean(node: Node, at, what) =
         value = expression(node, UNKNOWN)
-        if not (value.type in ["Boolean", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
+        if not (value.type in ["bool", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
         value
 
 
@@ -1829,7 +1830,7 @@ after_folder(path) =
         if c == "/" or c == "\\": place = i + 1
     place
 
-clang(arguments: [Text]) =
+clang(arguments: [text]) =
     command = ["{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}", "cc", "-mcpu=baseline", "-w"]
     command.add_all(arguments)
     if run_program(command) != 0: exit("Clang could not finish. This is a bug in AIPL, or in your C file.")
@@ -1858,7 +1859,7 @@ c_code(path, is_support, target) =
     options = if target == "": [] else: ["-target", TARGETS[target]]
     options.add_all(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
     clang(options)
-    lines: [Text] = []
+    lines: [text] = []
     for line in read("{new}.ll").lines():
         if line.starts_with("attributes "): lines.add(without_settings(line))
         else if is_support and line.starts_with("define ") and not line.starts_with("define internal "):
@@ -1906,7 +1907,7 @@ parser = Parser(tokenize(source, 1, false))
 body = parser.program()
 
 # Checks := and ::. known holds the names that have a value so far: "variable" or "constant".
-check_names(nodes: [Node], known: {Text: Text}, fields: [Text]) =
+check_names(nodes: [Node], known: {text: text}, fields: [text]) =
     for node in nodes:
         if node.kind == "if":
             check_names(node.parts, known, fields)
@@ -1935,7 +1936,7 @@ check_names(nodes: [Node], known: {Text: Text}, fields: [Text]) =
             check_names(node.other, known, fields)
 
 check_function(function: Function, fields) =
-    known: {Text: Text} = {}
+    known: {text: text} = {}
     for input in function.inputs: known[input.name] = "variable"
     check_names(function.body, known, fields)
 
@@ -1944,7 +1945,7 @@ for name, function in parser.functions: check_function(function, [])
 for name, item in parser.models:
     for method_name, method in item.methods: check_function(method, item.fields.map(.name))
 
-main_types: {Text: Text} = {}
+main_types: {text: text} = {}
 empty = main_scope(main_types)
 compiler = Compiler(body, parser.functions, parser.models, parser.outside, main_types, empty, empty)
 code = compiler.compile()

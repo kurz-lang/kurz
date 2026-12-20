@@ -2,4 +2,4 @@ t = "Zoë says hi"
 print(t.length, t[2], t[0..2], t[-2..-1], t.upper(), t.find("says"), "hi" in t)
 print(t.replace("hi", "bye"), "  x ".trim(), "a\nb\r\nc".lines(), "é!".characters(), "é".bytes())
 for i, c in "ab": print(i, c)
-print(int("42") + 1, Decimal("2.5"), Text(7), int(-3.9))
+print(int("42") + 1, float("2.5"), text(7), int(-3.9))

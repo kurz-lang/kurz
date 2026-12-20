@@ -1,2 +1,2 @@
-half(x: Decimal) = x / 2
+half(x: float) = x / 2
 print(half(3))

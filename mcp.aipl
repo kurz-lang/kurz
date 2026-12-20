@@ -8,9 +8,9 @@ DIGITS = "0123456789abcdef"
 
 # Reads JSON into a map from paths such as params.name to values, which are kept as they were written.
 model Reader:
-    chars: [Text]
+    chars: [text]
     i: int = 0
-    values: {Text: Text} = {}
+    values: {text: text} = {}
 
     now() = if i < chars.length: chars[i] else: ""
 
@@ -54,7 +54,7 @@ model Reader:
 # "a\nb" as it was written in JSON -> the text itself. Characters written as a code are only known up to ~.
 plain_text(written) =
     chars = written.characters()
-    parts: [Text] = []
+    parts: [text] = []
     i = 1
     while i < chars.length - 1:
         if chars[i] != "\\": parts.add(chars[i])
@@ -72,7 +72,7 @@ plain_text(written) =
 # Writing JSON
 quoted(text) = "\"{text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")}\""
 pair(name, value) = "\"{name}\":{value}"
-object(pairs: [Text]) = "\{{pairs.join(",")}\}"
+object(pairs: [text]) = "\{{pairs.join(",")}\}"
 
 answer(id, result) = print(object([pair("jsonrpc", quoted("2.0")), pair("id", id), pair("result", result)]))
 
@@ -100,7 +100,7 @@ TOOLS = [
 # The lines of the guide that have every word, each with the name of its section
 search(query) =
     words = query.lower().split(" ").where(x => x != "")
-    found: [Text] = []
+    found: [text] = []
     section = ""
     for line in guide.lines():
         if line.starts_with("#"): section = line.replace("#", "").trim()

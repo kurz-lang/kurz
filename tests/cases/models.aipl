@@ -1,5 +1,5 @@
 model Person:
-    name: Text
+    name: text
     age: int = 18
     friends: [Person] = []
     older(years) =

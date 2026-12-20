@@ -15,7 +15,7 @@ make_folder(EXAMPLE)
 problems = []
 
 # What a program shows, followed by its exit code if it did not end normally
-shown_by(command: [Text], input) =
+shown_by(command: [text], input) =
     code = run_with_files(command, input, OUTPUT)
     shown = read(OUTPUT).replace("\r\n", "\n")
     if code == 0: shown else: "{shown}exit {code}\n"

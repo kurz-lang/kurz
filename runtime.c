@@ -925,13 +925,13 @@ static void show(List *parts, int64_t item, Text type) {
             show(parts, map->entries[i].value, after_type(type + 1) + 2);
         }
         rt_list_add(parts, (int64_t)"}");
-    } else if (*type == 'T') {
+    } else if (*type == 't') {
         rt_list_add(parts, (int64_t)"\"");
         rt_list_add(parts, item);
         rt_list_add(parts, (int64_t)"\"");
-    } else if (*type == 'D') {
+    } else if (*type == 'f') {
         rt_list_add(parts, (int64_t)rt_dec_text(as_decimal(item)));
-    } else if (*type == 'B') {
+    } else if (*type == 'b') {
         rt_list_add(parts, (int64_t)(item ? "true" : "false"));
     } else {
         rt_list_add(parts, (int64_t)rt_int_text(item));
