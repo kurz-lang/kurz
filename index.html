@@ -67,6 +67,18 @@ th,td{text-align:left;padding:10px 18px;border-bottom:1px solid var(--line);vert
 tr:last-child td{border-bottom:0}
 th{font-weight:600;font-size:14px;background:var(--panel)}td code{overflow-wrap:normal}
 tr:hover td:not([rowspan]){background:color-mix(in srgb,var(--panel) 45%,transparent)}
+figure{margin:16px 0}figcaption{font-weight:600;font-size:14px;margin-bottom:8px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:24px 40px}
+.bars{display:grid;grid-template-columns:86px 1fr 44px;gap:6px 12px;align-items:center;font-size:14px;max-width:68ch}
+.bars.one{grid-template-columns:200px 1fr 44px}
+.bars i{display:block;height:16px;min-width:2px;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--soft) 55%,var(--bg))}
+.bars .us,.bars.one i{background:var(--accent)}
+.bars span:nth-child(3n){font-variant-numeric:tabular-nums}
+tr.us td{font-weight:600}
+.versus{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 20px;margin:16px 0}
+.versus b,.versus select{display:block;font:600 15px/24px Geist,"Segoe UI",system-ui,sans-serif;height:38px;padding:6px 0}
+.versus select{padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.versus .card{margin:8px 0}.versus pre{height:460px;overflow:auto;font-size:13px}
 .note{background:var(--panel);padding:14px 18px;border-radius:10px;max-width:none}
 dialog{width:min(620px,calc(100% - 32px));max-width:none;margin:12vh auto auto;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);overflow:hidden}
 dialog::backdrop{background:#0008}
@@ -99,7 +111,7 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <h1>AIPL documentation</h1>
 <p>AIPL is a small, readable programming language designed to use fewer AI tokens. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
 <p>The compiler is written in AIPL itself. <strong>It is at an early stage:</strong> names and rules can still change.</p>
-<div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples">See examples</a></div>
+<div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples">See examples</a><a href="#results">Compare</a></div>
 </div>
 <pre class="code">secret = random(1, 100)
 guess = 0
@@ -140,7 +152,7 @@ print("Correct! Tries: {tries}")</pre>
 <b>More</b>
 <a href="#ai">Use with AI</a>
 <a href="#compiler">How it compiles</a>
-<a href="#results">Speed and tokens</a>
+<a href="#results">Comparison</a>
 <a href="#limits">Current limits</a>
 <a href="#planned">Planned</a>
 </nav>
@@ -814,9 +826,795 @@ print(size)</pre>
 <h3>Licence</h3>
 <p>AIPL is free to use, change and share under the MIT licence.</p>
 
-<h2 id="results">Speed and tokens</h2>
-<h3>Speed</h3>
-<p>Seconds for seven kinds of work, done the same way in each language. Lower is better.</p>
+<h2 id="results">Comparison</h2>
+<p>How AIPL compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
+<h3>One program in seven languages</h3>
+<p>A small shop works through 5 million orders, then prints its sales. Each version is written in the usual style of its language, with the same steps, and shows the same result. Lower is better everywhere.</p>
+<div class="charts">
+<figure><figcaption>Tokens</figcaption><div class="bars">
+<span>AIPL</span><i class="us" style="width:50.7%"></i><span>531</span>
+<span>Python</span><i style="width:54.5%"></i><span>571</span>
+<span>Nim</span><i style="width:60.8%"></i><span>637</span>
+<span>TypeScript</span><i style="width:67.0%"></i><span>702</span>
+<span>Go</span><i style="width:67.1%"></i><span>703</span>
+<span>Java</span><i style="width:77.1%"></i><span>808</span>
+<span>C</span><i style="width:100.0%"></i><span>1048</span>
+</div></figure>
+<figure><figcaption>Seconds to run</figcaption><div class="bars">
+<span>C</span><i style="width:2.2%"></i><span>0.23</span>
+<span>Go</span><i style="width:2.3%"></i><span>0.24</span>
+<span>AIPL</span><i class="us" style="width:3.3%"></i><span>0.34</span>
+<span>Nim</span><i style="width:3.3%"></i><span>0.34</span>
+<span>Java</span><i style="width:6.7%"></i><span>0.69</span>
+<span>TypeScript</span><i style="width:7.7%"></i><span>0.79</span>
+<span>Python</span><i style="width:100.0%"></i><span>10.27</span>
+</div></figure>
+<figure><figcaption>Memory in MB</figcaption><div class="bars">
+<span>C</span><i style="width:3.4%"></i><span>4</span>
+<span>Nim</span><i style="width:3.4%"></i><span>4</span>
+<span>Go</span><i style="width:5.1%"></i><span>6</span>
+<span>AIPL</span><i class="us" style="width:6.8%"></i><span>8</span>
+<span>Python</span><i style="width:12.7%"></i><span>15</span>
+<span>TypeScript</span><i style="width:45.8%"></i><span>54</span>
+<span>Java</span><i style="width:100.0%"></i><span>118</span>
+</div></figure>
+</div>
+<div class="scroll"><table>
+<tr><th>Language</th><th>Tokens</th><th>AIPL saves</th><th>Lines</th><th>Time</th><th>Memory</th><th>Build</th><th>Program file</th></tr>
+<tr class="us"><td>AIPL</td><td>531</td><td></td><td>63</td><td>0.34 s</td><td>8 MB</td><td>1.28 s</td><td>84 KB</td></tr>
+<tr><td>C</td><td>1048</td><td>49%</td><td>111</td><td>0.23 s</td><td>4 MB</td><td>0.74 s</td><td>74 KB</td></tr>
+<tr><td>Go</td><td>703</td><td>24%</td><td>91</td><td>0.24 s</td><td>6 MB</td><td>1.29 s</td><td>2533 KB</td></tr>
+<tr><td>Nim</td><td>637</td><td>17%</td><td>69</td><td>0.34 s</td><td>4 MB</td><td>3.41 s</td><td>204 KB</td></tr>
+<tr><td>Java</td><td>808</td><td>34%</td><td>97</td><td>0.69 s</td><td>118 MB</td><td>1.61 s</td><td>–</td></tr>
+<tr><td>TypeScript</td><td>702</td><td>24%</td><td>81</td><td>0.79 s</td><td>54 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Python</td><td>571</td><td>7%</td><td>69</td><td>10.27 s</td><td>15 MB</td><td>–</td><td>–</td></tr>
+</table></div>
+<p>Python is faster when the main code is inside a function, so this is that time; as written here, it took 15.47 seconds. <code>aipl run</code>, which compiles the program each time, took 0.97 seconds and 45 MB. Times are the middle of five runs.</p>
+<h3>See the code</h3>
+<p>The whole shop program, side by side.</p>
+<div class="versus">
+<div><b>AIPL, 531 tokens</b><pre class="plan" tabindex="0">model Product:
+    name: text
+    price: int
+    stock: int = 500
+    sold: int = 0
+    revenue: int = 0
+
+model Customer:
+    name: text
+    city: text
+    spent: int = 0
+
+# The next number in a fixed series that looks random
+next_number(seed) = seed * 16807 % 2147483647
+
+# Orders of 100.00 or more get 10% off. Prices are in cents.
+order_total(price, amount) =
+    total = price * amount
+    if total &gt;= 10000:
+        total = total * 90 // 100
+    total
+
+money(cents) = "{cents / 100:.2f}"
+
+make_customers(count) =
+    cities = ["Lahore", "Oslo", "Lima", "Cairo"]
+    customers = []
+    for i in 0..&lt;count:
+        customers.add(Customer("Customer {i}", cities[i % cities.length]))
+    customers
+
+products = [
+    Product("Lamp", 2599),
+    Product("Chair", 4950),
+    Product("Desk", 12900),
+    Product("Mug", 799),
+    Product("Clock", 1825)
+]
+customers = make_customers(1000)
+city_totals = {}
+refused = 0
+seed = 42
+
+for i in 1..5000000:
+    seed = next_number(seed)
+    customer = customers[seed % customers.length]
+    seed = next_number(seed)
+    product = products[seed % products.length]
+    seed = next_number(seed)
+    amount = seed % 5 + 1
+
+    if product.stock &lt; amount:
+        refused += 1
+        product.stock += 500
+    else:
+        total = order_total(product.price, amount)
+        product.stock -= amount
+        product.sold += amount
+        product.revenue += total
+        customer.spent += total
+        city_totals[customer.city] += total
+
+print("Products")
+for product in products.sort(x =&gt; -x.revenue):
+    print("{product.name}: {product.sold} sold, {money(product.revenue)}")
+
+print("Cities")
+for city, total in city_totals.sort():
+    print("{city}: {money(total)}")
+
+print("Best customers")
+for customer in customers.sort(x =&gt; -x.spent)[0..2]:
+    print("{customer.name} from {customer.city}: {money(customer.spent)}")
+
+print("Refused orders: {refused}")</pre></div>
+<div><select id="other" aria-label="Language to compare with"><option value="0">Python, 571 tokens</option><option value="1">TypeScript, 702 tokens</option><option value="2">Go, 703 tokens</option><option value="3">Nim, 637 tokens</option><option value="4">Java, 808 tokens</option><option value="5">C, 1048 tokens</option></select>
+<div class="other"><pre class="other-code" tabindex="0">from collections import defaultdict
+from dataclasses import dataclass
+
+
+@dataclass
+class Product:
+    name: str
+    price: int
+    stock: int = 500
+    sold: int = 0
+    revenue: int = 0
+
+
+@dataclass
+class Customer:
+    name: str
+    city: str
+    spent: int = 0
+
+
+# The next number in a fixed series that looks random
+def next_number(seed):
+    return seed * 16807 % 2147483647
+
+
+# Orders of 100.00 or more get 10% off. Prices are in cents.
+def order_total(price, amount):
+    total = price * amount
+    if total &gt;= 10000:
+        total = total * 90 // 100
+    return total
+
+
+def money(cents):
+    return f"{cents / 100:.2f}"
+
+
+def make_customers(count):
+    cities = ["Lahore", "Oslo", "Lima", "Cairo"]
+    customers = []
+    for i in range(count):
+        customers.append(Customer(f"Customer {i}", cities[i % len(cities)]))
+    return customers
+
+
+products = [
+    Product("Lamp", 2599),
+    Product("Chair", 4950),
+    Product("Desk", 12900),
+    Product("Mug", 799),
+    Product("Clock", 1825),
+]
+customers = make_customers(1000)
+city_totals = defaultdict(int)
+refused = 0
+seed = 42
+
+for _ in range(5000000):
+    seed = next_number(seed)
+    customer = customers[seed % len(customers)]
+    seed = next_number(seed)
+    product = products[seed % len(products)]
+    seed = next_number(seed)
+    amount = seed % 5 + 1
+
+    if product.stock &lt; amount:
+        refused += 1
+        product.stock += 500
+    else:
+        total = order_total(product.price, amount)
+        product.stock -= amount
+        product.sold += amount
+        product.revenue += total
+        customer.spent += total
+        city_totals[customer.city] += total
+
+print("Products")
+for product in sorted(products, key=lambda x: -x.revenue):
+    print(f"{product.name}: {product.sold} sold, {money(product.revenue)}")
+
+print("Cities")
+for city, total in sorted(city_totals.items()):
+    print(f"{city}: {money(total)}")
+
+print("Best customers")
+for customer in sorted(customers, key=lambda x: -x.spent)[:3]:
+    print(f"{customer.name} from {customer.city}: {money(customer.spent)}")
+
+print(f"Refused orders: {refused}")</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">interface Product {
+  name: string;
+  price: number;
+  stock: number;
+  sold: number;
+  revenue: number;
+}
+
+interface Customer {
+  name: string;
+  city: string;
+  spent: number;
+}
+
+function newProduct(name: string, price: number): Product {
+  return { name, price, stock: 500, sold: 0, revenue: 0 };
+}
+
+// The next number in a fixed series that looks random
+function nextNumber(seed: number): number {
+  return (seed * 16807) % 2147483647;
+}
+
+// Orders of 100.00 or more get 10% off. Prices are in cents.
+function orderTotal(price: number, amount: number): number {
+  let total = price * amount;
+  if (total &gt;= 10000) {
+    total = Math.floor((total * 90) / 100);
+  }
+  return total;
+}
+
+function money(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+function makeCustomers(count: number): Customer[] {
+  const cities = ["Lahore", "Oslo", "Lima", "Cairo"];
+  const customers: Customer[] = [];
+  for (let i = 0; i &lt; count; i++) {
+    customers.push({ name: `Customer ${i}`, city: cities[i % cities.length], spent: 0 });
+  }
+  return customers;
+}
+
+const products = [
+  newProduct("Lamp", 2599),
+  newProduct("Chair", 4950),
+  newProduct("Desk", 12900),
+  newProduct("Mug", 799),
+  newProduct("Clock", 1825),
+];
+const customers = makeCustomers(1000);
+const cityTotals = new Map&lt;string, number&gt;();
+let refused = 0;
+let seed = 42;
+
+for (let i = 0; i &lt; 5000000; i++) {
+  seed = nextNumber(seed);
+  const customer = customers[seed % customers.length];
+  seed = nextNumber(seed);
+  const product = products[seed % products.length];
+  seed = nextNumber(seed);
+  const amount = (seed % 5) + 1;
+
+  if (product.stock &lt; amount) {
+    refused += 1;
+    product.stock += 500;
+  } else {
+    const total = orderTotal(product.price, amount);
+    product.stock -= amount;
+    product.sold += amount;
+    product.revenue += total;
+    customer.spent += total;
+    cityTotals.set(customer.city, (cityTotals.get(customer.city) ?? 0) + total);
+  }
+}
+
+console.log("Products");
+for (const product of products.toSorted((a, b) =&gt; b.revenue - a.revenue)) {
+  console.log(`${product.name}: ${product.sold} sold, ${money(product.revenue)}`);
+}
+
+console.log("Cities");
+for (const [city, total] of [...cityTotals].sort()) {
+  console.log(`${city}: ${money(total)}`);
+}
+
+console.log("Best customers");
+for (const customer of customers.toSorted((a, b) =&gt; b.spent - a.spent).slice(0, 3)) {
+  console.log(`${customer.name} from ${customer.city}: ${money(customer.spent)}`);
+}
+
+console.log(`Refused orders: ${refused}`);</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">package main
+
+import (
+    "fmt"
+    "maps"
+    "slices"
+)
+
+type Product struct {
+    Name    string
+    Price   int
+    Stock   int
+    Sold    int
+    Revenue int
+}
+
+type Customer struct {
+    Name  string
+    City  string
+    Spent int
+}
+
+func newProduct(name string, price int) *Product {
+    return &amp;Product{Name: name, Price: price, Stock: 500}
+}
+
+// The next number in a fixed series that looks random
+func nextNumber(seed int) int {
+    return seed * 16807 % 2147483647
+}
+
+// Orders of 100.00 or more get 10% off. Prices are in cents.
+func orderTotal(price, amount int) int {
+    total := price * amount
+    if total &gt;= 10000 {
+        total = total * 90 / 100
+    }
+    return total
+}
+
+func money(cents int) string {
+    return fmt.Sprintf("%.2f", float64(cents)/100)
+}
+
+func makeCustomers(count int) []*Customer {
+    cities := []string{"Lahore", "Oslo", "Lima", "Cairo"}
+    customers := []*Customer{}
+    for i := range count {
+        customers = append(customers, &amp;Customer{Name: fmt.Sprintf("Customer %d", i), City: cities[i%len(cities)]})
+    }
+    return customers
+}
+
+func main() {
+    products := []*Product{
+        newProduct("Lamp", 2599),
+        newProduct("Chair", 4950),
+        newProduct("Desk", 12900),
+        newProduct("Mug", 799),
+        newProduct("Clock", 1825),
+    }
+    customers := makeCustomers(1000)
+    cityTotals := map[string]int{}
+    refused := 0
+    seed := 42
+
+    for range 5000000 {
+        seed = nextNumber(seed)
+        customer := customers[seed%len(customers)]
+        seed = nextNumber(seed)
+        product := products[seed%len(products)]
+        seed = nextNumber(seed)
+        amount := seed%5 + 1
+
+        if product.Stock &lt; amount {
+            refused++
+            product.Stock += 500
+        } else {
+            total := orderTotal(product.Price, amount)
+            product.Stock -= amount
+            product.Sold += amount
+            product.Revenue += total
+            customer.Spent += total
+            cityTotals[customer.City] += total
+        }
+    }
+
+    fmt.Println("Products")
+    slices.SortFunc(products, func(a, b *Product) int { return b.Revenue - a.Revenue })
+    for _, product := range products {
+        fmt.Printf("%s: %d sold, %s\n", product.Name, product.Sold, money(product.Revenue))
+    }
+
+    fmt.Println("Cities")
+    for _, city := range slices.Sorted(maps.Keys(cityTotals)) {
+        fmt.Printf("%s: %s\n", city, money(cityTotals[city]))
+    }
+
+    fmt.Println("Best customers")
+    slices.SortStableFunc(customers, func(a, b *Customer) int { return b.Spent - a.Spent })
+    for _, customer := range customers[:3] {
+        fmt.Printf("%s from %s: %s\n", customer.Name, customer.City, money(customer.Spent))
+    }
+
+    fmt.Printf("Refused orders: %d\n", refused)
+}</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">import std/[algorithm, strformat, tables]
+
+type
+  Product = ref object
+    name: string
+    price: int
+    stock = 500
+    sold: int
+    revenue: int
+
+  Customer = ref object
+    name: string
+    city: string
+    spent: int
+
+# The next number in a fixed series that looks random
+proc nextNumber(seed: int): int =
+  seed * 16807 mod 2147483647
+
+# Orders of 100.00 or more get 10% off. Prices are in cents.
+proc orderTotal(price, amount: int): int =
+  result = price * amount
+  if result &gt;= 10000:
+    result = result * 90 div 100
+
+proc money(cents: int): string =
+  &amp;"{cents / 100:.2f}"
+
+proc makeCustomers(count: int): seq[Customer] =
+  let cities = ["Lahore", "Oslo", "Lima", "Cairo"]
+  for i in 0 ..&lt; count:
+    result.add(Customer(name: &amp;"Customer {i}", city: cities[i mod cities.len]))
+
+proc main() =
+  let products = @[
+    Product(name: "Lamp", price: 2599),
+    Product(name: "Chair", price: 4950),
+    Product(name: "Desk", price: 12900),
+    Product(name: "Mug", price: 799),
+    Product(name: "Clock", price: 1825)
+  ]
+  let customers = makeCustomers(1000)
+  var cityTotals: Table[string, int]
+  var refused = 0
+  var seed = 42
+
+  for _ in 1 .. 5000000:
+    seed = nextNumber(seed)
+    let customer = customers[seed mod customers.len]
+    seed = nextNumber(seed)
+    let product = products[seed mod products.len]
+    seed = nextNumber(seed)
+    let amount = seed mod 5 + 1
+
+    if product.stock &lt; amount:
+      refused += 1
+      product.stock += 500
+    else:
+      let total = orderTotal(product.price, amount)
+      product.stock -= amount
+      product.sold += amount
+      product.revenue += total
+      customer.spent += total
+      cityTotals.mgetOrPut(customer.city, 0) += total
+
+  echo "Products"
+  for product in products.sortedByIt(-it.revenue):
+    echo &amp;"{product.name}: {product.sold} sold, {money(product.revenue)}"
+
+  echo "Cities"
+  var cities: seq[string]
+  for city in cityTotals.keys:
+    cities.add(city)
+  for city in cities.sorted:
+    echo &amp;"{city}: {money(cityTotals[city])}"
+
+  echo "Best customers"
+  for customer in customers.sortedByIt(-it.spent)[0 .. 2]:
+    echo &amp;"{customer.name} from {customer.city}: {money(customer.spent)}"
+
+  echo &amp;"Refused orders: {refused}"
+
+main()</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+public class Shop {
+    static class Product {
+        String name;
+        long price;
+        long stock = 500;
+        long sold = 0;
+        long revenue = 0;
+
+        Product(String name, long price) {
+            this.name = name;
+            this.price = price;
+        }
+    }
+
+    static class Customer {
+        String name;
+        String city;
+        long spent = 0;
+
+        Customer(String name, String city) {
+            this.name = name;
+            this.city = city;
+        }
+    }
+
+    // The next number in a fixed series that looks random
+    static long nextNumber(long seed) {
+        return seed * 16807 % 2147483647;
+    }
+
+    // Orders of 100.00 or more get 10% off. Prices are in cents.
+    static long orderTotal(long price, long amount) {
+        long total = price * amount;
+        if (total &gt;= 10000) {
+            total = total * 90 / 100;
+        }
+        return total;
+    }
+
+    static String money(long cents) {
+        return String.format("%.2f", cents / 100.0);
+    }
+
+    static List&lt;Customer&gt; makeCustomers(int count) {
+        String[] cities = {"Lahore", "Oslo", "Lima", "Cairo"};
+        List&lt;Customer&gt; customers = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; count; i++) {
+            customers.add(new Customer("Customer " + i, cities[i % cities.length]));
+        }
+        return customers;
+    }
+
+    public static void main(String[] args) {
+        List&lt;Product&gt; products = new ArrayList&lt;&gt;(List.of(
+            new Product("Lamp", 2599),
+            new Product("Chair", 4950),
+            new Product("Desk", 12900),
+            new Product("Mug", 799),
+            new Product("Clock", 1825)
+        ));
+        List&lt;Customer&gt; customers = makeCustomers(1000);
+        Map&lt;String, Long&gt; cityTotals = new TreeMap&lt;&gt;();
+        long refused = 0;
+        long seed = 42;
+
+        for (int i = 0; i &lt; 5000000; i++) {
+            seed = nextNumber(seed);
+            Customer customer = customers.get((int) (seed % customers.size()));
+            seed = nextNumber(seed);
+            Product product = products.get((int) (seed % products.size()));
+            seed = nextNumber(seed);
+            long amount = seed % 5 + 1;
+
+            if (product.stock &lt; amount) {
+                refused += 1;
+                product.stock += 500;
+            } else {
+                long total = orderTotal(product.price, amount);
+                product.stock -= amount;
+                product.sold += amount;
+                product.revenue += total;
+                customer.spent += total;
+                cityTotals.merge(customer.city, total, Long::sum);
+            }
+        }
+
+        System.out.println("Products");
+        products.sort(Comparator.comparingLong(x -&gt; -x.revenue));
+        for (Product product : products) {
+            System.out.println(product.name + ": " + product.sold + " sold, " + money(product.revenue));
+        }
+
+        System.out.println("Cities");
+        for (Map.Entry&lt;String, Long&gt; entry : cityTotals.entrySet()) {
+            System.out.println(entry.getKey() + ": " + money(entry.getValue()));
+        }
+
+        System.out.println("Best customers");
+        customers.sort(Comparator.comparingLong(x -&gt; -x.spent));
+        for (Customer customer : customers.subList(0, 3)) {
+            System.out.println(customer.name + " from " + customer.city + ": " + money(customer.spent));
+        }
+
+        System.out.println("Refused orders: " + refused);
+    }
+}</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+#define PRODUCTS 5
+#define CUSTOMERS 1000
+#define CITIES 4
+
+typedef struct {
+    const char *name;
+    int64_t price;
+    int64_t stock;
+    int64_t sold;
+    int64_t revenue;
+} Product;
+
+typedef struct {
+    char name[32];
+    const char *city;
+    int64_t spent;
+} Customer;
+
+typedef struct {
+    const char *name;
+    int64_t total;
+} City;
+
+// The next number in a fixed series that looks random
+static int64_t next_number(int64_t seed) {
+    return seed * 16807 % 2147483647;
+}
+
+// Orders of 100.00 or more get 10% off. Prices are in cents.
+static int64_t order_total(int64_t price, int64_t amount) {
+    int64_t total = price * amount;
+    if (total &gt;= 10000) {
+        total = total * 90 / 100;
+    }
+    return total;
+}
+
+static double money(int64_t cents) {
+    return cents / 100.0;
+}
+
+static City *find_city(City *cities, const char *name) {
+    for (int i = 0; i &lt; CITIES; i++) {
+        if (strcmp(cities[i].name, name) == 0) {
+            return &amp;cities[i];
+        }
+    }
+    return NULL;
+}
+
+static int by_revenue(const void *a, const void *b) {
+    const Product *first = a, *second = b;
+    return (second-&gt;revenue &gt; first-&gt;revenue) - (second-&gt;revenue &lt; first-&gt;revenue);
+}
+
+static int by_spent(const void *a, const void *b) {
+    const Customer *first = a, *second = b;
+    return (second-&gt;spent &gt; first-&gt;spent) - (second-&gt;spent &lt; first-&gt;spent);
+}
+
+static int by_name(const void *a, const void *b) {
+    const City *first = a, *second = b;
+    return strcmp(first-&gt;name, second-&gt;name);
+}
+
+int main(void) {
+    Product products[PRODUCTS] = {
+        {"Lamp", 2599, 500},
+        {"Chair", 4950, 500},
+        {"Desk", 12900, 500},
+        {"Mug", 799, 500},
+        {"Clock", 1825, 500},
+    };
+    City cities[CITIES] = {{"Lahore", 0}, {"Oslo", 0}, {"Lima", 0}, {"Cairo", 0}};
+    static Customer customers[CUSTOMERS];
+    for (int i = 0; i &lt; CUSTOMERS; i++) {
+        snprintf(customers[i].name, sizeof customers[i].name, "Customer %d", i);
+        customers[i].city = cities[i % CITIES].name;
+    }
+    int64_t refused = 0;
+    int64_t seed = 42;
+
+    for (int i = 0; i &lt; 5000000; i++) {
+        seed = next_number(seed);
+        Customer *customer = &amp;customers[seed % CUSTOMERS];
+        seed = next_number(seed);
+        Product *product = &amp;products[seed % PRODUCTS];
+        seed = next_number(seed);
+        int64_t amount = seed % 5 + 1;
+
+        if (product-&gt;stock &lt; amount) {
+            refused++;
+            product-&gt;stock += 500;
+        } else {
+            int64_t total = order_total(product-&gt;price, amount);
+            product-&gt;stock -= amount;
+            product-&gt;sold += amount;
+            product-&gt;revenue += total;
+            customer-&gt;spent += total;
+            find_city(cities, customer-&gt;city)-&gt;total += total;
+        }
+    }
+
+    printf("Products\n");
+    qsort(products, PRODUCTS, sizeof products[0], by_revenue);
+    for (int i = 0; i &lt; PRODUCTS; i++) {
+        printf("%s: %lld sold, %.2f\n", products[i].name, (long long)products[i].sold, money(products[i].revenue));
+    }
+
+    printf("Cities\n");
+    qsort(cities, CITIES, sizeof cities[0], by_name);
+    for (int i = 0; i &lt; CITIES; i++) {
+        printf("%s: %.2f\n", cities[i].name, money(cities[i].total));
+    }
+
+    printf("Best customers\n");
+    qsort(customers, CUSTOMERS, sizeof customers[0], by_spent);
+    for (int i = 0; i &lt; 3; i++) {
+        printf("%s from %s: %.2f\n", customers[i].name, customers[i].city, money(customers[i].spent));
+    }
+
+    printf("Refused orders: %lld\n", (long long)refused);
+    return 0;
+}</pre></div>
+</div>
+</div>
+<h3>Which mistakes are found</h3>
+<p>Three common mistakes, and what each language does with them.</p>
+<div class="scroll"><table>
+<tr><th>Language</th><th>A wrong name in a line that rarely runs</th><th>A position after the end of a list</th><th>A number that gets too large</th></tr>
+<tr class="us"><td>AIPL</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✓ Stops and shows the line</td></tr>
+<tr><td>C</td><td>✓ Found before it runs</td><td>✗ Goes on with a wrong value</td><td>✗ Goes on with a wrong number</td></tr>
+<tr><td>Go</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✗ Goes on with a wrong number</td></tr>
+<tr><td>Nim</td><td>✓ Found before it runs</td><td>✓ Stops</td><td>✓ Stops</td></tr>
+<tr><td>Java</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✗ Goes on with a wrong number</td></tr>
+<tr><td>TypeScript, run by Node</td><td>✗ Not found; a separate check with <code>tsc</code> finds it</td><td>✗ Goes on with <code>undefined</code></td><td>✗ Large numbers lose their last digits</td></tr>
+<tr><td>Python</td><td>✗ Only found when the line runs</td><td>✓ Stops and shows the line</td><td>✓ Correct: numbers can have any size</td></tr>
+</table></div>
+<h3>Where the others are better</h3>
+<ul>
+<li>They have many years of libraries, tools, answers and tested code behind them. AIPL is new and has only what is on this page.</li>
+<li>AI models already know them. For AIPL, they need to read the <a href="#ai">guide</a> first, which is about 2,600 tokens, so short talks with an AI can cost more.</li>
+<li>C and Go are still faster in some programs, and they can do several things at once.</li>
+</ul>
+<h3>A web app</h3>
+<p><a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/examples/expenses.aipl"><code>examples/expenses.aipl</code></a> is a server that keeps shared expenses in a database and answers with JSON. Two versions in Python give the same answers.</p>
+<div class="charts">
+<figure><figcaption>Tokens, lower is better</figcaption><div class="bars">
+<span>AIPL</span><i class="us" style="width:48.3%"></i><span>268</span>
+<span>FastAPI</span><i style="width:79.1%"></i><span>439</span>
+<span>Flask</span><i style="width:100.0%"></i><span>555</span>
+</div></figure>
+<figure><figcaption>Requests per second, higher is better</figcaption><div class="bars">
+<span>AIPL</span><i class="us" style="width:100.0%"></i><span>1701</span>
+<span>FastAPI</span><i style="width:23.6%"></i><span>402</span>
+<span>Flask</span><i style="width:8.4%"></i><span>143</span>
+</div></figure>
+<figure><figcaption>Memory in MB, lower is better</figcaption><div class="bars">
+<span>AIPL</span><i class="us" style="width:19.3%"></i><span>16</span>
+<span>Flask</span><i style="width:65.1%"></i><span>54</span>
+<span>FastAPI</span><i style="width:100.0%"></i><span>83</span>
+</div></figure>
+</div>
+<p>AIPL is 39% shorter than the version with FastAPI and SQLModel, and 52% shorter than the one with Flask and <code>sqlite3</code>. One visitor asked 3000 times for the totals. Flask ran on its built-in server, which is meant for development.</p>
+<h3>Tokens in many small tasks</h3>
+<p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
+<figure><figcaption>Tokens saved by AIPL, average per task</figcaption><div class="bars one">
+<span>against Python, 10 new tasks</span><i style="width:14%"></i><span>14%</span>
+<span>against Python, 20 earlier tasks</span><i style="width:14%"></i><span>14%</span>
+<span>against Nim, 13 of those</span><i style="width:32%"></i><span>32%</span>
+<span>against TypeScript, 13 of those</span><i style="width:36%"></i><span>36%</span>
+<span>against Go, 13 of those</span><i style="width:51%"></i><span>51%</span>
+<span>against C, 13 of those</span><i style="width:58%"></i><span>58%</span>
+</div></figure>
+<p>The new tasks were written after the language was settled. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
+<h3>Speed in seven kinds of work</h3>
+<p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>AIPL, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
 <tr><td>Prime numbers</td><td><strong>0.48</strong></td><td>0.54</td><td>0.63</td><td>15.33</td></tr>
@@ -828,27 +1626,6 @@ print(size)</pre>
 <tr><td>Text</td><td><strong>0.19</strong></td><td>0.10</td><td>0.59</td><td>0.56</td></tr>
 </table></div>
 <p>Each number is the middle result of seven runs on one Windows computer (three for Python), including the time to start. <code>aipl run</code> also compiles the program, which added 0.2 to 0.5 seconds. AIPL checks every sum, position and piece of memory, which C does not; that is most of the difference where C is faster. Other programs and computers will give other numbers.</p>
-<h3>Tokens</h3>
-<p>The average saving per task, using OpenAI's o200k_base tokenizer. All the AIPL programs run with today's compiler and give the same output as the others.</p>
-<div class="scroll"><table>
-<tr><th>Tasks</th><th>Compared with</th><th>Tokens saved</th></tr>
-<tr><td>10 new tasks, written after the language was settled</td><td>Python</td><td><strong>14%</strong></td></tr>
-<tr><td>20 tasks used while designing the language</td><td>Python</td><td>14%</td></tr>
-<tr><td rowspan="4">13 of those tasks</td><td>Nim</td><td>32%</td></tr>
-<tr><td>TypeScript</td><td>36%</td></tr>
-<tr><td>Go</td><td>51%</td></tr>
-<tr><td>C</td><td>58%</td></tr>
-</table></div>
-<p>The saving depends on the program. Working with data saves the most, up to about 60% against Python. Programs that are mostly logic are about the same size as in Python. The same author wrote the language, the tasks and all the solutions, which are in the <code>benchmark</code> folder.</p>
-<h3>A web app</h3>
-<p>The tasks above do not use the web, JSON or a database. This is one app that uses all three, <code>examples/expenses.aipl</code>, next to two versions in Python that give the same answers.</p>
-<div class="scroll"><table>
-<tr><th>App</th><th>Tokens</th><th>AIPL saves</th><th>Requests per second</th><th>Memory</th></tr>
-<tr><td>AIPL</td><td><strong>268</strong></td><td></td><td><strong>1701</strong></td><td><strong>16 MB</strong></td></tr>
-<tr><td>Python, FastAPI and SQLModel</td><td>439</td><td>39%</td><td>402</td><td>83 MB</td></tr>
-<tr><td>Python, Flask and sqlite3</td><td>555</td><td>52%</td><td>143</td><td>54 MB</td></tr>
-</table></div>
-<p>One visitor asked 3000 times for the totals on one Windows computer; each number is the middle of three rounds. Flask ran on its built-in server, which is meant for development. It is only one app, so other apps will save more or less.</p>
 
 <h2 id="limits">Current limits</h2>
 <ul>
@@ -903,6 +1680,13 @@ for (const pre of document.querySelectorAll("pre:not(.out, .msg)")) {
   };
   pre.replaceWith(card);
   card.append(pre, ...(next?.matches(".out, .msg") ? [next] : []), copy);
+}
+// The language beside AIPL in the comparison
+{
+  const other = document.getElementById("other");
+  const show = () => document.querySelectorAll(".other").forEach((code, i) => code.hidden = i !== +other.value);
+  other.onchange = show;
+  show();
 }
 // Marks the section being read, and opens the menu on small screens
 {

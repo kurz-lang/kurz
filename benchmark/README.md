@@ -5,6 +5,8 @@ How AIPL compares with other languages in tokens and speed. Every program runs, 
 | Path | Contents |
 |---|---|
 | `app/` | A web app with a database: [examples/expenses.aipl](../examples/expenses.aipl) and the same app in Python, twice |
+| `shop/` | One ordinary program in seven languages: `compare.py` measures size, time, memory and build time |
+| `mistakes/` | Three common mistakes in the same languages |
 | `new/` | 10 tasks written after the language was settled, in AIPL and Python |
 | `tasks/` | AIPL solutions to 20 of the tasks in `draft/tasks/` |
 | `speed/` | The programs behind the speed table in the documentation |
@@ -16,6 +18,7 @@ How AIPL compares with other languages in tokens and speed. Every program runs, 
 pip install tiktoken fastapi sqlmodel uvicorn flask
 python benchmark/check.py
 python benchmark/app/compare.py
+python benchmark/shop/compare.py
 ```
 
 ## Tokens
@@ -30,6 +33,20 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 | | TypeScript | 36% |
 | | Go | 51% |
 | | C | 58% |
+
+## One program in seven languages
+
+| Language | Tokens | AIPL saves | Time | Memory |
+|---|---|---|---|---|
+| AIPL | 531 |  | 0.34 s | 8 MB |
+| C | 1048 | 49% | 0.23 s | 4 MB |
+| Go | 703 | 24% | 0.24 s | 6 MB |
+| Nim | 637 | 17% | 0.34 s | 4 MB |
+| Java | 808 | 34% | 0.69 s | 118 MB |
+| TypeScript | 702 | 24% | 0.79 s | 54 MB |
+| Python | 571 | 7% | 10.27 s | 15 MB |
+
+Python takes 15.47 s as written, and 10.27 s with its main code in a function.
 
 ## The web app
 
