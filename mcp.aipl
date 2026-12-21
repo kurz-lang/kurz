@@ -143,4 +143,9 @@ handle(line) =
 folder := if arguments().length > 0: arguments()[0] else: "."
 if not file_exists("{folder}/llms.txt"): exit("cannot find llms.txt; start this with: aipl run mcp.aipl <the AIPL folder>")
 guide := read("{folder}/llms.txt").replace("\r\n", "\n")
-while true: handle(ask(""))
+# The AI tool closes the input when it is done, and then this ends quietly
+while true:
+    message := ""
+    try: message = ask("")
+    catch: exit(0)
+    handle(message)
