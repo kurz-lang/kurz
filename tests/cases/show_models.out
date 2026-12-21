@@ -1,7 +1,7 @@
-Person(name: "Ana", age: 30, tags: [], home: nothing, happy: true, height: 1.75)
-Person(name: "Ana", age: 30, tags: ["admin"], home: Point(x: 3, y: 4), happy: true, height: 1.75)
-[Point(x: 0, y: 0), Point(x: 1, y: 2)] {origin = Point(x: 0, y: 0)}
-at Point(x: 5, y: 6), Empty() nothing to show
+Person(name = "Ana", age = 30, tags = [], home = nothing, happy = true, height = 1.75)
+Person(name = "Ana", age = 30, tags = ["admin"], home = Point(x = 3, y = 4), happy = true, height = 1.75)
+[Point(x = 0, y = 0), Point(x = 1, y = 2)] {origin = Point(x = 0, y = 0)}
+at Point(x = 5, y = 6), Empty() nothing to show
 nothing
-17
-Node(value: 1, next: Node(...))
+19
+Node(value = 1, next = Node(...))

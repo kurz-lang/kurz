@@ -178,4 +178,4 @@ C types: int is `int64_t`, float is `double` (not C's `float`), bool `bool`, tex
 - No time zones, HTTPS servers or running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
 - Model fields cannot hold functions. Built-in functions need wrapping to be used as values: `x => print(x)`.
-- No functions inside functions. `print(item)` shows a model as `Point(x: 1, y: 2)`.
+- No functions inside functions. `print(item)` shows a model as `Point(x = 1, y = 2)`.

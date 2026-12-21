@@ -567,8 +567,8 @@ print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
 
 print(Point(3, 4), [Point()])
 print("start at {Point(1, 2)}")</pre>
-<pre class="out">Point(x: 3, y: 4) [Point(x: 0, y: 0)]
-start at Point(x: 1, y: 2)</pre>
+<pre class="out">Point(x = 3, y = 4) [Point(x = 0, y = 0)]
+start at Point(x = 1, y = 2)</pre>
 <p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
 <p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and an input written as <code>Item</code> does not take a value that may be nothing.</p>
 <pre class="run">model Item:

@@ -1219,7 +1219,7 @@ static void show_model(List *parts, int64_t item, Text type) {
         while (*type_end && *type_end != '\t' && *type_end != '\n') type_end++;
         if (j) rt_list_add(parts, (int64_t)", ");
         rt_list_add(parts, (int64_t)text_part(at, (size_t)(name_end - at)));
-        rt_list_add(parts, (int64_t)": ");
+        rt_list_add(parts, (int64_t)" = ");
         show(parts, *field_type == 'b' ? *(uint8_t *)&slots[j] : slots[j], field_type);
         at = *type_end == '\t' ? type_end + 1 : type_end;
     }

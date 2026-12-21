@@ -1,4 +1,4 @@
-; translated from runtime.c 455789046
+; translated from runtime.c 563757828
 target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-unknown-windows-gnu"
 
@@ -5546,7 +5546,7 @@ define internal fastcc void @show(ptr noundef %0, i64 noundef %1, ptr noundef %2
   %218 = add nsw i64 %217, 1
   store i64 %218, ptr %0, align 8, !tbaa !74
   %219 = getelementptr inbounds i64, ptr %216, i64 %217
-  store i64 ptrtoint (ptr @.str.4 to i64), ptr %219, align 8, !tbaa !22
+  store i64 ptrtoint (ptr @.str.132 to i64), ptr %219, align 8, !tbaa !22
   %220 = load i8, ptr %172, align 1, !tbaa !21
   %221 = icmp eq i8 %220, 98
   %222 = getelementptr inbounds nuw i64, ptr %152, i64 %155
@@ -13090,7 +13090,7 @@ attributes #56 = { allocsize(0,1) }
 !llvm.errno.tbaa = !{!10}
 
 !0 = distinct !DICompileUnit(language: DW_LANG_C11, file: !1, producer: "clang version 22.1.8", isOptimized: true, runtimeVersion: 0, emissionKind: NoDebug, splitDebugInlining: false, nameTableKind: None)
-!1 = !DIFile(filename: "C:/Users/abdul/Desktop/AIPL/compiler/runtime.c", directory: "C:/Users/abdul/Desktop/AIPL", checksumkind: CSK_MD5, checksum: "c7adb8d6bfde65c2a69dbef15d0815d7")
+!1 = !DIFile(filename: "C:/Users/abdul/Desktop/AIPL/compiler/runtime.c", directory: "C:/Users/abdul/Desktop/AIPL", checksumkind: CSK_MD5, checksum: "7dc8047eebadccc5c77963ff68ebaa64")
 !2 = !{i32 2, !"CodeView", i32 1}
 !3 = !{i32 2, !"Debug Info Version", i32 3}
 !4 = !{i32 1, !"wchar_size", i32 2}

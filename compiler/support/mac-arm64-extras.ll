@@ -1,4 +1,4 @@
-; translated from runtime.c 455789046
+; translated from runtime.c 563757828
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx13.0.0-unknown"
 
@@ -5351,7 +5351,7 @@ define internal fastcc void @show(ptr noundef %0, i64 noundef %1, ptr noundef %2
   %243 = add nsw i64 %242, 1
   store i64 %243, ptr %0, align 8, !tbaa !74
   %244 = getelementptr inbounds i64, ptr %241, i64 %242
-  store i64 ptrtoint (ptr @.str.4 to i64), ptr %244, align 8, !tbaa !20
+  store i64 ptrtoint (ptr @.str.131 to i64), ptr %244, align 8, !tbaa !20
   %245 = load i8, ptr %197, align 1, !tbaa !19
   %246 = icmp eq i8 %245, 98
   %247 = getelementptr inbounds nuw i64, ptr %177, i64 %180
