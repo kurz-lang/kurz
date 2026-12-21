@@ -30,7 +30,7 @@ Sum: 16.00
 - **Few tokens:** 14% fewer than Python on average in small tasks, and 29–42% fewer in web apps with a database, such as the [online store](examples/store/store.aipl). An AI that does not know AIPL also needs to read its 2,800-token guide first.
 - **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/AIPL/#results) run as fast as C (3% slower), from 2.6 times faster to 2.3 times slower, and 14 times as fast as Python.
 - **Finds mistakes early:** wrong types, missing values and unknown names are found before the program runs.
-- **Everything included:** JSON, database tables, web servers, requests and tests need no extra packages.
+- **Everything included:** JSON, database tables, dates and times, web servers, requests and tests need no extra packages.
 
 AIPL is at an early stage, so names and rules can still change.
 
@@ -82,6 +82,7 @@ AI models have not learned AIPL yet. Give them [llms.txt](llms.txt), which holds
 |---|---|
 | `aipl.exe`, `bin/` | The compiler, ready to use on Windows, and on Linux and Mac |
 | `compiler/` | Its source: the compiler is written in AIPL, with support code in C |
+| `lib/` | The standard library, written in AIPL: used without a `use` line |
 | `examples/` | Programs to try |
 | `tests/` | Tests: `aipl run tests/run.aipl` and `bash tests/web.sh` |
 | `benchmark/` | Comparisons of [tokens and speed](benchmark/README.md) with other languages |

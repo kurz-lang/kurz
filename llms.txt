@@ -99,6 +99,18 @@ size = try: int(answer) catch: 0
 
 `use "bank.aipl"` at the top gives you the functions, models and `::` constants of another file. Its main program does not run.
 
+## Dates and times
+
+```
+start = parse_time("2026-12-21 14:30")     # also "2026-12-21" or "2026-12-21 14:30:05"; now() and today() too
+print(start.text(), start.weekday())       # 2026-12-21 14:30:00 Monday
+due = start.add_days(30)                   # add_seconds/minutes/hours/days/months/years, below zero too
+print(due.date(), start.days_until(due), due.after(start))   # 2027-01-20 30 true
+meetings.sort(.stamp())                    # seconds since 1970
+```
+
+A `Time` has the fields year, month, day, hour, minute, second, and also `clock()`, `month_name()`, `seconds_until(t)`, `before(t)`. No `use` line is needed: it comes from `lib/time.aipl`. Your own function with the same name wins.
+
 ## JSON and tables
 
 ```aipl
@@ -152,7 +164,7 @@ C types: int is `int64_t`, float is `double` (not C's `float`), bool `bool`, tex
 
 ## What AIPL does not have
 
-- No dates and times, HTTPS servers or running several things at once.
+- No time zones, HTTPS servers or running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
 - Model fields cannot hold functions. Built-in functions need wrapping to be used as values: `x => print(x)`.
 - No functions inside functions, and models cannot be printed: print their fields.

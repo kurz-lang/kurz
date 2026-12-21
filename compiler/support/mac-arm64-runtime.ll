@@ -1,4 +1,4 @@
-; translated from runtime.c 111609436
+; translated from runtime.c 618888752
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx13.0.0-unknown"
 
@@ -8,6 +8,7 @@ target triple = "arm64-apple-macosx13.0.0-unknown"
 %struct.timespec = type { i64, i64 }
 %struct._opaque_pthread_attr_t = type { i64, [56 x i8] }
 %struct.Launch = type { ptr, i32, ptr, i32 }
+%struct.tm = type { i32, i32, i32, i32, i32, i32, i32, i32, i32, i64, ptr }
 
 @trying = internal unnamed_addr global ptr null, align 8
 @problem = internal global ptr null, align 8
@@ -6642,6 +6643,44 @@ define internal i64 @rt_random(i64 noundef %0, i64 noundef %1, i32 noundef %2) l
   %67 = phi i64 [ %34, %24 ], [ %65, %63 ]
   ret i64 %67
 }
+
+; Function Attrs: nounwind uwtable
+define internal noundef ptr @rt_local_now() local_unnamed_addr #6 {
+  %1 = alloca %struct.timespec, align 8
+  %2 = alloca %struct.tm, align 16
+  call void @llvm.lifetime.start.p0(ptr nonnull %1) #31
+  call void @llvm.lifetime.start.p0(ptr nonnull %2) #31
+  %3 = call i32 @timespec_get(ptr noundef nonnull %1, i32 noundef 1) #31
+  %4 = call ptr @localtime_r(ptr noundef nonnull %1, ptr noundef nonnull %2) #31
+  %5 = getelementptr inbounds nuw i8, ptr %2, i64 16
+  %6 = getelementptr inbounds nuw i8, ptr %1, i64 8
+  %7 = load i64, ptr %6, align 8, !tbaa !159
+  %8 = load <2 x i32>, ptr %5, align 16, !tbaa !6
+  %9 = add nsw <2 x i32> %8, <i32 1, i32 1900>
+  %10 = shufflevector <2 x i32> %9, <2 x i32> poison, <2 x i32> <i32 1, i32 0>
+  %11 = sext <2 x i32> %10 to <2 x i64>
+  %12 = load <4 x i32>, ptr %2, align 16, !tbaa !6
+  %13 = call fastcc ptr @rt_alloc(i64 noundef 88, i1 noundef zeroext true)
+  %14 = getelementptr inbounds nuw i8, ptr %13, i64 32
+  %15 = getelementptr inbounds nuw i8, ptr %13, i64 16
+  store ptr %14, ptr %15, align 8, !tbaa !73
+  %16 = getelementptr inbounds nuw i8, ptr %13, i64 24
+  store i64 0, ptr %16, align 8, !tbaa !20
+  store <2 x i64> %11, ptr %14, align 8, !tbaa !20
+  %17 = getelementptr inbounds nuw i8, ptr %13, i64 48
+  %18 = shufflevector <4 x i32> %12, <4 x i32> poison, <4 x i32> <i32 3, i32 2, i32 1, i32 0>
+  %19 = sext <4 x i32> %18 to <4 x i64>
+  store <4 x i64> %19, ptr %17, align 8, !tbaa !20
+  %20 = sdiv i64 %7, 1000000
+  store <2 x i64> splat (i64 7), ptr %13, align 8, !tbaa !20
+  %21 = getelementptr inbounds nuw i8, ptr %13, i64 80
+  store i64 %20, ptr %21, align 8, !tbaa !20
+  call void @llvm.lifetime.end.p0(ptr nonnull %2) #31
+  call void @llvm.lifetime.end.p0(ptr nonnull %1) #31
+  ret ptr %13
+}
+
+declare ptr @localtime_r(ptr noundef, ptr noundef) local_unnamed_addr #10
 
 ; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(read)
 declare i32 @atoi(ptr noundef captures(none)) local_unnamed_addr #30

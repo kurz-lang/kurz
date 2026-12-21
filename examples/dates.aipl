@@ -1,0 +1,21 @@
+# Plans a few events and shows how far away each one is.
+
+model Event:
+    name: text
+    at: Time
+
+start = parse_time("2026-12-21 09:00")
+events = [
+    Event("Launch", parse_time("2027-03-01 10:30")),
+    Event("Review", start.add_days(14)),
+    Event("Party", parse_time("2026-12-31 20:00")),
+    Event("Rent", start.add_months(1))
+]
+
+for event in events.sort(.at.stamp()):
+    days = start.days_until(event.at)
+    print("{event.name}: {event.at.weekday()} {event.at.date()} at {event.at.clock()}, in {days} days")
+
+late = events.where(.at.after(parse_time("2027-01-31")))
+print("After January: {late.map(.name).join(", ")}")
+print("Now it is {now().text()}")

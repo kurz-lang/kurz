@@ -1637,6 +1637,28 @@ int64_t rt_random(int64_t low, int64_t high, int line) {
     return (int64_t)((uint64_t)low + bits % count);
 }
 
+/* The date and time on the computer's clock: year, month, day, hour, minute, second and millisecond. The library in
+   lib/time.aipl does the rest. */
+List *rt_local_now(void) {
+    int64_t parts[7];
+#ifdef _WIN32
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    parts[0] = now.wYear, parts[1] = now.wMonth, parts[2] = now.wDay, parts[3] = now.wHour;
+    parts[4] = now.wMinute, parts[5] = now.wSecond, parts[6] = now.wMilliseconds;
+#else
+    struct timespec now;
+    struct tm local;
+    timespec_get(&now, TIME_UTC);
+    localtime_r(&now.tv_sec, &local);
+    parts[0] = local.tm_year + 1900, parts[1] = local.tm_mon + 1, parts[2] = local.tm_mday, parts[3] = local.tm_hour;
+    parts[4] = local.tm_min, parts[5] = local.tm_sec, parts[6] = now.tv_nsec / 1000000;
+#endif
+    List *list = rt_list(7, false);
+    for (int i = 0; i < 7; i++) rt_list_add(list, parts[i]);
+    return list;
+}
+
 #ifdef EXTRAS
 
 /* Small code, because it is turned into machine code each time a program runs. */

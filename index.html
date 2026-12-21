@@ -142,6 +142,7 @@ print("Correct! Tries: {tries}")</pre>
 <b>Built in</b>
 <a href="#builtins">Functions</a>
 <a href="#files">Files and programs</a>
+<a href="#time">Dates and times</a>
 <a href="#json">JSON</a>
 <a href="#tables">Tables</a>
 <a href="#web">The web</a>
@@ -627,6 +628,29 @@ true false</pre>
 
 ana = Account("Ana")
 ana.deposit(20)</pre>
+
+<h2 id="time">Dates and times</h2>
+<p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>
+<pre class="run">start = parse_time("2026-12-21 14:30")
+print(start.text(), start.weekday(), start.month_name())
+
+due = start.add_days(30)
+print(due.date(), start.days_until(due), due.after(start))
+print(Time(2024, 1, 31).add_months(1).date())</pre>
+<pre class="out">2026-12-21 14:30:00 Monday December
+2027-01-20 30 true
+2024-02-29</pre>
+<div class="scroll"><table>
+<tr><th>Method</th><th>What it gives</th></tr>
+<tr><td><code>text()</code> <code>date()</code> <code>clock()</code></td><td><code>"2026-12-21 14:30:00"</code>, <code>"2026-12-21"</code>, <code>"14:30"</code></td></tr>
+<tr><td><code>weekday()</code> <code>month_name()</code></td><td><code>"Monday"</code>, <code>"December"</code></td></tr>
+<tr><td><code>add_seconds(n)</code> <code>add_minutes(n)</code> <code>add_hours(n)</code> <code>add_days(n)</code></td><td>A new time; <code>n</code> can be below zero</td></tr>
+<tr><td><code>add_months(n)</code> <code>add_years(n)</code></td><td>A new time. A day that the month does not have becomes its last day, so January 31 plus one month is February 28 or 29</td></tr>
+<tr><td><code>days_until(other)</code> <code>seconds_until(other)</code></td><td>How many whole days or seconds there are until the other time</td></tr>
+<tr><td><code>before(other)</code> <code>after(other)</code></td><td>Whether it comes before or after the other time</td></tr>
+<tr><td><code>stamp()</code></td><td>Seconds since 1970, to sort or compare times: <code>meetings.sort(.stamp())</code></td></tr>
+</table></div>
+<p>Times are in the computer's own time zone. These functions are written in AIPL, in <code>lib/time.aipl</code>, and are part of the <strong>standard library</strong>: a program can use them without a <code>use</code> line, and only the parts it uses are compiled into it. A function, model or variable of your own with the same name, such as <code>today</code>, takes the place of the library's.</p>
 
 <h2 id="json">JSON</h2>
 <p><code>to_json</code> turns a value into JSON. <code>from_json</code> reads JSON into the type you name, so a mistake in the data is found right away.</p>
@@ -1698,7 +1722,7 @@ int main(void) {
 <h2 id="limits">Current limits</h2>
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
-<li>There are no functions for dates and times yet.</li>
+<li>Times have no time zones other than the computer's own.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
 <li>Lists, maps and models cannot be compared with <code>==</code>. A model can only be compared with <code>nothing</code>.</li>

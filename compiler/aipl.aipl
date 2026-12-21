@@ -92,6 +92,10 @@ TABLE_METHODS = {
     "count": Standard([], "int", "rt_table_count")
 }
 MAP_METHODS = {"get": 2, "remove": 1, "keys": 0, "values": 0, "copy": 0, "map": 1, "sort": 0, "top": 0}
+# What the standard library in lib/ can ask of the system, through runtime.c
+SYSTEM = {
+    "aipl_local_now": Standard([], "[int]", "rt_local_now")
+}
 
 # These parts are written in AIPL itself. They are added to the programs that use them.
 WEB = "
@@ -365,6 +369,7 @@ model Parser:
     is_open: bool = false
     is_short: bool = false
     in_list: bool = false                          # directly inside [ ], where a new line can start a new item
+    in_library: bool = false                       # in lib/, where variables can have the names of the program's functions
 
     now() = tokens[i]
     at(symbol) = tokens[i].is_symbol(symbol)
@@ -630,7 +635,7 @@ model Parser:
     checked_target(node: Node) =
         if not (node.kind in ["name", "field", "index"]):
             mistake(node.line, "only a variable, a field or an item can be given a value")
-        if node.kind == "name" and (is_builtin(node.name) or node.name in functions):
+        if node.kind == "name" and not in_library and (is_builtin(node.name) or node.name in functions):
             mistake(node.line, "\"{node.name}\" is a function, so it cannot be a variable")
         node
 
@@ -1991,12 +1996,13 @@ model Compiler:
         if not fields.any(x => x.name == "id" and x.type == "int"):
             mistake(at, "\"{type}\" needs a field for its number in the table: id: int = 0")
 
-    # What only WEB and TOGETHER use
+    # What only WEB, TOGETHER and the standard library in lib/ use
     internal(name, node: Node, at) =
         given = node.parts
         if name == "aipl_reply":
             inner = given[0]
             return call_any(name_value(inner), inner.parts.map(x => expression(x, UNKNOWN)), inner.parts, at, true)
+        if name in SYSTEM: return standard(name, SYSTEM[name], [], given, at)
         values = given.map(x => expression(x, UNKNOWN))
         if values.any(x => x.type in [UNKNOWN, NEVER]): return unknown()
         if name == "aipl_open": return call_at("Nothing", "rt_open", check_inputs_of("serve", values, ["int", "text"], at), at)
@@ -3039,6 +3045,74 @@ add_part(part) =
     LINES.add_all(part.lines())
     LINES.add("")
     ignored = Parser(tokenize(part, before + 1, false), parser.functions, parser.models, parser.outside).program()
+
+# The standard library: AIPL files in lib/, which come with AIPL. A program gets the parts of them that it uses, and the
+# parts that those use in turn, without a use line. Nothing else is added, so the library takes no names away from the
+# program, and the program's own functions and models come first.
+LIBRARY = ["time.aipl"]
+
+model LibraryPart:
+    name: text                                     # of the function or model
+    is_model: bool
+    first: int                                     # its lines in the file
+    last: int
+
+# The name at the start of a line, such as "now" in "now() = ..."
+first_name(line) =
+    end = 0
+    for letter in line.characters():
+        if not (letter == "_" or letter.lower() != letter.upper() or letter in "0123456789"): break
+        end += 1
+    line[0..<end]
+
+add_library(file, text_so_far) =
+    place = "{home()}/lib/{file}"
+    if not file_exists(place): return text_so_far
+    lines = read(place).replace("\r\n", "\n").lines()
+    parts: [LibraryPart] = []
+    for i, line in lines:
+        if line == "" or line.starts_with(" ") or line.starts_with("#"):
+            if parts: parts[-1].last = i
+        else if line.starts_with("model "):
+            parts.add(LibraryPart(first_name(line[6..-1]), true, i, i))
+        else:
+            parts.add(LibraryPart(first_name(line), false, i, i))
+    # Names the program gives to the functions of its models also stay its own: in a model, a function with the
+    # name of one in the library would call that one instead.
+    taken: {text: bool} = {}
+    for item in parser.models.values():
+        for method in item.methods.keys(): taken[method] = true
+    chosen: {int: bool} = {}
+    text = text_so_far
+    words: {text: bool} = {}
+    for word in text.words(): words[word] = true
+    changed = true
+    while changed:
+        changed = false
+        for p, part in parts:
+            if p in chosen or part.name in parser.functions or part.name in parser.models or not (part.name in words): continue
+            if not part.is_model and (part.name in taken or not text.has("{part.name}(")): continue
+            chosen[p] = true
+            changed = true
+            code = lines[part.first..part.last].join("\n")
+            text = "{text}\n{code}"
+            for word in code.words(): words[word] = true
+    if not chosen: return text_so_far
+    kept: [text] = []
+    for i, line in lines: kept.add("")
+    for p in chosen.keys():
+        for i in parts[p].first..parts[p].last: kept[i] = lines[i]
+    before = LINES.length
+    FILES.add(SourceFile("lib/{file}", before))
+    LINES.add_all(kept)
+    LINES.add("")
+    reader = Parser(tokenize(kept.join("\n"), before + 1, false), parser.functions, parser.models, parser.outside)
+    reader.in_library = true
+    ignored = reader.program()
+    text
+
+library_text = LINES.join("\n")
+for file in LIBRARY: library_text = add_library(file, library_text)
 
 all_lines = LINES.join("\n")
 used_words = all_lines.words()
