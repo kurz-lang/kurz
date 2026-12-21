@@ -40,15 +40,15 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 | Language | Tokens | AIPL saves | Time | Memory |
 |---|---|---|---|---|
-| AIPL | 531 |  | 0.26 s | 8 MB |
-| C | 1048 | 49% | 0.23 s | 4 MB |
-| Go | 703 | 24% | 0.24 s | 6 MB |
-| Nim | 637 | 17% | 0.34 s | 4 MB |
-| Java | 808 | 34% | 0.69 s | 118 MB |
-| TypeScript | 702 | 24% | 0.79 s | 54 MB |
-| Python | 571 | 7% | 10.27 s | 15 MB |
+| AIPL | 531 |  | 0.29 s | 9 MB |
+| C | 1048 | 49% | 0.26 s | 5 MB |
+| Go | 703 | 24% | 0.25 s | 6 MB |
+| Nim | 637 | 17% | 0.32 s | 5 MB |
+| Java | 808 | 34% | 0.69 s | 119 MB |
+| TypeScript | 702 | 24% | 0.82 s | 55 MB |
+| Python | 571 | 7% | 9.97 s | 15 MB |
 
-Python takes 15.47 s as written, and 10.27 s with its main code in a function.
+Python takes 15.51 s as written, and 9.97 s with its main code in a function.
 
 ## A bigger web app
 

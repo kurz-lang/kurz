@@ -886,35 +886,35 @@ print(size)</pre>
 <span>C</span><i style="width:100.0%"></i><span>1048</span>
 </div></figure>
 <figure><figcaption>Seconds to run</figcaption><div class="bars">
-<span>C</span><i style="width:2.2%"></i><span>0.23</span>
-<span>Go</span><i style="width:2.3%"></i><span>0.24</span>
-<span>AIPL</span><i class="us" style="width:2.5%"></i><span>0.26</span>
-<span>Nim</span><i style="width:3.3%"></i><span>0.34</span>
-<span>Java</span><i style="width:6.7%"></i><span>0.69</span>
-<span>TypeScript</span><i style="width:7.7%"></i><span>0.79</span>
-<span>Python</span><i style="width:100.0%"></i><span>10.27</span>
+<span>Go</span><i style="width:2.5%"></i><span>0.25</span>
+<span>C</span><i style="width:2.6%"></i><span>0.26</span>
+<span>AIPL</span><i class="us" style="width:2.9%"></i><span>0.29</span>
+<span>Nim</span><i style="width:3.2%"></i><span>0.32</span>
+<span>Java</span><i style="width:6.9%"></i><span>0.69</span>
+<span>TypeScript</span><i style="width:8.2%"></i><span>0.82</span>
+<span>Python</span><i style="width:100.0%"></i><span>9.97</span>
 </div></figure>
 <figure><figcaption>Memory in MB</figcaption><div class="bars">
-<span>C</span><i style="width:3.4%"></i><span>4</span>
-<span>Nim</span><i style="width:3.4%"></i><span>4</span>
-<span>Go</span><i style="width:5.1%"></i><span>6</span>
-<span>AIPL</span><i class="us" style="width:6.8%"></i><span>8</span>
-<span>Python</span><i style="width:12.7%"></i><span>15</span>
-<span>TypeScript</span><i style="width:45.8%"></i><span>54</span>
-<span>Java</span><i style="width:100.0%"></i><span>118</span>
+<span>C</span><i style="width:4.2%"></i><span>5</span>
+<span>Nim</span><i style="width:4.2%"></i><span>5</span>
+<span>Go</span><i style="width:5.0%"></i><span>6</span>
+<span>AIPL</span><i class="us" style="width:7.6%"></i><span>9</span>
+<span>Python</span><i style="width:12.6%"></i><span>15</span>
+<span>TypeScript</span><i style="width:46.2%"></i><span>55</span>
+<span>Java</span><i style="width:100.0%"></i><span>119</span>
 </div></figure>
 </div>
 <div class="scroll"><table>
 <tr><th>Language</th><th>Tokens</th><th>AIPL saves</th><th>Lines</th><th>Time</th><th>Memory</th><th>Build</th><th>Program file</th></tr>
-<tr class="us"><td>AIPL</td><td>531</td><td></td><td>63</td><td>0.26 s</td><td>8 MB</td><td>1.28 s</td><td>84 KB</td></tr>
-<tr><td>C</td><td>1048</td><td>49%</td><td>111</td><td>0.23 s</td><td>4 MB</td><td>0.74 s</td><td>74 KB</td></tr>
-<tr><td>Go</td><td>703</td><td>24%</td><td>91</td><td>0.24 s</td><td>6 MB</td><td>1.29 s</td><td>2533 KB</td></tr>
-<tr><td>Nim</td><td>637</td><td>17%</td><td>69</td><td>0.34 s</td><td>4 MB</td><td>3.41 s</td><td>204 KB</td></tr>
-<tr><td>Java</td><td>808</td><td>34%</td><td>97</td><td>0.69 s</td><td>118 MB</td><td>1.61 s</td><td>–</td></tr>
-<tr><td>TypeScript</td><td>702</td><td>24%</td><td>81</td><td>0.79 s</td><td>54 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Python</td><td>571</td><td>7%</td><td>69</td><td>10.27 s</td><td>15 MB</td><td>–</td><td>–</td></tr>
+<tr class="us"><td>AIPL</td><td>531</td><td></td><td>63</td><td>0.29 s</td><td>9 MB</td><td>1.59 s</td><td>84 KB</td></tr>
+<tr><td>C</td><td>1048</td><td>49%</td><td>111</td><td>0.26 s</td><td>5 MB</td><td>0.75 s</td><td>74 KB</td></tr>
+<tr><td>Go</td><td>703</td><td>24%</td><td>91</td><td>0.25 s</td><td>6 MB</td><td>1.45 s</td><td>2533 KB</td></tr>
+<tr><td>Nim</td><td>637</td><td>17%</td><td>69</td><td>0.32 s</td><td>5 MB</td><td>3.51 s</td><td>204 KB</td></tr>
+<tr><td>Java</td><td>808</td><td>34%</td><td>97</td><td>0.69 s</td><td>119 MB</td><td>1.61 s</td><td>–</td></tr>
+<tr><td>TypeScript</td><td>702</td><td>24%</td><td>81</td><td>0.82 s</td><td>55 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Python</td><td>571</td><td>7%</td><td>69</td><td>9.97 s</td><td>15 MB</td><td>–</td><td>–</td></tr>
 </table></div>
-<p>Python is faster when the main code is inside a function, so this is that time; as written here, it took 15.47 seconds. <code>aipl run</code>, which compiles the program each time, took 0.97 seconds and 45 MB. Times are the middle of five runs.</p>
+<p>Python is faster when the main code is inside a function, so this is that time; as written here, it took 15.51 seconds. <code>aipl run</code>, which compiles the program each time, took 0.89 seconds and 46 MB. Times are the middle of five runs.</p>
 <h3>See the code</h3>
 <p>The whole shop program, side by side.</p>
 <div class="versus">
@@ -1671,13 +1671,13 @@ int main(void) {
 <p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>AIPL, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>0.47</strong></td><td>0.54</td><td>0.63</td><td>15.33</td></tr>
-<tr><td>Function calls</td><td><strong>0.25</strong></td><td>0.20</td><td>0.79</td><td>12.31</td></tr>
-<tr><td>Matrix maths</td><td><strong>0.13</strong></td><td>0.06</td><td>0.23</td><td>3.79</td></tr>
-<tr><td>Sorting</td><td><strong>0.20</strong></td><td>0.23</td><td>0.64</td><td>1.26</td></tr>
-<tr><td>Counting with a map</td><td><strong>0.43</strong></td><td>0.58</td><td>1.02</td><td>2.67</td></tr>
-<tr><td>Many small objects</td><td><strong>0.12</strong></td><td>0.31</td><td>0.21</td><td>1.85</td></tr>
-<tr><td>Text</td><td><strong>0.18</strong></td><td>0.10</td><td>0.59</td><td>0.56</td></tr>
+<tr><td>Prime numbers</td><td><strong>0.49</strong></td><td>0.52</td><td>0.62</td><td>15.05</td></tr>
+<tr><td>Function calls</td><td><strong>0.26</strong></td><td>0.20</td><td>0.80</td><td>11.85</td></tr>
+<tr><td>Matrix maths</td><td><strong>0.13</strong></td><td>0.06</td><td>0.25</td><td>3.51</td></tr>
+<tr><td>Sorting</td><td><strong>0.20</strong></td><td>0.25</td><td>0.67</td><td>1.31</td></tr>
+<tr><td>Counting with a map</td><td><strong>0.45</strong></td><td>0.63</td><td>1.04</td><td>2.59</td></tr>
+<tr><td>Many small objects</td><td><strong>0.12</strong></td><td>0.32</td><td>0.21</td><td>2.02</td></tr>
+<tr><td>Text</td><td><strong>0.20</strong></td><td>0.11</td><td>0.59</td><td>0.57</td></tr>
 </table></div>
 <p>Each number is the middle result of seven runs on one Windows computer (three for Python), including the time to start. <code>aipl run</code> also compiles the program, which added 0.2 to 0.5 seconds. AIPL checks every sum, position and piece of memory, which C does not; that is most of the difference where C is faster. Other programs and computers will give other numbers.</p>
 
