@@ -7,3 +7,4 @@
 /bin/* binary
 /tests/web/*.out text eol=lf
 /compiler/support/*.ll text eol=lf -diff
+/examples/*.out text eol=lf

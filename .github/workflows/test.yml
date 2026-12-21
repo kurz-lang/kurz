@@ -41,7 +41,7 @@ jobs:
           examples/primes | tail -1
           $aipl build examples/linking.aipl
           examples/linking > linking.txt
-          diff linking.txt examples/linking.out
+          diff --strip-trailing-cr linking.txt examples/linking.out
           $aipl build examples/store/store.aipl
           [ ! -e tools/zig ] || { echo "::error::building a program downloaded Clang"; exit 1; }
       - name: Get Clang
