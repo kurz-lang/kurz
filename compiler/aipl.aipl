@@ -24,7 +24,7 @@ TYPES = ["int", "float", "bool", "text"]
 OLD_TYPES = {"Integer": "int", "Decimal": "float", "Boolean": "bool", "Text": "text"}    # before they were renamed
 LLVM_TYPES = {"int": "i64", "float": "double", "bool": "i1", "text": "ptr", "Nothing": "void", "?": "i64", "!": "i64"}
 ZEROS = {"int": "0", "float": "0.0", "bool": "false", "?": "0", "!": "0"}
-KIND_NAMES = {"int": "a whole number", "float": "a decimal number", "text": "text", "bool": "true or false", "Nothing": "nothing"}
+KIND_NAMES = {"int": "a whole number", "float": "a decimal number", "text": "text", "bool": "true or false", "Nothing": "nothing", "nothing": "nothing"}
 MANY_NAMES = {"int": "whole numbers", "float": "decimal numbers", "text": "text", "bool": "true or false values", "?": "unknown values"}
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\"": "\"", "\\": "\\", "\{": "\{", "}": "}"}
 # names for other systems, and what Clang calls them
@@ -438,7 +438,16 @@ model Parser:
             j += 1
         false
 
+    # A model can be followed by "or nothing": left: Tree or nothing
     read_type() =
+        type = read_plain_type()
+        if at("or"):
+            line = advance().line
+            if not (at_kind("name") and advance().value == "nothing"): mistake(line, "after a type, \"or\" can only be followed by \"nothing\"")
+            type = "{type}?"
+        type
+
+    read_plain_type() =
         if accept("["):
             item = read_type()
             expect("]", "to close the list type")
@@ -479,6 +488,7 @@ model Parser:
                 type = read_type()
                 default: [Node] = []
                 if accept("="): default.add(expression())
+                else if is_maybe(type): default.add(Node("name", at_line, "nothing"))
                 for field_name in names: new.fields.add(Field(field_name, type, default))
             end_statement()
         advance()
@@ -933,6 +943,7 @@ item_type(type) = if type[0] == "[": type[1..-2] else: type[type.find(": ") + 2.
 key_type(type) = type[1..<type.find(": ")]
 is_list(type) = type.starts_with("[")
 is_map(type) = type.starts_with("\{")
+is_maybe(type) = type.length > 1 and type.ends_with("?")      # Tree? is written "Tree or nothing"
 is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER])
 llvm_type(type) = LLVM_TYPES.get(type, "ptr")
 zero(type) = ZEROS.get(type, "null")
@@ -967,6 +978,10 @@ with_groups(type, has_numbers) =
 # The type that can hold both, or "" if there is none
 join_types(a, b) =
     if a == b: return a
+    if is_maybe(a) and (b == "nothing" or b == a[0..-2]): return a
+    if is_maybe(b) and (a == "nothing" or a == b[0..-2]): return b
+    if a == "nothing" and could_be_nothing(b): return "{b}?"
+    if b == "nothing" and could_be_nothing(a): return "{a}?"
     if b in [UNKNOWN, NEVER] and a != UNKNOWN: return a
     if a in [UNKNOWN, NEVER]: return b
     if is_function(a) and is_function(b):
@@ -980,6 +995,10 @@ join_types(a, b) =
         key = join_types(key_type(a), key_type(b))
         return if item != "" and key in ["int", "text", UNKNOWN]: "\{{key}: {item}\}" else: ""
     if a == "int" and b == "float" or a == "float" and b == "int": "float" else: ""
+
+# Only a model can be "or nothing".
+could_be_nothing(type) =
+    not (type in TYPES or type in ["Nothing", "nothing", UNKNOWN, NEVER] or is_list(type) or is_map(type) or is_function(type) or is_maybe(type) or type.starts_with("table "))
 
 # Whether the parts of two list or map types agree, apart from what is not known yet
 is_same_type(a, b) =
@@ -1111,6 +1130,9 @@ model Compiler:
             if input.type != "": check_type(input.type, function.line)
 
     check_type(type, at) =
+        if is_maybe(type):
+            if not (type[0..-2] in models): mistake(at, "only a model can be \"or nothing\", not {a(type[0..-2])}")
+            return
         if is_map(type) and not (key_type(type) in ["int", "text"]): mistake(at, "the keys of a map must be int or text")
         if is_list(type) or is_map(type): check_type(item_type(type), at)
         else if not (type in TYPES) and not (type in models):
@@ -1381,7 +1403,14 @@ model Compiler:
     key_place(owner: Value, name, at) =
         Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, constant(name), at)))
 
-    field_place(owner: Value, name, at) =
+    # A model that may be nothing is checked before it is used.
+    there(owner: Value, name, at) =
+        if not is_maybe(owner.type): return owner
+        call_at("Nothing", "rt_not_nothing", [owner, constant(name)], at)
+        Value(owner.type[0..-2], owner.code)
+
+    field_place(given: Value, name, at) =
+        owner = there(given, name, at)
         if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
         place = if owner.type in models: models[owner.type].place(name) else: -1
         if place < 0: mistake(at, "{a(owner.type)} has nothing called \"{name}\"")
@@ -2109,6 +2138,7 @@ model Compiler:
         if name in functions: return named_value(name)
         if name in skipped:
             mistake(node.line, "\"{name}\" belongs to a main program that does not run now; give it a fixed value with :: to use it here")
+        if name == "nothing": return Value("nothing", "null")
         if is_builtin(name) or name in outside or name in models or name in TYPES:
             mistake(node.line, "to use \"{name}\" as a value, put it in a small function: x => {name}(x)")
         mistake(node.line, "nothing is called \"{name}\"")
@@ -2211,6 +2241,9 @@ model Compiler:
             for argument in given: expression(argument, UNKNOWN)
             return unknown()
         if type.starts_with("table "): return table_method(name, owner, given, at)
+        if is_maybe(type) and type[0..-2] in models:
+            owner = there(owner, name, at)
+            type = owner.type
         if type in models:
             if name in models[type].methods: return call_function(models[type].methods[name], [owner], given, at)
         else if type == "text":
@@ -2505,7 +2538,8 @@ model Compiler:
         needs_value(right, node.line)
         type = join_types(left.type, right.type)
         is_equal = node.name == "==" or node.name == "!="
-        if type == "" or type == "bool" and not is_equal or is_pointer(type) and type != "text":
+        with_nothing = is_equal and is_maybe(type) and (left.type == "nothing" or right.type == "nothing")
+        if type == "" or type == "bool" and not is_equal or is_pointer(type) and type != "text" and not with_nothing:
             mistake(node.line, "cannot compare {a(left.type)} with {a(right.type)} using {node.name}")
         compare(node.name, convert(left, type), convert(right, type))
 
@@ -2730,6 +2764,7 @@ model Compiler:
                 mistake(line, "a list or map of whole numbers cannot be used as one of decimals")
             return Value(type, value.code)
         if is_function(type) and is_function(value.type): return Value(type, value.code)
+        if is_maybe(type) and (value.type == "nothing" or value.type == type[0..-2]): return Value(type, value.code)
         value
 
     # A type in words
@@ -2741,6 +2776,7 @@ model Compiler:
         else if is_map(type): "a map"
         else if type.starts_with("table "): "a table"
         else if type in models: "a {type}"
+        else if is_maybe(type): "{a(type[0..-2])} or nothing"
         else: KIND_NAMES.get(type, "an unknown value")
 
     needs_value(value: Value, at) =
@@ -2758,6 +2794,7 @@ model Compiler:
             return produce("bool", "icmp ne i8 {first.code}, 0")
         if is_list(value.type): return as_test(call("int", "rt_length", [value]))
         if is_map(value.type): return as_test(call("int", "rt_map_length", [value]))
+        if is_maybe(value.type) or value.type == "nothing" or value.type in models: return produce("bool", "icmp ne ptr {value.code}, null")
         if not (value.type in ["bool", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
         value
 

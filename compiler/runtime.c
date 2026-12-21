@@ -107,6 +107,13 @@ RARE void rt_fail_status(int64_t status, Text message, int line) {
     rt_fail(message, line);
 }
 
+Text rt_join(Text a, Text b);
+
+/* A model that may be nothing, before one of its fields or functions is used */
+void rt_not_nothing(void *item, Text name, int line) {
+    if (!item) rt_fail(rt_join(rt_join("this is nothing, so it has no \"", name), "\""), line);
+}
+
 /* Where a line is: " on line 3", or " in bank.aipl on line 3" if it is not in the main file */
 static void write_place(char *buffer, size_t size, int line) {
     int best = 0, length = 0;
@@ -1685,7 +1692,7 @@ void rt_models(Text description, void (*defaults)(int64_t, int64_t, int64_t *)) 
 /* Whether a type is this word. Types can have more after them, such as the ] in [int]. */
 static bool is_type(Text type, Text word) {
     size_t length = strlen(word);
-    return strncmp(type, word, length) == 0 && strchr("]}:", type[length]);
+    return strncmp(type, word, length) == 0 && strchr("]}:?", type[length]);
 }
 
 static Shape *find_shape(Text type) {
@@ -1778,6 +1785,8 @@ static void put_json(Buffer *out, int64_t item, Text type, int depth, int line) 
         double x = as_decimal(item);
         if (__builtin_isfinite(x)) write_dec(number, sizeof number, x);
         put_text(out, __builtin_isfinite(x) ? number : "null");
+    } else if (!item) {
+        put_text(out, "null"); /* a model that is nothing */
     } else {
         Shape *shape = find_shape(type);
         for (int64_t i = 0; i < shape->count; i++) {
@@ -2064,6 +2073,7 @@ static int64_t json_value(Reader *from, Text type) {
         memcpy(&item, &number, 8);
         return item;
     }
+    if (type[strcspn(type, "]}:?")] == '?' && json_word(from, "null")) return 0;
     return json_model(from, find_shape(type));
 }
 

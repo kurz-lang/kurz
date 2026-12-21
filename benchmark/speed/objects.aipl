@@ -1,8 +1,7 @@
 model Tree:
-    left: [Tree]
-    right: [Tree]
-make(depth) = if depth == 0: Tree([], []) else: Tree([make(depth - 1)], [make(depth - 1)])
-count(tree) = if tree.left.length == 0: 1 else: 1 + count(tree.left[0]) + count(tree.right[0])
+    left, right: Tree or nothing
+make(depth) = if depth == 0: Tree() else: Tree(make(depth - 1), make(depth - 1))
+count(tree) = if tree.left: 1 + count(tree.left) + count(tree.right) else: 1
 total = 0
 for i in 1..40: total += count(make(15))
 print(total)

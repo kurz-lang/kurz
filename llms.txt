@@ -48,6 +48,7 @@ Sum: 17.20 ["cake", "milk"]
 - Functions: `name(a, b) = value`, or `name(a, b) =` with an indented block. The last value is the result; `return` finishes early. Functions can read the main program's variables but not set them.
 - Functions are values: `double = x => x * 2`, `add = (a, b) => a + b`, `go = () => print("go")`, `items.map(double)`, `run(double, 5)`, `actions["add"](1, 2)`. `x => ...` holds one value or call, and remembers the variables of the function around it. For more statements, write a normal function and use its name.
 - Models: fields with types (`x, y: float` gives both the same type), then functions that use the fields by name. `self` is the whole item. Create one with `Item("tea", 2.5)`, in the order of the fields.
+- `next: Item or nothing` can hold an item or `nothing`, and starts as `nothing`. Test it with `if item.next:` or `item.next == nothing`. Nothing else can be nothing.
 - Tests go in the same file, at the top level: `test "add works": check(add(2, 3) == 5)`, or an indented block. The main program does not run in tests: they can use functions, models and constants with fixed values (`MAX :: 100`).
 - Lists, maps and models are shared, not copied. They cannot be compared with `==`; compare lists as text: `"{items}" == "[1, 2]"`. Positions start at 0; `-1` is the last. `items[0..2]` is a part.
 

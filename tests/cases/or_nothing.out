@@ -1,0 +1,9 @@
+["<b>", "<c>"]
+false true true
+no last yet
+a
+{"name":"a","next":{"name":"b","next":{"name":"c","next":null}}}
+y true
+c
+none
+this is nothing, so it has no "name"

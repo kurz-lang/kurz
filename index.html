@@ -508,6 +508,21 @@ print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
 <pre class="out">Ana has 20.00 ["deposit 20"]
 ["Ana", "Bo"] 70.0</pre>
 <p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
+<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and an input written as <code>Item</code> does not take a value that may be nothing.</p>
+<pre class="run">model Item:
+    name: text
+    next: Item or nothing
+
+first = Item("tea", Item("milk", Item("cake")))
+item = first
+while item:
+    print(item.name)
+    item = item.next
+print(first.next.next.next == nothing)</pre>
+<pre class="out">tea
+milk
+cake
+true</pre>
 
 <h2 id="tests">Tests</h2>
 <p>A test checks that your code does what you expect. Write tests in the same file as the code: the word <code>test</code>, a name in quotes, then one or more <code>check</code>s. Run them with <code>.\aipl test example.aipl</code>.</p>
@@ -1630,7 +1645,7 @@ int main(void) {
 <tr><td>Matrix maths</td><td><strong>0.13</strong></td><td>0.06</td><td>0.23</td><td>3.79</td></tr>
 <tr><td>Sorting</td><td><strong>0.20</strong></td><td>0.23</td><td>0.64</td><td>1.26</td></tr>
 <tr><td>Counting with a map</td><td><strong>0.43</strong></td><td>0.58</td><td>1.02</td><td>2.67</td></tr>
-<tr><td>Many small objects</td><td><strong>0.33</strong></td><td>0.31</td><td>0.55</td><td>4.21</td></tr>
+<tr><td>Many small objects</td><td><strong>0.12</strong></td><td>0.31</td><td>0.21</td><td>1.85</td></tr>
 <tr><td>Text</td><td><strong>0.18</strong></td><td>0.10</td><td>0.59</td><td>0.56</td></tr>
 </table></div>
 <p>Each number is the middle result of seven runs on one Windows computer (three for Python), including the time to start. <code>aipl run</code> also compiles the program, which added 0.2 to 0.5 seconds. AIPL checks every sum, position and piece of memory, which C does not; that is most of the difference where C is faster. Other programs and computers will give other numbers.</p>

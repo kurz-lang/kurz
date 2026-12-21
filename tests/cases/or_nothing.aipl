@@ -1,0 +1,27 @@
+model Item:
+    name: text
+    next: Item or nothing
+    label() = "<{name}>"
+
+first = Item("a", Item("b", Item("c")))
+node = first.next
+names: [text] = []
+while node:
+    names.add(node.label())
+    node = node.next
+print(names)
+print(first.next == nothing, first.next.next.next == nothing, first.next != nothing)
+last: Item or nothing = nothing
+if not last: print("no last yet")
+last = first
+print(last.name)
+print(to_json(first))
+back = from_json("\{\"name\": \"x\", \"next\": \{\"name\": \"y\", \"next\": null}}", Item)
+print(back.next.name, back.next.next == nothing)
+find(item, wanted) = if item.name == wanted: item else if item.next: find(item.next, wanted) else: nothing
+found = find(first, "c")
+print(if found: found.name else: "none")
+gone = find(first, "z")
+print(if gone: gone.name else: "none")
+try: print(gone.name)
+catch problem: print(problem)
