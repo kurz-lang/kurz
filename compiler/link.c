@@ -29,13 +29,6 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
     return length;
 }
 
-#ifndef _WIN32
-Text link_windows(Text object, Text program, int64_t stack) {
-    (void)object, (void)program, (void)stack;
-    return "only on Windows";
-}
-#else
-
 /* Bytes that grow while they are written */
 typedef struct Bytes {
     uint8_t *data;
@@ -74,6 +67,8 @@ static uint32_t get32(const uint8_t *p) { uint32_t x; memcpy(&x, p, 4); return x
 static uint64_t get64(const uint8_t *p) { uint64_t x; memcpy(&x, p, 8); return x; }
 static void set32(uint8_t *p, uint32_t x) { memcpy(p, &x, 4); }
 static void set64(uint8_t *p, uint64_t x) { memcpy(p, &x, 8); }
+
+#ifdef _WIN32
 
 /* The parts of the program file, in this order */
 enum { TEXT, RDATA, DATA, BSS, IDATA, PDATA, RELOC, PARTS };
@@ -577,7 +572,7 @@ static bool write_program(Linker *l, Text program, int64_t stack, uint32_t idata
 }
 
 /* Gives back "" if it worked, and otherwise why not. */
-Text link_windows(Text object, Text program, int64_t stack) {
+static Text link_windows(Text object, Text program, int64_t stack) {
     static Linker l;
     for (int p = 0; p < PARTS; p++) free(l.parts[p].data);
     free(l.sections), free(l.imports), free(l.symbol_rvas), free(l.symbol_kinds), free(l.fixups);
@@ -649,3 +644,756 @@ Text link_windows(Text object, Text program, int64_t stack) {
     return worked ? "" : l.problem;
 }
 #endif
+
+/* Linux: the object file and the program file are both ELF. The program uses the C library of the system
+   (glibc), which the system's loader joins to it when it starts. With LINK_TEST this part also builds on
+   other systems, to test it there. */
+#if defined(__linux__) || defined(LINK_TEST)
+#ifdef __linux__
+#include <dlfcn.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+enum { E_TEXT, E_RODATA, E_DATA, E_BSS, E_PARTS };
+#define E_BASE 0x400000ull
+#define E_PAGE 0x10000ull /* the largest page size of Linux, so that the program loads on every system */
+#define E_SKIPPED (-1)
+#define NO_SLOT 0xFFFFFFFFu
+
+static const char *LIBRARIES[] = {"libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2"};
+#define LIBRARY_COUNT 4
+
+typedef struct ElfSection {
+    uint32_t type, link, info;
+    uint64_t flags, offset, size, alignment;
+    int part;    /* or E_SKIPPED */
+    uint64_t at; /* where it starts in its part */
+} ElfSection;
+
+typedef struct ElfImport {
+    char name[256];
+    int library;
+    bool weak, needs_thunk;
+    uint32_t slot;  /* its place in the table of addresses, or NO_SLOT */
+    uint64_t thunk; /* where the jump to it is, in the code */
+} ElfImport;
+
+typedef struct ElfLinker {
+    const uint8_t *object;
+    size_t object_size;
+    bool arm;
+    ElfSection *sections;
+    uint32_t section_count;
+    const uint8_t *symbols;
+    uint32_t symbol_count;
+    const char *strings;
+    uint64_t *addresses; /* of each symbol */
+    uint8_t *known;      /* 0 unknown, 1 known, 2 from the system */
+    int *import_of;      /* for symbols from the system */
+    uint32_t *slot_of;   /* the place in the table of addresses, or NO_SLOT */
+    ElfImport *imports;
+    int import_count;
+    uint32_t slot_count;
+    int dynamic_relocations;
+    Bytes parts[E_PARTS];
+    uint64_t sizes[E_PARTS], starts[E_PARTS];
+    uint64_t main_address, got;
+    int (*find)(Text name); /* which library has it, or -1 */
+    char problem[300];
+} ElfLinker;
+
+static bool elf_failed(ElfLinker *l, Text message, Text name) {
+    if (!l->problem[0]) write_text(l->problem, sizeof l->problem, "%s%s", message, name ? name : "");
+    return false;
+}
+
+static const uint8_t *elf_symbol(ElfLinker *l, uint32_t i) { return l->symbols + (size_t)i * 24; }
+static Text elf_symbol_name(ElfLinker *l, uint32_t i) { return l->strings + get32(elf_symbol(l, i)); }
+static uint16_t elf_symbol_section(ElfLinker *l, uint32_t i) { return get16(elf_symbol(l, i) + 6); }
+
+static bool elf_read(ElfLinker *l) {
+    const uint8_t *o = l->object;
+    if (l->object_size < 64 || memcmp(o, "\177ELF\2\1", 6) != 0 || get16(o + 16) != 1) return elf_failed(l, "not an ELF object file", NULL);
+    uint16_t machine = get16(o + 18);
+    if (machine != 62 && machine != 183) return elf_failed(l, "an object file for another processor", NULL);
+    l->arm = machine == 183;
+    uint64_t table = get64(o + 0x28);
+    l->section_count = get16(o + 0x3C);
+    if (get16(o + 0x3A) != 64 || get16(o + 0x3E) >= l->section_count || table + (uint64_t)l->section_count * 64 > l->object_size)
+        return elf_failed(l, "a broken object file", NULL);
+    l->sections = calloc(l->section_count + 1, sizeof *l->sections);
+    const uint8_t *names_header = o + table + (size_t)get16(o + 0x3E) * 64;
+    const char *names = (const char *)o + get64(names_header + 24);
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        const uint8_t *h = o + table + (size_t)i * 64;
+        ElfSection *s = &l->sections[i];
+        Text name = names + get32(h);
+        s->type = get32(h + 4);
+        s->flags = get64(h + 8);
+        s->offset = get64(h + 24);
+        s->size = get64(h + 32);
+        s->link = get32(h + 40);
+        s->info = get32(h + 44);
+        s->alignment = get64(h + 48) ? get64(h + 48) : 1;
+        s->part = E_SKIPPED;
+        if (s->type != 8 && s->offset + s->size > l->object_size) return elf_failed(l, "a broken object file", NULL);
+        if (s->type == 2) {
+            if (s->link >= l->section_count) return elf_failed(l, "a broken object file", NULL);
+            l->symbols = o + s->offset;
+            l->symbol_count = (uint32_t)(s->size / 24);
+            l->strings = (const char *)o + get64(o + table + (size_t)s->link * 64 + 24);
+        }
+        if (!(s->flags & 2)) continue; /* not loaded into memory */
+        if (s->flags & 0x400) return elf_failed(l, "a section that is not supported: ", name); /* one per thread */
+        if (s->type == 14 || s->type == 15 || s->type == 16) return elf_failed(l, "a section that is not supported: ", name);
+        if (!strcmp(name, ".eh_frame") || s->type == 0x70000001) continue; /* unwind information, which AIPL does not use */
+        if (s->alignment > 4096) return elf_failed(l, "a section that is aligned too much: ", name);
+        if (s->type == 8) s->part = E_BSS;
+        else if (s->type != 1) return elf_failed(l, "a section that is not supported: ", name);
+        else if (s->flags & 4) s->part = E_TEXT;
+        else if (s->flags & 1) s->part = E_DATA;
+        else s->part = E_RODATA;
+    }
+    if (!l->symbols) return elf_failed(l, "an object file without symbols", NULL);
+    return true;
+}
+
+static int elf_find_import(ElfLinker *l, Text name) {
+    for (int i = 0; i < l->import_count; i++) {
+        if (!strcmp(l->imports[i].name, name)) return i;
+    }
+    return -1;
+}
+
+/* Gives back the import, -1 if no library has it, or -2 for a weak symbol that no library has */
+static int elf_add_import(ElfLinker *l, Text name, bool weak) {
+    int found = elf_find_import(l, name);
+    if (found >= 0) return found;
+    int library = l->find(name);
+    if (library < 0) return weak ? -2 : -1;
+    l->imports = realloc(l->imports, (size_t)(l->import_count + 1) * sizeof *l->imports);
+    ElfImport *import = &l->imports[l->import_count];
+    memset(import, 0, sizeof *import);
+    write_text(import->name, sizeof import->name, "%s", name);
+    import->library = library;
+    import->weak = weak;
+    import->slot = NO_SLOT;
+    return l->import_count++;
+}
+
+/* The symbols that the system gives */
+static bool elf_find_needs(ElfLinker *l) {
+    l->addresses = calloc(l->symbol_count + 1, sizeof *l->addresses);
+    l->known = calloc(l->symbol_count + 1, 1);
+    l->import_of = calloc(l->symbol_count + 1, sizeof *l->import_of);
+    l->slot_of = malloc((l->symbol_count + 1) * sizeof *l->slot_of);
+    bool has_main = false;
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        l->slot_of[i] = NO_SLOT;
+        l->import_of[i] = -1;
+        const uint8_t *s = elf_symbol(l, i);
+        uint8_t bind = s[4] >> 4, type = s[4] & 15;
+        uint16_t section = elf_symbol_section(l, i);
+        Text name = elf_symbol_name(l, i);
+        if (type == 6) return elf_failed(l, "a variable per thread: ", name);
+        if (type == 10) return elf_failed(l, "a symbol that is not supported: ", name);
+        if (section != 0 && section < 0xFF00 && bind == 1 && !strcmp(name, "main")) has_main = true;
+        if (section != 0 || i == 0 || !name[0]) continue;
+        int found = elf_add_import(l, name, bind == 2);
+        if (found == -1) return elf_failed(l, "a function that Linux does not have: ", name);
+        if (found == -2) l->known[i] = 1; /* a weak symbol that no one gives: 0 */
+        else l->known[i] = 2, l->import_of[i] = found;
+    }
+    if (!has_main) return elf_failed(l, "no main function", NULL);
+    int start = elf_add_import(l, "__libc_start_main", false);
+    if (start < 0) return elf_failed(l, "the C library of this system has no __libc_start_main", NULL);
+    l->imports[start].slot = l->slot_count++;
+    return true;
+}
+
+/* The kinds of relocation, by what they need */
+enum { R_NONE, R_ABSOLUTE64, R_ABSOLUTE32, R_ABSOLUTE32_SIGNED, R_RELATIVE32, R_RELATIVE64, R_CALL, R_GOT, R_PAGE,
+       R_PAGE_OFFSET, R_GOT_PAGE, R_GOT_OFFSET, R_BRANCH19, R_BRANCH14, R_UNKNOWN };
+
+static int relocation_kind(ElfLinker *l, uint32_t type) {
+    if (!l->arm) {
+        switch (type) {
+        case 0: return R_NONE;
+        case 1: return R_ABSOLUTE64;
+        case 2: return R_RELATIVE32;
+        case 4: return R_CALL;
+        case 9: case 41: case 42: return R_GOT;
+        case 10: return R_ABSOLUTE32;
+        case 11: return R_ABSOLUTE32_SIGNED;
+        case 24: return R_RELATIVE64;
+        }
+    } else {
+        switch (type) {
+        case 0: return R_NONE;
+        case 257: return R_ABSOLUTE64;
+        case 258: return R_ABSOLUTE32;
+        case 260: return R_RELATIVE64;
+        case 261: return R_RELATIVE32;
+        case 275: case 276: return R_PAGE;
+        case 277: case 278: case 284: case 285: case 286: case 299: return R_PAGE_OFFSET;
+        case 279: return R_BRANCH14;
+        case 280: return R_BRANCH19;
+        case 282: case 283: return R_CALL;
+        case 311: return R_GOT_PAGE;
+        case 312: return R_GOT_OFFSET;
+        }
+    }
+    return R_UNKNOWN;
+}
+
+static bool is_got(int kind) { return kind == R_GOT || kind == R_GOT_PAGE || kind == R_GOT_OFFSET; }
+
+/* Goes over every relocation once, to find what needs a jump, a place in the table of addresses, or an
+   address that the system's loader fills in. */
+static bool elf_plan(ElfLinker *l) {
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        ElfSection *r = &l->sections[i];
+        if (r->type == 9) return elf_failed(l, "relocations without addends", NULL);
+        if (r->type != 4 || r->info >= l->section_count || l->sections[r->info].part == E_SKIPPED) continue;
+        ElfSection *target = &l->sections[r->info];
+        for (uint64_t at = 0; at + 24 <= r->size; at += 24) {
+            const uint8_t *entry = l->object + r->offset + at;
+            uint64_t info = get64(entry + 8);
+            uint32_t symbol = (uint32_t)(info >> 32), type = (uint32_t)info;
+            if (symbol >= l->symbol_count) return elf_failed(l, "a broken relocation", NULL);
+            int kind = relocation_kind(l, type);
+            if (kind == R_UNKNOWN) {
+                char number[16];
+                write_text(number, sizeof number, "%u", type);
+                return elf_failed(l, "a relocation of type ", number);
+            }
+            if (kind == R_NONE) continue;
+            if (target->part == E_BSS) return elf_failed(l, "relocations in empty memory", NULL);
+            int import = l->import_of[symbol];
+            if (is_got(kind) && l->slot_of[symbol] == NO_SLOT) {
+                if (import >= 0 && l->imports[import].slot == NO_SLOT) l->imports[import].slot = l->slot_count++;
+                l->slot_of[symbol] = import >= 0 ? l->imports[import].slot : l->slot_count++;
+            }
+            if (import < 0) continue;
+            ElfImport *from = &l->imports[import];
+            if (kind == R_CALL) {
+                from->needs_thunk = true;
+                if (from->slot == NO_SLOT) from->slot = l->slot_count++;
+            } else if (kind == R_ABSOLUTE64) {
+                if (target->part != E_DATA) return elf_failed(l, "an address from the system in memory that cannot change: ", from->name);
+                l->dynamic_relocations++;
+            } else if (!is_got(kind)) {
+                return elf_failed(l, "a variable of the system that is used directly: ", from->name);
+            }
+        }
+    }
+    for (int i = 0; i < l->import_count; i++) l->dynamic_relocations += l->imports[i].slot != NO_SLOT;
+    return true;
+}
+
+/* The start of the program, which hands main to the C library, as C programs start. The addresses are
+   filled in later. */
+static const uint8_t START_X64[] = {0x31, 0xED,                   /* xor ebp, ebp */
+                                    0x49, 0x89, 0xD1,             /* mov r9, rdx: what the loader runs at the end */
+                                    0x5E,                         /* pop rsi: argc */
+                                    0x48, 0x89, 0xE2,             /* mov rdx, rsp: argv */
+                                    0x48, 0x83, 0xE4, 0xF0,       /* and rsp, -16 */
+                                    0x50, 0x54,                   /* push rax, push rsp */
+                                    0x45, 0x31, 0xC0, 0x31, 0xC9, /* xor r8d, r8d; xor ecx, ecx */
+                                    0x48, 0x8D, 0x3D, 0, 0, 0, 0, /* lea rdi, [main] */
+                                    0xFF, 0x15, 0, 0, 0, 0,       /* call [__libc_start_main] */
+                                    0xF4};                        /* hlt */
+static const uint32_t START_ARM[] = {0xD280001D, 0xD280001E, /* mov x29, 0; mov x30, 0 */
+                                     0xAA0003E5,             /* mov x5, x0: what the loader runs at the end */
+                                     0xF94003E1,             /* ldr x1, [sp]: argc */
+                                     0x910023E2,             /* add x2, sp, 8: argv */
+                                     0x910003E6,             /* mov x6, sp */
+                                     0x90000000, 0x91000000, /* adrp x0, main; add x0, x0, main */
+                                     0xD2800003, 0xD2800004, /* mov x3, 0; mov x4, 0 */
+                                     0x90000010, 0xF9400210, /* adrp x16, slot; ldr x16, [x16, slot] */
+                                     0xD63F0200,             /* blr x16: __libc_start_main */
+                                     0xD4200000};            /* brk 0 */
+static const uint32_t THUNK_ARM[] = {0x90000010, 0xF9400210, 0xD61F0200}; /* adrp, ldr, br x16 */
+
+static void elf_place(ElfLinker *l) {
+    Bytes *text = &l->parts[E_TEXT];
+    if (l->arm) {
+        for (size_t i = 0; i < sizeof START_ARM / 4; i++) put32(text, START_ARM[i]);
+    } else put(text, START_X64, sizeof START_X64);
+    for (int i = 0; i < l->import_count; i++) {
+        if (!l->imports[i].needs_thunk) continue;
+        pad(text, l->arm ? 4 : 8);
+        l->imports[i].thunk = text->length;
+        if (l->arm) {
+            for (int k = 0; k < 3; k++) put32(text, THUNK_ARM[k]);
+        } else {
+            static const uint8_t JUMP[] = {0xFF, 0x25, 0, 0, 0, 0}; /* jmp [slot] */
+            put(text, JUMP, sizeof JUMP);
+        }
+    }
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        ElfSection *s = &l->sections[i];
+        if (s->part == E_SKIPPED) continue;
+        if (s->part == E_BSS) {
+            l->sizes[E_BSS] = align(l->sizes[E_BSS], s->alignment);
+            s->at = l->sizes[E_BSS];
+            l->sizes[E_BSS] += s->size;
+        } else {
+            Bytes *part = &l->parts[s->part];
+            pad(part, s->alignment);
+            s->at = part->length;
+            put(part, l->object + s->offset, s->size);
+        }
+    }
+    /* shared variables without a value */
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        if (elf_symbol_section(l, i) != 0xFFF2) continue;
+        uint64_t alignment = get64(elf_symbol(l, i) + 8);
+        l->sizes[E_BSS] = align(l->sizes[E_BSS], alignment ? alignment : 1);
+        l->addresses[i] = l->sizes[E_BSS]; /* from the start of .bss, until it is known */
+        l->sizes[E_BSS] += get64(elf_symbol(l, i) + 16);
+    }
+}
+
+static void put_dynamic(Bytes *out, uint64_t tag, uint64_t value) {
+    put64(out, tag);
+    put64(out, value);
+}
+
+/* ARM: the page part of an address, in an adrp instruction */
+static void put_page(uint8_t *place, int64_t pages) {
+    uint32_t x = get32(place) & 0x9F00001F;
+    x |= ((uint32_t)pages & 3) << 29;
+    x |= ((uint32_t)(pages >> 2) & 0x7FFFF) << 5;
+    set32(place, x);
+}
+
+/* ARM: the low 12 bits of an address, in an add, load or store instruction */
+static void put_low(uint8_t *place, uint64_t address, int shift) {
+    uint32_t x = get32(place) & ~(0xFFFu << 10);
+    set32(place, x | (uint32_t)((address & 0xFFF) >> shift) << 10);
+}
+
+static int64_t pages_between(uint64_t to, uint64_t from) { return ((int64_t)(to & ~0xFFFull) - (int64_t)(from & ~0xFFFull)) >> 12; }
+
+/* ARM: how many low bits a load or store leaves out, by its relocation */
+static int load_shift(uint32_t type) {
+    switch (type) {
+    case 284: return 1;
+    case 285: return 2;
+    case 286: return 3;
+    case 299: return 4;
+    }
+    return 0;
+}
+
+static bool fits(int64_t value, int bits) { return value >= -(1ll << (bits - 1)) && value < (1ll << (bits - 1)); }
+
+/* Fills in the addresses that the object file left open. */
+static bool elf_relocate(ElfLinker *l, Bytes *dynamic_relocations, const uint32_t *symbol_of_import) {
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        ElfSection *r = &l->sections[i];
+        if (r->type != 4 || r->info >= l->section_count || l->sections[r->info].part == E_SKIPPED) continue;
+        ElfSection *target = &l->sections[r->info];
+        uint8_t *bytes = l->parts[target->part].data + target->at;
+        uint64_t base = l->starts[target->part] + target->at;
+        for (uint64_t at = 0; at + 24 <= r->size; at += 24) {
+            const uint8_t *entry = l->object + r->offset + at;
+            uint64_t offset = get64(entry), info = get64(entry + 8);
+            uint64_t addend = get64(entry + 16);
+            uint32_t symbol = (uint32_t)(info >> 32), type = (uint32_t)info;
+            int kind = relocation_kind(l, type);
+            if (kind == R_NONE) continue;
+            size_t width = kind == R_ABSOLUTE64 || kind == R_RELATIVE64 ? 8 : 4;
+            if (offset + width > target->size) return elf_failed(l, "a broken relocation", NULL);
+            if (!l->known[symbol]) return elf_failed(l, "a relocation to something left out: ", elf_symbol_name(l, symbol));
+            uint8_t *place = bytes + offset;
+            uint64_t here = base + offset;
+            int import = l->import_of[symbol];
+            ElfImport *from = import >= 0 ? &l->imports[import] : NULL;
+            uint64_t s = from ? (from->needs_thunk ? l->starts[E_TEXT] + from->thunk : 0) : l->addresses[symbol];
+            uint64_t got = l->slot_of[symbol] != NO_SLOT ? l->got + (uint64_t)l->slot_of[symbol] * 8 : 0;
+            int64_t value;
+            switch (kind) {
+            case R_ABSOLUTE64:
+                if (from) {
+                    put64(dynamic_relocations, here);
+                    put64(dynamic_relocations, (uint64_t)symbol_of_import[import] << 32 | (l->arm ? 257 : 1));
+                    put64(dynamic_relocations, addend);
+                    set64(place, 0);
+                } else set64(place, s + addend);
+                break;
+            case R_ABSOLUTE32:
+                if (from) return elf_failed(l, "an address from the system that does not fit: ", from->name);
+                value = (int64_t)(s + addend);
+                if (value < 0 || value > 0xFFFFFFFFll) return elf_failed(l, "an address that does not fit", NULL);
+                set32(place, (uint32_t)value);
+                break;
+            case R_ABSOLUTE32_SIGNED:
+                if (from) return elf_failed(l, "an address from the system that does not fit: ", from->name);
+                value = (int64_t)(s + addend);
+                if (!fits(value, 32)) return elf_failed(l, "an address that does not fit", NULL);
+                set32(place, (uint32_t)value);
+                break;
+            case R_RELATIVE32:
+                value = (int64_t)(s + addend - here);
+                if (!fits(value, 32)) return elf_failed(l, "a jump that is too far", NULL);
+                set32(place, (uint32_t)value);
+                break;
+            case R_RELATIVE64:
+                set64(place, s + addend - here);
+                break;
+            case R_CALL:
+                if (from && !s) return elf_failed(l, "a call without a jump: ", from->name);
+                value = (int64_t)(s + addend - here);
+                if (l->arm) {
+                    if ((value & 3) || !fits(value, 28)) return elf_failed(l, "a jump that is too far", NULL);
+                    set32(place, (get32(place) & 0xFC000000) | ((uint32_t)(value >> 2) & 0x3FFFFFF));
+                } else {
+                    if (!fits(value, 32)) return elf_failed(l, "a jump that is too far", NULL);
+                    set32(place, (uint32_t)value);
+                }
+                break;
+            case R_GOT:
+                value = (int64_t)(got + addend - here);
+                if (!got || !fits(value, 32)) return elf_failed(l, "a broken table of addresses", NULL);
+                set32(place, (uint32_t)value);
+                break;
+            case R_PAGE:
+                value = pages_between(s + addend, here);
+                if (!fits(value, 21)) return elf_failed(l, "an address that is too far", NULL);
+                put_page(place, value);
+                break;
+            case R_PAGE_OFFSET: {
+                int shift = load_shift(type);
+                if ((s + addend) & ((1u << shift) - 1)) return elf_failed(l, "an address that is not aligned", NULL);
+                put_low(place, s + addend, shift);
+                break;
+            }
+            case R_GOT_PAGE:
+                if (!got) return elf_failed(l, "a broken table of addresses", NULL);
+                put_page(place, pages_between(got + addend, here));
+                break;
+            case R_GOT_OFFSET:
+                if (!got) return elf_failed(l, "a broken table of addresses", NULL);
+                put_low(place, got + addend, 3);
+                break;
+            case R_BRANCH19:
+            case R_BRANCH14: {
+                int bits = kind == R_BRANCH19 ? 19 : 14;
+                value = (int64_t)(s + addend - here);
+                if ((value & 3) || !fits(value, bits + 2)) return elf_failed(l, "a jump that is too far", NULL);
+                uint32_t mask = ((1u << bits) - 1) << 5;
+                set32(place, (get32(place) & ~mask) | (((uint32_t)(value >> 2) << 5) & mask));
+                break;
+            }
+            }
+        }
+    }
+    return true;
+}
+
+/* Fills in the start of the program, and the jumps to functions of the system. */
+static void elf_fill_code(ElfLinker *l) {
+    uint8_t *text = l->parts[E_TEXT].data;
+    uint64_t code = l->starts[E_TEXT];
+    uint64_t start_slot = l->got + (uint64_t)l->imports[elf_find_import(l, "__libc_start_main")].slot * 8;
+    if (l->arm) {
+        put_page(text + 24, pages_between(l->main_address, code + 24));
+        put_low(text + 28, l->main_address, 0);
+        put_page(text + 40, pages_between(start_slot, code + 40));
+        put_low(text + 44, start_slot, 3);
+    } else {
+        set32(text + 23, (uint32_t)(l->main_address - (code + 27)));
+        set32(text + 29, (uint32_t)(start_slot - (code + 33)));
+    }
+    for (int i = 0; i < l->import_count; i++) {
+        ElfImport *import = &l->imports[i];
+        if (!import->needs_thunk) continue;
+        uint64_t at = code + import->thunk, slot = l->got + (uint64_t)import->slot * 8;
+        if (l->arm) {
+            put_page(text + import->thunk, pages_between(slot, at));
+            put_low(text + import->thunk + 4, slot, 3);
+        } else set32(text + import->thunk + 2, (uint32_t)(slot - (at + 6)));
+    }
+}
+
+#ifdef LINK_TEST
+/* For tests: where each section, symbol and place in the table of addresses went */
+static void elf_test_map(ElfLinker *l, const uint32_t *symbol_of_import) {
+    FILE *map = fopen("link-map.txt", "w");
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        if (l->sections[i].part != E_SKIPPED) fprintf(map, "section %u %llu\n", i, (unsigned long long)(l->starts[l->sections[i].part] + l->sections[i].at));
+    }
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        fprintf(map, "symbol %u %d %llu %lld\n", i, l->known[i], (unsigned long long)l->addresses[i], l->slot_of[i] == NO_SLOT ? -1ll : (long long)(l->got + l->slot_of[i] * 8ull));
+    }
+    for (int i = 0; i < l->import_count; i++) {
+        fprintf(map, "import %s %u %lld %llu\n", l->imports[i].name, symbol_of_import[i], l->imports[i].slot == NO_SLOT ? -1ll : (long long)(l->got + l->imports[i].slot * 8ull),
+                (unsigned long long)(l->imports[i].needs_thunk ? l->starts[E_TEXT] + l->imports[i].thunk : 0));
+    }
+    fprintf(map, "main %llu\n", (unsigned long long)l->main_address);
+    fclose(map);
+}
+#endif
+
+/* Makes the whole program file. */
+static bool elf_build(ElfLinker *l, Bytes *out) {
+    if (!elf_read(l) || !elf_find_needs(l) || !elf_plan(l)) return false;
+    elf_place(l);
+    bool used[LIBRARY_COUNT] = {true};
+    for (int i = 0; i < l->import_count; i++) used[l->imports[i].library] = true;
+    int needed = 0;
+    for (int i = 0; i < LIBRARY_COUNT; i++) needed += used[i];
+
+    /* the names, symbols and hash table that the system's loader reads */
+    Text interpreter = l->arm ? "/lib/ld-linux-aarch64.so.1" : "/lib64/ld-linux-x86-64.so.2";
+    Bytes names = {0}, symbols = {0}, hash = {0};
+    put(&names, "", 1);
+    uint32_t library_names[LIBRARY_COUNT] = {0};
+    for (int i = 0; i < LIBRARY_COUNT; i++) {
+        if (!used[i]) continue;
+        library_names[i] = (uint32_t)names.length;
+        put(&names, LIBRARIES[i], strlen(LIBRARIES[i]) + 1);
+    }
+    uint32_t *symbol_of_import = calloc((size_t)l->import_count + 1, sizeof *symbol_of_import);
+    put_zeros(&symbols, 24);
+    for (int i = 0; i < l->import_count; i++) {
+        symbol_of_import[i] = (uint32_t)(symbols.length / 24);
+        put32(&symbols, (uint32_t)names.length);
+        put(&names, l->imports[i].name, strlen(l->imports[i].name) + 1);
+        uint8_t info[4] = {(uint8_t)((l->imports[i].weak ? 2 : 1) << 4), 0, 0, 0}; /* global or weak, section 0 */
+        put(&symbols, info, 4);
+        put64(&symbols, 0);
+        put64(&symbols, 0);
+    }
+    uint32_t symbol_total = (uint32_t)(symbols.length / 24);
+    put32(&hash, 1);
+    put32(&hash, symbol_total);
+    put_zeros(&hash, 4 + (size_t)symbol_total * 4); /* empty: the program gives nothing to others */
+
+    /* where everything goes: first what can run, then what can change */
+    enum { HEADERS = 6 };
+    uint64_t at = 64 + HEADERS * 56;
+    uint64_t interpreter_at = at;
+    at = align(at + strlen(interpreter) + 1, 8);
+    uint64_t symbols_at = at;
+    uint64_t names_at = symbols_at + symbols.length;
+    at = align(names_at + names.length, 8);
+    uint64_t hash_at = at;
+    at = align(at + hash.length, 8);
+    uint64_t relocations_at = at;
+    uint64_t relocations_size = (uint64_t)l->dynamic_relocations * 24;
+    at += relocations_size;
+    uint64_t largest = 16;
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        if (l->sections[i].part != E_SKIPPED && l->sections[i].alignment > largest) largest = l->sections[i].alignment;
+    }
+    uint64_t text_at = align(at, largest);
+    uint64_t rodata_at = align(text_at + l->parts[E_TEXT].length, largest);
+    uint64_t code_end = rodata_at + l->parts[E_RODATA].length;
+    uint64_t writable_at = align(code_end, largest);
+    uint64_t writable_address = align(E_BASE + code_end, E_PAGE) + writable_at % E_PAGE;
+    int dynamic_count = needed + 12;
+    uint64_t dynamic_size = (uint64_t)dynamic_count * 16;
+    uint64_t got_offset = dynamic_size;
+    uint64_t data_offset = align(got_offset + (uint64_t)l->slot_count * 8, largest);
+    uint64_t writable_file_size = data_offset + l->parts[E_DATA].length;
+    uint64_t bss_offset = align(writable_file_size, largest);
+    uint64_t writable_memory_size = bss_offset + l->sizes[E_BSS];
+
+    l->starts[E_TEXT] = E_BASE + text_at;
+    l->starts[E_RODATA] = E_BASE + rodata_at;
+    l->starts[E_DATA] = writable_address + data_offset;
+    l->starts[E_BSS] = writable_address + bss_offset;
+    l->got = writable_address + got_offset;
+
+    /* where each symbol is */
+    bool worked = true;
+    for (uint32_t i = 1; i < l->symbol_count && worked; i++) {
+        uint16_t section = elf_symbol_section(l, i);
+        uint64_t value = get64(elf_symbol(l, i) + 8);
+        if (section == 0xFFF2) {
+            l->addresses[i] += l->starts[E_BSS];
+            l->known[i] = 1;
+        } else if (section == 0xFFF1) {
+            l->addresses[i] = value;
+            l->known[i] = 1;
+        } else if (section >= 0xFF00 || (section != 0 && section >= l->section_count)) {
+            worked = elf_failed(l, "a symbol that is not supported: ", elf_symbol_name(l, i));
+        } else if (section != 0) {
+            ElfSection *in = &l->sections[section];
+            if (in->part == E_SKIPPED) continue;
+            l->addresses[i] = l->starts[in->part] + in->at + value;
+            l->known[i] = 1;
+            if ((elf_symbol(l, i)[4] >> 4) == 1 && !strcmp(elf_symbol_name(l, i), "main")) l->main_address = l->addresses[i];
+        }
+    }
+
+    /* the table of addresses: the system's loader fills in the system's, the program's are known now */
+    Bytes dynamic_relocations = {0};
+    uint64_t *slots = calloc(l->slot_count + 1, sizeof *slots);
+    for (int i = 0; i < l->import_count; i++) {
+        if (l->imports[i].slot == NO_SLOT) continue;
+        put64(&dynamic_relocations, l->got + (uint64_t)l->imports[i].slot * 8);
+        put64(&dynamic_relocations, (uint64_t)symbol_of_import[i] << 32 | (l->arm ? 1025 : 6));
+        put64(&dynamic_relocations, 0);
+    }
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        if (l->slot_of[i] != NO_SLOT && l->known[i] == 1) slots[l->slot_of[i]] = l->addresses[i];
+    }
+    worked = worked && elf_relocate(l, &dynamic_relocations, symbol_of_import);
+    if (worked && dynamic_relocations.length != relocations_size) worked = elf_failed(l, "a mistake in counting relocations", NULL);
+    if (worked && !l->main_address) worked = elf_failed(l, "no main function", NULL);
+#ifdef LINK_TEST
+    if (worked) elf_test_map(l, symbol_of_import);
+#endif
+    if (worked) {
+        elf_fill_code(l);
+        put_zeros(out, 16);
+        memcpy(out->data, "\177ELF\2\1\1", 7);
+        put16(out, 2); /* a program */
+        put16(out, l->arm ? 183 : 62);
+        put32(out, 1);
+        put64(out, l->starts[E_TEXT]); /* it starts with the start code */
+        put64(out, 64);
+        put64(out, 0);
+        put32(out, 0);
+        put16(out, 64), put16(out, 56), put16(out, HEADERS), put16(out, 64), put16(out, 0), put16(out, 0);
+        /* type and flags (read 4, write 2, run 1), offset, address, address, size in the file, size in memory, alignment */
+        uint64_t interpreter_size = strlen(interpreter) + 1;
+        uint64_t headers[HEADERS][7] = {
+            {6 | 4ull << 32, 64, E_BASE + 64, E_BASE + 64, HEADERS * 56, HEADERS * 56, 8},
+            {3 | 4ull << 32, interpreter_at, E_BASE + interpreter_at, E_BASE + interpreter_at, interpreter_size, interpreter_size, 1},
+            {1 | 5ull << 32, 0, E_BASE, E_BASE, code_end, code_end, E_PAGE},
+            {1 | 6ull << 32, writable_at, writable_address, writable_address, writable_file_size, writable_memory_size, E_PAGE},
+            {2 | 6ull << 32, writable_at, writable_address, writable_address, dynamic_size, dynamic_size, 8},
+            {0x6474E551 | 6ull << 32, 0, 0, 0, 0, 0, 16}, /* the stack cannot run */
+        };
+        for (int h = 0; h < HEADERS; h++) {
+            for (int k = 0; k < 7; k++) put64(out, headers[h][k]);
+        }
+        put_zeros(out, interpreter_at - out->length);
+        put(out, interpreter, interpreter_size);
+        put_zeros(out, symbols_at - out->length);
+        put(out, symbols.data, symbols.length);
+        put(out, names.data, names.length);
+        put_zeros(out, hash_at - out->length);
+        put(out, hash.data, hash.length);
+        put_zeros(out, relocations_at - out->length);
+        put(out, dynamic_relocations.data, dynamic_relocations.length);
+        put_zeros(out, text_at - out->length);
+        put(out, l->parts[E_TEXT].data, l->parts[E_TEXT].length);
+        put_zeros(out, rodata_at - out->length);
+        put(out, l->parts[E_RODATA].data, l->parts[E_RODATA].length);
+        put_zeros(out, writable_at - out->length);
+        size_t dynamic_start = out->length;
+        for (int i = 0; i < LIBRARY_COUNT; i++) {
+            if (used[i]) put_dynamic(out, 1, library_names[i]);
+        }
+        put_dynamic(out, 4, E_BASE + hash_at);
+        put_dynamic(out, 5, E_BASE + names_at);
+        put_dynamic(out, 6, E_BASE + symbols_at);
+        put_dynamic(out, 10, names.length);
+        put_dynamic(out, 11, 24);
+        put_dynamic(out, 7, E_BASE + relocations_at);
+        put_dynamic(out, 8, relocations_size);
+        put_dynamic(out, 9, 24);
+        put_dynamic(out, 30, 8);         /* the loader fills in every address at the start */
+        put_dynamic(out, 0x6FFFFFFB, 1); /* the same */
+        put_dynamic(out, 21, 0);         /* for debuggers */
+        put_dynamic(out, 0, 0);
+        if (out->length - dynamic_start != dynamic_size) worked = elf_failed(l, "a mistake in the dynamic section", NULL);
+        for (uint32_t i = 0; i < l->slot_count; i++) put64(out, slots[i]);
+        put_zeros(out, writable_at + data_offset - out->length);
+        put(out, l->parts[E_DATA].data, l->parts[E_DATA].length);
+    }
+    free(names.data), free(symbols.data), free(hash.data), free(dynamic_relocations.data);
+    free(slots), free(symbol_of_import);
+    return worked;
+}
+
+static void elf_free(ElfLinker *l) {
+    for (int p = 0; p < E_PARTS; p++) free(l->parts[p].data);
+    free(l->sections), free(l->addresses), free(l->known), free(l->import_of), free(l->slot_of), free(l->imports);
+    memset(l, 0, sizeof *l);
+}
+
+/* Puts the program file in out. Gives back "" if it worked, and otherwise why not. */
+static Text link_elf(const uint8_t *object, size_t size, int (*find)(Text name), Bytes *out) {
+    static ElfLinker l;
+    static char problem[300];
+    elf_free(&l);
+    l.object = object;
+    l.object_size = size;
+    l.find = find;
+    bool worked = elf_build(&l, out);
+    write_text(problem, sizeof problem, "%s", worked ? "" : l.problem);
+    elf_free(&l);
+    return problem;
+}
+#endif
+
+#ifdef __linux__
+static void *library_handles[LIBRARY_COUNT];
+
+/* Which library of the system has this name, as the program will find it when it starts */
+static int find_in_linux(Text name) {
+    for (int i = 0; i < LIBRARY_COUNT; i++) {
+        if (library_handles[i] && dlsym(library_handles[i], name)) return i;
+    }
+    return -1;
+}
+
+static Text link_linux(Text object, Text program) {
+#if defined(__x86_64__)
+    Text interpreter = "/lib64/ld-linux-x86-64.so.2";
+#elif defined(__aarch64__)
+    Text interpreter = "/lib/ld-linux-aarch64.so.1";
+#else
+    Text interpreter = NULL;
+#endif
+    if (!interpreter) return "not on this processor";
+    if (access(interpreter, F_OK) != 0 || !dlsym(RTLD_DEFAULT, "gnu_get_libc_version")) return "this Linux does not use glibc";
+    for (int i = 0; i < LIBRARY_COUNT; i++) {
+        if (!library_handles[i]) library_handles[i] = dlopen(LIBRARIES[i], RTLD_LAZY);
+    }
+    FILE *file = fopen(object, "rb");
+    if (!file) return "cannot read the object file";
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    uint8_t *data = malloc((size_t)size + 1);
+    bool complete = data && fread(data, 1, (size_t)size, file) == (size_t)size;
+    fclose(file);
+    if (!complete) {
+        free(data);
+        return "cannot read the object file";
+    }
+    Bytes out = {0};
+    Text problem = link_elf(data, (size_t)size, find_in_linux, &out);
+    free(data);
+    if (!problem[0]) {
+        file = fopen(program, "wb");
+        bool written = file && fwrite(out.data, 1, out.length, file) == out.length;
+        if (file) written = fclose(file) == 0 && written;
+        if (!written || chmod(program, 0755) != 0) problem = "cannot write the program file";
+    }
+    free(out.data);
+    return problem;
+}
+#endif
+
+/* Turns the object file into a program file. Gives back "" if it worked, and otherwise why not. */
+Text link_program(Text object, Text program, int64_t stack) {
+#if defined(_WIN32)
+    return link_windows(object, program, stack);
+#elif defined(__linux__)
+    (void)stack;
+    return link_linux(object, program);
+#else
+    (void)object, (void)program, (void)stack;
+    return "not on this system yet";
+#endif
+}
