@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<h1>Store</h1>
+<input id="search" placeholder="Search products">
+<ul id="products"></ul>
+<h2>Order</h2>
+<label>Customer number <input id="customer" type="number" value="1"></label>
+<button id="order">Order one of each ticked product</button>
+<p id="message"></p>
+<script>
+const list = document.getElementById("products");
+
+async function show() {
+  const search = document.getElementById("search").value;
+  const products = await (await fetch("/products?search=" + encodeURIComponent(search))).json();
+  list.replaceChildren(...products.map(product => {
+    const item = document.createElement("li");
+    item.innerHTML = `<label><input type="checkbox" value="${product.id}"> </label>`;
+    item.querySelector("label").append(`${product.name}: ${product.price.toFixed(2)} (${product.stock} left)`);
+    return item;
+  }));
+}
+
+document.getElementById("search").oninput = show;
+document.getElementById("order").onclick = async () => {
+  const items = [...list.querySelectorAll("input:checked")].map(box => ({ product: +box.value, count: 1 }));
+  const customer = +document.getElementById("customer").value;
+  const answer = await fetch("/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ customer, items })
+  });
+  const message = answer.ok ? `Order placed: ${(await answer.json()).total.toFixed(2)}` : await answer.text();
+  document.getElementById("message").textContent = message;
+  show();
+};
+
+show();
+</script>
+</body>
+</html>

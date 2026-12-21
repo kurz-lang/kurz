@@ -1,0 +1,142 @@
+# An online store: products, customers and orders, with a web page and a JSON API.
+# Start it from this folder: aipl run store.aipl, then open http://127.0.0.1:8000
+
+model Product:
+    name: text
+    price: float
+    stock: int = 0
+    id: int = 0
+
+model Customer:
+    name: text
+    email: text
+    id: int = 0
+
+model Order:
+    customer_id: int
+    total: float = 0
+    cancelled: bool = false
+    id: int = 0
+
+model Line:
+    order_id: int
+    product_id: int
+    count: int
+    price: float
+    id: int = 0
+
+model StockChange:
+    add: int
+
+model Wanted:
+    product: int
+    count: int
+
+model NewOrder:
+    customer: int
+    items: [Wanted]
+
+model History:
+    customer: Customer
+    orders: [Order]
+
+products = table("store.db", Product)
+customers = table("store.db", Customer)
+orders = table("store.db", Order)
+lines = table("store.db", Line)
+
+number(request) = int(request.values["id"])
+
+list_products(request) =
+    found = products.all()
+    if "max_price" in request.query:
+        limit = float(request.query["max_price"])
+        found = found.where(x => x.price <= limit)
+    if "search" in request.query:
+        word = request.query["search"].lower()
+        found = found.where(x => x.name.lower().has(word))
+    found
+
+add_product(request) =
+    product = from_json(request.text, Product)
+    if product.name.trim() == "": return Response(422, "a product needs a name")
+    if product.price <= 0: return Response(422, "the price must be above zero")
+    products.add(product)
+    product
+
+change_stock(request) =
+    product = products.get(number(request))
+    change = from_json(request.text, StockChange)
+    product.stock += change.add
+    if product.stock < 0: return Response(422, "there is not enough stock")
+    products.save(product)
+    product
+
+add_customer(request) =
+    customer = from_json(request.text, Customer)
+    if not customer.email.has("@"): return Response(422, "this email address is not valid")
+    if customers.where("email = ?", customer.email): return Response(409, "this email address is already used")
+    customers.add(customer)
+    customer
+
+show_customer(request) =
+    customer = customers.get(number(request))
+    History(customer, orders.where("customer_id = ?", customer.id))
+
+place_order(request) =
+    wanted = from_json(request.text, NewOrder)
+    customers.get(wanted.customer)
+    if not wanted.items: return Response(422, "an order needs at least one item")
+    for item in wanted.items:
+        product = products.get(item.product)
+        if item.count <= 0 or item.count > product.stock: return Response(422, "there are not enough of {product.name}")
+    order = Order(wanted.customer)
+    orders.all_or_nothing(() => fill(order, wanted.items))
+    order
+
+# Orders of 100 or more get 10% off.
+fill(order, items) =
+    orders.add(order)
+    total = 0.0
+    for item in items:
+        product = products.get(item.product)
+        product.stock -= item.count
+        products.save(product)
+        lines.add(Line(order.id, product.id, item.count, product.price))
+        total += product.price * item.count
+    if total >= 100: total = total * 0.9
+    order.total = total
+    orders.save(order)
+
+cancel_order(request) =
+    order = orders.get(number(request))
+    if order.cancelled: return Response(409, "this order is already cancelled")
+    orders.all_or_nothing(() => give_back(order))
+    order
+
+give_back(order) =
+    for line in lines.where("order_id = ?", order.id):
+        product = products.get(line.product_id)
+        product.stock += line.count
+        products.save(product)
+    order.cancelled = true
+    orders.save(order)
+
+sales() =
+    revenue: {text: float} = {}
+    for line in lines.all():
+        if not orders.get(line.order_id).cancelled:
+            revenue[products.get(line.product_id).name] += line.price * line.count
+    revenue
+
+serve(8000, {
+    "GET /": request => page(read("store.html"))
+    "GET /products": list_products
+    "POST /products": add_product
+    "POST /products/:id/stock": change_stock
+    "POST /customers": add_customer
+    "GET /customers/:id": show_customer
+    "POST /orders": place_order
+    "POST /orders/:id/cancel": cancel_order
+    "GET /sales": sales
+})
