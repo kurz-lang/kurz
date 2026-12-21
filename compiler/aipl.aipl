@@ -3,6 +3,7 @@
 use "llvm.c":
     home() = text                                  # the folder that holds the compiler and its tools
     system_name() = text                                # windows, mac or linux
+    machine_name() = text                               # x64 or arm64
     llvm_start(library: text) = int            # 1 if it worked
     llvm_add(code: text) = text                    # gives back the problem, if any
     llvm_run(arguments: [text]) = int          # gives back the exit code
@@ -2860,8 +2861,16 @@ after_folder(path) =
         if c == "/" or c == "\\": place = i + 1
     place
 
+ZIG = "{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}"
+SETUP = if system_name() == "windows": "setup.cmd" else: "setup.sh"
+
+# Clang comes with Zig. It is only needed to build program files and to use C files, so it is downloaded the first time.
 clang(arguments: [text]) =
-    command = ["{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}", "cc", "-mcpu=baseline", "-w"]
+    if not file_exists(ZIG):
+        print("This needs Clang, which is downloaded once (about 100 MB)...")
+        setup = if system_name() == "windows": ["cmd", "/c", "{home()}/setup.cmd", "clang"] else: ["sh", "{home()}/setup.sh", "clang"]
+        if run_program(setup) != 0 or not file_exists(ZIG): exit("Could not get Clang. Run {SETUP} clang in {home()}, then try again.")
+    command = [ZIG, "cc", "-mcpu=baseline", "-w"]
     command.add_all(arguments)
     if run_program(command) != 0: exit("Clang could not finish. This is a bug in AIPL, or in your C file.")
 
@@ -2876,6 +2885,18 @@ without_settings(line) =
             result = "{before}{rest[rest.find("\"") + 1..-1]}"
     result
 
+# A short fingerprint of a text. Line ends do not count, so that a copy with Windows line ends gives the same one.
+fingerprint(text) =
+    hash = 0
+    for byte in text.replace("\r", "").bytes(): hash = (hash * 131 + byte) % 1000000007
+    "{hash}"
+
+# The support code comes already translated in compiler/support, so that running a program needs no Clang.
+# The first line names the runtime.c that it was made from.
+SUPPORT_TARGETS = ["windows-x64", "linux-x64", "linux-arm64", "mac-arm64", "mac-x64"]
+support_file(target, part) = "{home()}/compiler/support/{if target == "": "{system_name()}-{machine_name()}" else: target}-{part}.ll"
+support_header(path) = "; translated from runtime.c {fingerprint(read(path))}"
+
 # A C file as LLVM code. It is translated once, then kept until the file changes. target: "" for this computer
 # part: "runtime" or "extras" (the same, with JSON, tables and the web) for the support code, "" for other files
 c_code(path, part, target) =
@@ -2887,6 +2908,9 @@ c_code(path, part, target) =
     current = read(path)
     if file_exists("{folder}/{name}") and file_exists("{folder}/{name}.ll"):
         if read("{folder}/{name}") == current: return read("{folder}/{name}.ll")
+    if is_support and file_exists(support_file(target, part)):
+        shipped = read(support_file(target, part))
+        if shipped.starts_with("{support_header(path)}\n"): return shipped
     new = "{folder}/{random(1, 1000000000)}"
     options = if target == "": [] else: ["-target", TARGETS[target]]
     options.add_all(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
@@ -2894,6 +2918,7 @@ c_code(path, part, target) =
     clang(options)
     lines: [text] = []
     for line in read("{new}.ll").lines():
+        if line.starts_with("; ModuleID") or line.starts_with("source_filename"): continue
         if line.starts_with("attributes "): lines.add(without_settings(line))
         else if is_support and line.starts_with("define ") and not line.starts_with("define internal "):
             lines.add(line.replace("define dso_local ", "define ").replace("define ", "define internal "))
@@ -2926,6 +2951,17 @@ add_code(code) =
     if problem != "": exit("LLVM rejected AIPL's output. This is a bug in AIPL:\n{problem}")
 
 inputs = arguments()
+runtime = if file_exists("{home()}/compiler/runtime.c"): "{home()}/compiler/runtime.c" else: "{home()}/runtime.c"
+
+# aipl support: translates the support code for all systems, for compiler/support. Run it after changing runtime.c.
+if inputs.length == 1 and inputs[0] == "support":
+    make_folder("{home()}/compiler/support")
+    for target in SUPPORT_TARGETS:
+        for part in ["runtime", "extras"]:
+            write(support_file(target, part), "{support_header(runtime)}\n{c_code(runtime, part, target)}")
+            print("created {support_file(target, part)}")
+    exit(0)
+
 if inputs.length < 2: exit(HELP)
 command = inputs[0]
 if not (command in ["run", "test", "build", "llvm"]): exit(HELP)
@@ -3123,11 +3159,10 @@ for library in parser.libraries:
     if not file_exists("{folder}{library.path}"):
         mistake(library.line, "cannot find the C file {library.path}")
 
-if not file_exists("{home()}/tools/zig/zig{if system_name() == "windows": ".exe" else: ""}"):
-    exit("AIPL needs LLVM and Clang. Run {if system_name() == "windows": "setup.cmd" else: "setup.sh"} in {home()} once to download them.")
+llvm_library = {"windows": "llvmlite.dll", "mac": "libllvmlite.dylib", "linux": "libllvmlite.so"}[system_name()]
+if not file_exists("{home()}/tools/llvm/{llvm_library}"): exit("AIPL needs LLVM. Run {SETUP} in {home()} once to download it.")
 
 # The VS Code extension has the support code right beside the compiler.
-runtime = if file_exists("{home()}/compiler/runtime.c"): "{home()}/compiler/runtime.c" else: "{home()}/runtime.c"
 support_part = if compiler.uses_models or FILES.any(x => x.name == ""): "extras" else: "runtime"
 
 # For another system, Clang does the work of LLVM as well.
@@ -3147,7 +3182,6 @@ if target != "":
     print("created {other_program}")
     exit(0)
 
-llvm_library = {"windows": "llvmlite.dll", "mac": "libllvmlite.dylib", "linux": "libllvmlite.so"}[system_name()]
 if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM from {home()}/tools/llvm")
 add_code("{c_code(runtime, support_part, "")}\n{code}{if command == "build": MAIN else: ""}")
 for library in parser.libraries: add_code(c_code("{folder}{library.path}", "", ""))

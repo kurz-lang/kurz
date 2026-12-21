@@ -1,5 +1,6 @@
 #!/bin/sh
-# Downloads LLVM and Clang into the tools folder. Run this once. Nothing is installed elsewhere.
+# Downloads LLVM into the tools folder. Run this once. Nothing is installed elsewhere.
+# "setup.sh clang" downloads Clang as well, which building program files needs. AIPL gets it by itself the first time.
 cd "$(dirname "$0")" || exit 1
 
 case "$(uname -s)-$(uname -m)" in
@@ -53,23 +54,35 @@ unpack() {
         fail "Could not unpack. AIPL needs unzip or Python 3 for this step."
 }
 
+command -v curl >/dev/null || fail "AIPL needs curl for the download."
+if [ "$1" = clang ]; then
+    if [ -x tools/zig/zig ]; then
+        echo "Clang is already there."
+        exit 0
+    fi
+    mkdir -p tools/download
+    echo "Downloading Clang, about 100 MB..."
+    get Clang "$clang" "$clang_sum"
+    echo "Unpacking..."
+    unpack tools/download/Clang.zip tools/download/clang
+    rm -rf tools/zig
+    chmod +x tools/download/clang/ziglang/zig && mv tools/download/clang/ziglang tools/zig || fail "Could not unpack."
+    rm -rf tools/download
+    echo "Clang is ready."
+    exit 0
+fi
+
 # Put in place in one step, so that it is never replaced while it is running
 cp "bin/aipl-$system" aipl.new && chmod +x aipl.new && mv -f aipl.new aipl || fail "Could not create aipl."
-if [ -f "tools/llvm/$library" ] && [ -x tools/zig/zig ]; then
+if [ -f "tools/llvm/$library" ]; then
     echo "Already set up."
     exit 0
 fi
-command -v curl >/dev/null || fail "AIPL needs curl for the download."
 mkdir -p tools/download tools/llvm
-echo "Downloading LLVM and Clang, about 150 MB..."
+echo "Downloading LLVM, about 60 MB..."
 get LLVM "$llvm" "$llvm_sum"
-get Clang "$clang" "$clang_sum"
 echo "Unpacking..."
 unpack tools/download/LLVM.zip tools/download/llvm
-unpack tools/download/Clang.zip tools/download/clang
-rm -rf tools/zig
-chmod +x tools/download/clang/ziglang/zig &&
-    mv "tools/download/llvm/llvmlite/binding/$library" tools/llvm/ &&
-    mv tools/download/clang/ziglang tools/zig || fail "Could not unpack."
+mv "tools/download/llvm/llvmlite/binding/$library" tools/llvm/ || fail "Could not unpack."
 rm -rf tools/download
 echo "Done. Try: ./aipl run examples/game.aipl"

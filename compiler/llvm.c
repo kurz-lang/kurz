@@ -59,6 +59,15 @@ LLVM_FUNCTIONS(DECLARE)
 
 static Ref module;
 
+/* x64 or arm64 */
+Text machine_name(void) {
+#if defined(__aarch64__)
+    return "arm64";
+#else
+    return "x64";
+#endif
+}
+
 Text system_name(void) {
 #ifdef _WIN32
     return "windows";

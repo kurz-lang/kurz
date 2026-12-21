@@ -21,6 +21,22 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: setup.cmd
+      - name: Run a program without Clang
+        shell: bash
+        run: |
+          aipl=./aipl
+          [ "$RUNNER_OS" = Windows ] && aipl=./aipl.exe
+          [ ! -e tools/zig ] || { echo "::error::setup downloaded Clang"; exit 1; }
+          $aipl run examples/primes.aipl
+          $aipl test tests/cases/tests.aipl > /dev/null || true
+          [ ! -e tools/zig ] || { echo "::error::running a program downloaded Clang"; exit 1; }
+      - name: Get Clang
+        if: runner.os != 'Windows'
+        run: ./setup.sh clang
+      - name: Get Clang
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: setup.cmd clang
       - name: Test the compiler
         shell: bash
         run: |
