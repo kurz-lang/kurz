@@ -209,8 +209,9 @@ print(name, age, price, ready)</pre>
 <tr><td><code>text</code></td><td>Any text, in double quotes</td><td><code>"Ana"</code></td></tr>
 <tr><td><code>[int]</code></td><td>A <a href="#lists">list</a> of any one type</td><td><code>[1, 2, 3]</code></td></tr>
 <tr><td><code>{text: int}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
+<tr><td><code>Item or nothing</code></td><td>An item of a <a href="#models">model</a>, or <code>nothing</code></td><td><code>nothing</code></td></tr>
 </table></div>
-<p>A variable keeps its type. The one exception is that a whole-number variable becomes a decimal one if you ever store a decimal in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> or <code>++age</code> adds 1. Both work on variables, fields and items, on a line of its own.</p>
+<p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> or <code>++age</code> adds 1. Both work on variables, fields and items, on a line of its own.</p>
 <p>You rarely need to write a type, but you can: <code>scores: [float] = []</code>. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3.</p>
 <h3>New variables and constants</h3>
 <p><code>=</code> is all you need. Two other signs help you catch mistakes:</p>
@@ -1656,7 +1657,7 @@ int main(void) {
 <li>There are no functions for dates and times yet.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
-<li>Lists, maps and models cannot be compared with <code>==</code>.</li>
+<li>Lists, maps and models cannot be compared with <code>==</code>. A model can only be compared with <code>nothing</code>.</li>
 <li>Models cannot be shown with <code>print</code>; show their fields instead.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 <li>A function that calls itself forever crashes without a clear message.</li>
