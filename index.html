@@ -175,7 +175,7 @@ cd AIPL
 cd AIPL
 ./setup.sh
 ./aipl run examples/game.aipl</pre>
-<p>The setup script downloads LLVM, about 45 MB (60 MB on Linux), into the <code>tools</code> folder. That is all that running programs needs. The first time you build a program file, AIPL also downloads Clang, about 100 MB, by itself. Nothing is installed anywhere else. The rest of this page shows the Windows commands; on Linux and Mac, write <code>./aipl</code> instead of <code>.\aipl</code>.</p>
+<p>The setup script downloads LLVM, about 45 MB (60 MB on Linux), into the <code>tools</code> folder. That is all that running programs needs, and on Windows building program files too. On Linux and Mac, and for programs that use their own C files, the first build also downloads Clang, about 100 MB, by itself. Nothing is installed anywhere else. The rest of this page shows the Windows commands; on Linux and Mac, write <code>./aipl</code> instead of <code>.\aipl</code>.</p>
 <div class="scroll"><table>
 <tr><th>Command</th><th>What it does</th></tr>
 <tr><td><code>.\aipl run game.aipl</code></td><td>Runs the program straight from memory, without creating a program file. Anything after the file name is passed to your program</td></tr>
@@ -184,7 +184,7 @@ cd AIPL
 <tr><td><code>.\aipl test game.aipl</code></td><td>Runs the <a href="#tests">tests</a> in the file</td></tr>
 <tr><td><code>.\aipl llvm game.aipl</code></td><td>Shows the LLVM code made from your program</td></tr>
 </table></div>
-<p>The first <code>run</code> takes a few extra seconds. The first <code>build</code> downloads Clang and can take several minutes while it prepares its libraries; after that, small programs build in a second or two.</p>
+<p>The first <code>run</code> takes a few extra seconds. When a build needs Clang, the first one downloads it and can take several minutes while it prepares its libraries; after that, small programs build in a second or two.</p>
 <h3>Your first program</h3>
 <p>Save this as <code>hello.aipl</code>, then run it with <code>.\aipl run hello.aipl</code>.</p>
 <pre class="run">name = "Ana"
@@ -845,7 +845,7 @@ print(size)</pre>
 <li><strong>Work out types:</strong> the compiler goes over the whole program until every type is settled. It makes a separate version of a function for each set of input types.</li>
 <li><strong>Write LLVM code:</strong> the program becomes simple low-level instructions, joined to the support code in <code>runtime.c</code>, which comes already translated to LLVM code in <code>compiler/support</code>.</li>
 <li><strong>Optimise:</strong> LLVM improves the whole program and turns it into machine code.</li>
-<li><strong>Run or build:</strong> <code>run</code> starts the machine code directly in memory. <code>build</code> saves it as a program file.</li>
+<li><strong>Run or build:</strong> <code>run</code> starts the machine code directly in memory. <code>build</code> saves it as a program file. On Windows, AIPL's own linker in <code>compiler/link.c</code> turns it into a <code>.exe</code>, using only what Windows itself has; anything it cannot do, Clang does.</li>
 </ol>
 <div class="scroll"><table>
 <tr><th>File</th><th>Contents</th></tr>
@@ -853,9 +853,10 @@ print(size)</pre>
 <tr><td><code>bin/</code></td><td>The compiler for Linux and Mac</td></tr>
 <tr><td><code>compiler/aipl.aipl</code></td><td>The source of the compiler, written in AIPL</td></tr>
 <tr><td><code>compiler/llvm.c</code></td><td>Connects the compiler to LLVM</td></tr>
+<tr><td><code>compiler/link.c</code></td><td>AIPL's own linker: makes Windows program files without Clang</td></tr>
 <tr><td><code>compiler/runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files, errors, JSON, tables and the web</td></tr>
 <tr><td><code>compiler/support/</code></td><td><code>runtime.c</code> translated to LLVM code for each system, so that running programs needs no Clang</td></tr>
-<tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Download LLVM. With <code>clang</code> after them, they download Clang, which building program files needs</td></tr>
+<tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Download LLVM. With <code>clang</code> after them, they download Clang, which building needs on Linux and Mac, for other systems, and for programs with their own C files</td></tr>
 <tr><td><code>vscode/</code></td><td>The VS Code extension</td></tr>
 <tr><td><code>llms.txt</code></td><td>The language in one short file, for AI</td></tr>
 <tr><td><code>mcp.aipl</code></td><td>Lets AI tools search that file</td></tr>

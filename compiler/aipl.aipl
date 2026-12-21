@@ -10,6 +10,9 @@ use "llvm.c":
     llvm_save(path: text) = int                # 1 if it worked
     is_folder(path: text) = int                # 1 if it is one
 
+use "link.c":
+    link_windows(object: text, program: text, stack: int) = text    # "" if it worked, otherwise why not
+
 HELP = "The AIPL compiler.
 
     aipl run game.aipl       run straight from memory, without creating a program file
@@ -3195,8 +3198,11 @@ part = "{home()}/cache/{random(1, 1000000000)}.o"
 if llvm_save(part) == 0: exit("cannot write {part}")
 # a program that is running cannot be deleted, but it can be moved out of the way
 if file_exists(program) and not delete_file(program): move_file(program, "{part}.old")
-link = [part, "-o", program]
-link.add_all(link_options(is_windows))
-clang(link)
+# AIPL's own linker makes the program file, so that no Clang is needed. Anything it cannot do, Clang does.
+linked = if is_windows: link_windows(part, program, STACK) else: "only on Windows"
+if linked != "":
+    link = [part, "-o", program]
+    link.add_all(link_options(is_windows))
+    clang(link)
 delete_file(part)
 print("created {program}")

@@ -36,7 +36,7 @@ AIPL is at an early stage, so names and rules can still change.
 
 ## Start
 
-The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs needs. The first time you build a program file, AIPL also downloads Clang, about 100 MB. Nothing is installed outside the AIPL folder.
+The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs needs, and on Windows building program files too (AIPL has its own linker). On Linux and Mac, and for programs with their own C files, the first build also downloads Clang, about 100 MB. Nothing is installed outside the AIPL folder.
 
 **Windows** (64-bit Intel or AMD):
 

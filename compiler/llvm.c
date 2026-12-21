@@ -2,6 +2,7 @@
 #ifndef _WIN32
 #define _GNU_SOURCE
 #endif
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,6 +20,19 @@
 #endif
 
 typedef const char *Text;
+
+/* snprintf. On Windows this calls the function underneath it, which Windows itself has, as runtime.c does. */
+static int write_text(char *buffer, size_t size, Text format, ...) {
+    va_list values;
+    va_start(values, format);
+#ifdef _WIN32
+    int length = __stdio_common_vsprintf(2 /* behave like standard C */, buffer, size, format, NULL, values);
+#else
+    int length = vsnprintf(buffer, size, format, values);
+#endif
+    va_end(values);
+    return length;
+}
 typedef void *Ref; /* something that belongs to LLVM */
 
 /* The same layout as in runtime.c */
@@ -96,7 +110,7 @@ Text home(void) {
 #else
     Text chosen = getenv("AIPL_HOME");
     if (chosen) {
-        snprintf(folder, sizeof folder, "%s", chosen);
+        write_text(folder, sizeof folder, "%s", chosen);
         return folder;
     }
 #ifdef __APPLE__
@@ -183,13 +197,15 @@ static Ref optimise(Text code_model, Text triple_end) {
     Text triple, layout, problem;
     char full[256];
     GetTarget(module, &triple);
-    snprintf(full, sizeof full, "%s%s", triple, triple_end);
+    write_text(full, sizeof full, "%s%s", triple, triple_end);
     Ref target = GetTargetFromTriple(triple, &problem);
     /* Any 64-bit Intel or AMD processor. Naming it lets LLVM use what is fastest on them, such as quicker division. */
     Text processor = strncmp(triple, "x86_64", 6) == 0 ? "x86-64" : "";
     Ref machine = target ? CreateTargetMachine(target, full, processor, "", 2, "pic", code_model, 0, 0, "") : NULL;
     if (!machine) {
-        fprintf(stderr, "LLVM does not support %s\n", triple);
+        fputs("LLVM does not support ", stderr);
+        fputs(triple, stderr);
+        fputs("\n", stderr);
         exit(1);
     }
     CopyStringRepOfTargetData(CreateTargetMachineData(machine), &layout);
@@ -213,7 +229,9 @@ int64_t llvm_run(List *arguments) {
     Ref engine = CreateMCJITCompiler(module, machine, false, &problem);
 #endif
     if (!engine) {
-        fprintf(stderr, "LLVM cannot run this program: %s\n", problem);
+        fputs("LLVM cannot run this program: ", stderr);
+        fputs(problem, stderr);
+        fputs("\n", stderr);
         return 1;
     }
     FinalizeObject(engine);
