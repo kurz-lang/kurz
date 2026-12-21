@@ -10,7 +10,7 @@ How AIPL compares with other languages in tokens and speed. Every program runs, 
 | `mistakes/` | Three common mistakes in the same languages |
 | `new/` | 10 tasks written after the language was settled, in AIPL and Python |
 | `tasks/` | AIPL solutions to 20 of the tasks in `draft/tasks/` |
-| `speed/` | The programs behind the speed table in the documentation |
+| `speed/` | The programs behind the speed table in the documentation: `compare.py` measures them |
 | `draft/` | The first study, made before AIPL had a compiler, with the solutions in the other languages |
 
 ## Run them
@@ -21,6 +21,7 @@ python benchmark/check.py
 python benchmark/app/compare.py
 python benchmark/shop/compare.py
 python benchmark/store/compare.py
+python benchmark/speed/compare.py
 ```
 
 ## Tokens
@@ -40,15 +41,15 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 | Language | Tokens | AIPL saves | Time | Memory |
 |---|---|---|---|---|
-| AIPL | 531 |  | 0.29 s | 9 MB |
-| C | 1048 | 49% | 0.26 s | 5 MB |
-| Go | 703 | 24% | 0.25 s | 6 MB |
-| Nim | 637 | 17% | 0.32 s | 5 MB |
-| Java | 808 | 34% | 0.69 s | 119 MB |
-| TypeScript | 702 | 24% | 0.82 s | 55 MB |
-| Python | 571 | 7% | 9.97 s | 15 MB |
+| AIPL | 531 |  | 0.28 s | 8 MB |
+| C | 1048 | 49% | 0.21 s | 5 MB |
+| Go | 703 | 24% | 0.26 s | 6 MB |
+| Nim | 637 | 17% | 0.30 s | 5 MB |
+| Java | 808 | 34% | 0.63 s | 119 MB |
+| TypeScript | 702 | 24% | 0.75 s | 55 MB |
+| Python | 571 | 7% | 9.13 s | 15 MB |
 
-Python takes 15.51 s as written, and 9.97 s with its main code in a function.
+Python takes 14.03 s as written, and 9.13 s with its main code in a function. AIPL's program file is 16 KB; C's is 74 KB, Go's 2533 KB and Nim's 204 KB.
 
 ## A bigger web app
 
@@ -56,15 +57,15 @@ Python takes 15.51 s as written, and 9.97 s with its main code in a function.
 |---|---|---|---|
 | Server | 906 | 1269 | 29% |
 | With the web page | 1358 | 1721 | 21% |
-| With the page and the AIPL guide | 3980 | 1721 | -131% |
+| With the page and the AIPL guide | 4137 | 1721 | -140% |
 
 ## The web app
 
 | App | Tokens | AIPL saves | Requests per second | Memory |
 |---|---|---|---|---|
-| AIPL | 253 | | 1655 | 17 MB |
-| Python, FastAPI and SQLModel | 439 | 42% | 381 | 83 MB |
-| Python, Flask and sqlite3 | 555 | 54% | 136 | 55 MB |
+| AIPL | 253 | | 1959 | 17 MB |
+| Python, FastAPI and SQLModel | 439 | 42% | 430 | 84 MB |
+| Python, Flask and sqlite3 | 555 | 54% | 141 | 54 MB |
 
 One visitor asked 3000 times for the totals on one Windows computer; each number is the middle of three rounds. Flask ran on its built-in server, which is meant for development.
 
