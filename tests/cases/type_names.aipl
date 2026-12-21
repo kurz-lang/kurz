@@ -1,0 +1,27 @@
+# type gives a name to a type, which can be used before the line that names it
+book: Phonebook = {"Ana": "555-1234"}
+book["Bo"] = "555-9876"
+print(book)
+
+type Phonebook = {text: text}
+type Shelf = [Item]
+type Groups = {text: Shelf}
+
+model Item:
+    name: text
+    price: float
+
+count_all(groups: Groups) = groups.values().sum(x => x.length)
+
+shelf: Shelf = [Item("pen", 1.5)]
+groups: Groups = {"office": shelf, "empty": []}
+print(count_all(groups))
+
+# Constants, with and without a type
+MAX :: 3
+LIMIT: int : 10
+print(MAX + LIMIT)
+
+# type is still a name that a variable can have
+type := "kind"
+print(type)

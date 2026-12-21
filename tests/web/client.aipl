@@ -1,5 +1,5 @@
 # Talks to server.aipl, which must be running.
-base = "http://127.0.0.1:8123"
+base := "http://127.0.0.1:8123"
 
 show(response) = print(response.status, response.headers.get("content-type", "-"), response.text)
 

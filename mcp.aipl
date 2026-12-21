@@ -2,9 +2,9 @@
 # An AI tool starts it with: aipl run mcp.aipl <the AIPL folder>
 # Each message is one line of JSON.
 
-VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
-PLAIN = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz\{|\}~".characters()
-DIGITS = "0123456789abcdef"
+VERSIONS := ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+PLAIN := " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz\{|\}~".characters()
+DIGITS := "0123456789abcdef"
 
 # Reads JSON into a map from paths such as params.name to values, which are kept as they were written.
 model Reader:
@@ -18,7 +18,7 @@ model Reader:
         while now() in [" ", "\t", "\r", "\n"]: i++
 
     read_text() =
-        start = i
+        start := i
         i++
         while not (now() in ["\"", ""]): i += if now() == "\\": 2 else: 1
         i++
@@ -26,7 +26,7 @@ model Reader:
 
     read_value(path) =
         skip_spaces()
-        start = i
+        start := i
         if now() == "\"": values[path] = read_text()
         else if now() == "\{" or now() == "[": read_group(path, now() == "\{")
         else:
@@ -37,9 +37,9 @@ model Reader:
     read_group(path, has_names) =
         i++
         skip_spaces()
-        number = 0
+        number := 0
         while not (now() in ["}", "]", ""]):
-            name = "{number}"
+            name := "{number}"
             if has_names:
                 name = plain_text(read_text())
                 skip_spaces()
@@ -53,13 +53,13 @@ model Reader:
 
 # "a\nb" as it was written in JSON -> the text itself. Characters written as a code are only known up to ~.
 plain_text(written) =
-    chars = written.characters()
+    chars := written.characters()
     parts: [text] = []
-    i = 1
+    i := 1
     while i < chars.length - 1:
         if chars[i] != "\\": parts.add(chars[i])
         else if chars[i + 1] == "u":
-            code = 0
+            code := 0
             for digit in chars[i + 2..i + 5]: code = code * 16 + DIGITS.find(digit.lower())
             parts.add(if code in 32..126: PLAIN[code - 32] else: " ")
             i += 5
@@ -77,18 +77,18 @@ object(pairs: [text]) = "\{{pairs.join(",")}\}"
 answer(id, result) = print(object([pair("jsonrpc", quoted("2.0")), pair("id", id), pair("result", result)]))
 
 answer_problem(id, code, message) =
-    problem = object([pair("code", "{code}"), pair("message", quoted(message))])
+    problem := object([pair("code", "{code}"), pair("message", quoted(message))])
     print(object([pair("jsonrpc", quoted("2.0")), pair("id", id), pair("error", problem)]))
 
 tool_result(text, is_problem) =
-    content = object([pair("type", quoted("text")), pair("text", quoted(text))])
+    content := object([pair("type", quoted("text")), pair("text", quoted(text))])
     object([pair("content", "[{content}]"), pair("isError", "{is_problem}")])
 
 tool(name, description, inputs, required) =
-    schema = object([pair("type", quoted("object")), pair("properties", inputs), pair("required", required)])
+    schema := object([pair("type", quoted("object")), pair("properties", inputs), pair("required", required)])
     object([pair("name", quoted(name)), pair("description", quoted(description)), pair("inputSchema", schema)])
 
-TOOLS = [
+TOOLS := [
     tool("aipl_guide", "The whole guide to the AIPL programming language. Read it once before writing AIPL code.", "\{\}", "[]"),
     tool(
         "aipl_search", "Finds lines about a function, method, keyword or topic in the AIPL guide.",
@@ -99,36 +99,36 @@ TOOLS = [
 
 # The lines of the guide that have every word, each with the name of its section
 search(query) =
-    words = query.lower().split(" ").where(x => x != "")
+    words := query.lower().split(" ").where(x => x != "")
     found: [text] = []
-    section = ""
+    section := ""
     for line in guide.lines():
         if line.starts_with("#"): section = line.replace("#", "").trim()
         else if line.trim() != "" and not line.starts_with("```"):
-            place = "{section} {line}".lower()
+            place := "{section} {line}".lower()
             if words.all(x => place.has(x)): found.add("{section}: {line.trim()}")
     if words.length == 0 or found.length == 0: "Nothing in the AIPL guide matches \"{query}\". Try one shorter word, or read aipl_guide."
     else: found.join("\n")
 
 call_tool(id, values) =
-    name = plain_text(values.get("params.name", "\"\""))
+    name := plain_text(values.get("params.name", "\"\""))
     if name == "aipl_guide": answer(id, tool_result(guide, false))
     else if name == "aipl_search":
-        query = values.get("params.arguments.query", "")
+        query := values.get("params.arguments.query", "")
         if query.starts_with("\""): answer(id, tool_result(search(plain_text(query)), false))
         else: answer(id, tool_result("aipl_search needs a query, written as text", true))
     else: answer_problem(id, -32602, "there is no tool called {name}")
 
 handle(line) =
-    reader = Reader(line.characters())
+    reader := Reader(line.characters())
     reader.read_value("")
-    values = reader.values
-    id = values.get("id", "")
-    method = plain_text(values.get("method", "\"\""))
+    values := reader.values
+    id := values.get("id", "")
+    method := plain_text(values.get("method", "\"\""))
     if id == "": return                          # a notice, which needs no answer
     if method == "initialize":
-        wanted = plain_text(values.get("params.protocolVersion", "\"\""))
-        info = object([pair("name", quoted("aipl")), pair("version", quoted("1.0.0"))])
+        wanted := plain_text(values.get("params.protocolVersion", "\"\""))
+        info := object([pair("name", quoted("aipl")), pair("version", quoted("1.0.0"))])
         answer(id, object([
             pair("protocolVersion", quoted(if wanted in VERSIONS: wanted else: VERSIONS[0])),
             pair("capabilities", "\{\"tools\":\{\}\}"),
@@ -140,7 +140,7 @@ handle(line) =
     else if method == "tools/call": call_tool(id, values)
     else: answer_problem(id, -32601, "this server does not support {method}")
 
-folder = if arguments().length > 0: arguments()[0] else: "."
+folder := if arguments().length > 0: arguments()[0] else: "."
 if not file_exists("{folder}/llms.txt"): exit("cannot find llms.txt; start this with: aipl run mcp.aipl <the AIPL folder>")
-guide = read("{folder}/llms.txt").replace("\r\n", "\n")
+guide := read("{folder}/llms.txt").replace("\r\n", "\n")
 while true: handle(ask(""))

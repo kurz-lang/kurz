@@ -15,7 +15,7 @@ model Note:
     stars: int = 3
 
 # numbers: whole numbers, decimals and rounding down
-total = 0
+total := 0
 for n in 1..1000:
     if n % 3 == 0 or n % 5 == 0: total += n
 print("multiples of 3 or 5:", total)
@@ -23,8 +23,8 @@ print("average:", total / 1000, "rounded down:", total // 1000)
 print("decimals: {3.14159:.2f} {-2.5:+.1f} {1.0 / 3:.4f}")
 
 # text
-sentence = "the quick brown fox jumps over the lazy dog"
-words = sentence.split()
+sentence := "the quick brown fox jumps over the lazy dog"
+words := sentence.split()
 print(words.length, "words, longest:", words.sort(x => -x.length)[0])
 print(sentence.replace("dog", "cat").upper())
 counts: {text: int} = {}
@@ -33,12 +33,12 @@ for letter in sentence.characters():
 print("most used letters:", counts.top(3))
 
 # lists and lambdas
-squares = (1..10).map(x => x * x)
+squares := (1..10).map(x => x * x)
 print(squares.where(x => x % 2 == 0), squares.sum(), squares.any(x => x > 90))
 
 # models, and a chain that ends in nothing
-shelf = Book("Dune", 412, 4.5, Book("Emma", 474, 4.0, Book("Ulysses", 730)))
-book = shelf
+shelf := Book("Dune", 412, 4.5, Book("Emma", 474, 4.0, Book("Ulysses", 730)))
+book := shelf
 titles: [text] = []
 while book:
     titles.add(book.short())
@@ -47,7 +47,7 @@ print(titles.join("; "))
 
 # a value that lasts between calls
 next_ticket() =
-    keep number = 100
+    keep number := 100
     number++
     "T{number}"
 print(next_ticket(), next_ticket(), next_ticket())
@@ -60,14 +60,14 @@ catch problem: print("caught:", problem)
 
 # files and JSON
 make_folder("cache")
-notes = [Note("buy milk"), Note("call Ana", 5)]
+notes := [Note("buy milk"), Note("call Ana", 5)]
 write("cache/linking.json", to_json(notes))
-back = from_json(read("cache/linking.json"), [Note])
+back := from_json(read("cache/linking.json"), [Note])
 print(back.map(.text), back.sum(.stars))
 delete_file("cache/linking.json")
 
 # a database in memory
-books = table(":memory:", Note)
+books := table(":memory:", Note)
 books.add(Note("first"))
 books.add(Note("second", 4))
 print("database:", books.count(), books.get(2).text)

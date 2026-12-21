@@ -34,9 +34,9 @@ model Time:
 
     # The same day in a later month, or the last day of that month if it is shorter: 31 January and a month is 28 or 29 February
     add_months(count: int) =
-        months = year * 12 + month - 1 + count
-        new_year = months // 12
-        new_month = months % 12 + 1
+        months := year * 12 + month - 1 + count
+        new_year := months // 12
+        new_month := months % 12 + 1
         Time(new_year, new_month, min(day, aipl_time_month_days(new_year, new_month)), hour, minute, second)
 
     # Whole days between the two dates, not counting the time on the clock; less than 0 if the other is earlier
@@ -57,11 +57,11 @@ today() = aipl_time_today()
 parse_time(written: text) = aipl_time_parse(written)
 
 aipl_time_now() =
-    parts = aipl_local_now()
+    parts := aipl_local_now()
     Time(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5])
 
 aipl_time_today() =
-    parts = aipl_local_now()
+    parts := aipl_local_now()
     Time(parts[0], parts[1], parts[2])
 
 aipl_time_two(number: int) = if number < 10: "0{number}" else: "{number}"
@@ -75,39 +75,39 @@ aipl_time_month_days(year: int, month: int) =
 
 # Days since 1 January 1970, from Howard Hinnant's method for dates
 aipl_time_days(year: int, month: int, day: int) =
-    months = year * 12 + month - 3
-    y = months // 12
-    m = months % 12
-    era = y // 400
-    year_of_era = y - era * 400
-    day_of_year = (153 * m + 2) // 5 + day - 1
+    months := year * 12 + month - 3
+    y := months // 12
+    m := months % 12
+    era := y // 400
+    year_of_era := y - era * 400
+    day_of_year := (153 * m + 2) // 5 + day - 1
     era * 146097 + year_of_era * 365 + year_of_era // 4 - year_of_era // 100 + day_of_year - 719468
 
 # The Time that is this many seconds after 1 January 1970 at 00:00
 aipl_time_at(stamp: int) =
-    days = stamp // 86400
-    rest = stamp - days * 86400
-    shifted = days + 719468
-    era = shifted // 146097
-    day_of_era = shifted - era * 146097
-    year_of_era = (day_of_era - day_of_era // 1460 + day_of_era // 36524 - day_of_era // 146096) // 365
-    day_of_year = day_of_era - (365 * year_of_era + year_of_era // 4 - year_of_era // 100)
-    m = (5 * day_of_year + 2) // 153
-    day = day_of_year - (153 * m + 2) // 5 + 1
-    month = if m < 10: m + 3 else: m - 9
-    year = year_of_era + era * 400 + (if month <= 2: 1 else: 0)
+    days := stamp // 86400
+    rest := stamp - days * 86400
+    shifted := days + 719468
+    era := shifted // 146097
+    day_of_era := shifted - era * 146097
+    year_of_era := (day_of_era - day_of_era // 1460 + day_of_era // 36524 - day_of_era // 146096) // 365
+    day_of_year := day_of_era - (365 * year_of_era + year_of_era // 4 - year_of_era // 100)
+    m := (5 * day_of_year + 2) // 153
+    day := day_of_year - (153 * m + 2) // 5 + 1
+    month := if m < 10: m + 3 else: m - 9
+    year := year_of_era + era * 400 + (if month <= 2: 1 else: 0)
     Time(year, month, day, rest // 3600, rest % 3600 // 60, rest % 60)
 
 aipl_time_parse(written: text) =
-    shown = written.trim()
-    problem = "cannot read the time \"{written}\"; write it as 2026-12-21 or 2026-12-21 14:30"
+    shown := written.trim()
+    problem := "cannot read the time \"{written}\"; write it as 2026-12-21 or 2026-12-21 14:30"
     if shown.ends_with("Z"): shown = shown[0..-2]
     if shown.has("."): shown = shown[0..<shown.find(".")]
-    halves = shown.replace("T", " ").split(" ")
+    halves := shown.replace("T", " ").split(" ")
     if halves.length > 2 or halves[0].length != 10: fail(problem)
-    date = halves[0].split("-")
+    date := halves[0].split("-")
     if date.length != 3: fail(problem)
-    clock = if halves.length == 2: halves[1].split(":") else: ["0", "0"]
+    clock := if halves.length == 2: halves[1].split(":") else: ["0", "0"]
     if clock.length < 2 or clock.length > 3: fail(problem)
     if clock.length == 2: clock.add("0")
     numbers: [int] = []
@@ -115,9 +115,9 @@ aipl_time_parse(written: text) =
     for part in date:
         try: numbers.add(int(part))
         catch: fail(problem)
-    year = numbers[0]
-    month = numbers[1]
-    day = numbers[2]
+    year := numbers[0]
+    month := numbers[1]
+    day := numbers[2]
     if not (month in 1..12) or not (day in 1..aipl_time_month_days(year, month)): fail(problem)
     if not (numbers[3] in 0..23) or not (numbers[4] in 0..59) or not (numbers[5] in 0..59): fail(problem)
     Time(year, month, day, numbers[3], numbers[4], numbers[5])

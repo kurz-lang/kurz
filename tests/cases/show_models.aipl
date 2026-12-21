@@ -1,0 +1,33 @@
+# print and text show models with their fields
+model Point:
+    x, y: int = 0
+
+model Person:
+    name: text
+    age: int
+    tags: [text] = []
+    home: Point or nothing
+    happy: bool = true
+    height: float = 1.75
+
+model Empty:
+    say() = "nothing to show"
+
+ana := Person("Ana", 30)
+print(ana)
+ana.home = Point(3, 4)
+ana.tags.add("admin")
+print(ana)
+print([Point(), Point(1, 2)], {"origin": Point()})
+print("at {Point(5, 6)}, {Empty()}", Empty().say())
+nobody: Person or nothing = nothing
+print(nobody)
+shown := text(Point(7, 8))
+print(shown.length)
+
+model Node:
+    value: int
+    next: Node or nothing
+loop := Node(1)
+loop.next = loop
+print(loop)

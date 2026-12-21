@@ -1172,8 +1172,65 @@ static Text after_type(Text type) {
     return type;
 }
 
+static void show(List *parts, int64_t item, Text type);
+
+/* Models: the type names one with @ before it, and the text after | in rt_show's type gives the fields of each,
+   as a line "@Name<tab>field<tab>type<tab>field<tab>type". Each field takes 8 bytes, in that order. */
+static Text model_shapes;
+static int model_depth;
+static int64_t model_stack[9];                    /* the items being shown, outside in */
+
+static Text text_part(Text start, size_t length) {
+    char *part = rt_alloc(length + 1, false);
+    memcpy(part, start, length);
+    part[length] = '\0';
+    return part;
+}
+
+static bool is_name_letter(char c) {
+    return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || (unsigned char)c >= 0x80;
+}
+
+static void show_model(List *parts, int64_t item, Text type) {
+    size_t length = 0;
+    while (is_name_letter(type[length])) length++;
+    if (!item) {
+        rt_list_add(parts, (int64_t)"nothing");
+        return;
+    }
+    Text found = model_shapes;
+    while (found && (found = strstr(found, "\n@"))) {
+        if (!strncmp(found + 2, type, length) && found[2 + length] == '\t') break;
+        found += 2;
+    }
+    rt_list_add(parts, (int64_t)text_part(type, length));
+    bool shown_already = false;                     /* an item that holds itself */
+    for (int i = 0; i < model_depth; i++) shown_already |= model_stack[i] == item;
+    if (!found || shown_already || model_depth >= 9) {
+        rt_list_add(parts, (int64_t)"(...)");
+        return;
+    }
+    model_stack[model_depth++] = item;
+    rt_list_add(parts, (int64_t)"(");
+    Text at = found + 3 + length;
+    int64_t *slots = (int64_t *)item;
+    for (int64_t j = 0; *at && *at != '\n'; j++) {
+        Text name_end = strchr(at, '\t'), field_type = name_end + 1, type_end = field_type;
+        while (*type_end && *type_end != '\t' && *type_end != '\n') type_end++;
+        if (j) rt_list_add(parts, (int64_t)", ");
+        rt_list_add(parts, (int64_t)text_part(at, (size_t)(name_end - at)));
+        rt_list_add(parts, (int64_t)": ");
+        show(parts, *field_type == 'b' ? *(uint8_t *)&slots[j] : slots[j], field_type);
+        at = *type_end == '\t' ? type_end + 1 : type_end;
+    }
+    rt_list_add(parts, (int64_t)")");
+    model_depth--;
+}
+
 static void show(List *parts, int64_t item, Text type) {
-    if (*type == '[') {
+    if (*type == '@') {
+        show_model(parts, item, type + 1);
+    } else if (*type == '[') {
         List *list = (List *)item;
         rt_list_add(parts, (int64_t)"[");
         for (int64_t i = 0; i < list->length; i++) {
@@ -1206,6 +1263,7 @@ static void show(List *parts, int64_t item, Text type) {
 }
 
 Text rt_show(void *value, Text type) {
+    model_shapes = strchr(type, '|');
     List *parts = rt_list(0, true);
     show(parts, (int64_t)value, type);
     return rt_list_join(parts, "");
@@ -1658,6 +1716,33 @@ List *rt_local_now(void) {
     for (int i = 0; i < 7; i++) rt_list_add(list, parts[i]);
     return list;
 }
+
+/* Maths, for lib/math.aipl */
+double rt_sqrt(double x, int line) {
+    if (x < 0) rt_fail(rt_join("sqrt needs a number that is not below zero, not ", rt_dec_text(x)), line);
+    return sqrt(x);
+}
+
+double rt_log(double x, int line) {
+    if (!(x > 0)) rt_fail(rt_join("log needs a number above zero, not ", rt_dec_text(x)), line);
+    return log(x);
+}
+
+double rt_power(double x, double y) { return pow(x, y); }
+double rt_exp(double x) { return exp(x); }
+double rt_sin(double x) { return sin(x); }
+double rt_cos(double x) { return cos(x); }
+double rt_tan(double x) { return tan(x); }
+
+/* A decimal as a whole number, after round, floor or ceil */
+static int64_t whole_number(double x, int line) {
+    if (!(x >= -9.2e18 && x <= 9.2e18)) rt_fail(rt_join(rt_dec_text(x), " is too large for a whole number"), line);
+    return (int64_t)x;
+}
+
+int64_t rt_round(double x, int line) { return whole_number(round(x), line); }
+int64_t rt_floor(double x, int line) { return whole_number(floor(x), line); }
+int64_t rt_ceil(double x, int line) { return whole_number(ceil(x), line); }
 
 #ifdef EXTRAS
 

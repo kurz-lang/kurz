@@ -1,5 +1,5 @@
 fill(list, n) =
     for i in 1..n: list.add(i + 0.5)
-items = []
+items := []
 fill(items, 2)
 print(items)

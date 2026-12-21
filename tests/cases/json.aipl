@@ -10,7 +10,7 @@ model Person:
     home: Address = Address("Lahore")
     scores: {text: int} = {}
 
-people = from_json("[\{\"name\": \"Ana \\u00e9 \\ud83d\\ude00\", \"age\": 30, \"x\": [1, \{\"a\": null}]}, \{\"name\":\"Bo\",\"age\":5,\"tall\":2,\"tags\":[\"a\",\"b\"],\"home\":\{\"city\":\"Oslo\"},\"scores\":\{\"m\":3}}]", [Person])
+people := from_json("[\{\"name\": \"Ana \\u00e9 \\ud83d\\ude00\", \"age\": 30, \"x\": [1, \{\"a\": null}]}, \{\"name\":\"Bo\",\"age\":5,\"tall\":2,\"tags\":[\"a\",\"b\"],\"home\":\{\"city\":\"Oslo\"},\"scores\":\{\"m\":3}}]", [Person])
 for person in people: print("{person.name} {person.age} {person.tall} {person.home.city} {person.home.zip} {person.tags} {person.scores}")
 print(to_json(people))
 print(to_json([1, 2]))

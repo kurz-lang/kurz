@@ -1,5 +1,5 @@
-pressed = false
-same = 0
+pressed := false
+same := 0
 for i, sample in "0010111101000011":
     same = if (sample == "1") != pressed: same + 1 else: 0
     if same == 3:

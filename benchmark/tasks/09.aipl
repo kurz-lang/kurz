@@ -1,4 +1,4 @@
-entries = read("app.log").lines().map(.split(" ")).where(x => x.length > 2 and ":" in x[1])
+entries := read("app.log").lines().map(.split(" ")).where(x => x.length > 2 and ":" in x[1])
 for level, count in entries.count(x => x[2]).sort(): print(level, count)
-errors = entries.where(x => x[2] == "ERROR")
+errors := entries.where(x => x[2] == "ERROR")
 for hour, count in errors.count(x => x[1][0..1]).sort(): print("{hour}:00 {count}")

@@ -4,16 +4,16 @@ visit(name, needs, order, visiting) =
     if name in visiting: return "error: cycle at {name}"
     visiting.add(name)
     for need in needs[name]:
-        problem = visit(need, needs, order, visiting)
+        problem := visit(need, needs, order, visiting)
         if problem: return problem
     order.add(name)
     ""
 
 build_order(needs) =
-    order = []
-    visiting = []
+    order := []
+    visiting := []
     for name in needs:
-        problem = visit(name, needs, order, visiting)
+        problem := visit(name, needs, order, visiting)
         if problem: return problem
     order.join(" ")
 

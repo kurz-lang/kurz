@@ -9,8 +9,8 @@ model Person:
     meet(other: Person) =
         friends.add(other)
         other.friends.add(self)
-ana = Person("Ana", 30)
-bo = Person("Bo")
+ana := Person("Ana", 30)
+bo := Person("Bo")
 ana.meet(bo)
 ana.friends[0].age += 1
 print(ana.shown(), bo.older(2), bo.friends[0].name)

@@ -3,6 +3,6 @@ model Response:
     words: [text]
 send(text) = print("sending {text}")
 table(rows) = rows.map(.join(" ")).join("; ")
-page = 3
+page := 3
 send("a page")
 print(table([["a", "b"], ["c"]]), page, Response(["x"]).words)

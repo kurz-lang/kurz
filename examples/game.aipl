@@ -1,6 +1,6 @@
-secret = random(1, 100)
-guess = 0
-tries = 0
+secret := random(1, 100)
+guess := 0
+tries := 0
 while guess != secret:
     guess = ask_number("Guess 1-100: ")
     tries += 1

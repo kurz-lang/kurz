@@ -1,5 +1,5 @@
 # first
-x = 1  # note
+x := 1  # note
 
     # odd indent
 if x == 1:

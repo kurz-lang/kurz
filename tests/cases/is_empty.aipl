@@ -1,6 +1,6 @@
-empty = []
-some = [1]
-word = ""
+empty := []
+some := [1]
+word := ""
 if empty: print("bad") else if word: print("bad") else if some and not word and {a = 1}: print("good")
 while some: some.remove_last()
 print(not some, 3 not in [1, 2], if "x": "yes" else: "no", "a" not in "cat")

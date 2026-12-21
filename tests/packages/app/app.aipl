@@ -1,5 +1,5 @@
 use shout
 use greet
 
-date = "my own"
+date := "my own"
 print(shout("ana"), hello("Bo"), Greeter().say("Cy"), date)

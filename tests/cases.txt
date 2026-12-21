@@ -30,7 +30,6 @@ json
 json_unknown_type
 keep
 keep_outside
-lambda
 largest_number
 left_to_right
 list_item_type
@@ -39,6 +38,7 @@ local_names
 map_key
 map_names
 maps
+math
 maybe_unset
 memory
 missing_block
@@ -73,6 +73,7 @@ remainder_by_zero
 several_files
 several_types
 short_ways
+show_models
 skips_the_rest
 small_functions
 step_zero
@@ -90,6 +91,7 @@ time
 try
 try_without_catch
 type_change
+type_names
 typed_input
 unknown_field
 unknown_function

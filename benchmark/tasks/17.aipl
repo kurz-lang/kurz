@@ -1,21 +1,21 @@
-tokens = []
+tokens := []
 at(symbols) = tokens and tokens[0] in symbols
 
 factor() =
-    token = tokens.remove_at(0)
+    token := tokens.remove_at(0)
     if token == "-": return -factor()
     if token != "(": return float(token)
-    value = total()
+    value := total()
     tokens.remove_at(0)
     value
 
 product() =
-    value = factor()
+    value := factor()
     while at("*/"): if tokens.remove_at(0) == "*": value *= factor() else: value /= factor()
     value
 
 total() =
-    value = product()
+    value := product()
     while at("+-"): if tokens.remove_at(0) == "+": value += product() else: value -= product()
     value
 

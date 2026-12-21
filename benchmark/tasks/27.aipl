@@ -1,9 +1,9 @@
 distance(a, b) =
-    previous = (0..b.length)
+    previous := (0..b.length)
     for i, x in a:
-        current = [i + 1]
+        current := [i + 1]
         for j, y in b:
-            change = if x == y: 0 else: 1
+            change := if x == y: 0 else: 1
             current.add(min(previous[j + 1] + 1, current[j] + 1, previous[j] + change))
         previous = current
     previous[-1]

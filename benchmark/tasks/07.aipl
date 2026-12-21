@@ -1,4 +1,4 @@
-stock = {}
+stock := {}
 
 # Gives back the problem, or ""
 remove(item, amount) =
@@ -10,6 +10,6 @@ remove(item, amount) =
 stock.apple += 5
 stock.pear += 2
 for item, amount in {apple = 3, pear = 5, kiwi = 1}:
-    problem = remove(item, amount)
+    problem := remove(item, amount)
     if problem: print("error: {problem}")
 for item, amount in stock: print(item, amount)

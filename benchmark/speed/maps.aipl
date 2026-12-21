@@ -1,10 +1,10 @@
 counts: {text: int} = {}
-x = 42
+x := 42
 for i in 1..2000000:
     x = (x * 1103515245 + 12345) % 2147483648
-    key = "word{x // 1000 % 50000}"
+    key := "word{x // 1000 % 50000}"
     counts[key] += 1
-best = 0
+best := 0
 for key, count in counts:
     if count > best: best = count
 print(counts.length, best)

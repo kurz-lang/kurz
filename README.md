@@ -11,7 +11,7 @@ model Item:
     count: int = 1
     total() = price * count
 
-items = [Item("tea", 2.5, 4), Item("cake", 6)]
+items := [Item("tea", 2.5, 4), Item("cake", 6)]
 for item in items: print("{item.name}: {item.total():.2f}")
 print("Sum: {items.sum(.total()):.2f}")
 ```

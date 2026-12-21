@@ -1,7 +1,7 @@
 change(amount, coins) =
-    best = [0]
+    best := [0]
     for total in 1..amount:
-        options = coins.where(x => x <= total).map(x => best[total - x]).where(x => x >= 0)
+        options := coins.where(x => x <= total).map(x => best[total - x]).where(x => x >= 0)
         best.add(if options: options.min() + 1 else: -1)
     best[amount]
 

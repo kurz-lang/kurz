@@ -4,7 +4,7 @@ print(to_number("12"), to_number("x"), try: 1 / 0 catch: 2)
 first_good(items) =
     for item in items:
         try:
-            value = int(item)
+            value := int(item)
             if value == 0: continue
             if value > 50: break
             return value
@@ -21,7 +21,7 @@ nested(x) =
     catch e: return -x - 100
 print(nested(5), nested(0))
 
-total = 0
+total := 0
 for i in 1..200000:
     try:
         if i % 2 == 0: fail("even")
@@ -29,10 +29,10 @@ for i in 1..200000:
     catch: total -= 1
 print(total)
 print(["1", "b", "3"].map(x => try: int(x) catch: 0))
-words = []
+words := []
 try: words.add("a"); words.add("b"); int("q") catch: print(words)
 keep(n) =
-    made = ["x{n}"]
+    made := ["x{n}"]
     try:
         for i in 1..20000: made.add("y{i}")
         fail(made[-1])
@@ -46,7 +46,7 @@ nothing(x) =
     catch: print("never")
 nothing(true)
 nothing(false)
-late = 0
+late := 0
 try: late = [1][0] catch: late = 2
 print(late)
 forever(n) =

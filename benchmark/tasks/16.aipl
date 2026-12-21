@@ -1,5 +1,5 @@
 primes(limit) =
-    is_prime = (0..limit).map(n => true)
+    is_prime := (0..limit).map(n => true)
     for n in 2..limit:
         if is_prime[n]:
             for multiple in n * n..limit by n: is_prime[multiple] = false

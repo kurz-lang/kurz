@@ -15,10 +15,10 @@ model Item:
 
 most_expensive(items) = items.sort(x => -x.total())[0]
 
-items = [Item("tea", 2.5, 4), Item("cake", 6)]
+items := [Item("tea", 2.5, 4), Item("cake", 6)]
 items.add(Item("milk", 1.2))
 for i, item in items: print("{i + 1}. {item.name}: {item.total():.2f}")
-best = most_expensive(items)
+best := most_expensive(items)
 if best.total() > 8: print("Most: {best.name}") else: print("All are cheap")
 print("Sum: {items.sum(x => x.total()):.2f}", items.where(.count == 1).map(.name))
 ```
@@ -37,8 +37,9 @@ Sum: 17.20 ["cake", "milk"]
 
 - Blocks are indented by 4 spaces after `:` or after a function's `=`. One short statement can go on the same line. `#` starts a comment.
 - Types are worked out for you: int (64-bit), float, bool (`true`, `false`), text (double quotes only), lists `[int]`, maps `{text: int}`, models. A variable keeps its type.
-- Write a type only when needed: `scores: [float] = []`, or on an input: `half(x: float) = x / 2`.
-- `x = 5` creates or changes a variable. `x := 5` only creates one (an error if it exists). `PI :: 3.14` is a constant. With types: `x: int = 5`, `MAX : int : 100`.
+- Write a type only when needed: `scores: [float] = []` (a new variable), or on an input: `half(x: float) = x / 2`.
+- New names always start with `:`: `x := 5` makes a variable, `x: int = 5` one with a type, `TAX :: 0.2` a constant, `MAX: int : 100` a typed constant. `x = 6` only changes a variable that exists; using it for a new name is an error. In a function, `:=` makes its own variable (functions cannot change the main program's).
+- `type Phonebook = {text: text}` names a type; then `book: Phonebook = {}`.
 - Join text by putting values inside it: `"{first} {last}"`. `+` is only for numbers. Formats: `{x:.2f}`, `{x:+.2f}`. Write `\{` for a plain bracket.
 - Operators: `+ - * /` (always float), `//` (rounds down), `%`, `== != < <= > >=`, `and or not`, `in`, `+= -= *= /=`, `x++` (only as its own statement).
 - Ranges: `1..10` includes 10, `1..<10` does not. Steps: `10..0 by -2`. They work in `for` and after `in`: `x in 1..10`. In brackets they are lists: `(1..5).map(x => x * x)`.
@@ -47,8 +48,8 @@ Sum: 17.20 ["cake", "milk"]
 - Loops: `for n in 1..3:`, `for item in items:`, `for i, item in items:`, `for key, value in ages:`, `while test:`. `break` and `continue` work.
 - Functions: `name(a, b) = value`, or `name(a, b) =` with an indented block. The last value is the result; `return` finishes early. Functions can read the main program's variables but not set them.
 - Inputs: numbers, bools and text are copied; lists, maps and models are shared, so `items.add(x)` inside a function changes the caller's list. Pass `items.copy()` to avoid that.
-- `keep count = 0` inside a function sets the variable only on the first call; it keeps its value between calls. `keep seen: [text] = []` with a type.
-- Functions are values: `double = x => x * 2`, `add = (a, b) => a + b`, `go = () => print("go")`, `items.map(double)`, `run(double, 5)`, `actions["add"](1, 2)`. `x => ...` holds one value or call, and remembers the variables of the function around it. For more statements, use `lambda` (or `λ`): `area = lambda w, h: w * h`, or `greet = λ(name):` followed by an indented block.
+- `keep count := 0` inside a function sets the variable only on the first call; it keeps its value between calls. `keep seen: [text] = []` with a type.
+- Functions are values: `double = x => x * 2`, `add = (a, b) => a + b`, `go = () => print("go")`, `items.map(double)`, `run(double, 5)`, `actions["add"](1, 2)`. `x => ...` remembers the variables of the function around it. For more statements, end the line with `=>` and indent a block under it: `greet = name =>` (not inside brackets).
 - Models: fields with types (`x, y: float` gives both the same type), then functions that use the fields by name. `self` is the whole item. Create one with `Item("tea", 2.5)`, in the order of the fields.
 - `next: Item or nothing` can hold an item or `nothing`, and starts as `nothing`. Test it with `if item.next:` or `item.next == nothing`. Nothing else can be nothing.
 - Tests go in the same file, at the top level: `test "add works": check(add(2, 3) == 5)`, or an indented block. The main program does not run in tests: they can use functions, models and constants with fixed values (`MAX :: 100`).
@@ -59,6 +60,10 @@ Sum: 17.20 ["cake", "milk"]
 - `.length` `.has(part)` `.starts_with(part)` `.ends_with(part)` `.find(part)` (-1 if missing) `.replace(old, new)` `.trim()` `.lower()` `.upper()`
 - `.split(",")` `.split()` (at spaces) `.words()` (without commas and other signs) `.lines()` `.characters()` `.bytes()` give lists; `.repeat(3)`
 - Change type: `int("42")` `float("2.5")` `text(42)`
+
+## Maths
+
+`sqrt(x)` `power(x, y)` `abs(x)` `round(x)` `floor(x)` `ceil(x)` (these three give int) `sin` `cos` `tan` (radians) `log(x)` `exp(x)` and `PI`. Your own names win.
 
 ## List functions
 
@@ -87,10 +92,10 @@ Sum: 17.20 ["cake", "milk"]
 
 ```aipl
 try:
-    total = int(answer)
+    total := int(answer)
 catch problem:
     print("That did not work: {problem}")
-size = try: int(answer) catch: 0
+size := try: int(answer) catch: 0
 ```
 
 `try` always needs `catch`; the name after it (the message, as text) is optional. It catches everything that would stop the program, also `fail("...")` and `check(...)`.
@@ -101,14 +106,14 @@ size = try: int(answer) catch: 0
 
 ## Packages
 
-`aipl install money` (or `owner/name` from GitHub, `name@v1.2` for a version) puts a package in `packages/` and notes its version in `packages.txt`. Then `use money` at the top, without quotes. `aipl install` alone gets all of packages.txt; `aipl run` gets missing ones itself. Also `aipl update`, `aipl remove money`, `aipl search word`. Standard library, built in with no install or `use` line: dates and times, JSON, tables, the web, files, tests, ask and random. `aipl search word` finds built-in parts and packages.
+`aipl install money` (or `owner/name` from GitHub, `name@v1.2` for a version) puts a package in `packages/` and notes its version in `packages.txt`. Then `use money` at the top, without quotes. `aipl install` alone gets all of packages.txt; `aipl run` gets missing ones itself. Also `aipl update`, `aipl remove money`, `aipl search word`. Standard library, built in with no install or `use` line: dates and times, maths, JSON, tables, the web, files, tests, ask and random. (`use time` is allowed but does nothing.) `aipl search word` finds built-in parts and packages.
 
 ## Dates and times
 
 ```
-start = parse_time("2026-12-21 14:30")     # also "2026-12-21" or "2026-12-21 14:30:05"; now() and today() too
+start := parse_time("2026-12-21 14:30")     # also "2026-12-21" or "2026-12-21 14:30:05"; now() and today() too
 print(start.text(), start.weekday())       # 2026-12-21 14:30:00 Monday
-due = start.add_days(30)                   # add_seconds/minutes/hours/days/months/years, below zero too
+due := start.add_days(30)                   # add_seconds/minutes/hours/days/months/years, below zero too
 print(due.date(), start.days_until(due), due.after(start))   # 2027-01-20 30 true
 meetings.sort(.stamp())                    # seconds since 1970
 ```
@@ -122,15 +127,15 @@ model User:
     name: text
     age: int = 0
 
-people = from_json(read("people.json"), [User])     # the second input is a type; wrong data is an error
+people := from_json(read("people.json"), [User])     # the second input is a type; wrong data is an error
 write("copy.json", to_json(people))
 
-users = table("app.db", User)        # SQLite, or ":memory:"; adds id: int to User if it has none
+users := table("app.db", User)        # SQLite, or ":memory:"; adds id: int to User if it has none
 users.add(User("Ana", 30))           # gives back the id
-ana = users.get(1)
+ana := users.get(1)
 ana.age += 1
 users.save(ana)
-adults = users.where("age > ? and name != ?", 18, "Bo")    # an SQL condition in plain quotes, ? for each value
+adults := users.where("age > ? and name != ?", 18, "Bo")    # an SQL condition in plain quotes, ? for each value
 ```
 
 Also `.all()` `.has(id)` `.remove(id)` `.count()`, and `users.all_or_nothing(() => transfer(1, 2, 50))`, which undoes everything if the function fails. Tables hold int, float, bool and text fields.
@@ -139,7 +144,7 @@ Also `.all()` `.has(id)` `.remove(id)` `.count()`, and `users.all_or_nothing(() 
 
 ```aipl
 add_user(request) =
-    user = from_json(request.text, User)
+    user := from_json(request.text, User)
     if not user.name: fail(422, "a name is needed")
     users.add(user)
     user
@@ -161,7 +166,7 @@ serve(8000, {
 
 ```
 use "tools.c":
-    cube(x: int) = int
+    cube(x: int): int
 ```
 
 C types: int is `int64_t`, float is `double` (not C's `float`), bool `bool`, text `const char *`.
@@ -171,4 +176,4 @@ C types: int is `int64_t`, float is `double` (not C's `float`), bool `bool`, tex
 - No time zones, HTTPS servers or running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
 - Model fields cannot hold functions. Built-in functions need wrapping to be used as values: `x => print(x)`.
-- No functions inside functions, and models cannot be printed: print their fields.
+- No functions inside functions. `print(item)` shows a model as `Point(x: 1, y: 2)`.

@@ -5,19 +5,19 @@ model Counter:
         count += n
         count
     scaled(items) =
-        f = x => x * count
+        f := x => x * count
         items.map(f)
-c = Counter()
-add = c.adder()
+c := Counter()
+add := c.adder()
 print(add(2), add(3), c.count, c.scaled([1, 2]))
 compose(f, g) = x => g(f(x))
-h = compose(x => x + 1, compose(x => x * 2, x => "<{x}>"))
+h := compose(x => x + 1, compose(x => x * 2, x => "<{x}>"))
 print(h(3))
 deep(n, f) = if n == 0: f(1) else: deep(n - 1, x => f(x) + 1)
 print(deep(10, x => x))
 counter() =
-    items = []
-    push = x => items.add(x)
+    items := []
+    push := x => items.add(x)
     push(1)
     push(2)
     items
@@ -25,18 +25,18 @@ print(counter())
 each(items, f) =
     for item in items: f(item)
 each([1, 2], x => print("item {x}"))
-total = {"n": 0}
-note = lambda x:
+total := {"n": 0}
+note := x =>
     total["n"] += x
 each([5, 6], note)
 print(total["n"])
-a = [x => x + 1]
-b = a
+a := [x => x + 1]
+b := a
 b.add(x => x * 100)
 print(a[1](5), a[0](5), a.length)
 run_all(list) =
     for f in list: print(f(2))
 run_all(a)
-m = {"k": [x => x]}
+m := {"k": [x => x]}
 m["k"].add(x => x - 7)
 print(m["k"][1](0))

@@ -1,7 +1,7 @@
 # A model in a table gets an id when it has none.
 model User:
     name: text
-users = table(":memory:", User)
+users := table(":memory:", User)
 users.add(User("Ana"))
-ana = users.get(1)
+ana := users.get(1)
 print(ana.name, ana.id, users.count())

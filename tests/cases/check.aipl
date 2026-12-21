@@ -1,2 +1,2 @@
-age = -1
+age := -1
 check(age >= 0, "age is below zero")

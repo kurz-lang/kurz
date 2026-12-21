@@ -1,15 +1,15 @@
 # The dates and times in lib/time.aipl. The program has its own today and date, which the library leaves alone.
-today = "my own today"
+today := "my own today"
 date(x) = "my own date {x}"
 
-t = Time(2024, 1, 31, 9, 5)
+t := Time(2024, 1, 31, 9, 5)
 print(t.text(), t.date(), t.clock(), t.weekday(), t.month_name())
 print(t.add_months(1).date(), t.add_years(1).date(), t.add_days(-31).text(), t.add_minutes(1000).text())
 print(Time(1970, 1, 1).stamp(), Time(1900, 3, 1).add_days(-1).date(), Time(2026, 2, 30).add_days(0).date())
-start = parse_time("2026-12-21T14:30:05.25Z")
-end = parse_time("2027-01-01 08:00")
+start := parse_time("2026-12-21T14:30:05.25Z")
+end := parse_time("2027-01-01 08:00")
 print(start.days_until(end), start.seconds_until(end), start.before(end), end.before(start), start.after(start))
-meetings = [end, start, parse_time("2026-12-25")]
+meetings := [end, start, parse_time("2026-12-25")]
 print(meetings.sort(.stamp()).map(.date()))
 print(today, date(1), now().year >= 2026, now().after(Time(2026, 1, 1)), today().hour)
 for bad in ["2026-13-01", "2026-02-29", "21/12/2026", "2026-12-21 24:00"]:

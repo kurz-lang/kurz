@@ -1,3 +1,3 @@
-name = ask("Name? ")
-age = ask_number("Age? ")
+name := ask("Name? ")
+age := ask_number("Age? ")
 print("{name} {age + 1}")

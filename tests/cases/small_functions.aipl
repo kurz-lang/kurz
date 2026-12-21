@@ -1,3 +1,19 @@
-n = [3, 1, 2]
-print(n.map(x => x / 2), n.where(x => x > 1), n.any(x => x > 2), n.all(x => x > 2))
-print(n.sum(), n.sum(x => x * 0.5), n.sort(x => -x), n.map(x => n.where(y => y < x).length))
+# Small functions with =>: on one line, or with an indented block
+go() = print("go")
+func := () => go()
+func()
+func2 := () =>
+    print("one")
+    print("two")
+func2()
+func3 := x => print("got {x}")
+func3(3)
+func3("hi")
+add := (a, b) => a + b
+print(add(1, 2), add(1.5, 2))
+typed := (x: float) => x / 2
+print(typed(3))
+is_big := x =>
+    half := x / 2
+    half > 2
+print([1, 5, 9].where(is_big))

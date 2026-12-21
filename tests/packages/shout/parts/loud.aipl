@@ -1,4 +1,4 @@
 # hello is a function of greet, but a package can still use the name for a variable
 loud(words) =
-    hello = words.upper()
+    hello := words.upper()
     hello

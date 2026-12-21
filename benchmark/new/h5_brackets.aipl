@@ -1,7 +1,7 @@
-PAIRS = {")": "(", "]": "[", "}": "\{"}
+PAIRS := {")": "(", "]": "[", "}": "\{"}
 
 balanced(text) =
-    stack = []
+    stack := []
     for letter in text:
         if letter in "([\{": stack.add(letter)
         else if letter in PAIRS:

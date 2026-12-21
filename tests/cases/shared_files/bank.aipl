@@ -2,7 +2,7 @@
 use "../several_files.aipl"
 use "words.aipl"
 use "cube.c":
-    cube(x: int) = int
+    cube(x: int): int
 
 LIMIT :: 100
 

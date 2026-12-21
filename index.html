@@ -113,9 +113,9 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <p>The compiler is written in AIPL itself. <strong>It is at an early stage:</strong> names and rules can still change.</p>
 <div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples">See examples</a><a href="#results">Compare</a></div>
 </div>
-<pre class="code">secret = random(1, 100)
-guess = 0
-tries = 0
+<pre class="code">secret := random(1, 100)
+guess := 0
+tries := 0
 while guess != secret:
     guess = ask_number("Guess 1-100: ")
     tries++
@@ -145,6 +145,7 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#files">Files and programs</a>
 <a href="#packages">Packages</a>
 <a href="#time">Dates and times</a>
+<a href="#math">Maths</a>
 <a href="#json">JSON</a>
 <a href="#tables">Tables</a>
 <a href="#web">The web</a>
@@ -190,17 +191,17 @@ cd AIPL
 <p>The first <code>run</code> takes a few extra seconds. When a build needs Clang, the first one downloads it and can take several minutes while it prepares its libraries; after that, small programs build in a second or two.</p>
 <h3>Your first program</h3>
 <p>Save this as <code>hello.aipl</code>, then run it with <code>.\aipl run hello.aipl</code>.</p>
-<pre class="run">name = "Ana"
+<pre class="run">name := "Ana"
 print("Hello {name}!")</pre>
 <pre class="out">Hello Ana!</pre>
 
 <h2 id="values">Values and variables</h2>
-<p>Use <code>=</code> to give a variable a value. AIPL works out its type.</p>
+<p>Make a new variable with <code>:=</code>, and change it later with <code>=</code>. AIPL works out its type.</p>
 <pre class="run"># Everything after # is a comment
-age = 30
-price = 4.5
-name = "Ana"
-ready = true
+age := 30
+price := 4.5
+name := "Ana"
+ready := true
 age++
 print(name, age, price, ready)</pre>
 <pre class="out">Ana 31 4.5 true</pre>
@@ -214,34 +215,49 @@ print(name, age, price, ready)</pre>
 <tr><td><code>{text: int}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
 <tr><td><code>Item or nothing</code></td><td>An item of a <a href="#models">model</a>, or <code>nothing</code></td><td><code>nothing</code></td></tr>
 </table></div>
-<p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> or <code>++age</code> adds 1. Both work on variables, fields and items, on a line of its own.</p>
-<p>You rarely need to write a type, but you can: <code>scores: [float] = []</code>. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3.</p>
-<h3>New variables and constants</h3>
-<p><code>=</code> is all you need. Two other signs help you catch mistakes:</p>
-<pre class="run">score := 5
-score = 8
-PI :: 3.14159
-MAX : int : 100
-print(score, PI, MAX)</pre>
-<pre class="out">8 3.14159 100</pre>
+<p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
+<p>You rarely need to write a type, but you can: <code>scores: [float] = []</code> makes a new variable with that type. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3.</p>
+<h3>New names, changes and constants</h3>
+<p>Every new name starts with <code>:</code>. A constant is a name that cannot be given another value.</p>
+<pre class="run">price := 50
+count: int = 3
+TAX :: 0.2
+LIMIT: int : 100
+price = 60
+print(price * count * (1 + TAX), LIMIT)</pre>
+<pre class="out">216.0 100</pre>
 <div class="scroll"><table>
 <tr><th>Write</th><th>What it does</th></tr>
-<tr><td><code>score = 5</code></td><td>Creates the variable, or changes it if it already exists</td></tr>
-<tr><td><code>score := 5</code></td><td>Creates a new variable, and gives an error if it already exists</td></tr>
-<tr><td><code>score: int = 5</code></td><td>The same as <code>=</code>, with the type written out</td></tr>
-<tr><td><code>PI :: 3.14159</code></td><td>Creates a constant: a name that cannot be given another value</td></tr>
-<tr><td><code>MAX : int : 100</code></td><td>A constant with the type written out</td></tr>
+<tr><td><code>price := 50</code></td><td>Makes a new variable</td></tr>
+<tr><td><code>count: int = 3</code></td><td>Makes a new variable with the type written out</td></tr>
+<tr><td><code>TAX :: 0.2</code></td><td>Makes a constant</td></tr>
+<tr><td><code>LIMIT: int : 100</code></td><td>Makes a constant with the type written out</td></tr>
+<tr><td><code>price = 60</code></td><td>Changes a variable that already exists</td></tr>
 </table></div>
-<pre class="bad">PI :: 3.14159
-PI = 4</pre>
-<pre class="msg">example.aipl, line 2: "PI" is a constant, so it cannot be changed
-    PI = 4</pre>
+<p>The rule is <code>name : type = value</code> for a variable and <code>name : type : value</code> for a constant. Without the type, the two signs meet: <code>:=</code> and <code>::</code>. Because new names are always marked, a misspelt name is found at once:</p>
+<pre class="bad">total := 0
+totl = total + 5</pre>
+<pre class="msg">example.aipl, line 2: "totl" does not exist yet; make it with totl := ...
+    totl = total + 5</pre>
+<p>In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can read the main program's variables, but not change them.</p>
+<pre class="bad">TAX :: 0.2
+TAX = 0.3</pre>
+<pre class="msg">example.aipl, line 2: "TAX" is a constant, so it cannot be changed
+    TAX = 0.3</pre>
 <p>A constant can hold any value, even one that is only known when the program runs. If it holds a list, map or model, the contents can still change.</p>
+<h3>Names for types</h3>
+<p><code>type</code> gives a type a name, which you can use wherever a type is written, also before the line that names it.</p>
+<pre class="run">type Phonebook = {text: text}
+
+book: Phonebook = {"Ana": "555-1234"}
+book["Bo"] = "555-9876"
+print(book)</pre>
+<pre class="out">{"Ana": "555-1234", "Bo": "555-9876"}</pre>
 
 <h2 id="text">Text</h2>
 <p>Put any value inside text with <code>{ }</code>. This is also how you join pieces of text; <code>+</code> is only for numbers.</p>
-<pre class="run">item = "tea"
-price = 2.5
+<pre class="run">item := "tea"
+price := 2.5
 print("{item} costs {price:.2f}, two cost {price * 2:.2f}")
 print("change: {price:+.1f}")
 print("A plain bracket: \{ and a quote: \"")</pre>
@@ -257,7 +273,7 @@ A plain bracket: { and a quote: "</pre>
 </table></div>
 
 <p>Text can also continue over several lines. Positions count characters from 0, and negative positions count from the end.</p>
-<pre class="run">name = "Zoë Smith"
+<pre class="run">name := "Zoë Smith"
 print(name.length, name[0], name[-1], name[0..2])
 print(name.upper(), name.find("Smith"), name.split(" "))
 print(name.replace("Smith", "Jones"), "Zo" in name)</pre>
@@ -300,7 +316,7 @@ true false
 
 <h2 id="if">Choices</h2>
 <p>Put one statement after the colon, or several on indented lines below it.</p>
-<pre class="run">age = 15
+<pre class="run">age := 15
 if age &lt; 13:
     print("child")
 else if age &lt; 20:
@@ -309,14 +325,14 @@ else:
     print("adult")</pre>
 <pre class="out">teenager</pre>
 <p>An <code>if</code> can also give a value. It then needs an <code>else</code>.</p>
-<pre class="run">age = 15
-ticket = if age &lt; 18: 5 else: 9
+<pre class="run">age := 15
+ticket := if age &lt; 18: 5 else: 9
 print("Ticket: {ticket}")</pre>
 <pre class="out">Ticket: 5</pre>
 
 <p>In a test, text, a list or a map counts as true if there is something in it.</p>
-<pre class="run">names = ["Ana"]
-missing = ""
+<pre class="run">names := ["Ana"]
+missing := ""
 if names and not missing: print("ready")</pre>
 <pre class="out">ready</pre>
 
@@ -335,8 +351,8 @@ if names and not missing: print("ready")</pre>
 <pre class="out">0 Ana
 1 Bo</pre>
 <p><code>while</code> repeats as long as its test is true.</p>
-<pre class="run">number = 100
-steps = 0
+<pre class="run">number := 100
+steps := 0
 while number &gt; 1:
     number = number // 2
     steps++
@@ -353,7 +369,7 @@ print(steps)</pre>
 
 <h2 id="lists">Lists</h2>
 <p>A list holds any number of items of one type. Positions start at 0, and <code>-1</code> is the last item.</p>
-<pre class="run">numbers = [5, 2, 9]
+<pre class="run">numbers := [5, 2, 9]
 numbers.add(4)
 numbers[0] = 7
 print(numbers, numbers.length, numbers[-1], numbers[0..1])
@@ -361,7 +377,7 @@ print(numbers.sort(), numbers.sum(), 9 in numbers)</pre>
 <pre class="out">[7, 2, 9, 4] 4 4 [7, 2]
 [2, 4, 7, 9] 22 true</pre>
 <p>Some list functions take a small function, written <code>x =&gt; ...</code>. Inside such a call, <code>.age</code> is short for the <code>age</code> of each item: <code>people.map(.age)</code> means <code>people.map(x =&gt; x.age)</code>, and <code>people.sort(-.age)</code> puts the oldest first.</p>
-<pre class="run">numbers = [5, 2, 9]
+<pre class="run">numbers := [5, 2, 9]
 print(numbers.map(x =&gt; x * 10))
 print(numbers.where(x =&gt; x &gt; 4), numbers.any(x =&gt; x &gt; 8), numbers.all(x =&gt; x &gt; 8))
 print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))</pre>
@@ -388,7 +404,7 @@ print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))</pre>
 <tr><td><code>.count()</code> <code>.count(x =&gt; ...)</code></td><td>A map with how often each item or result is there. With a test, such as <code>x =&gt; x &gt; 5</code>, the number of items that pass</td></tr>
 <tr><td><code>.group(x =&gt; ...)</code></td><td>A map with a list of the items for each result</td></tr>
 </table></div>
-<pre class="run">words = "the cat and the dog".words()
+<pre class="run">words := "the cat and the dog".words()
 print(words.count(), words.max(.length))
 print(words.group(.length))</pre>
 <pre class="out">{"the": 2, "cat": 1, "and": 1, "dog": 1} the
@@ -400,7 +416,7 @@ print(words.group(.length))</pre>
 
 <h2 id="maps">Maps</h2>
 <p>A map finds a value by its key. Keys are text or whole numbers, and stay in the order they were added.</p>
-<pre class="run">ages = {"Ana": 30, "Bo": 25}
+<pre class="run">ages := {"Ana": 30, "Bo": 25}
 ages["Cy"] = 41
 ages["Bo"]++
 for name, age in ages: print(name, age)
@@ -410,7 +426,7 @@ Bo 26
 Cy 41
 true 0 3</pre>
 <p>If the keys are simple words, write them with <code>=</code> and no quotes. You can leave out the comma at the end of a line, in maps and in lists.</p>
-<pre class="run">user = {
+<pre class="run">user := {
     name = "Ana"
     city = "Lahore"
     "full name": "Ana Khan"
@@ -429,7 +445,7 @@ print(user["name"], user)</pre>
 <tr><td><code>.map(x =&gt; ...)</code></td><td>The same keys, with each value changed</td></tr>
 <tr><td><code>.sort()</code> <code>.top(3)</code> <code>.top()</code></td><td>A copy in the order of its keys, or with the largest values first</td></tr>
 </table></div>
-<pre class="run">counts = {}
+<pre class="run">counts := {}
 for word in "red blue red".words(): counts[word]++
 for word, count in counts.top(): print(word, count)</pre>
 <pre class="out">red 2
@@ -453,7 +469,7 @@ B</pre>
 <li>Functions can be used before the line where they are written, and can call themselves.</li>
 <li>One function can work with several types, like <code>area</code> above.</li>
 <li>To require a type, add it after the input: <code>half(x: float) = x / 2</code>.</li>
-<li>A function can read the main program's variables. Setting a name inside a function creates a separate variable.</li>
+<li>A function can read the main program's variables. <code>:=</code> inside a function makes a separate variable of its own.</li>
 </ul>
 <h3>Inputs: copied or shared</h3>
 <p>Numbers, <code>true</code> and <code>false</code>, and text are copied: changing an input inside a function does not change it outside. Lists, maps and models are shared: a function that adds to a list changes the caller's list too. Giving an input a whole new value only changes the function's own name for it.</p>
@@ -462,9 +478,9 @@ B</pre>
     words.add("new")
     other = ["replaced"]
 
-count = 1
-words = ["old"]
-other = ["kept"]
+count := 1
+words := ["old"]
+other := ["kept"]
 change(count, words, other)
 print(count, words, other)</pre>
 <pre class="out">1 ["old", "new"] ["kept"]</pre>
@@ -472,7 +488,7 @@ print(count, words, other)</pre>
 <h3>Variables that keep their value</h3>
 <p>Normally a function's variables start again at each call. Write <code>keep</code> before one to give it its first value only once; after that it keeps its value from one call to the next.</p>
 <pre class="run">next_ticket() =
-    keep number = 0
+    keep number := 0
     number++
     "ticket {number}"
 
@@ -481,7 +497,7 @@ print(next_ticket(), next_ticket(), next_ticket())</pre>
 <ul>
 <li>A type can be written too: <code>keep seen: [text] = []</code>.</li>
 <li>In a model's function, the kept variable is shared by all items of the model.</li>
-<li><code>keep</code> only works inside functions, and only has this meaning right before a name and <code>=</code>, so it can still be the name of a variable.</li>
+<li><code>keep</code> only works inside functions, and only has this meaning right before a name and <code>:=</code>, so it can still be the name of a variable.</li>
 <li>Use it sparingly: a function that remembers things can give a different answer each time, which makes it harder to read and test.</li>
 </ul>
 <pre class="run">factorial(n) = if n &lt;= 1: 1 else: n * factorial(n - 1)
@@ -492,10 +508,10 @@ print(factorial(10))</pre>
 <pre class="run">twice(action, x) = action(action(x))
 triple(x) = x * 3
 
-double = x =&gt; x * 2
+double := x =&gt; x * 2
 print(twice(double, 5), twice(triple, 5), [1, 2].map(triple))
 
-actions = {"add": (a, b) =&gt; a + b, "subtract": (a, b) =&gt; a - b}
+actions := {"add": (a, b) =&gt; a + b, "subtract": (a, b) =&gt; a - b}
 for name, action in actions: print(name, action(6, 2))</pre>
 <pre class="out">20 45 [3, 6]
 add 8
@@ -503,24 +519,28 @@ subtract 4</pre>
 <p>A small function remembers the inputs and variables of the function it was made in.</p>
 <pre class="run">make_adder(amount) = x =&gt; x + amount
 
-add_five = make_adder(5)
+add_five := make_adder(5)
 print(add_five(1), make_adder(100)(1))</pre>
 <pre class="out">6 101</pre>
-<h3>lambda</h3>
-<p>If you know Python, you can also write <code>lambda</code>, or <code>λ</code> for short. The inputs come before <code>:</code>, with or without brackets. Unlike <code>=&gt;</code>, it can have several statements in an indented block.</p>
-<pre class="run">area = lambda width, height: width * height
-greet = λ(name):
+<h3>Small functions with several lines</h3>
+<p>End the line with <code>=&gt;</code> and put the statements in an indented block under it. The last value is given back.</p>
+<pre class="run">greet := name =&gt;
     print("Hello {name}")
     print("Welcome")
+
+is_big := (x: float) =&gt;
+    half := x / 2
+    half &gt; 2
+
 greet("Ana")
-print(area(3, 4))</pre>
+print([1, 5, 9].where(is_big))</pre>
 <pre class="out">Hello Ana
 Welcome
-12</pre>
+[5, 9]</pre>
 <ul>
-<li>With no inputs, write <code>() =&gt; ...</code> or <code>lambda: ...</code>.</li>
+<li>With no inputs, write <code>() =&gt; ...</code>.</li>
+<li>A block cannot start inside brackets, so give such a function a name first, like <code>is_big</code> above.</li>
 <li>Remembered values are the ones from when the small function was made. Variables of the main program, apart from those of a <code>for</code> loop, are read each time it is called.</li>
-<li>Everything after <code>lambda ...:</code> on the same line belongs to it, including statements after <code>;</code>.</li>
 </ul>
 
 <h2 id="models">Models</h2>
@@ -534,21 +554,29 @@ Welcome
         balance += amount
         history.add("deposit {amount}")
 
-ana = Account("Ana")
-bo = Account("Bo", 50)
+ana := Account("Ana")
+bo := Account("Bo", 50)
 ana.deposit(20)
 print("{ana.owner} has {ana.balance:.2f}", ana.history)
 print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
 <pre class="out">Ana has 20.00 ["deposit 20"]
 ["Ana", "Bo"] 70.0</pre>
+<p><code>print</code> and text show an item with its fields:</p>
+<pre class="run">model Point:
+    x, y: int = 0
+
+print(Point(3, 4), [Point()])
+print("start at {Point(1, 2)}")</pre>
+<pre class="out">Point(x: 3, y: 4) [Point(x: 0, y: 0)]
+start at Point(x: 1, y: 2)</pre>
 <p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
 <p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and an input written as <code>Item</code> does not take a value that may be nothing.</p>
 <pre class="run">model Item:
     name: text
     next: Item or nothing
 
-first = Item("tea", Item("milk", Item("cake")))
-item = first
+first := Item("tea", Item("milk", Item("cake")))
+item := first
 while item:
     print(item.name)
     item = item.next
@@ -568,7 +596,7 @@ limit(n) = if n &gt; MAX: MAX else: n
 test "add works": check(add(2, 3) == 5)
 
 test "limit keeps small numbers":
-    n = limit(40)
+    n := limit(40)
     check(n == 40)
 
 test "limit stops at the maximum": check(limit(500) == 500)</pre>
@@ -587,10 +615,11 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 </ul>
 
 <h2 id="standard">Standard library</h2>
-<p>These come with AIPL. They need no install and no <code>use</code> line: call them, and only the parts you use go into your program. Libraries that other people write are <a href="#packages">packages</a>, which need <code>aipl install</code> and <code>use</code>. <code>aipl search</code> finds both.</p>
+<p>These come with AIPL. They need no install and no <code>use</code> line: call them, and only the parts you use go into your program. You may still write <code>use time</code> or <code>use json</code> if you like to show where things come from; it changes nothing. Libraries that other people write are <a href="#packages">packages</a>, which need <code>aipl install</code> and <code>use</code>. <code>aipl search</code> finds both.</p>
 <div class="scroll"><table>
 <tr><th>Part</th><th>What it gives</th><th>Like Python's</th></tr>
 <tr><td><a href="#time">Dates and times</a></td><td><code>now()</code> <code>today()</code> <code>parse_time(text)</code> and a <code>Time</code> to add to and compare</td><td><code>datetime</code></td></tr>
+<tr><td><a href="#math">Maths</a></td><td><code>sqrt</code> <code>power</code> <code>abs</code> <code>round</code> <code>floor</code> <code>ceil</code> <code>sin</code> <code>cos</code> <code>log</code> <code>PI</code></td><td><code>math</code></td></tr>
 <tr><td><a href="#json">JSON</a></td><td><code>to_json(value)</code> <code>from_json(text, Type)</code></td><td><code>json</code></td></tr>
 <tr><td><a href="#tables">Tables</a></td><td>A database in a file: <code>table("app.db", Model)</code></td><td><code>sqlite3</code></td></tr>
 <tr><td><a href="#web">The web</a></td><td>Servers with <code>serve</code>, and asking other servers with <code>fetch</code> and <code>send</code></td><td><code>http.server</code> <code>urllib</code>, or Flask and Requests</td></tr>
@@ -613,8 +642,8 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <tr><td><code>fail(404, "message")</code></td><td>The same, and a web server answers with this status (400 to 599) and the message</td></tr>
 <tr><td><code>exit("message")</code> <code>exit(0)</code></td><td>Ends the program with a message for the user, or with an exit code</td></tr>
 </table></div>
-<pre class="code">name = ask("Name? ")
-age = ask_number("Age? ")
+<pre class="code">name := ask("Name? ")
+age := ask_number("Age? ")
 check(age in 0..130, "that age is not possible")
 print("{name} will be {age + 1} next year")</pre>
 
@@ -642,7 +671,7 @@ true false</pre>
 <p>Put <code>use "bank.aipl"</code> at the top of a file to use the functions, models and <code>::</code> constants of another one. The path starts from the folder of the file that says <code>use</code>. The main program of the other file does not run.</p>
 <pre class="plan">use "bank.aipl"
 
-ana = Account("Ana")
+ana := Account("Ana")
 ana.deposit(20)</pre>
 
 <h2 id="packages">Packages</h2>
@@ -666,7 +695,7 @@ print(convert(20, "EUR", "USD"))</pre>
 <li>A program only gets the parts of a package that it uses, so packages do not make it bigger or slower.</li>
 <li>If a package and your program, or two packages, have something with the same name, AIPL says so before the program runs.</li>
 <li>Packages are downloaded with <a href="https://git-scm.com">git</a>.</li>
-<li>The <a href="#standard">standard library</a>, such as dates, JSON, tables and the web, needs no <code>use</code> line. <code>use datetime</code> or <code>aipl install json</code> says so.</li>
+<li>The <a href="#standard">standard library</a>, such as dates, JSON, tables and the web, needs no <code>use</code> line. <code>aipl install json</code> says so.</li>
 </ul>
 <h3>Making a package</h3>
 <p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.aipl</code>. The repository can also be called <code>aipl-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.aipl"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
@@ -674,10 +703,10 @@ print(convert(20, "EUR", "USD"))</pre>
 
 <h2 id="time">Dates and times</h2>
 <p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>
-<pre class="run">start = parse_time("2026-12-21 14:30")
+<pre class="run">start := parse_time("2026-12-21 14:30")
 print(start.text(), start.weekday(), start.month_name())
 
-due = start.add_days(30)
+due := start.add_days(30)
 print(due.date(), start.days_until(due), due.after(start))
 print(Time(2024, 1, 31).add_months(1).date())</pre>
 <pre class="out">2026-12-21 14:30:00 Monday December
@@ -695,6 +724,26 @@ print(Time(2024, 1, 31).add_months(1).date())</pre>
 </table></div>
 <p>Times are in the computer's own time zone. These functions are written in AIPL, in <code>lib/time.aipl</code>, and are part of the <strong>standard library</strong>: a program can use them without a <code>use</code> line, and only the parts it uses are compiled into it. A function, model or variable of your own with the same name, such as <code>today</code>, takes the place of the library's.</p>
 
+<h2 id="math">Maths</h2>
+<pre class="run">print(sqrt(16), power(2, 10), abs(-3))
+print(round(2.5), floor(2.7), ceil(2.1))
+area(r) = PI * r * r
+print(round(area(2)), sin(PI / 2))</pre>
+<pre class="out">4.0 1024.0 3
+3 2 3
+13 1.0</pre>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it gives</th></tr>
+<tr><td><code>sqrt(x)</code></td><td>The square root, as a decimal. Below zero is an error</td></tr>
+<tr><td><code>power(x, y)</code></td><td>x to the power y, as a decimal</td></tr>
+<tr><td><code>abs(x)</code></td><td>The number without its sign, of the same type</td></tr>
+<tr><td><code>round(x)</code> <code>floor(x)</code> <code>ceil(x)</code></td><td>A whole number: the nearest (halves away from zero), the one at or below, or the one at or above. To show 2 decimals, write <code>{x:.2f}</code> in text</td></tr>
+<tr><td><code>sin(x)</code> <code>cos(x)</code> <code>tan(x)</code></td><td>With the angle in radians</td></tr>
+<tr><td><code>log(x)</code> <code>exp(x)</code></td><td>The natural logarithm, and e to the power x</td></tr>
+<tr><td><code>PI</code></td><td>3.141592653589793</td></tr>
+</table></div>
+<p>They are in the standard library, in <code>lib/math.aipl</code>. Your own function or variable with the same name, such as <code>log</code>, takes their place.</p>
+
 <h2 id="json">JSON</h2>
 <p><code>to_json</code> turns a value into JSON. <code>from_json</code> reads JSON into the type you name, so a mistake in the data is found right away.</p>
 <pre class="run">model Person:
@@ -702,10 +751,10 @@ print(Time(2024, 1, 31).add_months(1).date())</pre>
     age: int
     city: text = "unknown"
 
-saved = to_json([Person("Ana", 30), Person("Bo", 25, "Oslo")])
+saved := to_json([Person("Ana", 30), Person("Bo", 25, "Oslo")])
 print(saved)
 
-people = from_json(saved, [Person])
+people := from_json(saved, [Person])
 print(people.map(.city))
 
 try: print(from_json("\{}", Person).name)
@@ -724,11 +773,11 @@ catch problem: print(problem)</pre>
     name: text
     age: int
 
-users = table(":memory:", User)    # or a file, such as "app.db"
+users := table(":memory:", User)    # or a file, such as "app.db"
 users.add(User("Ana", 30))
 users.add(User("Bo", 12))
 
-ana = users.get(1)
+ana := users.get(1)
 ana.age += 1
 users.save(ana)
 
@@ -752,12 +801,12 @@ print(users.count())</pre>
     owner: text
     balance: int
 
-accounts = table(":memory:", Account)
+accounts := table(":memory:", Account)
 accounts.add(Account("Ana", 100))
 accounts.add(Account("Bo", 0))
 
 change(id, amount) =
-    account = accounts.get(id)
+    account := accounts.get(id)
     account.balance += amount
     check(account.balance &gt;= 0, "{account.owner} has too little money")
     accounts.save(account)
@@ -780,10 +829,10 @@ print(accounts.all().map(.balance))</pre>
     name: text
     age: int
 
-users = table("app.db", User)
+users := table("app.db", User)
 
 add_user(request) =
-    user = from_json(request.text, User)
+    user := from_json(request.text, User)
     if user.age &lt; 18: fail(422, "you must be 18 or older")
     users.add(user)
     user
@@ -818,9 +867,9 @@ serve(8000, {
     name: text
     stargazers_count: int
 
-answer = fetch("https://api.github.com/repos/python/cpython", {"User-Agent": "aipl"})
+answer := fetch("https://api.github.com/repos/python/cpython", {"User-Agent": "aipl"})
 if answer.status == 200:
-    repo = from_json(answer.text, Repo)
+    repo := from_json(answer.text, Repo)
     print("{repo.name} has {repo.stargazers_count} stars")
 else: print("the server answered {answer.status}")
 
@@ -830,7 +879,7 @@ send("POST", "https://example.com/notes", to_json({"note": "hello"}))</pre>
 <h2 id="c">Using C code</h2>
 <p>Name a C file after <code>use</code>, then list the functions you need with their types. The file is compiled for you.</p>
 <pre class="plan">use "tools.c":
-    cube(x: int) = int
+    cube(x: int): int
     greet(name: text)
 
 print(cube(3))</pre>
@@ -844,20 +893,20 @@ print(cube(3))</pre>
 
 <h2 id="errors">Errors</h2>
 <p>AIPL finds many mistakes before the program runs, and shows the line where each was found.</p>
-<pre class="bad">age = 30
+<pre class="bad">age := 30
 print(aeg)</pre>
 <pre class="msg">example.aipl, line 2: nothing is called "aeg"
     print(aeg)</pre>
-<pre class="bad">count = 1
+<pre class="bad">count := 1
 count = "one"</pre>
 <pre class="msg">example.aipl, line 2: "count" already holds a whole number, so it cannot become text
     count = "one"</pre>
 <p>It also reports variables that may not have a value yet, wrong input types, wrong numbers of inputs and results that are never used.</p>
 <p>Other problems only appear while the program runs. The program then stops instead of carrying on with a wrong result.</p>
-<pre class="bad">people = 0
+<pre class="bad">people := 0
 print(100 / people)</pre>
 <pre class="msg">error on line 2: cannot divide by zero</pre>
-<pre class="bad">big = 9223372036854775807
+<pre class="bad">big := 9223372036854775807
 print(big + 1)</pre>
 <pre class="msg">error on line 2: the number is too large</pre>
 <p>A program that stops this way ends with exit code 1.</p>
@@ -872,7 +921,7 @@ print(big + 1)</pre>
 
 print(to_number("12") + to_number("many"))
 
-size = try: int("large") catch: 10
+size := try: int("large") catch: 10
 print(size)</pre>
 <pre class="out">sorry, "many" is not a whole number
 12
@@ -880,11 +929,11 @@ print(size)</pre>
 
 <h2 id="keywords">Keywords</h2>
 <p>AIPL has 16 keywords:</p>
-<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>try</code> <code>fail</code> <code>model</code> <code>use</code> <code>lambda</code></p>
+<p><code>if</code> <code>else</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>try</code> <code>fail</code> <code>model</code> <code>use</code></p>
 <h3>Layout rules</h3>
 <ul>
 <li>Indentation marks a block. Use spaces, not tabs; four is the usual style.</li>
-<li>Each statement usually goes on its own line. You can put short ones on the same line with <code>;</code> between them, such as <code>x = 1; y = 2</code>. A <code>;</code> at the end of a line is allowed but changes nothing. Long lines of code are hard to read, so this is not recommended for more than two or three short statements. After <code>if ready:</code>, or anything else that starts a block, the whole rest of the line belongs to the block.</li>
+<li>Each statement usually goes on its own line. You can put short ones on the same line with <code>;</code> between them, such as <code>x := 1; y := 2</code>. A <code>;</code> at the end of a line is allowed but changes nothing. Long lines of code are hard to read, so this is not recommended for more than two or three short statements. After <code>if ready:</code>, or anything else that starts a block, the whole rest of the line belongs to the block.</li>
 <li>A line can continue inside open <code>( )</code>, <code>[ ]</code> or <code>{ }</code>.</li>
 <li>Names use letters, digits and <code>_</code>, and cannot start with a digit.</li>
 </ul>
@@ -1769,7 +1818,7 @@ int main(void) {
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
 <li>Lists, maps and models cannot be compared with <code>==</code>. A model can only be compared with <code>nothing</code>.</li>
-<li>Models cannot be shown with <code>print</code>; show their fields instead.</li>
+<li>When a function of the standard library stops the program, such as <code>sqrt(-1)</code>, the message names the line in <code>lib/</code>, not yours.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 <li>A function that calls itself forever crashes without a clear message.</li>
 </ul>
@@ -1787,7 +1836,7 @@ int main(void) {
 </dialog>
 <script>
 {
-  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|break|continue|return|and|or|not|model|use|try|catch(?=:| \w+:)|keep(?= \w+ *[=:])|fail|lambda)\b|(λ)/g;
+  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|break|continue|return|and|or|not|model|use|try|catch(?=:| \w+:)|keep(?= \w+ *[=:])|type(?= \w+ *=)|fail)\b/g;
   const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.test, pre.plan")) {
     let html = "", last = 0;

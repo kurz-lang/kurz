@@ -1,4 +1,4 @@
-items = []
+items := []
 for i in 1..5: items.add(i * i)
 print(items, items.length, items[-1], items[1..2], 9 in items)
 items[0] = 100

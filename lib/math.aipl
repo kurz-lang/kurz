@@ -1,0 +1,29 @@
+# Maths, part of the standard library: a program gets the functions it uses, without a use line. PI is built into
+# the compiler, because the main program of a library does not run.
+
+# The square root: sqrt(9) is 3.0
+sqrt(x) = aipl_sqrt(float(x))
+
+# x to the power y: power(2, 10) is 1024.0
+power(x, y) = aipl_power(float(x), float(y))
+
+# The size of a number without its sign: abs(-3) is 3, abs(-2.5) is 2.5
+abs(x) = if x < 0: -x else: x
+
+# The nearest whole number, with halves away from zero: round(2.5) is 3, round(-2.5) is -3
+round(x) = aipl_round(float(x))
+
+# The whole number at or below: floor(2.7) is 2, floor(-2.7) is -3
+floor(x) = aipl_floor(float(x))
+
+# The whole number at or above: ceil(2.1) is 3
+ceil(x) = aipl_ceil(float(x))
+
+# Angles are in radians: sin(PI / 2) is 1.0
+sin(x) = aipl_sin(float(x))
+cos(x) = aipl_cos(float(x))
+tan(x) = aipl_tan(float(x))
+
+# The natural logarithm, and e to the power x
+log(x) = aipl_log(float(x))
+exp(x) = aipl_exp(float(x))

@@ -36,61 +36,61 @@ model History:
     customer: Customer
     orders: [Order]
 
-products = table("store.db", Product)
-customers = table("store.db", Customer)
-orders = table("store.db", Order)
-lines = table("store.db", Line)
+products := table("store.db", Product)
+customers := table("store.db", Customer)
+orders := table("store.db", Order)
+lines := table("store.db", Line)
 
 list_products(request) =
-    found = products.all()
+    found := products.all()
     if "max_price" in request.query:
-        limit = float(request.query["max_price"])
+        limit := float(request.query["max_price"])
         found = found.where(x => x.price <= limit)
     if "search" in request.query:
-        word = request.query["search"].lower()
+        word := request.query["search"].lower()
         found = found.where(x => x.name.lower().has(word))
     found
 
 add_product(request) =
-    product = from_json(request.text, Product)
+    product := from_json(request.text, Product)
     if product.name.trim() == "": fail(422, "a product needs a name")
     if product.price <= 0: fail(422, "the price must be above zero")
     products.add(product)
     product
 
 change_stock(request) =
-    product = products.get(request.id)
-    change = from_json(request.text, StockChange)
+    product := products.get(request.id)
+    change := from_json(request.text, StockChange)
     product.stock += change.add
     if product.stock < 0: fail(422, "there is not enough stock")
     products.save(product)
     product
 
 add_customer(request) =
-    customer = from_json(request.text, Customer)
+    customer := from_json(request.text, Customer)
     if not customer.email.has("@"): fail(422, "this email address is not valid")
     if customers.where("email = ?", customer.email): fail(409, "this email address is already used")
     customers.add(customer)
     customer
 
 show_customer(request) =
-    customer = customers.get(request.id)
+    customer := customers.get(request.id)
     History(customer, orders.where("customer_id = ?", customer.id))
 
 place_order(request) =
-    wanted = from_json(request.text, NewOrder)
+    wanted := from_json(request.text, NewOrder)
     customers.get(wanted.customer)
     if not wanted.items: fail(422, "an order needs at least one item")
-    order = Order(wanted.customer)
+    order := Order(wanted.customer)
     orders.all_or_nothing(() => fill(order, wanted.items))
     order
 
 # Orders of 100 or more get 10% off.
 fill(order, items) =
     orders.add(order)
-    total = 0.0
+    total := 0.0
     for item in items:
-        product = products.get(item.product)
+        product := products.get(item.product)
         if item.count <= 0 or item.count > product.stock: fail(422, "there are not enough of {product.name}")
         product.stock -= item.count
         products.save(product)
@@ -101,14 +101,14 @@ fill(order, items) =
     orders.save(order)
 
 cancel_order(request) =
-    order = orders.get(request.id)
+    order := orders.get(request.id)
     if order.cancelled: fail(409, "this order is already cancelled")
     orders.all_or_nothing(() => give_back(order))
     order
 
 give_back(order) =
     for line in lines.where("order_id = ?", order.id):
-        product = products.get(line.product_id)
+        product := products.get(line.product_id)
         product.stock += line.count
         products.save(product)
     order.cancelled = true

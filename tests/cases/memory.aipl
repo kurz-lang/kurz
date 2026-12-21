@@ -2,17 +2,17 @@ model Node:
     value: int
     children: [Node] = []
 tree(depth) =
-    node = Node(depth)
+    node := Node(depth)
     if depth > 0:
         node.children.add(tree(depth - 1))
         node.children.add(tree(depth - 1))
     node
 count(node: Node) = 1 + node.children.sum(child => count(child))
-kept = tree(12)
-names = {}
+kept := tree(12)
+names := {}
 for i in 1..20000: names["key {i}"] = "value {i}"
 for round in 1..40: check(count(tree(14)) == 32767)
-wrong = 0
+wrong := 0
 for i in 1..20000:
     if names["key {i}"] != "value {i}": wrong += 1
 print(count(kept), wrong)

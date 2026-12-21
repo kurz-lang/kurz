@@ -2,10 +2,10 @@ model User:
     name: text
     age: int = 0
 
-users = table(":memory:", User)
+users := table(":memory:", User)
 
 add_user(request) =
-    user = from_json(request.text, User)
+    user := from_json(request.text, User)
     if not user.name: fail(422, "a user needs a name")
     users.add(user)
     user

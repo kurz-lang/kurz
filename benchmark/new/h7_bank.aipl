@@ -14,7 +14,7 @@ model Account:
         balance -= amount
         history.add("-{amount}")
 
-ana = Account("Ana")
+ana := Account("Ana")
 ana.deposit(100)
 ana.withdraw(30)
 ana.withdraw(500)

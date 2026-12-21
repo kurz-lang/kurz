@@ -5,16 +5,16 @@ model Account:
     id: int = 0
 
 delete_file("cache/tables.db")
-accounts = table("cache/tables.db", Account)
-ana = Account("Ana", 100)
+accounts := table("cache/tables.db", Account)
+ana := Account("Ana", 100)
 print(accounts.add(ana), ana.id)
 accounts.add(Account("Bo'; DROP TABLE Account; --", 20))
 
 move(from, to, amount) =
-    taker = accounts.get(to)
+    taker := accounts.get(to)
     taker.balance += amount
     accounts.save(taker)
-    giver = accounts.get(from)
+    giver := accounts.get(from)
     if giver.balance < amount: fail("not enough money")
     giver.balance -= amount
     accounts.save(giver)
@@ -34,7 +34,7 @@ print(to_json(accounts.all()))
 model Old:
     name: text
     id: int = 0
-olds = table("cache/tables.db", Old)
+olds := table("cache/tables.db", Old)
 olds.add(Old("first"))
 print(table("cache/tables.db", Old).count(), olds.get(1).name)
 accounts.get(78)

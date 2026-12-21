@@ -1,0 +1,16 @@
+# Maths from the standard library, and PI
+print(sqrt(16), sqrt(2), power(2, 10), power(9, 0.5))
+print(abs(-3), abs(-2.5), abs(4))
+print(round(2.5), round(-2.5), round(2.4), floor(-2.7), floor(3), ceil(2.1))
+print(sin(PI / 2), cos(0), tan(0), log(exp(2)), exp(0))
+print(PI, round(PI * 100) / 100)
+area(r) = PI * r * r
+print(round(area(2)))
+
+# A program can use these names for its own things
+log := ["started"]
+log.add("done")
+print(log)
+
+try: print(sqrt(-1))
+catch problem: print(problem)

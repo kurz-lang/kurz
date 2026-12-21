@@ -5,19 +5,19 @@
 #
 # To test faster, start several parts at the same time, such as: aipl run tests/run.aipl 1 4 (part 1 of 4)
 
-COMPILER = if file_exists("aipl"): "./aipl" else: "./aipl.exe"
+COMPILER := if file_exists("aipl"): "./aipl" else: "./aipl.exe"
 make_folder("cache")
-PART = if arguments().length == 2: int(arguments()[0]) else: 1
-PARTS = if arguments().length == 2: int(arguments()[1]) else: 1
-OUTPUT = "cache/test_output_{PART}.txt"
-EXAMPLE = "cache/part{PART}"
+PART := if arguments().length == 2: int(arguments()[0]) else: 1
+PARTS := if arguments().length == 2: int(arguments()[1]) else: 1
+OUTPUT := "cache/test_output_{PART}.txt"
+EXAMPLE := "cache/part{PART}"
 make_folder(EXAMPLE)
-problems = []
+problems := []
 
 # What a program shows, followed by its exit code if it did not end normally
 shown_by(command: [text], input) =
-    code = run_with_files(command, input, OUTPUT)
-    shown = read(OUTPUT).replace("\r\n", "\n")
+    code := run_with_files(command, input, OUTPUT)
+    shown := read(OUTPUT).replace("\r\n", "\n")
     if code == 0: shown else: "{shown}exit {code}\n"
 
 expect(name, shown, wanted) =
@@ -26,19 +26,19 @@ expect(name, shown, wanted) =
 from_page(text) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 
 # 1. The programs in the cases folder
-all_names = read("tests/cases.txt").lines()
-names = []
+all_names := read("tests/cases.txt").lines()
+names := []
 for i, name in all_names:
     if i % PARTS == PART - 1: names.add(name)
 for name in names:
-    path = "tests/cases/{name}"
-    input = if file_exists("{path}.in"): "{path}.in" else: ""
-    wanted = read("{path}.out")
+    path := "tests/cases/{name}"
+    input := if file_exists("{path}.in"): "{path}.in" else: ""
+    wanted := read("{path}.out")
     expect(name, shown_by([COMPILER, "run", "{path}.aipl"], input), wanted)
     if file_exists("{path}.tests"): expect("{name} (tests)", shown_by([COMPILER, "test", "{path}.aipl"], ""), read("{path}.tests"))
     if not wanted.has(".aipl, line "):
-        made = shown_by([COMPILER, "build", "{path}.aipl"], "")
-        program = if COMPILER == "./aipl.exe": "{path}.exe" else: path
+        made := shown_by([COMPILER, "build", "{path}.aipl"], "")
+        program := if COMPILER == "./aipl.exe": "{path}.exe" else: path
         if file_exists(program):
             expect("{name} (built)", shown_by([program], input), wanted)
             delete_file(program)
@@ -46,16 +46,16 @@ for name in names:
 print("{names.length} programs tested")
 
 # 2. The examples in the documentation
-examples = 0
-number = 0
-kind = ""
-example = ""
+examples := 0
+number := 0
+kind := ""
+example := ""
 for block in read("index.html").replace("\r\n", "\n").split("<pre class=\""):
     if block.has("</pre>") and not block.starts_with("<!"):
-        this_kind = block[0..<block.find("\">")]
+        this_kind := block[0..<block.find("\">")]
         if this_kind in ["run", "bad", "code", "test"]: number += 1
-        content = from_page(block.split("</pre>")[0][this_kind.length + 2..-1])
-        is_mine = number % PARTS == PART - 1
+        content := from_page(block.split("</pre>")[0][this_kind.length + 2..-1])
+        is_mine := number % PARTS == PART - 1
         if is_mine and this_kind in ["run", "bad", "code", "test"]:
             example = content
             examples += 1
@@ -78,7 +78,7 @@ if PART == PARTS:
 # 4. The compiler can compile itself, and the result gives the same code
 if PART == PARTS:
     run_with_files([COMPILER, "llvm", "compiler/aipl.aipl"], "", OUTPUT)
-    first = read(OUTPUT)
+    first := read(OUTPUT)
     write("cache/aipl.aipl", read("compiler/aipl.aipl"))
     write("cache/llvm.c", read("compiler/llvm.c"))
     write("cache/link.c", read("compiler/link.c"))
@@ -89,7 +89,7 @@ if PART == PARTS:
 
 # 5. The translated support code in compiler/support belongs to the current runtime.c. After changing runtime.c, run: aipl support
 fingerprint(text) =
-    hash = 0
+    hash := 0
     for byte in text.replace("\r", "").bytes(): hash = (hash * 131 + byte) % 1000000007
     "{hash}"
 
@@ -108,13 +108,13 @@ in_folder(folder, command) =
     ["sh", "-c", "cd {folder} && {command}"]
 
 git_in(folder, command: [text]) =
-    full = ["git", "-C", folder, "-c", "user.name=AIPL tests", "-c", "user.email=tests@example.com", "-c", "core.autocrlf=false"]
+    full := ["git", "-C", folder, "-c", "user.name=AIPL tests", "-c", "user.email=tests@example.com", "-c", "core.autocrlf=false"]
     full.add_all(command)
     run_with_files(full, "", OUTPUT)
     read(OUTPUT).trim()
 
 if PART == PARTS:
-    root = "cache/packages_test"
+    root := "cache/packages_test"
     run_with_files(if COMPILER == "./aipl.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test"] else: ["rm", "-rf", root], "", OUTPUT)
     for folder in ["", "/greet", "/shout", "/shout/parts", "/app"]: make_folder("{root}{folder}")
     for file in ["greet/greet.aipl", "shout/shout.aipl", "shout/parts/loud.aipl", "app/app.aipl"]: write("{root}/{file}", read("tests/packages/{file}"))
@@ -125,9 +125,9 @@ if PART == PARTS:
     write("{root}/shout/packages.txt", "greet ../greet {first}\n")
     for command in [["init", "-q"], ["add", "."], ["commit", "-q", "-m", "first"]]: git_in("{root}/shout", command)
     program = "../../../{COMPILER[2..-1]}"
-    app = "{root}/app"
+    app := "{root}/app"
     run_with_files(in_folder(app, "{program} install ../shout"), "", OUTPUT)
-    noted = if file_exists("{app}/packages.txt"): read("{app}/packages.txt").replace("\r\n", "\n").lines() else: []
+    noted := if file_exists("{app}/packages.txt"): read("{app}/packages.txt").replace("\r\n", "\n").lines() else: []
     expect("aipl install notes the packages ({read(OUTPUT).trim()})", "{noted.length} {noted.any(x => x.starts_with("greet ") and x.ends_with(first))}", "3 true")
     expect("using packages", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "HELLO, ANA! Hello, Bo! Hi Cy my own\n")
     run_with_files(if COMPILER == "./aipl.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test\\app\\packages"] else: ["rm", "-rf", "{app}/packages"], "", OUTPUT)
