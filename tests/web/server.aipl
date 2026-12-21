@@ -4,8 +4,8 @@ model User:
 
 users := table(":memory:", User)
 
-add_user(request) =
-    user := from_json(request.text, User)
+# Takes what was sent, as a User
+add_user(user: User) =
     if not user.name: fail(422, "a user needs a name")
     users.add(user)
     user
@@ -15,6 +15,13 @@ add_two() =
     users.add(User("Bo"))
     fail(409, "only one at a time")
 
+# Takes the request and what was sent
+rename(request, change: User) =
+    user := users.get(request.id)
+    user.name = change.name
+    users.save(user)
+    user
+
 home() = page("<h1>Hello</h1>")
 
 serve(8123, {
@@ -22,6 +29,7 @@ serve(8123, {
     "GET /users" = request => users.all()
     "GET /users/:id" = request => users.get(request.id)
     "POST /users" = add_user
+    "POST /users/:id/name" = rename
     "DELETE /users/:id" = request => users.remove(request.id)
     "GET /hi" = request => "Hi {request.query.get("name", "you")}"
     "POST /quiet" = request => print(request.text)

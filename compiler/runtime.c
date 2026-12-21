@@ -686,6 +686,21 @@ Text rt_upper(Text text) {
     return change_case(text, 'a', 'z', 'A' - 'a');
 }
 
+/* Each word with a capital first letter: "hello wORLD" gives "Hello World", and "don't" gives "Don't". Only the
+   letters a to z change, as in upper and lower. */
+Text rt_title(Text text) {
+    char *result = (char *)rt_copy(text);
+    bool in_word = false;
+    for (char *c = result; *c; c++) {
+        unsigned char x = (unsigned char)*c;
+        bool letter = (x >= 'a' && x <= 'z') || (x >= 'A' && x <= 'Z');
+        if (letter && in_word && x <= 'Z') *c = (char)(x + 'a' - 'A');
+        if (letter && !in_word && x >= 'a') *c = (char)(x - 'a' + 'A');
+        in_word = letter || x >= 0x80 || (x >= '0' && x <= '9') || x == '\'';
+    }
+    return result;
+}
+
 int64_t rt_text_to_int(Text text, int line) {
     char *end;
     errno = 0;

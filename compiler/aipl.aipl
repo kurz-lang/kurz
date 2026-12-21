@@ -86,6 +86,7 @@ TEXT_METHODS := {
     "trim" = Standard([], "text", "rt_trim"),
     "lower" = Standard([], "text", "rt_lower"),
     "upper" = Standard([], "text", "rt_upper"),
+    "title" = Standard([], "text", "rt_title"),
     "split" = Standard(["text"], "[text]", "rt_split", true),
     "words" = Standard([], "[text]", "rt_words"),
     "repeat" = Standard(["int"], "text", "rt_repeat"),
@@ -3501,6 +3502,51 @@ add_library(file, text_so_far) =
 
 library_text := LINES.join("\n")
 for file in LIBRARY: library_text = add_library(file, library_text)
+
+# A route's function can take what was sent as JSON, with its type: add_user(user: User) = ..., or the request as
+# well: change_stock(request, change: StockChange) = ... The route then reads request.text into that type.
+is_route(node: Node) =
+    if node.kind != "text" or node.parts.length != 1: return false
+    if node.parts[0].kind != "plain": return false
+    words := node.parts[0].name.split(" ")
+    words.length == 2 and words[0] in ["GET", "POST", "PUT", "PATCH", "DELETE"] and words[1].starts_with("/")
+
+type_node(type, line) =
+    if type.starts_with("["): return Node("list", line, "", [type_node(type[1..-2], line)])
+    Node("name", line, type)
+
+with_sent_input(node: Node) =
+    if node.kind != "name" or not (node.name in parser.functions): return node
+    inputs := parser.functions[node.name].inputs
+    if inputs.length == 0 or inputs.length > 2: return node
+    sent := inputs[-1]
+    if sent.type == "" or sent.type == "Request": return node
+    if inputs.length == 2 and not (inputs[0].type in ["", "Request"]): return node
+    line := node.line
+    request := Node("name", line, "request")
+    value := Node("call", line, "from_json", [Node("field", line, "text", [request]), type_node(sent.type, line)])
+    given := if inputs.length == 2: [request, value] else: [value]
+    small_function(line, [Input("request", "")], [Node("do", line, "", [Node("call", line, node.name, given)])])
+
+add_sent_inputs(nodes: [Node]) =
+    for node in nodes:
+        if node.kind == "map" and node.parts.length > 0:
+            routes := true
+            for j in 0..<node.parts.length by 2:
+                if not is_route(node.parts[j]): routes = false
+            if routes:
+                for j in 1..<node.parts.length by 2: node.parts[j] = with_sent_input(node.parts[j])
+        add_sent_inputs(node.parts)
+        add_sent_inputs(node.body)
+        add_sent_inputs(node.other)
+
+if "serve" in parser.functions:
+    add_sent_inputs(body)
+    add_sent_inputs(shared_constants)
+    for name, function in parser.functions: add_sent_inputs(function.body)
+    for name, item in parser.models:
+        for method_name, method in item.methods: add_sent_inputs(method.body)
+    for key in SMALL_FUNCTIONS.keys(): add_sent_inputs(SMALL_FUNCTIONS[key].body)
 
 
 # Checks that new names are made with := or :: and others are not, and that constants do not change.

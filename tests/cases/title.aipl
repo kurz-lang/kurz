@@ -1,0 +1,8 @@
+# .title() starts each word with a capital letter
+print("hello wORLD".title(), "don't stop at 3rd".title(), "".title(), "a-b c_d".title())
+
+# A model can still have its own title
+model Book:
+    name: text
+    title() = "Book: {name}"
+print(Book("dune").title(), Book("dune").name.title())

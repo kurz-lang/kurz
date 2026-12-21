@@ -1,7 +1,5 @@
-title(word) = "{word[0].upper()}{word[1..-1]}"
-
 lines := read("notes.txt").lines().where(x => x != "")
-for i, line in lines: print("{i + 1}: {line.split().map(title).join(" ")}")
+for i, line in lines: print("{i + 1}: {line.title()}")
 counts := lines.count()
 print("repeated:", counts.keys().where(x => counts[x] > 1).join(" "))
 print("longest:", lines.max(.length))

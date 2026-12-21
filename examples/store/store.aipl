@@ -51,23 +51,20 @@ list_products(request) =
         found = found.where(x => x.name.lower().has(word))
     found
 
-add_product(request) =
-    product := from_json(request.text, Product)
-    if product.name.trim() == "": fail(422, "a product needs a name")
+add_product(product: Product) =
+    if not product.name.trim(): fail(422, "a product needs a name")
     if product.price <= 0: fail(422, "the price must be above zero")
     products.add(product)
     product
 
-change_stock(request) =
+change_stock(request, change: StockChange) =
     product := products.get(request.id)
-    change := from_json(request.text, StockChange)
     product.stock += change.add
     if product.stock < 0: fail(422, "there is not enough stock")
     products.save(product)
     product
 
-add_customer(request) =
-    customer := from_json(request.text, Customer)
+add_customer(customer: Customer) =
     if not customer.email.has("@"): fail(422, "this email address is not valid")
     if customers.where("email = ?", customer.email): fail(409, "this email address is already used")
     customers.add(customer)
@@ -77,8 +74,7 @@ show_customer(request) =
     customer := customers.get(request.id)
     History(customer, orders.where("customer_id = ?", customer.id))
 
-place_order(request) =
-    wanted := from_json(request.text, NewOrder)
+place_order(wanted: NewOrder) =
     customers.get(wanted.customer)
     if not wanted.items: fail(422, "an order needs at least one item")
     order := Order(wanted.customer)

@@ -289,6 +289,7 @@ Zoë Jones true</pre>
 <tr><td><code>.replace(old, new)</code></td><td>A copy with every match replaced</td></tr>
 <tr><td><code>.trim()</code></td><td>A copy without spaces at the ends</td></tr>
 <tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters (A to Z only)</td></tr>
+<tr><td><code>.title()</code></td><td>A copy with each word starting with a capital: <code>"ana khan".title()</code> is <code>Ana Khan</code></td></tr>
 <tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
 <tr><td><code>.words()</code></td><td>A list of the words, without spaces, commas and other signs</td></tr>
 <tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row</td></tr>
@@ -833,14 +834,14 @@ print(accounts.all().map(.balance))</pre>
 <h2 id="web">The web</h2>
 <h3>A server</h3>
 <p>Give <code>serve</code> a port and a map from routes to functions. Each function gets the request, and what it gives back is the answer: text stays text, and other values become JSON.</p>
+<p>A function can take what was sent instead, with its type: <code>add_user(user: User)</code> reads the JSON into a <code>User</code>, and wrong JSON gets the answer 400. To have both, write <code>change(request, user: User)</code>.</p>
 <pre class="code">model User:
     name: text
     age: int
 
 users := table("app.db", User)
 
-add_user(request) =
-    user := from_json(request.text, User)
+add_user(user: User) =
     if user.age &lt; 18: fail(422, "you must be 18 or older")
     users.add(user)
     user
@@ -1777,22 +1778,22 @@ int main(void) {
 <p><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples/store"><code>examples/store</code></a> is an online store with products, customers, orders, stock, a sales report and a web page. The same store with FastAPI and SQLModel gives the same answers to 30 requests.</p>
 <div class="scroll"><table>
 <tr><th>What an AI writes or reads</th><th>AIPL</th><th>Python</th><th>AIPL saves</th></tr>
-<tr><td>The server</td><td><strong>906</strong></td><td>1269</td><td>29%</td></tr>
-<tr><td>The server and its web page, which is the same in both</td><td><strong>1358</strong></td><td>1721</td><td>21%</td></tr>
-<tr><td>Also the AIPL guide, for an AI that does not know AIPL</td><td>4137</td><td><strong>1721</strong></td><td>−140%</td></tr>
+<tr><td>The server</td><td><strong>881</strong></td><td>1269</td><td>31%</td></tr>
+<tr><td>The server and its web page, which is the same in both</td><td><strong>1333</strong></td><td>1721</td><td>23%</td></tr>
+<tr><td>Also the AIPL guide, for an AI that does not know AIPL</td><td>4213</td><td><strong>1721</strong></td><td>−145%</td></tr>
 </table></div>
-<p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it only pays off in long work with AIPL.</p>
+<p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it only pays off in long work with AIPL. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by AIPL, average per task</figcaption><div class="bars one">
-<span>against Python, 10 new tasks</span><i style="width:14%"></i><span>14%</span>
+<span>against Python, 10 new tasks</span><i style="width:17%"></i><span>17%</span>
 <span>against Python, 20 earlier tasks</span><i style="width:14%"></i><span>14%</span>
 <span>against Nim, 13 of those</span><i style="width:32%"></i><span>32%</span>
 <span>against TypeScript, 13 of those</span><i style="width:36%"></i><span>36%</span>
 <span>against Go, 13 of those</span><i style="width:51%"></i><span>51%</span>
 <span>against C, 13 of those</span><i style="width:58%"></i><span>58%</span>
 </div></figure>
-<p>The new tasks were written after the language was settled. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
+<p>The new tasks were written after the language was settled. One of them, h8, later showed that AIPL had no <code>.title()</code>; it was added and h8 uses it, which took the average from 14% to 17%. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
 <h3>Speed in seven kinds of work</h3>
 <p><strong>On average, AIPL is as fast as C:</strong> it takes 3% longer, counting each kind of work equally, and all seven together take 1.77 seconds in AIPL and 1.92 in C. AIPL is faster in four of them; the range goes from 2.6 times faster than C, with many small objects, to 2.3 times slower, in matrix maths. On average it is 2.2 times as fast as JavaScript and 14 times as fast as Python.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>
