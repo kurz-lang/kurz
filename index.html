@@ -1670,6 +1670,7 @@ int main(void) {
 </div></figure>
 <p>The new tasks were written after the language was settled. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
 <h3>Speed in seven kinds of work</h3>
+<p><strong>On average, AIPL is as fast as C:</strong> it takes 3% longer, counting each kind of work equally, and all seven together take 1.77 seconds in AIPL and 1.92 in C. AIPL is faster in four of them; the range goes from 2.6 times faster than C, with many small objects, to 2.3 times slower, in matrix maths. On average it is 2.2 times as fast as JavaScript and 14 times as fast as Python.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>AIPL, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
@@ -1692,7 +1693,7 @@ int main(void) {
 <tr><td>Many small objects</td><td><strong>26</strong></td><td>6</td><td>57</td><td>17</td></tr>
 <tr><td>Text</td><td><strong>56</strong></td><td>10</td><td>167</td><td>61</td></tr>
 </table></div>
-<p>Each time is the fastest of seven runs on one Windows computer (three for Python), including the time to start; the programs took turns, so that anything else the computer did slowed all of them alike. <code>benchmark/speed/compare.py</code> runs them again. <code>aipl run</code> also compiles the program, which added 0.2 to 0.5 seconds. AIPL checks every sum, position and piece of memory, which C does not; that is most of the difference where C is faster. Other programs and computers will give other numbers.</p>
+<p>Each time is the fastest of seven runs on one Windows computer (three for Python), including the time to start; the programs took turns, so that anything else the computer did slowed all of them alike. <code>benchmark/speed/compare.py</code> runs them again. <code>aipl run</code> also compiles the program, which added 0.2 to 0.5 seconds. AIPL checks every sum, position and piece of memory, which C does not; that is part of the difference where C is faster. Other programs and computers will give other numbers.</p>
 
 <h2 id="limits">Current limits</h2>
 <ul>
