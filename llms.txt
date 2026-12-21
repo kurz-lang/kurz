@@ -76,7 +76,7 @@ Sum: 17.20 ["cake", "milk"]
 ## Built-in functions
 
 - `print(a, b)` `ask("Name? ")` `ask_number("Age? ")` `random(1, 6)` (includes both) `min(a, b)` `max(a, b)`
-- `check(test, "message")` stops if the test is false; `fail("message")` stops with an error; `exit("message")` or `exit(0)` ends the program
+- `check(test, "message")` stops if the test is false; `fail("message")` stops with an error (`fail(404, "message")` also gives a web server its answer); `exit("message")` or `exit(0)` ends the program
 - `read(path)` `read_csv(path)` (a list of maps; every value is text: `int(row.units)`) `write(path, text)` `file_exists(path)` `delete_file(path)` `move_file(from, to)` `make_folder(path)`
 - `arguments()` `run_program(["git", "status"])` `warn("message")` (shown on the error output)
 
@@ -102,12 +102,11 @@ size = try: int(answer) catch: 0
 model User:
     name: text
     age: int = 0
-    id: int = 0                      # a table needs this field and fills it in
 
 people = from_json(read("people.json"), [User])     # the second input is a type; wrong data is an error
 write("copy.json", to_json(people))
 
-users = table("app.db", User)        # SQLite; ":memory:" for a temporary one
+users = table("app.db", User)        # SQLite, or ":memory:"; adds id: int to User if it has none
 users.add(User("Ana", 30))           # gives back the id
 ana = users.get(1)
 ana.age += 1
@@ -122,21 +121,21 @@ Also `.all()` `.has(id)` `.remove(id)` `.count()`, and `users.all_or_nothing(() 
 ```aipl
 add_user(request) =
     user = from_json(request.text, User)
-    if not user.name: return Response(422, "a name is needed")
+    if not user.name: fail(422, "a name is needed")
     users.add(user)
     user
 
 serve(8000, {
     "GET /": request => page("<h1>Hello</h1>")
     "GET /users": request => users.all()
-    "GET /users/:id": request => users.get(int(request.values["id"]))
+    "GET /users/:id": request => users.get(request.id)
     "POST /users": add_user
 })
 ```
 
 - A route's function gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`. Headers are optional.
-- `request` has `.method` `.path` `.text` `.values` (from `:id`) `.query` `.headers` (names in lowercase); the last three are maps of text.
-- Errors are handled for you: wrong JSON gives 400, a missing table item 404, other problems 500. `serve(port, routes, "0.0.0.0")` lets other computers in.
+- `request` has `.method` `.path` `.text` `.id` (the number from `:id`, else 0) `.values` (all `:names`, as text) `.query` `.headers` (names in lowercase); the last three are maps of text.
+- Errors are handled for you: `fail(status, "message")` sends both, from anywhere; wrong JSON gives 400, a missing table item 404, other problems 500. `serve(port, routes, "0.0.0.0")` lets other computers in.
 - `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status` `.text` `.headers`. A map of headers can come last. Not reaching the server is an error for `try`.
 
 ## C code

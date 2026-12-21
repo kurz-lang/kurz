@@ -6,8 +6,12 @@
 400 text/plain; charset=utf-8 "name" is missing (line 1 of the JSON)
 200 application/json {"name":"Ana","age":0,"id":1}
 200 application/json [{"name":"Ana","age":0,"id":1}]
-404 text/plain; charset=utf-8 Not Found
+404 text/plain; charset=utf-8 there is no User with the id 5
 200 application/json true
+409 text/plain; charset=utf-8 only one at a time
+200 application/json 0
+200 application/json 12
+200 application/json 0
 405 text/plain; charset=utf-8 Method Not Allowed
 204 - 
 404 text/plain; charset=utf-8 Not Found

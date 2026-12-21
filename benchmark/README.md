@@ -40,7 +40,7 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 | Language | Tokens | AIPL saves | Time | Memory |
 |---|---|---|---|---|
-| AIPL | 531 |  | 0.34 s | 8 MB |
+| AIPL | 531 |  | 0.26 s | 8 MB |
 | C | 1048 | 49% | 0.23 s | 4 MB |
 | Go | 703 | 24% | 0.24 s | 6 MB |
 | Nim | 637 | 17% | 0.34 s | 4 MB |
@@ -54,17 +54,17 @@ Python takes 15.47 s as written, and 10.27 s with its main code in a function.
 
 | | AIPL | Python | AIPL saves |
 |---|---|---|---|
-| Server | 971 | 1269 | 23% |
-| With the web page | 1423 | 1721 | 17% |
-| With the page and the AIPL guide | 4012 | 1721 | -133% |
+| Server | 906 | 1269 | 29% |
+| With the web page | 1358 | 1721 | 21% |
+| With the page and the AIPL guide | 3980 | 1721 | -131% |
 
 ## The web app
 
 | App | Tokens | AIPL saves | Requests per second | Memory |
 |---|---|---|---|---|
-| AIPL | 268 | | 1701 | 16 MB |
-| Python, FastAPI and SQLModel | 439 | 39% | 402 | 83 MB |
-| Python, Flask and sqlite3 | 555 | 52% | 143 | 54 MB |
+| AIPL | 253 | | 1655 | 17 MB |
+| Python, FastAPI and SQLModel | 439 | 42% | 381 | 83 MB |
+| Python, Flask and sqlite3 | 555 | 54% | 136 | 55 MB |
 
 One visitor asked 3000 times for the totals on one Windows computer; each number is the middle of three rounds. Flask ran on its built-in server, which is meant for development.
 

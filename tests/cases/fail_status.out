@@ -1,0 +1,3 @@
+not here
+error on line 6: the status in fail is a number from 400 to 599
+exit 1

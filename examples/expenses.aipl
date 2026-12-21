@@ -9,24 +9,23 @@ model Expense:
     item: text
     amount: float
     paid: bool = false
-    id: int = 0
 
 expenses = table("expenses.db", Expense)
 
 add_expense(request) =
     expense = from_json(request.text, Expense)
-    if expense.amount <= 0: return Response(422, "the amount must be above zero")
+    if expense.amount <= 0: fail(422, "the amount must be above zero")
     expenses.add(expense)
     expense
 
 pay_expense(request) =
-    expense = expenses.get(int(request.values["id"]))
+    expense = expenses.get(request.id)
     expense.paid = true
     expenses.save(expense)
     expense
 
 remove_expense(request) =
-    was_there = expenses.remove(int(request.values["id"]))
+    was_there = expenses.remove(request.id)
     if was_there: Response(204) else: Response(404, "there is no such expense")
 
 unpaid_totals() =

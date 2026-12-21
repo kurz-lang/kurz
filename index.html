@@ -12,7 +12,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:84px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Segoe UI",system-ui,sans-serif}
-a{color:var(--acce nt);text-underline-offset:3px}
+a{color:var(--acce  nt);text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wide{max-width:1180px;width:calc(100% - 2*max(5vw,20px));margin:auto}
 #top{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -547,6 +547,7 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <tr><td><code>random(1, 6)</code></td><td>Gives a random whole number from 1 to 6, both included. Not suitable for passwords or security</td></tr>
 <tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. Without a message, it shows the code that was checked and the values it compared</td></tr>
 <tr><td><code>fail("message")</code></td><td>Stops the program with the message and the line number</td></tr>
+<tr><td><code>fail(404, "message")</code></td><td>The same, and a web server answers with this status (400 to 599) and the message</td></tr>
 <tr><td><code>exit("message")</code> <code>exit(0)</code></td><td>Ends the program with a message for the user, or with an exit code</td></tr>
 </table></div>
 <pre class="code">name = ask("Name? ")
@@ -605,11 +606,10 @@ catch problem: print(problem)</pre>
 </ul>
 
 <h2 id="tables">Saving data in tables</h2>
-<p>A table keeps the items of one model in a database file. The model needs a number for each item: <code>id: int = 0</code>. The table fills it in when you add an item.</p>
+<p>A table keeps the items of one model in a database file. Each item gets a number, <code>id</code>, when you add it. The model gets the field <code>id: int</code> by itself if it does not have one.</p>
 <pre class="run">model User:
     name: text
     age: int
-    id: int = 0
 
 users = table(":memory:", User)    # or a file, such as "app.db"
 users.add(User("Ana", 30))
@@ -638,7 +638,6 @@ print(users.count())</pre>
 <pre class="run">model Account:
     owner: text
     balance: int
-    id: int = 0
 
 accounts = table(":memory:", Account)
 accounts.add(Account("Ana", 100))
@@ -667,17 +666,16 @@ print(accounts.all().map(.balance))</pre>
 <pre class="code">model User:
     name: text
     age: int
-    id: int = 0
 
 users = table("app.db", User)
 
 add_user(request) =
     user = from_json(request.text, User)
-    if user.age &lt; 18: return Response(422, "you must be 18 or older")
+    if user.age &lt; 18: fail(422, "you must be 18 or older")
     users.add(user)
     user
 
-show_user(request) = users.get(int(request.values["id"]))
+show_user(request) = users.get(request.id)
 home() = page("&lt;h1&gt;Welcome&lt;/h1&gt;")
 
 serve(8000, {
@@ -689,14 +687,15 @@ serve(8000, {
 <div class="scroll"><table>
 <tr><th>Part</th><th>What it holds</th></tr>
 <tr><td><code>request.text</code></td><td>What was sent, such as JSON</td></tr>
-<tr><td><code>request.values["id"]</code></td><td>The part of the address for <code>:id</code> in the route</td></tr>
+<tr><td><code>request.id</code></td><td>The number in the address for <code>:id</code> in the route, or 0 if it is not a whole number</td></tr>
+<tr><td><code>request.values["name"]</code></td><td>The part of the address for any <code>:name</code> in the route, as text</td></tr>
 <tr><td><code>request.query</code> <code>request.headers</code></td><td>Maps of text. The names of headers are in small letters</td></tr>
 <tr><td><code>request.method</code> <code>request.path</code></td><td>Such as <code>GET</code> and <code>/users/1</code></td></tr>
 <tr><td><code>Response(404, "not here")</code></td><td>An answer with its own status. A map of headers can come after the text</td></tr>
 <tr><td><code>page("&lt;h1&gt;Hi&lt;/h1&gt;")</code></td><td>An answer that is a web page. Text from users must not go into it as it is: replace <code>&lt;</code> by <code>&amp;lt;</code> first</td></tr>
 </table></div>
 <ul>
-<li>If a function fails, the server goes on. It shows the problem in the terminal, and the visitor only gets "Internal Server Error". Wrong JSON gets status 400 with the reason, and a missing item of a table gets 404.</li>
+<li>If a function fails, the server goes on. It shows the problem in the terminal, and the visitor only gets "Internal Server Error". <code>fail(422, "the age is too low")</code> answers with that status and message instead, also from deep inside other functions or <code>all_or_nothing</code>. Wrong JSON gets 400 with the reason, and a missing item of a table gets 404.</li>
 <li>Only this computer can reach the server. <code>serve(8000, routes, "0.0.0.0")</code> opens it to others.</li>
 <li>Requests are answered one at a time, so two of them can never change the same data at once. There is no HTTPS; on the internet, put a server such as Caddy or nginx in front.</li>
 </ul>
@@ -843,7 +842,7 @@ print(size)</pre>
 <figure><figcaption>Seconds to run</figcaption><div class="bars">
 <span>C</span><i style="width:2.2%"></i><span>0.23</span>
 <span>Go</span><i style="width:2.3%"></i><span>0.24</span>
-<span>AIPL</span><i class="us" style="width:3.3%"></i><span>0.34</span>
+<span>AIPL</span><i class="us" style="width:2.5%"></i><span>0.26</span>
 <span>Nim</span><i style="width:3.3%"></i><span>0.34</span>
 <span>Java</span><i style="width:6.7%"></i><span>0.69</span>
 <span>TypeScript</span><i style="width:7.7%"></i><span>0.79</span>
@@ -861,7 +860,7 @@ print(size)</pre>
 </div>
 <div class="scroll"><table>
 <tr><th>Language</th><th>Tokens</th><th>AIPL saves</th><th>Lines</th><th>Time</th><th>Memory</th><th>Build</th><th>Program file</th></tr>
-<tr class="us"><td>AIPL</td><td>531</td><td></td><td>63</td><td>0.34 s</td><td>8 MB</td><td>1.28 s</td><td>84 KB</td></tr>
+<tr class="us"><td>AIPL</td><td>531</td><td></td><td>63</td><td>0.26 s</td><td>8 MB</td><td>1.28 s</td><td>84 KB</td></tr>
 <tr><td>C</td><td>1048</td><td>49%</td><td>111</td><td>0.23 s</td><td>4 MB</td><td>0.74 s</td><td>74 KB</td></tr>
 <tr><td>Go</td><td>703</td><td>24%</td><td>91</td><td>0.24 s</td><td>6 MB</td><td>1.29 s</td><td>2533 KB</td></tr>
 <tr><td>Nim</td><td>637</td><td>17%</td><td>69</td><td>0.34 s</td><td>4 MB</td><td>3.41 s</td><td>204 KB</td></tr>
@@ -1579,36 +1578,36 @@ int main(void) {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. AIPL is new and has only what is on this page.</li>
-<li>AI models already know them. For AIPL, they need to read the <a href="#ai">guide</a> first, which is about 2,600 tokens, so short talks with an AI can cost more.</li>
+<li>AI models already know them. For AIPL, they need to read the <a href="#ai">guide</a> first, which is about 2,700 tokens, so short talks with an AI can cost more.</li>
 <li>C and Go are still faster in some programs, and they can do several things at once.</li>
 </ul>
 <h3>A web app</h3>
 <p><a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/examples/expenses.aipl"><code>examples/expenses.aipl</code></a> is a server that keeps shared expenses in a database and answers with JSON. Two versions in Python give the same answers.</p>
 <div class="charts">
 <figure><figcaption>Tokens, lower is better</figcaption><div class="bars">
-<span>AIPL</span><i class="us" style="width:48.3%"></i><span>268</span>
+<span>AIPL</span><i class="us" style="width:45.6%"></i><span>253</span>
 <span>FastAPI</span><i style="width:79.1%"></i><span>439</span>
 <span>Flask</span><i style="width:100.0%"></i><span>555</span>
 </div></figure>
 <figure><figcaption>Requests per second, higher is better</figcaption><div class="bars">
-<span>AIPL</span><i class="us" style="width:100.0%"></i><span>1701</span>
-<span>FastAPI</span><i style="width:23.6%"></i><span>402</span>
-<span>Flask</span><i style="width:8.4%"></i><span>143</span>
+<span>AIPL</span><i class="us" style="width:100.0%"></i><span>1655</span>
+<span>FastAPI</span><i style="width:23.0%"></i><span>381</span>
+<span>Flask</span><i style="width:8.2%"></i><span>136</span>
 </div></figure>
 <figure><figcaption>Memory in MB, lower is better</figcaption><div class="bars">
-<span>AIPL</span><i class="us" style="width:19.3%"></i><span>16</span>
-<span>Flask</span><i style="width:65.1%"></i><span>54</span>
+<span>AIPL</span><i class="us" style="width:20.5%"></i><span>17</span>
+<span>Flask</span><i style="width:66.3%"></i><span>55</span>
 <span>FastAPI</span><i style="width:100.0%"></i><span>83</span>
 </div></figure>
 </div>
-<p>AIPL is 39% shorter than the version with FastAPI and SQLModel, and 52% shorter than the one with Flask and <code>sqlite3</code>. One visitor asked 3000 times for the totals. Flask ran on its built-in server, which is meant for development.</p>
+<p>AIPL is 42% shorter than the version with FastAPI and SQLModel, and 54% shorter than the one with Flask and <code>sqlite3</code>. One visitor asked 3000 times for the totals. Flask ran on its built-in server, which is meant for development.</p>
 <h3>A bigger app</h3>
 <p><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples/store"><code>examples/store</code></a> is an online store with products, customers, orders, stock, a sales report and a web page. The same store with FastAPI and SQLModel gives the same answers to 30 requests.</p>
 <div class="scroll"><table>
 <tr><th>What an AI writes or reads</th><th>AIPL</th><th>Python</th><th>AIPL saves</th></tr>
-<tr><td>The server</td><td><strong>971</strong></td><td>1269</td><td>23%</td></tr>
-<tr><td>The server and its web page, which is the same in both</td><td><strong>1423</strong></td><td>1721</td><td>17%</td></tr>
-<tr><td>Also the AIPL guide, for an AI that does not know AIPL</td><td>4012</td><td><strong>1721</strong></td><td>−133%</td></tr>
+<tr><td>The server</td><td><strong>906</strong></td><td>1269</td><td>29%</td></tr>
+<tr><td>The server and its web page, which is the same in both</td><td><strong>1358</strong></td><td>1721</td><td>21%</td></tr>
+<tr><td>Also the AIPL guide, for an AI that does not know AIPL</td><td>3980</td><td><strong>1721</strong></td><td>−131%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it only pays off in long work with AIPL.</p>
 <h3>Tokens in many small tasks</h3>
@@ -1626,13 +1625,13 @@ int main(void) {
 <p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>AIPL, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>0.48</strong></td><td>0.54</td><td>0.63</td><td>15.33</td></tr>
-<tr><td>Function calls</td><td><strong>0.24</strong></td><td>0.20</td><td>0.79</td><td>12.31</td></tr>
+<tr><td>Prime numbers</td><td><strong>0.47</strong></td><td>0.54</td><td>0.63</td><td>15.33</td></tr>
+<tr><td>Function calls</td><td><strong>0.25</strong></td><td>0.20</td><td>0.79</td><td>12.31</td></tr>
 <tr><td>Matrix maths</td><td><strong>0.13</strong></td><td>0.06</td><td>0.23</td><td>3.79</td></tr>
-<tr><td>Sorting</td><td><strong>0.18</strong></td><td>0.23</td><td>0.64</td><td>1.26</td></tr>
-<tr><td>Counting with a map</td><td><strong>0.44</strong></td><td>0.58</td><td>1.02</td><td>2.67</td></tr>
-<tr><td>Many small objects</td><td><strong>0.67</strong></td><td>0.31</td><td>0.55</td><td>4.21</td></tr>
-<tr><td>Text</td><td><strong>0.19</strong></td><td>0.10</td><td>0.59</td><td>0.56</td></tr>
+<tr><td>Sorting</td><td><strong>0.20</strong></td><td>0.23</td><td>0.64</td><td>1.26</td></tr>
+<tr><td>Counting with a map</td><td><strong>0.43</strong></td><td>0.58</td><td>1.02</td><td>2.67</td></tr>
+<tr><td>Many small objects</td><td><strong>0.33</strong></td><td>0.31</td><td>0.55</td><td>4.21</td></tr>
+<tr><td>Text</td><td><strong>0.18</strong></td><td>0.10</td><td>0.59</td><td>0.56</td></tr>
 </table></div>
 <p>Each number is the middle result of seven runs on one Windows computer (three for Python), including the time to start. <code>aipl run</code> also compiles the program, which added 0.2 to 0.5 seconds. AIPL checks every sum, position and piece of memory, which C does not; that is most of the difference where C is faster. Other programs and computers will give other numbers.</p>
 

@@ -1,0 +1,6 @@
+# A status in fail only matters to a web server; elsewhere it stops like any fail.
+try:
+    fail(404, "not here")
+catch problem:
+    print(problem)
+fail(200, "fine")

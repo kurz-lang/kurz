@@ -98,6 +98,7 @@ model Request:
     values: \{text: text}
     query: \{text: text}
     headers: \{text: text}
+    id: int = 0
 
 model Response:
     status: int
@@ -2617,6 +2618,10 @@ model Compiler:
         is_variable = name in scope.renamed or name in scope.locals or name in main.locals or name in skipped
         if is_variable and not (name in ["int", "float", "text"]): return call_variable(node)
         values = node.parts.map(x => expression(x, UNKNOWN))
+        if name == "fail" and values.length == 2:
+            call_at("Nothing", "rt_fail_status", check_inputs_of(name, values, ["int", "text"], at), at)
+            leave("unreachable")
+            return never()
         if name == "fail": return stop(check_inputs_of(name, values, ["text"], at)[0], at)
         if name == "exit":
             is_text = if values.length > 0: values[0].type == "text" else: false
@@ -2972,6 +2977,25 @@ for name, item in parser.models:
 testing = command == "test"
 if testing:
     if parser.tests.length == 0: exit("{file_name} has no tests; write one like this: test \"adding\": check(1 + 1 == 2)")
+
+# A model that is kept in a table gets the field id: int = 0 if it has none.
+add_ids(nodes: [Node]) =
+    for node in nodes:
+        if node.kind == "call" and node.name == "table" and node.parts.length == 2:
+            kind = node.parts[1]
+            if kind.kind == "name" and kind.name in parser.models:
+                fields = parser.models[kind.name].fields
+                if not fields.any(x => x.name == "id"): fields.add(Field("id", "int", [Node("number", node.line, "0")]))
+        add_ids(node.parts)
+        add_ids(node.body)
+        add_ids(node.other)
+
+if not ("table" in parser.functions):
+    add_ids(body)
+    for name, function in parser.functions: add_ids(function.body)
+    for name, item in parser.models:
+        for method_name, method in item.methods: add_ids(method.body)
+    for test in parser.tests: add_ids(test.body)
 
 main_types: {text: text} = {}
 empty = main_scope(main_types)

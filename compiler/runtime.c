@@ -98,6 +98,15 @@ void rt_files(Text names) {
     file_names = names;
 }
 
+RARE void rt_fail(Text message, int line);
+
+/* fail(404, "...") also chooses what a web server answers. */
+RARE void rt_fail_status(int64_t status, Text message, int line) {
+    if (status < 400 || status > 599) rt_fail("the status in fail is a number from 400 to 599", line);
+    next_status = (int)status;
+    rt_fail(message, line);
+}
+
 /* Where a line is: " on line 3", or " in bank.aipl on line 3" if it is not in the main file */
 static void write_place(char *buffer, size_t size, int line) {
     int best = 0, length = 0;
@@ -192,7 +201,7 @@ double rt_div(double a, double b, int line) {
    Small objects live in 64 KB blocks of equal-sized cells. Large objects get blocks of their own. */
 #define UNIT 65536
 #define SMALL 8192
-#define FIRST_COLLECTION (32 * 1024 * 1024)
+#define FIRST_COLLECTION (16 * 1024 * 1024)
 
 typedef struct Block {
     struct Block *next;
@@ -208,13 +217,13 @@ typedef struct Cell {
     struct Cell *next;
 } Cell;
 
-static const uint16_t class_sizes[] = {16,  32,  48,  64,  96,   128,  192,  256,  384,
+static const uint16_t class_sizes[] = {16,  24,  32,  48,  64,  96,   128,  192,  256,  384,
                                        512, 768, 1024, 1536, 2048, 3072, 4096, 6144, SMALL};
 #define CLASSES (sizeof class_sizes / sizeof *class_sizes)
 
 static Block *blocks, *spare_blocks;
 static Cell *free_cells[CLASSES][2];
-static uint8_t class_of[SMALL / 16 + 1];
+static uint8_t class_of[SMALL / 8 + 1];
 static Block **table; /* finds the block that holds an address */
 static size_t table_size, table_used;
 static uintptr_t lowest = UINTPTR_MAX, highest;
@@ -339,7 +348,7 @@ static void sweep(void) {
         block->next = blocks;
         blocks = block;
         if (block->size <= SMALL) {
-            Cell **list = &free_cells[class_of[block->size / 16]][block->pointers];
+            Cell **list = &free_cells[class_of[block->size / 8]][block->pointers];
             for (size_t i = block->count; used < block->count && i-- > 0;) {
                 if (block->marks[i]) continue;
                 Cell *cell = (Cell *)(block->start + i * block->size);
@@ -351,7 +360,7 @@ static void sweep(void) {
     }
     table_rebuild(units);
     allocated = 0;
-    next_collection = live > FIRST_COLLECTION ? live : FIRST_COLLECTION;
+    next_collection = live * 2 > FIRST_COLLECTION ? live * 2 : FIRST_COLLECTION;
 }
 
 __attribute__((noinline)) static void collect_from(char *stack_top) {
@@ -387,8 +396,8 @@ static void find_stack(void) {
     pthread_attr_destroy(&attributes);
     stack_base = (char *)low + size;
 #endif
-    for (size_t i = 0, class = 0; i <= SMALL / 16; i++) {
-        if (i * 16 > class_sizes[class]) class++;
+    for (size_t i = 0, class = 0; i <= SMALL / 8; i++) {
+        if (i * 8 > class_sizes[class]) class++;
         class_of[i] = (uint8_t)class;
     }
 }
@@ -437,11 +446,12 @@ __attribute__((noinline)) static void *rt_alloc(size_t size, bool pointers) {
         object = large_object(size, pointers);
         allocated += size;
     } else {
-        size_t class = class_of[(size + 15) / 16];
+        size_t class = class_of[(size + 7) / 8];
         if (!free_cells[class][pointers]) more_cells(class, pointers);
         object = free_cells[class][pointers];
         free_cells[class][pointers] = free_cells[class][pointers]->next;
         allocated += class_sizes[class];
+        size = class_sizes[class]; /* the whole cell is searched for references, so none may be left over */
     }
     if (pointers) memset(object, 0, size);
     return object;
@@ -996,7 +1006,7 @@ static int64_t find_entry(Map *map, int64_t key, uint64_t hash) {
         int32_t place = map->places[i & (map->place_count - 1)];
         if (!place) return -1;
         Entry *entry = &map->entries[place - 1];
-        if (entry->hash == hash && (map->text_keys ? strcmp((Text)entry->key, (Text)key) == 0 : entry->key == key)) {
+        if (entry->hash == hash && (entry->key == key || (map->text_keys && strcmp((Text)entry->key, (Text)key) == 0))) {
             return place - 1;
         }
     }
@@ -2375,6 +2385,7 @@ RARE void rt_fail_again(void) {
 typedef struct Request {
     Text method, path, text;
     Map *values, *query, *headers;
+    int64_t id; /* the :id of the route, if it is a whole number, or 0 */
 } Request;
 
 typedef struct Response {
@@ -2725,6 +2736,13 @@ static int find_route(List *routes, Request *request) {
             Text wanted = asking_head ? "GET" : request->method;
             if (strlen(wanted) != method || strncmp(wanted, pattern, method)) continue;
             request->values = values;
+            int64_t found = rt_map_find(values, (int64_t)"id");
+            if (found >= 0) {
+                Text id = (Text)rt_map_value(values, found);
+                char *end;
+                long long number = strtoll(id, &end, 10);
+                request->id = *id >= '0' && *id <= '9' && !*end ? number : 0;
+            }
             route = pattern;
             return 200;
         }
@@ -2937,7 +2955,7 @@ void rt_answer_problem(void) {
         write_place(place, sizeof place, problem_line);
         rt_warn(rt_join(rt_join(rt_join(rt_join("error in ", route), place), ": "), problem));
     }
-    answer(asking, status, status == 400 ? problem : reason(status), NULL);
+    answer(asking, status, status == 500 ? reason(status) : problem, NULL);
     send_out(asking);
 }
 

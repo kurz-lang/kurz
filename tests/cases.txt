@@ -13,6 +13,7 @@ different_results
 divide_by_zero
 else_if
 fail
+fail_status
 filled_by_a_function
 formats
 function_as_text

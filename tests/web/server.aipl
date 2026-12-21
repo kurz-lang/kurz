@@ -1,24 +1,31 @@
 model User:
     name: text
     age: int = 0
-    id: int = 0
 
 users = table(":memory:", User)
 
 add_user(request) =
     user = from_json(request.text, User)
-    if not user.name: return Response(422, "a user needs a name")
+    if not user.name: fail(422, "a user needs a name")
     users.add(user)
     user
+
+# A failure inside all_or_nothing undoes the new user and gives its status to the answer.
+add_two() =
+    users.add(User("Bo"))
+    fail(409, "only one at a time")
 
 home() = page("<h1>Hello</h1>")
 
 serve(8123, {
     "GET /": home
     "GET /users": request => users.all()
-    "GET /users/:id": request => users.get(int(request.values["id"]))
+    "GET /users/:id": request => users.get(request.id)
     "POST /users": add_user
-    "DELETE /users/:id": request => users.remove(int(request.values["id"]))
+    "DELETE /users/:id": request => users.remove(request.id)
     "GET /hi": request => "Hi {request.query.get("name", "you")}"
     "POST /quiet": request => print(request.text)
+    "POST /two": request => users.all_or_nothing(add_two)
+    "GET /count": request => users.count()
+    "GET /number/:id": request => request.id
 })
