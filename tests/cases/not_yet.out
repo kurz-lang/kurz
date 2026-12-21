@@ -1,3 +1,3 @@
-not_yet.aipl, line 1: "use" needs a file name, such as: use "bank.aipl"
+not_yet.aipl, line 1: the web is built into AIPL, so no use line is needed
     use web
 exit 1

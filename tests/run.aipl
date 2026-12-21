@@ -101,6 +101,43 @@ if PART == PARTS:
             first = if file_exists(path): read(path).lines()[0] else: "missing"
             expect("{path} is out of date; run: aipl support", first, wanted)
 
+# 6. Packages: aipl install gets them with git, "use greet" uses them, and aipl run gets them again from packages.txt.
+# The packages are in tests/packages; each becomes a git repository here.
+in_folder(folder, command) =
+    if COMPILER == "./aipl.exe": return ["cmd", "/c", "cd /d {folder.replace("/", "\\")} && {command.replace("/", "\\")}"]
+    ["sh", "-c", "cd {folder} && {command}"]
+
+git_in(folder, command: [text]) =
+    full = ["git", "-C", folder, "-c", "user.name=AIPL tests", "-c", "user.email=tests@example.com", "-c", "core.autocrlf=false"]
+    full.add_all(command)
+    run_with_files(full, "", OUTPUT)
+    read(OUTPUT).trim()
+
+if PART == PARTS:
+    root = "cache/packages_test"
+    run_with_files(if COMPILER == "./aipl.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test"] else: ["rm", "-rf", root], "", OUTPUT)
+    for folder in ["", "/greet", "/shout", "/shout/parts", "/app"]: make_folder("{root}{folder}")
+    for file in ["greet/greet.aipl", "shout/shout.aipl", "shout/parts/loud.aipl", "app/app.aipl"]: write("{root}/{file}", read("tests/packages/{file}"))
+    for command in [["init", "-q"], ["add", "."], ["commit", "-q", "-m", "first"], ["tag", "v1"]]: git_in("{root}/greet", command)
+    first = git_in("{root}/greet", ["rev-parse", "HEAD"])
+    write("{root}/greet/greet.aipl", read("{root}/greet/greet.aipl").replace("\"!\"", "\"!!\""))
+    git_in("{root}/greet", ["commit", "-q", "-a", "-m", "newer"])
+    write("{root}/shout/packages.txt", "greet ../greet {first}\n")
+    for command in [["init", "-q"], ["add", "."], ["commit", "-q", "-m", "first"]]: git_in("{root}/shout", command)
+    program = "../../../{COMPILER[2..-1]}"
+    app = "{root}/app"
+    run_with_files(in_folder(app, "{program} install ../shout"), "", OUTPUT)
+    noted = if file_exists("{app}/packages.txt"): read("{app}/packages.txt").replace("\r\n", "\n").lines() else: []
+    expect("aipl install notes the packages ({read(OUTPUT).trim()})", "{noted.length} {noted.any(x => x.starts_with("greet ") and x.ends_with(first))}", "3 true")
+    expect("using packages", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "HELLO, ANA! Hello, Bo! Hi Cy my own\n")
+    run_with_files(if COMPILER == "./aipl.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test\\app\\packages"] else: ["rm", "-rf", "{app}/packages"], "", OUTPUT)
+    expect("getting packages again", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "getting the package shout...\ngetting the package greet...\nHELLO, ANA! Hello, Bo! Hi Cy my own\n")
+    run_with_files(in_folder(app, "{program} update greet"), "", OUTPUT)
+    expect("aipl update", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "HELLO, ANA!! Hello, Bo!! Hi Cy my own\n")
+    run_with_files(in_folder(app, "{program} remove shout"), "", OUTPUT)
+    expect("aipl remove", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "app.aipl, line 1: there is no package called \"shout\" here; get it with: aipl install shout\n    use shout\nexit 1\n")
+    print("Packages work")
+
 for problem in problems: print("FAILED {problem}")
 if problems.length > 0: exit("{problems.length} tests failed")
 print("All tests passed")

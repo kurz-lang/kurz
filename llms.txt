@@ -99,6 +99,10 @@ size = try: int(answer) catch: 0
 
 `use "bank.aipl"` at the top gives you the functions, models and `::` constants of another file. Its main program does not run.
 
+## Packages
+
+`aipl install money` (or `owner/name` from GitHub, `name@v1.2` for a version) puts a package in `packages/` and notes its version in `packages.txt`. Then `use money` at the top, without quotes. `aipl install` alone gets all of packages.txt; `aipl run` gets missing ones itself. Also `aipl update`, `aipl remove money`, `aipl search word`. Dates, JSON, tables and the web are built in: no `use` line.
+
 ## Dates and times
 
 ```

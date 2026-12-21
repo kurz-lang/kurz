@@ -142,6 +142,7 @@ print("Correct! Tries: {tries}")</pre>
 <b>Built in</b>
 <a href="#builtins">Functions</a>
 <a href="#files">Files and programs</a>
+<a href="#packages">Packages</a>
 <a href="#time">Dates and times</a>
 <a href="#json">JSON</a>
 <a href="#tables">Tables</a>
@@ -628,6 +629,33 @@ true false</pre>
 
 ana = Account("Ana")
 ana.deposit(20)</pre>
+
+<h2 id="packages">Packages</h2>
+<p>A package is a library that someone else wrote. Get one with <code>aipl install</code>, then use it with one line:</p>
+<pre class="shell">aipl install money            # a package from the list
+aipl install ana/money        # or straight from GitHub
+aipl install ana/money@v1.2   # a tag, branch or commit</pre>
+<pre class="plan">use money
+
+print(convert(20, "EUR", "USD"))</pre>
+<p>The package goes into the folder <code>packages</code> of your project, and <code>packages.txt</code> notes its exact version. Keep <code>packages.txt</code> with your program: on another computer, <code>aipl install</code> gets the same versions, and <code>aipl run</code> gets any that are missing by itself. The folder <code>packages</code> does not need to be saved, so AIPL tells git to leave it out.</p>
+<div class="scroll"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>aipl install money</code></td><td>Gets a package, and the packages it needs</td></tr>
+<tr><td><code>aipl install</code></td><td>Gets every package that <code>packages.txt</code> names, at its version</td></tr>
+<tr><td><code>aipl update</code> <code>aipl update money</code></td><td>Gets the newest version of every package, or of one</td></tr>
+<tr><td><code>aipl remove money</code></td><td>Removes a package</td></tr>
+<tr><td><code>aipl search word</code></td><td>Searches the list of packages</td></tr>
+</table></div>
+<ul>
+<li>A program only gets the parts of a package that it uses, so packages do not make it bigger or slower.</li>
+<li>If a package and your program, or two packages, have something with the same name, AIPL says so before the program runs.</li>
+<li>Packages are downloaded with <a href="https://git-scm.com">git</a>.</li>
+<li>Dates, JSON, tables and the web are built in, so they need no <code>use</code> line.</li>
+</ul>
+<h3>Making a package</h3>
+<p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.aipl</code>. The repository can also be called <code>aipl-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.aipl"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
+<p>Put it on GitHub, and anyone can get it with <code>aipl install you/money</code>. To let them write <code>aipl install money</code>, add a line to <a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/package-list.txt">package-list.txt</a> with a pull request.</p>
 
 <h2 id="time">Dates and times</h2>
 <p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>

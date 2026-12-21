@@ -1,0 +1,5 @@
+# A package that needs another one, and has a file of its own
+use greet
+use "parts/loud.aipl"
+
+shout(name) = loud(hello(name))

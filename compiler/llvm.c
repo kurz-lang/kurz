@@ -256,6 +256,45 @@ int64_t llvm_save(Text path) {
     return fclose(file) == 0 && written == size;
 }
 
+/* The value of an environment variable, or "" */
+Text setting(Text name) {
+    static char value[4096];
+#ifdef _WIN32
+    wchar_t wide_name[256], wide_value[2048];
+    MultiByteToWideChar(CP_UTF8, 0, name, -1, wide_name, 256);
+    if (!GetEnvironmentVariableW(wide_name, wide_value, 2048)) return "";
+    WideCharToMultiByte(CP_UTF8, 0, wide_value, -1, value, sizeof value, NULL, NULL);
+    return value;
+#else
+    Text found = getenv(name);
+    if (!found) return "";
+    write_text(value, sizeof value, "%s", found);
+    return value;
+#endif
+}
+
+/* Whether there is a folder with this name */
+int64_t has_folder(Text path) {
+#ifdef _WIN32
+    wchar_t wide_path[2048];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide_path, 2048);
+    DWORD found = GetFileAttributesW(wide_path);
+    return found != INVALID_FILE_ATTRIBUTES && (found & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    struct stat details;
+    return stat(path, &details) == 0 && S_ISDIR(details.st_mode);
+#endif
+}
+
+/* Waits, such as for a virus scanner to let go of a file */
+void pause_for(int64_t milliseconds) {
+#ifdef _WIN32
+    Sleep((DWORD)milliseconds);
+#else
+    usleep((useconds_t)(milliseconds * 1000));
+#endif
+}
+
 /* Whether a program file cannot get this name, because a folder has it */
 int64_t is_folder(Text path) {
 #ifdef _WIN32

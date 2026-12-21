@@ -61,6 +61,7 @@ cd AIPL
 | `aipl run game.aipl` | Runs the program right away |
 | `aipl build game.aipl` | Creates a program file that runs without AIPL |
 | `aipl test game.aipl` | Runs the tests in the file |
+| `aipl install money` | Gets a [package](https://theabdullahsaleem.github.io/AIPL/#packages), which a program uses with `use money` |
 
 ## Examples
 
@@ -83,6 +84,7 @@ AI models have not learned AIPL yet. Give them [llms.txt](llms.txt), which holds
 | `aipl.exe`, `bin/` | The compiler, ready to use on Windows, and on Linux and Mac |
 | `compiler/` | Its source: the compiler is written in AIPL, with support code in C |
 | `lib/` | The standard library, written in AIPL: used without a `use` line |
+| `package-list.txt` | The packages that `aipl install name` knows; add yours with a pull request |
 | `examples/` | Programs to try |
 | `tests/` | Tests: `aipl run tests/run.aipl` and `bash tests/web.sh` |
 | `benchmark/` | Comparisons of [tokens and speed](benchmark/README.md) with other languages |

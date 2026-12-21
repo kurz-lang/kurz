@@ -1,0 +1,9 @@
+# A package for the tests: tests/run.aipl makes a git repository of it, with the version v1 and a newer one
+hello(name) = "Hello, {name}{greet_mark()}"
+greet_mark() = "!"
+
+model Greeter:
+    word: text = "Hi"
+    say(name) = "{word} {name}"
+
+print("the main program of a package does not run")
