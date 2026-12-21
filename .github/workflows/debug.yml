@@ -10,26 +10,26 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: ./setup.sh && ./setup.sh clang
-      - name: Build the compiler with the own linker
+      - name: Look
+        shell: bash
         run: |
+          # shows a file as one annotation, which can be read without signing in
+          note() { python3 -c "import sys; t=open(sys.argv[2], errors='replace').read()[:6000]; print('::warning title=' + sys.argv[1] + '::' + t.replace('%','%25').replace('\r','').replace('\n','%0A'))" "$1" "$2"; }
           mkdir -p cache/me
           cp compiler/aipl.aipl compiler/llvm.c compiler/link.c cache/me/
-          ./aipl build cache/me/aipl.aipl
-          ls -la cache/me
-          file cache/me/aipl || true
-      - name: Compare
-        run: |
-          ./aipl llvm compiler/aipl.aipl > want.txt; echo "want exit $?"
-          cache/me/aipl llvm compiler/aipl.aipl > got.txt 2> err.txt; echo "got exit $?"
-          wc -c want.txt got.txt err.txt
-          head -c 2000 err.txt
-          cmp want.txt got.txt || diff want.txt got.txt | head -40
-          cache/me/aipl llvm examples/primes.aipl > p1.txt; ./aipl llvm examples/primes.aipl > p2.txt; cmp p1.txt p2.txt && echo "primes same"
-      - name: Which versions of glibc functions it uses
-        run: |
-          LD_DEBUG=bindings cache/me/aipl llvm examples/primes.aipl 2>&1 >/dev/null | grep -o "normal symbol .*" | sort -u | head -80
-      - name: Where it stops
-        run: |
+          ./aipl build cache/me/aipl.aipl > build.txt 2>&1; echo "exit $?" >> build.txt
+          ls -la cache/me >> build.txt; file cache/me/aipl >> build.txt 2>&1 || true
+          note build build.txt
+          { ./aipl llvm compiler/aipl.aipl > want.txt; echo "want exit $?"
+            cache/me/aipl llvm compiler/aipl.aipl > got.txt 2> err.txt; echo "got exit $?"
+            wc -c want.txt got.txt err.txt; head -c 1500 err.txt
+            cmp want.txt got.txt && echo SAME || diff want.txt got.txt | head -30
+            cache/me/aipl llvm examples/primes.aipl > p1.txt; ./aipl llvm examples/primes.aipl > p2.txt; cmp p1.txt p2.txt && echo "primes same"
+          } > compare.txt 2>&1
+          note compare compare.txt
+          LD_DEBUG=bindings cache/me/aipl llvm examples/primes.aipl 2>&1 >/dev/null | grep -o "normal symbol .*" | sed 's/^normal symbol//' | sort -u > bind.txt
+          note bindings bind.txt
           sudo apt-get install -y -qq gdb > /dev/null 2>&1 || true
-          gdb -batch -ex run -ex bt -ex "info registers" --args cache/me/aipl llvm compiler/aipl.aipl > /dev/null 2> gdb.txt || true
-          gdb -batch -ex run -ex bt --args cache/me/aipl llvm compiler/aipl.aipl 2>&1 | grep -v '^[^#]*$' | head -40 || true
+          gdb -batch -ex run -ex bt -ex "x/6i \$pc" -ex "info registers rip rsp" --args cache/me/aipl llvm compiler/aipl.aipl > gdb.txt 2>&1 < /dev/null || true
+          grep -v "^\[" gdb.txt | tail -40 > gdb2.txt
+          note gdb gdb2.txt
