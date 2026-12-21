@@ -250,9 +250,9 @@ TAX = 0.3</pre>
 <pre class="run">type Phonebook = {text: text}
 
 book: Phonebook = {"Ana" = "555-1234"}
-book["Bo"] = "555-9876"
+book.Bo = "555-9876"
 print(book)</pre>
-<pre class="out">{"Ana": "555-1234", "Bo": "555-9876"}</pre>
+<pre class="out">{Ana = "555-1234", Bo = "555-9876"}</pre>
 
 <h2 id="text">Text</h2>
 <p>Put any value inside text with <code>{ }</code>. This is also how you join pieces of text; <code>+</code> is only for numbers.</p>
@@ -407,8 +407,8 @@ print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))</pre>
 <pre class="run">words := "the cat and the dog".words()
 print(words.count(), words.max(.length))
 print(words.group(.length))</pre>
-<pre class="out">{"the": 2, "cat": 1, "and": 1, "dog": 1} the
-{3: ["the", "cat", "and", "the", "dog"]}</pre>
+<pre class="out">{the = 2, cat = 1, and = 1, dog = 1} the
+{3 = ["the", "cat", "and", "the", "dog"]}</pre>
 <p>A range in brackets is a list too.</p>
 <pre class="run">print((1..5).map(x =&gt; x * x), (0..20 by 5))</pre>
 <pre class="out">[1, 4, 9, 16, 25] [0, 5, 10, 15, 20]</pre>
@@ -417,8 +417,8 @@ print(words.group(.length))</pre>
 <h2 id="maps">Maps</h2>
 <p>A map finds a value by its key. Keys are text or whole numbers, and stay in the order they were added.</p>
 <pre class="run">ages := {"Ana" = 30, "Bo" = 25}
-ages["Cy"] = 41
-ages["Bo"]++
+ages.Cy = 41
+ages.Bo++
 for name, age in ages: print(name, age)
 print("Ana" in ages, ages.get("Dee", 0), ages.length)</pre>
 <pre class="out">Ana 30
@@ -431,13 +431,13 @@ true 0 3</pre>
     city = "Lahore"
     "full name" = "Ana Khan"
 }
-print(user["name"], user)</pre>
-<pre class="out">Ana {"name": "Ana", "city": "Lahore", "full name": "Ana Khan"}</pre>
+print(user.name, user)</pre>
+<pre class="out">Ana {name = "Ana", city = "Lahore", "full name" = "Ana Khan"}</pre>
 <p class="note">A word without quotes is the key itself: <code>{key = 30}</code> has the key <code>"key"</code>. To use the value of a variable as the key, put it in brackets: if <code>who</code> holds <code>"Ana"</code>, <code>{(who) = 30}</code> has the key <code>"Ana"</code>. Numbers work as keys too: <code>{1 = "one"}</code>. Inside <code>{ }</code>, <code>:</code> only appears in types, such as <code>{text: int}</code>.</p>
 <div class="scroll"><table>
 <tr><th>On a map</th><th>What it does</th></tr>
-<tr><td><code>ages["Ana"]</code> <code>ages.Ana</code></td><td>The value; stops the program if the key is missing</td></tr>
-<tr><td><code>ages["Ana"] += 1</code></td><td>Adds to the value. A missing key starts from 0. <code>-=</code> and <code>++</code> work too</td></tr>
+<tr><td><code>ages.Ana</code></td><td>The value; stops the program if the key is missing. For a key in a variable, with spaces or signs, or a number, use brackets: <code>ages[name]</code>, <code>ages["full name"]</code>, <code>squares[2]</code></td></tr>
+<tr><td><code>ages.Ana += 1</code></td><td>Adds to the value. A missing key starts from 0. <code>-=</code> and <code>++</code> work too</td></tr>
 <tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
 <tr><td><code>.remove(key)</code></td><td>Removes the key and gives back whether it was there</td></tr>
 <tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
@@ -850,7 +850,7 @@ serve(8000, {
 <tr><th>Part</th><th>What it holds</th></tr>
 <tr><td><code>request.text</code></td><td>What was sent, such as JSON</td></tr>
 <tr><td><code>request.id</code></td><td>The number in the address for <code>:id</code> in the route, or 0 if it is not a whole number</td></tr>
-<tr><td><code>request.values["name"]</code></td><td>The part of the address for any <code>:name</code> in the route, as text</td></tr>
+<tr><td><code>request.values.name</code></td><td>The part of the address for any <code>:name</code> in the route, as text</td></tr>
 <tr><td><code>request.query</code> <code>request.headers</code></td><td>Maps of text. The names of headers are in small letters</td></tr>
 <tr><td><code>request.method</code> <code>request.path</code></td><td>Such as <code>GET</code> and <code>/users/1</code></td></tr>
 <tr><td><code>Response(404, "not here")</code></td><td>An answer with its own status. A map of headers can come after the text</td></tr>

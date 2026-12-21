@@ -1244,8 +1244,13 @@ static void show(List *parts, int64_t item, Text type) {
         rt_list_add(parts, (int64_t)"{");
         for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0; first = false) {
             if (!first) rt_list_add(parts, (int64_t)", ");
-            show(parts, map->entries[i].key, type + 1);
-            rt_list_add(parts, (int64_t)": ");
+            /* as it is written in AIPL: {name = "Ana", "full name" = "Ana K", 1 = "one"} */
+            Text key = (Text)map->entries[i].key;
+            bool is_word = type[1] == 't' && *key && !(*key >= '0' && *key <= '9');
+            for (Text c = key; is_word && *c; c++) is_word = is_name_letter(*c);
+            if (is_word) rt_list_add(parts, (int64_t)key);
+            else show(parts, map->entries[i].key, type + 1);
+            rt_list_add(parts, (int64_t)" = ");
             show(parts, map->entries[i].value, after_type(type + 1) + 2);
         }
         rt_list_add(parts, (int64_t)"}");

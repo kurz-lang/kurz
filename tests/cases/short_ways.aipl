@@ -45,9 +45,9 @@ counts := {}
 for word in "It's a cat, a CAT!".lower().words(): counts[word] += 1
 print(counts)
 money: {text: float} = {}
-money["a"] += 2
-money["a"] -= 0.5
-money["b"]++
+money.a += 2
+money.a -= 0.5
+money.b++
 print(money, "ab".repeat(3), "x".repeat(0))
 row := {name = "Ana"}
 row.city = "Oslo"

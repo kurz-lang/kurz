@@ -1,4 +1,4 @@
-{"b": 2, "a": 1} 2 true false true false
+{b = 2, a = 1} 2 true false true false
 a 1
 b 5
-["a", "b"] [1, 5] {1: ["x"]}
+["a", "b"] [1, 5] {1 = ["x"]}

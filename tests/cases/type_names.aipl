@@ -1,6 +1,6 @@
 # type gives a name to a type, which can be used before the line that names it
 book: Phonebook = {"Ana" = "555-1234"}
-book["Bo"] = "555-9876"
+book.Bo = "555-9876"
 print(book)
 
 type Phonebook = {text: text}

@@ -194,6 +194,11 @@ model Token:
     is_symbol(symbol) = kind == "symbol" and value == symbol
 
 is_digit(c) = c >= "0" and c <= "9"
+
+# A name such as full_name: letters, digits and _, not starting with a digit
+is_simple_word(word) =
+    if word == "" or is_digit(word[0]): return false
+    word.characters().all(x => x == "_" or is_digit(x) or x.lower() != x.upper())
 is_letter(c) = c >= "a" and c <= "z" or c >= "A" and c <= "Z" or c == "_" or c > "~"
 char_at(chars: [text], i) = if i < chars.length: chars[i] else: ""
 
@@ -798,6 +803,12 @@ model Parser:
             else:
                 place := read_source()
                 expect("]", "to close the position")
+                # user.name is written user.name: one way for each thing. Words that maps use for their own
+                # functions, such as keys, still need the brackets.
+                if place.kind == "text" and place.parts.length == 1 and place.parts[0].kind == "plain":
+                    word := place.parts[0].name
+                    if is_simple_word(word) and not (word in KEYWORDS or word in MAP_METHODS or word == "length"):
+                        mistake(token.line, "write .{word} instead of [\"{word}\"]")
                 node = Node(if place.kind == "range": "slice" else: "index", token.line, "", [node, place])
         node
 
@@ -1495,7 +1506,7 @@ model Compiler:
             return Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, target.line)))
         mistake(target.line, "{a(owner.type)} has no items that can be changed")
 
-    # row.name is short for row["name"]
+    # row.name gives the value for the key "name"
     has_text_keys(type) = is_map(type) and type != "\{\}" and key_type(type) in ["text", UNKNOWN]
     key_place(owner: Value, name, at) =
         Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, constant(name), at)))
@@ -1711,7 +1722,7 @@ model Compiler:
     return_value(node: Node) =
         if scope.function == "": mistake(node.line, "\"return\" only works inside a function")
         if node.parts.length == 0:
-            scope.returns["Nothing"] = true
+            scope.returns.Nothing = true
             if scope.tries.length > 0: leave_try("return") else: leave("ret void")
             return true
         value := expression(node.parts[0], scope.result)
@@ -2118,7 +2129,7 @@ model Compiler:
             if type == UNKNOWN: return unknown()
             kept[name] = load(type, produce("text", "getelementptr i64, ptr {held.code}, i64 {j + 1}").code)
         all: [Value] = []
-        if "self" in kept: all.add(kept["self"])
+        if "self" in kept: all.add(kept.self)
         for j, value in values: all.add(fit(function.inputs[j], value, at))
         for name, value in kept:
             if name != "self": all.add(value)
@@ -2147,7 +2158,7 @@ model Compiler:
             scope.types[name] = join_types(scope.types.get(name, UNKNOWN), types[j])
             # a whole-number input that later becomes a decimal is converted here
             keep(convert(Value(types[j], "%\"p_{name}\""), scope.types[name]), "%\"v_{name}\"")
-        if not block(function.body, true): scope.returns["Nothing"] = true
+        if not block(function.body, true): scope.returns.Nothing = true
         if scope.returns.length == 0: scope.returns[NEVER] = true    # it ends with a loop that goes on forever
         result := UNKNOWN
         for type in scope.returns.keys().sort():
@@ -2363,6 +2374,8 @@ model Compiler:
                 return list_method(name, owner, node.parts[0], given, at)
         else if is_map(type):
             if name in MAP_METHODS: return map_method(name, owner, given, at, source)
+            # actions.triple(5) calls the function kept under the key "triple"
+            if has_text_keys(type): return call_held(take(key_place(owner, name, at), at), given.map(x => expression(x, UNKNOWN)), given, at)
         mistake(at, "{a(type)} has no function called \"{name}\"")
 
     standard(name, details: Standard, owner: [Value], arguments: [Node], at) =

@@ -44,10 +44,10 @@ lines := table("store.db", Line)
 list_products(request) =
     found := products.all()
     if "max_price" in request.query:
-        limit := float(request.query["max_price"])
+        limit := float(request.query.max_price)
         found = found.where(x => x.price <= limit)
     if "search" in request.query:
-        word := request.query["search"].lower()
+        word := request.query.search.lower()
         found = found.where(x => x.name.lower().has(word))
     found
 
