@@ -28,6 +28,8 @@ input_type
 is_empty
 json
 json_unknown_type
+keep
+keep_outside
 lambda
 largest_number
 left_to_right

@@ -1,0 +1,23 @@
+hello(name) =
+    keep calls = 0
+    calls += 1
+    print("Hello {name}, call {calls}")
+
+remember(word) =
+    keep seen: [text] = []
+    seen.add(word)
+    seen.length
+
+model Shop:
+    name: text
+    next_number() =
+        keep last = 0
+        last++
+        "{name}-{last}"
+
+hello("Ana")
+hello("Bo")
+print(remember("a"), remember("b"), remember("c"))
+a = Shop("A")
+b = Shop("B")
+print(a.next_number(), b.next_number(), a.next_number())

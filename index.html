@@ -452,6 +452,35 @@ B</pre>
 <li>To require a type, add it after the input: <code>half(x: float) = x / 2</code>.</li>
 <li>A function can read the main program's variables. Setting a name inside a function creates a separate variable.</li>
 </ul>
+<h3>Inputs: copied or shared</h3>
+<p>Numbers, <code>true</code> and <code>false</code>, and text are copied: changing an input inside a function does not change it outside. Lists, maps and models are shared: a function that adds to a list changes the caller's list too. Giving an input a whole new value only changes the function's own name for it.</p>
+<pre class="run">change(count, words, other) =
+    count += 1
+    words.add("new")
+    other = ["replaced"]
+
+count = 1
+words = ["old"]
+other = ["kept"]
+change(count, words, other)
+print(count, words, other)</pre>
+<pre class="out">1 ["old", "new"] ["kept"]</pre>
+<p>To give a function a list it may change without touching yours, pass a copy: <code>change(count, words.copy(), other)</code>.</p>
+<h3>Variables that keep their value</h3>
+<p>Normally a function's variables start again at each call. Write <code>keep</code> before one to give it its first value only once; after that it keeps its value from one call to the next.</p>
+<pre class="run">next_ticket() =
+    keep number = 0
+    number++
+    "ticket {number}"
+
+print(next_ticket(), next_ticket(), next_ticket())</pre>
+<pre class="out">ticket 1 ticket 2 ticket 3</pre>
+<ul>
+<li>A type can be written too: <code>keep seen: [text] = []</code>.</li>
+<li>In a model's function, the kept variable is shared by all items of the model.</li>
+<li><code>keep</code> only works inside functions, and only has this meaning right before a name and <code>=</code>, so it can still be the name of a variable.</li>
+<li>Use it sparingly: a function that remembers things can give a different answer each time, which makes it harder to read and test.</li>
+</ul>
 <pre class="run">factorial(n) = if n &lt;= 1: 1 else: n * factorial(n - 1)
 print(factorial(10))</pre>
 <pre class="out">3628800</pre>
@@ -474,7 +503,8 @@ subtract 4</pre>
 add_five = make_adder(5)
 print(add_five(1), make_adder(100)(1))</pre>
 <pre class="out">6 101</pre>
-<p>If you know Python, you can also write <code>lambda</code>, or <code>λ</code> for short. Unlike <code>=&gt;</code>, it can have several statements.</p>
+<h3>lambda</h3>
+<p>If you know Python, you can also write <code>lambda</code>, or <code>λ</code> for short. The inputs come before <code>:</code>, with or without brackets. Unlike <code>=&gt;</code>, it can have several statements in an indented block.</p>
 <pre class="run">area = lambda width, height: width * height
 greet = λ(name):
     print("Hello {name}")
@@ -1676,7 +1706,7 @@ int main(void) {
 </dialog>
 <script>
 {
-  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|break|continue|return|and|or|not|model|use|try|catch(?=:| \w+:)|fail|lambda)\b|(λ)/g;
+  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|for|in|while|break|continue|return|and|or|not|model|use|try|catch(?=:| \w+:)|keep(?= \w+ *[=:])|fail|lambda)\b|(λ)/g;
   const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.test, pre.plan")) {
     let html = "", last = 0;
