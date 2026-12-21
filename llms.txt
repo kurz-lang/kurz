@@ -101,7 +101,7 @@ size = try: int(answer) catch: 0
 
 ## Packages
 
-`aipl install money` (or `owner/name` from GitHub, `name@v1.2` for a version) puts a package in `packages/` and notes its version in `packages.txt`. Then `use money` at the top, without quotes. `aipl install` alone gets all of packages.txt; `aipl run` gets missing ones itself. Also `aipl update`, `aipl remove money`, `aipl search word`. Dates, JSON, tables and the web are built in: no `use` line.
+`aipl install money` (or `owner/name` from GitHub, `name@v1.2` for a version) puts a package in `packages/` and notes its version in `packages.txt`. Then `use money` at the top, without quotes. `aipl install` alone gets all of packages.txt; `aipl run` gets missing ones itself. Also `aipl update`, `aipl remove money`, `aipl search word`. Standard library, built in with no install or `use` line: dates and times, JSON, tables, the web, files, tests, ask and random. `aipl search word` finds built-in parts and packages.
 
 ## Dates and times
 

@@ -1,3 +1,3 @@
-not_yet.aipl, line 1: the web is built into AIPL, so no use line is needed
+not_yet.aipl, line 1: "web" is built into AIPL, with no install or use line: web servers and asking other servers, with serve(port, routes), fetch(url) and send(...)
     use web
 exit 1

@@ -2993,10 +2993,33 @@ if inputs.length == 1 and inputs[0] == "support":
 
 PACKAGE_LIST = "https://raw.githubusercontent.com/TheAbdullahSaleem/AIPL/main/package-list.txt"
 PACKAGE_COMMANDS = ["install", "remove", "update", "search"]
-# What people coming from other languages may try to use, though it is there already
-BUILT_IN_PARTS = {"web": "the web is", "http": "the web is", "json": "JSON is", "time": "time is", "datetime": "time is",
-                  "math": "math is", "tables": "tables are", "sqlite": "tables are", "sqlite3": "tables are",
-                  "os": "files are", "files": "files are", "random": "random is", "tests": "tests are"}
+
+# The standard library: what comes with AIPL and needs no install or use line. "aipl search" shows these too, and
+# "use datetime" or "aipl install json" says that they are there already. also: other names that people search for or try.
+model StandardPart:
+    name: text
+    about: text
+    also: text
+
+STANDARD_PARTS = [
+    StandardPart("time", "dates and times, such as now(), today(), parse_time(\"2026-12-21\") and .add_days(3)", "datetime date dates calendar clock"),
+    StandardPart("json", "JSON, with to_json(value) and from_json(text, Type)", "javascript"),
+    StandardPart("tables", "a database in a file, with table(\"app.db\", Model)", "database db sqlite sqlite3 sql store save"),
+    StandardPart("web", "web servers and asking other servers, with serve(port, routes), fetch(url) and send(...)", "http https server requests flask fastapi urllib api"),
+    StandardPart("files", "files and other programs, with read, write, read_csv, run_program and arguments()", "file os io csv subprocess folder"),
+    StandardPart("tests", "tests, written as test \"name\": and run with aipl test", "test unittest pytest check"),
+    StandardPart("random", "random numbers, with random(1, 6)", "dice"),
+    StandardPart("input", "asking the user, with ask(\"Name? \") and ask_number(\"Age? \")", "ask prompt keyboard"),
+    StandardPart("c", "using C code, with use \"tools.c\":", "ffi ctypes")
+]
+
+# The part of the standard library with this name, or that people may call this, such as datetime. Its name is "" if none.
+standard_part(name) =
+    for part in STANDARD_PARTS:
+        if part.name == name or name in part.also.split(" "): return part
+    StandardPart("", "", "")                       # none
+
+built_in(name, part: StandardPart) = "\"{name}\" is built into AIPL, with no install or use line: {part.about}"
 
 model Package:
     name: text
@@ -3163,8 +3186,11 @@ install(words: [text]) =
         source = source_of(parts[0])
         name = if source == "": parts[0] else: package_name(source)
         if not is_package_name(name): exit("\"{name}\" cannot be the name of a package: use letters, digits and _")
+        part = standard_part(name)
+        if part.name == name: exit(built_in(name, part))
         if source == "":
             found = listed_packages().where(x => x[0] == name)
+            if not found and part.name != "": exit(built_in(name, part))
             if not found: exit("There is no package called \"{name}\" in the list. To get one from GitHub, write: aipl install owner/{name}")
             source = found[0][1]
         else if is_near(source) and folder != "":
@@ -3202,6 +3228,11 @@ update(words: [text]) =
 
 search(words: [text]) =
     count = 0
+    for part in STANDARD_PARTS:
+        about = "{part.name} {part.about} {part.also}".lower()
+        if words.all(x => about.has(x.lower())):
+            print("{part.name} (built in, no install needed): {part.about}")
+            count += 1
     for item in listed_packages():
         about = "{item[0]} {item[2]}".lower()
         if words.all(x => about.has(x.lower())):
@@ -3288,7 +3319,8 @@ add_files(parser: Parser, folder) =
         if is_package and name == "":
             project = project_folder(base)                    # the project of the program, not of a package
             known = read_packages(project).where(x => x.name == other.path)
-            if other.path in BUILT_IN_PARTS: mistake(other.line, "{BUILT_IN_PARTS[other.path]} built into AIPL, so no use line is needed")
+            part = standard_part(other.path)
+            if part.name != "": mistake(other.line, built_in(other.path, part))
             if not known: mistake(other.line, "there is no package called \"{other.path}\" here; get it with: aipl install {other.path}")
             warn("getting the package {other.path}...")
             exact = download(project, other.path, known[0].source, known[0].version)
@@ -3335,6 +3367,37 @@ first_name(line) =
         end += 1
     line[0..<end]
 
+# The code in a program without its comments and the words inside text, so that a word such as "now" in
+# print("now") does not count as a use. What is inside { } in text is code, so it stays.
+code_only(source) =
+    kept: [text] = []
+    in_text = false
+    in_comment = false
+    depth = 0                                      # of { } inside text
+    escaped = false
+    for letter in source.characters():
+        if in_comment:
+            if letter == "\n":
+                in_comment = false
+                kept.add(letter)
+            continue
+        if in_text and depth == 0:
+            if escaped: escaped = false
+            else if letter == "\\": escaped = true
+            else if letter == "\"": in_text = false
+            else if letter == "\{": depth = 1
+            kept.add(if letter == "\n": letter else: " ")
+            continue
+        if in_text:
+            if letter == "\{": depth += 1
+            else if letter == "}": depth -= 1
+            kept.add(if letter == "\"": " " else: letter)
+            continue
+        if letter == "\"": in_text = true
+        else if letter == "#": in_comment = true
+        kept.add(if letter == "\"" or letter == "#": " " else: letter)
+    kept.join("")
+
 add_library(file, text_so_far) =
     place = "{home()}/lib/{file}"
     if not file_exists(place): return text_so_far
@@ -3353,7 +3416,7 @@ add_library(file, text_so_far) =
     for item in parser.models.values():
         for method in item.methods.keys(): taken[method] = true
     chosen: {int: bool} = {}
-    text = text_so_far
+    text = code_only(text_so_far)
     words: {text: bool} = {}
     for word in text.words(): words[word] = true
     changed = true
@@ -3365,7 +3428,7 @@ add_library(file, text_so_far) =
             chosen[p] = true
             changed = true
             code = lines[part.first..part.last].join("\n")
-            text = "{text}\n{code}"
+            text = "{text}\n{code_only(code)}"
             for word in code.words(): words[word] = true
     if not chosen: return text_so_far
     kept: [text] = []

@@ -136,6 +136,7 @@ if PART == PARTS:
     expect("aipl update", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "HELLO, ANA!! Hello, Bo!! Hi Cy my own\n")
     run_with_files(in_folder(app, "{program} remove shout"), "", OUTPUT)
     expect("aipl remove", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "app.aipl, line 1: there is no package called \"shout\" here; get it with: aipl install shout\n    use shout\nexit 1\n")
+    expect("aipl install of a built-in part", shown_by([COMPILER, "install", "json"], "").split(":")[0], "\"json\" is built into AIPL, with no install or use line")
     print("Packages work")
 
 for problem in problems: print("FAILED {problem}")

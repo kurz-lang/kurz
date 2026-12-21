@@ -140,6 +140,7 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#models">Models</a>
 <a href="#tests">Tests</a>
 <b>Built in</b>
+<a href="#standard">Standard library</a>
 <a href="#builtins">Functions</a>
 <a href="#files">Files and programs</a>
 <a href="#packages">Packages</a>
@@ -585,6 +586,20 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <li><code>test</code> is not a keyword, so you can still use it as a name.</li>
 </ul>
 
+<h2 id="standard">Standard library</h2>
+<p>These come with AIPL. They need no install and no <code>use</code> line: call them, and only the parts you use go into your program. Libraries that other people write are <a href="#packages">packages</a>, which need <code>aipl install</code> and <code>use</code>. <code>aipl search</code> finds both.</p>
+<div class="scroll"><table>
+<tr><th>Part</th><th>What it gives</th><th>Like Python's</th></tr>
+<tr><td><a href="#time">Dates and times</a></td><td><code>now()</code> <code>today()</code> <code>parse_time(text)</code> and a <code>Time</code> to add to and compare</td><td><code>datetime</code></td></tr>
+<tr><td><a href="#json">JSON</a></td><td><code>to_json(value)</code> <code>from_json(text, Type)</code></td><td><code>json</code></td></tr>
+<tr><td><a href="#tables">Tables</a></td><td>A database in a file: <code>table("app.db", Model)</code></td><td><code>sqlite3</code></td></tr>
+<tr><td><a href="#web">The web</a></td><td>Servers with <code>serve</code>, and asking other servers with <code>fetch</code> and <code>send</code></td><td><code>http.server</code> <code>urllib</code>, or Flask and Requests</td></tr>
+<tr><td><a href="#files">Files and programs</a></td><td><code>read</code> <code>write</code> <code>read_csv</code> <code>run_program</code> <code>arguments()</code></td><td><code>os</code> <code>csv</code> <code>subprocess</code> <code>sys.argv</code></td></tr>
+<tr><td><a href="#tests">Tests</a></td><td><code>test "name":</code> and <code>check</code>, run with <code>aipl test</code></td><td><code>unittest</code>, or pytest</td></tr>
+<tr><td><a href="#builtins">Input and random</a></td><td><code>ask</code> <code>ask_number</code> <code>random(1, 6)</code></td><td><code>input</code> <code>random</code></td></tr>
+<tr><td><a href="#c">C code</a></td><td><code>use "tools.c":</code> with the functions you need</td><td><code>ctypes</code></td></tr>
+</table></div>
+
 <h2 id="builtins">Built-in functions</h2>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it does</th></tr>
@@ -651,7 +666,7 @@ print(convert(20, "EUR", "USD"))</pre>
 <li>A program only gets the parts of a package that it uses, so packages do not make it bigger or slower.</li>
 <li>If a package and your program, or two packages, have something with the same name, AIPL says so before the program runs.</li>
 <li>Packages are downloaded with <a href="https://git-scm.com">git</a>.</li>
-<li>Dates, JSON, tables and the web are built in, so they need no <code>use</code> line.</li>
+<li>The <a href="#standard">standard library</a>, such as dates, JSON, tables and the web, needs no <code>use</code> line. <code>use datetime</code> or <code>aipl install json</code> says so.</li>
 </ul>
 <h3>Making a package</h3>
 <p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.aipl</code>. The repository can also be called <code>aipl-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.aipl"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
