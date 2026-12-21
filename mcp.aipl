@@ -65,7 +65,7 @@ plain_text(written) =
             i += 5
         else:
             i++
-            parts.add({"n": "\n", "t": "\t", "r": "\r", "b": " ", "f": " "}.get(chars[i], chars[i]))
+            parts.add({"n" = "\n", "t" = "\t", "r" = "\r", "b" = " ", "f" = " "}.get(chars[i], chars[i]))
         i++
     parts.join("")
 

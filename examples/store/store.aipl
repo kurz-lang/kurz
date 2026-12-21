@@ -122,13 +122,13 @@ sales() =
     revenue
 
 serve(8000, {
-    "GET /": request => page(read("store.html"))
-    "GET /products": list_products
-    "POST /products": add_product
-    "POST /products/:id/stock": change_stock
-    "POST /customers": add_customer
-    "GET /customers/:id": show_customer
-    "POST /orders": place_order
-    "POST /orders/:id/cancel": cancel_order
-    "GET /sales": sales
+    "GET /" = request => page(read("store.html"))
+    "GET /products" = list_products
+    "POST /products" = add_product
+    "POST /products/:id/stock" = change_stock
+    "POST /customers" = add_customer
+    "GET /customers/:id" = show_customer
+    "POST /orders" = place_order
+    "POST /orders/:id/cancel" = cancel_order
+    "GET /sales" = sales
 })

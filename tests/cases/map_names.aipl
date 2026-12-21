@@ -1,11 +1,11 @@
 user := {
     name = "Ana"
     model = "x1"
-    "full name": "Ana Khan",
+    "full name" = "Ana Khan",
 }
 print(user["name"], user["full name"])
 key := "Ana"
-print({key: 1}, {key = 1, if = 2}, {Ana=3})
+print({(key) = 1}, {key = 1, if = 2}, {Ana=3})
 grid := [
     [1, 2]
     [3, 4]
@@ -17,7 +17,7 @@ lines"
     (x => x)("c"),
     "d" 
 ]
-print(grid, items, {1: [5
+print(grid, items, {1 = [5
     6]})
 actions := {
     double = x => x * 2

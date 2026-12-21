@@ -3,4 +3,4 @@ for word in "b a b".split(" "): counts[word] = counts.get(word, 0) + 1
 print(counts, counts.length, "a" in counts, "c" in counts, counts.remove("b"), counts.remove("b"))
 counts["b"] = 5
 for word, n in counts: print(word, n)
-print(counts.keys(), counts.values(), {1: ["x"]})
+print(counts.keys(), counts.values(), {1 = ["x"]})

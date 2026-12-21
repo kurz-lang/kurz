@@ -18,7 +18,7 @@ print(ana)
 ana.home = Point(3, 4)
 ana.tags.add("admin")
 print(ana)
-print([Point(), Point(1, 2)], {"origin": Point()})
+print([Point(), Point(1, 2)], {"origin" = Point()})
 print("at {Point(5, 6)}, {Empty()}", Empty().say())
 nobody: Person or nothing = nothing
 print(nobody)

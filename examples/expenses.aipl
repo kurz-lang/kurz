@@ -35,9 +35,9 @@ unpaid_totals() =
     totals
 
 serve(8000, {
-    "GET /expenses": request => expenses.all()
-    "POST /expenses": add_expense
-    "POST /expenses/:id/pay": pay_expense
-    "DELETE /expenses/:id": remove_expense
-    "GET /totals": unpaid_totals
+    "GET /expenses" = request => expenses.all()
+    "POST /expenses" = add_expense
+    "POST /expenses/:id/pay" = pay_expense
+    "DELETE /expenses/:id" = remove_expense
+    "GET /totals" = unpaid_totals
 })

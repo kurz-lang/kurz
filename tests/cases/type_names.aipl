@@ -1,5 +1,5 @@
 # type gives a name to a type, which can be used before the line that names it
-book: Phonebook = {"Ana": "555-1234"}
+book: Phonebook = {"Ana" = "555-1234"}
 book["Bo"] = "555-9876"
 print(book)
 
@@ -14,7 +14,7 @@ model Item:
 count_all(groups: Groups) = groups.values().sum(x => x.length)
 
 shelf: Shelf = [Item("pen", 1.5)]
-groups: Groups = {"office": shelf, "empty": []}
+groups: Groups = {"office" = shelf, "empty" = []}
 print(count_all(groups))
 
 # Constants, with and without a type

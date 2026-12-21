@@ -25,7 +25,7 @@ print(counter())
 each(items, f) =
     for item in items: f(item)
 each([1, 2], x => print("item {x}"))
-total := {"n": 0}
+total := {"n" = 0}
 note := x =>
     total["n"] += x
 each([5, 6], note)
@@ -37,6 +37,6 @@ print(a[1](5), a[0](5), a.length)
 run_all(list) =
     for f in list: print(f(2))
 run_all(a)
-m := {"k": [x => x]}
+m := {"k" = [x => x]}
 m["k"].add(x => x - 7)
 print(m["k"][1](0))

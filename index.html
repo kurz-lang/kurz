@@ -249,7 +249,7 @@ TAX = 0.3</pre>
 <p><code>type</code> gives a type a name, which you can use wherever a type is written, also before the line that names it.</p>
 <pre class="run">type Phonebook = {text: text}
 
-book: Phonebook = {"Ana": "555-1234"}
+book: Phonebook = {"Ana" = "555-1234"}
 book["Bo"] = "555-9876"
 print(book)</pre>
 <pre class="out">{"Ana": "555-1234", "Bo": "555-9876"}</pre>
@@ -416,7 +416,7 @@ print(words.group(.length))</pre>
 
 <h2 id="maps">Maps</h2>
 <p>A map finds a value by its key. Keys are text or whole numbers, and stay in the order they were added.</p>
-<pre class="run">ages := {"Ana": 30, "Bo": 25}
+<pre class="run">ages := {"Ana" = 30, "Bo" = 25}
 ages["Cy"] = 41
 ages["Bo"]++
 for name, age in ages: print(name, age)
@@ -425,15 +425,15 @@ print("Ana" in ages, ages.get("Dee", 0), ages.length)</pre>
 Bo 26
 Cy 41
 true 0 3</pre>
-<p>If the keys are simple words, write them with <code>=</code> and no quotes. You can leave out the comma at the end of a line, in maps and in lists.</p>
+<p>Write <code>=</code> between each key and its value. A key that is a simple word needs no quotes; use quotes when it has spaces or signs. You can leave out the comma at the end of a line, in maps and in lists.</p>
 <pre class="run">user := {
     name = "Ana"
     city = "Lahore"
-    "full name": "Ana Khan"
+    "full name" = "Ana Khan"
 }
 print(user["name"], user)</pre>
 <pre class="out">Ana {"name": "Ana", "city": "Lahore", "full name": "Ana Khan"}</pre>
-<p class="note">With <code>:</code>, a word without quotes is a variable. If <code>key</code> holds <code>"Ana"</code>, then <code>{key: 30}</code> means <code>{"Ana": 30}</code>, but <code>{key = 30}</code> means <code>{"key": 30}</code>.</p>
+<p class="note">A word without quotes is the key itself: <code>{key = 30}</code> has the key <code>"key"</code>. To use the value of a variable as the key, put it in brackets: if <code>who</code> holds <code>"Ana"</code>, <code>{(who) = 30}</code> has the key <code>"Ana"</code>. Numbers work as keys too: <code>{1 = "one"}</code>. Inside <code>{ }</code>, <code>:</code> only appears in types, such as <code>{text: int}</code>.</p>
 <div class="scroll"><table>
 <tr><th>On a map</th><th>What it does</th></tr>
 <tr><td><code>ages["Ana"]</code> <code>ages.Ana</code></td><td>The value; stops the program if the key is missing</td></tr>
@@ -511,7 +511,7 @@ triple(x) = x * 3
 double := x =&gt; x * 2
 print(twice(double, 5), twice(triple, 5), [1, 2].map(triple))
 
-actions := {"add": (a, b) =&gt; a + b, "subtract": (a, b) =&gt; a - b}
+actions := {"add" = (a, b) =&gt; a + b, "subtract" = (a, b) =&gt; a - b}
 for name, action in actions: print(name, action(6, 2))</pre>
 <pre class="out">20 45 [3, 6]
 add 8
@@ -841,10 +841,10 @@ show_user(request) = users.get(request.id)
 home() = page("&lt;h1&gt;Welcome&lt;/h1&gt;")
 
 serve(8000, {
-    "GET /": home
-    "GET /users": request =&gt; users.all()
-    "GET /users/:id": show_user
-    "POST /users": add_user
+    "GET /" = home
+    "GET /users" = request =&gt; users.all()
+    "GET /users/:id" = show_user
+    "POST /users" = add_user
 })</pre>
 <div class="scroll"><table>
 <tr><th>Part</th><th>What it holds</th></tr>
@@ -867,13 +867,13 @@ serve(8000, {
     name: text
     stargazers_count: int
 
-answer := fetch("https://api.github.com/repos/python/cpython", {"User-Agent": "aipl"})
+answer := fetch("https://api.github.com/repos/python/cpython", {"User-Agent" = "aipl"})
 if answer.status == 200:
     repo := from_json(answer.text, Repo)
     print("{repo.name} has {repo.stargazers_count} stars")
 else: print("the server answered {answer.status}")
 
-send("POST", "https://example.com/notes", to_json({"note": "hello"}))</pre>
+send("POST", "https://example.com/notes", to_json({"note" = "hello"}))</pre>
 <p>Both give back a <code>Response</code> with <code>status</code>, <code>text</code> and <code>headers</code>. The headers you send are optional. If the server cannot be reached, that is an error, which <a href="#errors"><code>try</code></a> can catch. AIPL uses the program <code>curl</code> for this, which comes with Windows and macOS.</p>
 
 <h2 id="c">Using C code</h2>

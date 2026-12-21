@@ -34,21 +34,21 @@ HELP := "The AIPL compiler.
 
 KEYWORDS := "if else for in while return and or not model use try fail break continue".split(" ")
 TYPES := ["int", "float", "bool", "text"]
-LLVM_TYPES := {"int": "i64", "float": "double", "bool": "i1", "text": "ptr", "Nothing": "void", "?": "i64", "!": "i64"}
-ZEROS := {"int": "0", "float": "0.0", "bool": "false", "?": "0", "!": "0"}
-KIND_NAMES := {"int": "a whole number", "float": "a decimal number", "text": "text", "bool": "true or false", "Nothing": "nothing", "nothing": "nothing"}
-MANY_NAMES := {"int": "whole numbers", "float": "decimal numbers", "text": "text", "bool": "true or false values", "?": "unknown values"}
-ESCAPES := {"n": "\n", "t": "\t", "r": "\r", "\"": "\"", "\\": "\\", "\{": "\{", "}": "}"}
+LLVM_TYPES := {"int" = "i64", "float" = "double", "bool" = "i1", "text" = "ptr", "Nothing" = "void", "?" = "i64", "!" = "i64"}
+ZEROS := {"int" = "0", "float" = "0.0", "bool" = "false", "?" = "0", "!" = "0"}
+KIND_NAMES := {"int" = "a whole number", "float" = "a decimal number", "text" = "text", "bool" = "true or false", "Nothing" = "nothing", "nothing" = "nothing"}
+MANY_NAMES := {"int" = "whole numbers", "float" = "decimal numbers", "text" = "text", "bool" = "true or false values", "?" = "unknown values"}
+ESCAPES := {"n" = "\n", "t" = "\t", "r" = "\r", "\"" = "\"", "\\" = "\\", "\{" = "\{", "}" = "}"}
 # names for other systems, and what Clang calls them
 TARGETS := {
-    "windows-x64": "x86_64-windows-gnu",
-    "linux-x64": "x86_64-linux-gnu.2.28",
-    "linux-arm64": "aarch64-linux-gnu.2.28",
-    "mac-arm64": "aarch64-macos.13.0",
-    "mac-x64": "x86_64-macos.13.0"
+    "windows-x64" = "x86_64-windows-gnu",
+    "linux-x64" = "x86_64-linux-gnu.2.28",
+    "linux-arm64" = "aarch64-linux-gnu.2.28",
+    "mac-arm64" = "aarch64-macos.13.0",
+    "mac-x64" = "x86_64-macos.13.0"
 }
 STACK := 267386880                                  # bytes: room for functions that call themselves many times
-LEAVING := {"break": 2, "continue": 3, "return": 4}    # how the code in a try can leave it
+LEAVING := {"break" = 2, "continue" = 3, "return" = 4}    # how the code in a try can leave it
 UNKNOWN := "?"                                      # not worked out yet: only seen before the last pass
 NEVER := "!"                                        # fail(...) never gives a value
 
@@ -60,59 +60,59 @@ model Standard:
     can_fail: bool = false
 
 FUNCTIONS := {
-    "ask": Standard(["text"], "text", "rt_ask", true),
-    "ask_number": Standard(["text"], "int", "rt_ask_number", true),
-    "random": Standard(["int", "int"], "int", "rt_random", true),
-    "read": Standard(["text"], "text", "rt_read", true),
-    "read_csv": Standard(["text"], "[\{text: text}]", "rt_read_csv", true),
-    "write": Standard(["text", "text"], "Nothing", "rt_write", true),
-    "file_exists": Standard(["text"], "bool", "rt_file_exists"),
-    "delete_file": Standard(["text"], "bool", "rt_delete_file"),
-    "move_file": Standard(["text", "text"], "bool", "rt_move_file"),
-    "make_folder": Standard(["text"], "bool", "rt_make_folder"),
-    "arguments": Standard([], "[text]", "rt_arguments"),
-    "run_program": Standard(["[text]"], "int", "rt_run_program"),
-    "run_with_files": Standard(["[text]", "text", "text"], "int", "rt_run_with_files"),
-    "warn": Standard(["text"], "Nothing", "rt_warn")
+    "ask" = Standard(["text"], "text", "rt_ask", true),
+    "ask_number" = Standard(["text"], "int", "rt_ask_number", true),
+    "random" = Standard(["int", "int"], "int", "rt_random", true),
+    "read" = Standard(["text"], "text", "rt_read", true),
+    "read_csv" = Standard(["text"], "[\{text: text}]", "rt_read_csv", true),
+    "write" = Standard(["text", "text"], "Nothing", "rt_write", true),
+    "file_exists" = Standard(["text"], "bool", "rt_file_exists"),
+    "delete_file" = Standard(["text"], "bool", "rt_delete_file"),
+    "move_file" = Standard(["text", "text"], "bool", "rt_move_file"),
+    "make_folder" = Standard(["text"], "bool", "rt_make_folder"),
+    "arguments" = Standard([], "[text]", "rt_arguments"),
+    "run_program" = Standard(["[text]"], "int", "rt_run_program"),
+    "run_with_files" = Standard(["[text]", "text", "text"], "int", "rt_run_with_files"),
+    "warn" = Standard(["text"], "Nothing", "rt_warn")
 }
 TEXT_METHODS := {
-    "has": Standard(["text"], "bool", "rt_text_has"),
-    "starts_with": Standard(["text"], "bool", "rt_starts_with"),
-    "ends_with": Standard(["text"], "bool", "rt_ends_with"),
-    "find": Standard(["text"], "int", "rt_find"),
-    "replace": Standard(["text", "text"], "text", "rt_replace"),
-    "trim": Standard([], "text", "rt_trim"),
-    "lower": Standard([], "text", "rt_lower"),
-    "upper": Standard([], "text", "rt_upper"),
-    "split": Standard(["text"], "[text]", "rt_split", true),
-    "words": Standard([], "[text]", "rt_words"),
-    "repeat": Standard(["int"], "text", "rt_repeat"),
-    "lines": Standard([], "[text]", "rt_lines"),
-    "characters": Standard([], "[text]", "rt_characters"),
-    "bytes": Standard([], "[int]", "rt_bytes")
+    "has" = Standard(["text"], "bool", "rt_text_has"),
+    "starts_with" = Standard(["text"], "bool", "rt_starts_with"),
+    "ends_with" = Standard(["text"], "bool", "rt_ends_with"),
+    "find" = Standard(["text"], "int", "rt_find"),
+    "replace" = Standard(["text", "text"], "text", "rt_replace"),
+    "trim" = Standard([], "text", "rt_trim"),
+    "lower" = Standard([], "text", "rt_lower"),
+    "upper" = Standard([], "text", "rt_upper"),
+    "split" = Standard(["text"], "[text]", "rt_split", true),
+    "words" = Standard([], "[text]", "rt_words"),
+    "repeat" = Standard(["int"], "text", "rt_repeat"),
+    "lines" = Standard([], "[text]", "rt_lines"),
+    "characters" = Standard([], "[text]", "rt_characters"),
+    "bytes" = Standard([], "[int]", "rt_bytes")
 }
 TABLE_METHODS := {
-    "add": Standard(["item"], "int", "rt_table_add"),
-    "save": Standard(["item"], "Nothing", "rt_table_save"),
-    "get": Standard(["int"], "item", "rt_table_get"),
-    "has": Standard(["int"], "bool", "rt_table_has"),
-    "remove": Standard(["int"], "bool", "rt_table_remove"),
-    "count": Standard([], "int", "rt_table_count")
+    "add" = Standard(["item"], "int", "rt_table_add"),
+    "save" = Standard(["item"], "Nothing", "rt_table_save"),
+    "get" = Standard(["int"], "item", "rt_table_get"),
+    "has" = Standard(["int"], "bool", "rt_table_has"),
+    "remove" = Standard(["int"], "bool", "rt_table_remove"),
+    "count" = Standard([], "int", "rt_table_count")
 }
-MAP_METHODS := {"get": 2, "remove": 1, "keys": 0, "values": 0, "copy": 0, "map": 1, "sort": 0, "top": 0}
+MAP_METHODS := {"get" = 2, "remove" = 1, "keys" = 0, "values" = 0, "copy" = 0, "map" = 1, "sort" = 0, "top" = 0}
 # What the standard library in lib/ can ask of the system, through runtime.c
 SYSTEM := {
-    "aipl_local_now": Standard([], "[int]", "rt_local_now"),
-    "aipl_sqrt": Standard(["float"], "float", "rt_sqrt", true),
-    "aipl_power": Standard(["float", "float"], "float", "rt_power"),
-    "aipl_log": Standard(["float"], "float", "rt_log", true),
-    "aipl_exp": Standard(["float"], "float", "rt_exp"),
-    "aipl_sin": Standard(["float"], "float", "rt_sin"),
-    "aipl_cos": Standard(["float"], "float", "rt_cos"),
-    "aipl_tan": Standard(["float"], "float", "rt_tan"),
-    "aipl_round": Standard(["float"], "int", "rt_round", true),
-    "aipl_floor": Standard(["float"], "int", "rt_floor", true),
-    "aipl_ceil": Standard(["float"], "int", "rt_ceil", true)
+    "aipl_local_now" = Standard([], "[int]", "rt_local_now"),
+    "aipl_sqrt" = Standard(["float"], "float", "rt_sqrt", true),
+    "aipl_power" = Standard(["float", "float"], "float", "rt_power"),
+    "aipl_log" = Standard(["float"], "float", "rt_log", true),
+    "aipl_exp" = Standard(["float"], "float", "rt_exp"),
+    "aipl_sin" = Standard(["float"], "float", "rt_sin"),
+    "aipl_cos" = Standard(["float"], "float", "rt_cos"),
+    "aipl_tan" = Standard(["float"], "float", "rt_tan"),
+    "aipl_round" = Standard(["float"], "int", "rt_round", true),
+    "aipl_floor" = Standard(["float"], "int", "rt_floor", true),
+    "aipl_ceil" = Standard(["float"], "int", "rt_ceil", true)
 }
 
 # These parts are written in AIPL itself. They are added to the programs that use them.
@@ -142,7 +142,7 @@ aipl_serve(port, routes, address) =
             aipl_problem()
 "
 PAGE := "
-page(html) = Response(200, html, \{\"Content-Type\": \"text/html; charset=utf-8\"})
+page(html) = Response(200, html, \{\"Content-Type\" = \"text/html; charset=utf-8\"})
 "
 TOGETHER := "
 aipl_together(table, action) =
@@ -850,15 +850,19 @@ model Parser:
                 outer = in_list
                 in_list = false
                 more = true
+                # {name = "Ana", "full name" = "Ana Khan", 1 = "one", (key) = 30}: a plain word is the key itself.
+                # A type written as a value, such as {text: int} in from_json(text, {text: int}), uses : instead,
+                # which flag notes.
                 while more and not at("}"):
                     is_word := at_kind("name") or at_any(KEYWORDS)
-                    if is_word and tokens[i + 1].is_symbol("="):      # name = "Ana" is short for "name": "Ana"
+                    if is_word and tokens[i + 1].is_symbol("="):
                         word := advance()
                         advance()
                         node.parts.add(Node("text", word.line, "", [Node("plain", word.line, word.value)]))
                     else:
                         node.parts.add(expression())
-                        expect(":", "after the key")
+                        if accept(":"): node.flag = true
+                        else: expect("=", "after the key")
                     node.parts.add(expression())
                     more = accept(",") or starts_line()
                 in_list = outer
@@ -2060,7 +2064,7 @@ model Compiler:
             call("Nothing", "rt_fail_again", [])
             leave("unreachable")
             return never()
-        changes := {"aipl_start": "rt_changes_start", "aipl_keep": "rt_changes_keep", "aipl_undo": "rt_changes_undo"}
+        changes := {"aipl_start" = "rt_changes_start", "aipl_keep" = "rt_changes_keep", "aipl_undo" = "rt_changes_undo"}
         if not (name in changes): mistake(at, "there is no function called \"{name}\"")
         call_at("Nothing", changes[name], values, at)
 
@@ -2262,6 +2266,7 @@ model Compiler:
         result
 
     map_value(node: Node, wanted) =
+        if node.flag: mistake(node.line, "in a map, write = between each key and its value, such as \{name = \"Ana\"}")
         key := if is_map(wanted): key_type(wanted) else: UNKNOWN
         type := if is_map(wanted): item_type(wanted) else: UNKNOWN
         values: [Value] = []
@@ -2664,7 +2669,7 @@ model Compiler:
         compare(node.name, convert(left, type), convert(right, type))
 
     compare(operator, left: Value, right: Value) =
-        word := {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge"}[operator]
+        word := {"==" = "eq", "!=" = "ne", "<" = "lt", "<=" = "le", ">" = "gt", ">=" = "ge"}[operator]
         if left.type == "float":
             return produce("bool", "fcmp {if word == "ne": "u" else: "o"}{word} double {left.code}, {right.code}")
         sign := if word == "eq" or word == "ne": "" else: "s"
@@ -2711,11 +2716,11 @@ model Compiler:
         left := convert(first, type)
         right := convert(other, type)
         if type == "int":
-            name := {"+": "rt_add", "-": "rt_sub", "*": "rt_mul", "//": "rt_floordiv", "%": "rt_mod"}[operator]
+            name := {"+" = "rt_add", "-" = "rt_sub", "*" = "rt_mul", "//" = "rt_floordiv", "%" = "rt_mod"}[operator]
             return call_at(type, name, [left, right], at)
         if operator == "//" or operator == "%": mistake(at, "\"{operator}\" needs whole numbers")
         if operator == "/": return call_at(type, "rt_div", [left, right], at)
-        produce(type, "{{"+": "fadd", "-": "fsub", "*": "fmul"}[operator]} double {left.code}, {right.code}")
+        produce(type, "{{"+" = "fadd", "-" = "fsub", "*" = "fmul"}[operator]} double {left.code}, {right.code}")
 
     if_value(node: Node, wanted) =
         at := node.line
@@ -3358,7 +3363,7 @@ fixed_constants(body: [Node], constants: {text: bool}, skipped: {text: bool}) =
 # because one file can have several paths.
 constants: {text: bool} = {}
 skipped: {text: bool} = {}
-known_files := {parser.source: true}
+known_files := {parser.source = true}
 add_files(parser: Parser, folder) =
     found: [Node] = []
     base := path[0..<after_folder(path)]
@@ -3631,7 +3636,7 @@ for library in parser.libraries:
     if not file_exists("{folder}{library.path}"):
         mistake(library.line, "cannot find the C file {library.path}")
 
-llvm_library := {"windows": "llvmlite.dll", "mac": "libllvmlite.dylib", "linux": "libllvmlite.so"}[system_name()]
+llvm_library := {"windows" = "llvmlite.dll", "mac" = "libllvmlite.dylib", "linux" = "libllvmlite.so"}[system_name()]
 if not file_exists("{home()}/tools/llvm/{llvm_library}"): exit("AIPL needs LLVM. Run {SETUP} in {home()} once to download it.")
 
 # The VS Code extension has the support code right beside the compiler.

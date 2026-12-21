@@ -14,7 +14,7 @@ people := from_json("[\{\"name\": \"Ana \\u00e9 \\ud83d\\ude00\", \"age\": 30, \
 for person in people: print("{person.name} {person.age} {person.tall} {person.home.city} {person.home.zip} {person.tags} {person.scores}")
 print(to_json(people))
 print(to_json([1, 2]))
-print(to_json({1: true}))
+print(to_json({1 = true}))
 print(to_json("a\"b\n"))
 print(from_json("\{\"1\": 2.5}", {int: float}))
 for bad in ["[1", "\{\"name\": 5}", "\{\"name\": \"x\"}", "\{\"name\": \"x\", \"age\": 1.5}", "[]", "\{\"name\": \"x\", \"age\": 1} x", "\{\"name\": \"x\", \"age\": 99999999999999999999}"]:

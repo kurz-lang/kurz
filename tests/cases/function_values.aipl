@@ -13,7 +13,7 @@ make_adder(n) = x => x + n
 add5 := make_adder(5)
 add9 := make_adder(9)
 print(add5(1), add9(1), make_adder(100)(1))
-ops := {"+": (a, b) => a + b, "-": (a, b) => a - b}
+ops := {"+" = (a, b) => a + b, "-" = (a, b) => a - b}
 ops["*"] = (a, b) => a * b
 for name, op in ops: print(name, op(6, 3))
 print(ops["*"](5, 5))
