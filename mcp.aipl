@@ -4,7 +4,7 @@
 
 VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 PLAIN = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz\{|\}~".characters()
-DIGITS = "0123456789abcdef" 
+DIGITS = "0123456789abcdef"
 
 # Reads JSON into a map from paths such as params.name to values, which are kept as they were written.
 model Reader:
