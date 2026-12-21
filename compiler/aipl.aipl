@@ -2627,6 +2627,7 @@ model Compiler:
         if type == "bool":
             return produce("text", "select i1 {value.code}, ptr {constant("true").code}, ptr {constant("false").code}")
         if type.has("=>"): mistake(at, "cannot show a function as text; to call it, add brackets: (...)")
+        if type == "nothing": return constant("nothing")
         if is_list(type) or is_map(type) or type in models or (is_maybe(type) and type[0..<type.length - 1] in models):
             shown := shown_type(type)
             return call("text", "rt_show", [value, constant(if shown == type: type else: "{shown}{model_shapes()}")])

@@ -91,6 +91,11 @@ jobs:
         if: matrix.os != 'ubuntu-24.04-arm'
         with:
           node-version: 22
+      - name: Test how the extension chooses a version of AIPL
+        if: matrix.os != 'ubuntu-24.04-arm'
+        shell: bash
+        working-directory: vscode/test
+        run: node ../pack.js && node language.js
       - name: Test the extension in VS Code
         if: matrix.os != 'ubuntu-24.04-arm'
         shell: bash

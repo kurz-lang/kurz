@@ -1,0 +1,4 @@
+# nothing can be shown, like an empty field of a model
+print(nothing)
+print(1, nothing)
+print("{nothing}!", text(nothing))
