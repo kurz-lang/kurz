@@ -31,7 +31,6 @@ jobs:
           $aipl test tests/cases/tests.aipl > /dev/null || true
           [ ! -e tools/zig ] || { echo "::error::running a program downloaded Clang"; exit 1; }
       - name: Build programs without Clang
-        if: runner.os != 'macOS'
         shell: bash
         run: |
           aipl=./aipl

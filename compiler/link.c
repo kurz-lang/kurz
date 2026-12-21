@@ -3,7 +3,11 @@
    reason, and the compiler uses Clang instead.
 
    Windows: the object file is COFF and the program file is PE. The program uses functions of Windows itself
-   (ucrtbase, kernel32, ws2_32 and shell32), which are found by name when the program starts. */
+   (ucrtbase, kernel32, ws2_32 and shell32), which are found by name when the program starts.
+   Linux and Mac: see further down. */
+#ifndef _WIN32
+#define _GNU_SOURCE /* for RTLD_DEFAULT */
+#endif
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -67,6 +71,29 @@ static uint32_t get32(const uint8_t *p) { uint32_t x; memcpy(&x, p, 4); return x
 static uint64_t get64(const uint8_t *p) { uint64_t x; memcpy(&x, p, 8); return x; }
 static void set32(uint8_t *p, uint32_t x) { memcpy(p, &x, 4); }
 static void set64(uint8_t *p, uint64_t x) { memcpy(p, &x, 8); }
+
+/* ARM: the page part of an address, in an adrp instruction */
+static void put_page(uint8_t *place, int64_t pages) {
+    uint32_t x = get32(place) & 0x9F00001F;
+    x |= ((uint32_t)pages & 3) << 29;
+    x |= ((uint32_t)(pages >> 2) & 0x7FFFF) << 5;
+    set32(place, x);
+}
+
+/* ARM: the low 12 bits of an address, in an add, load or store instruction */
+static void put_low(uint8_t *place, uint64_t address, int shift) {
+    uint32_t x = get32(place) & ~(0xFFFu << 10);
+    set32(place, x | (uint32_t)((address & 0xFFF) >> shift) << 10);
+}
+
+static int64_t pages_between(uint64_t to, uint64_t from) { return ((int64_t)(to & ~0xFFFull) - (int64_t)(from & ~0xFFFull)) >> 12; }
+
+#define E_SKIPPED (-1)
+#define NO_SLOT 0xFFFFFFFFu
+/* ARM: a jump through a place in the table of addresses */
+static const uint32_t THUNK_ARM[] = {0x90000010, 0xF9400210, 0xD61F0200}; /* adrp, ldr, br x16 */
+
+static bool fits(int64_t value, int bits) { return value >= -(1ll << (bits - 1)) && value < (1ll << (bits - 1)); }
 
 #ifdef _WIN32
 
@@ -658,8 +685,6 @@ static Text link_windows(Text object, Text program, int64_t stack) {
 enum { E_TEXT, E_RODATA, E_DATA, E_BSS, E_PARTS };
 #define E_BASE 0x400000ull
 #define E_PAGE 0x10000ull /* the largest page size of Linux, so that the program loads on every system */
-#define E_SKIPPED (-1)
-#define NO_SLOT 0xFFFFFFFFu
 
 static const char *LIBRARIES[] = {"libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2"};
 #define LIBRARY_COUNT 4
@@ -914,7 +939,6 @@ static const uint32_t START_ARM[] = {0xD280001D, 0xD280001E, /* mov x29, 0; mov 
                                      0x90000010, 0xF9400210, /* adrp x16, slot; ldr x16, [x16, slot] */
                                      0xD63F0200,             /* blr x16: __libc_start_main */
                                      0xD4200000};            /* brk 0 */
-static const uint32_t THUNK_ARM[] = {0x90000010, 0xF9400210, 0xD61F0200}; /* adrp, ldr, br x16 */
 
 static void elf_place(ElfLinker *l) {
     Bytes *text = &l->parts[E_TEXT];
@@ -961,22 +985,6 @@ static void put_dynamic(Bytes *out, uint64_t tag, uint64_t value) {
     put64(out, value);
 }
 
-/* ARM: the page part of an address, in an adrp instruction */
-static void put_page(uint8_t *place, int64_t pages) {
-    uint32_t x = get32(place) & 0x9F00001F;
-    x |= ((uint32_t)pages & 3) << 29;
-    x |= ((uint32_t)(pages >> 2) & 0x7FFFF) << 5;
-    set32(place, x);
-}
-
-/* ARM: the low 12 bits of an address, in an add, load or store instruction */
-static void put_low(uint8_t *place, uint64_t address, int shift) {
-    uint32_t x = get32(place) & ~(0xFFFu << 10);
-    set32(place, x | (uint32_t)((address & 0xFFF) >> shift) << 10);
-}
-
-static int64_t pages_between(uint64_t to, uint64_t from) { return ((int64_t)(to & ~0xFFFull) - (int64_t)(from & ~0xFFFull)) >> 12; }
-
 /* ARM: how many low bits a load or store leaves out, by its relocation */
 static int load_shift(uint32_t type) {
     switch (type) {
@@ -988,7 +996,6 @@ static int load_shift(uint32_t type) {
     return 0;
 }
 
-static bool fits(int64_t value, int bits) { return value >= -(1ll << (bits - 1)) && value < (1ll << (bits - 1)); }
 
 /* Fills in the addresses that the object file left open. */
 static bool elf_relocate(ElfLinker *l, Bytes *dynamic_relocations, const uint32_t *symbol_of_import) {
@@ -1385,6 +1392,809 @@ static Text link_linux(Text object, Text program) {
 }
 #endif
 
+/* Mac with an Apple chip: the object file and the program file are both Mach-O. The program uses
+   libSystem, which the system's loader (dyld) joins to it when it starts, and it loads at a different
+   address each time. Macs with Apple chips only run signed programs, so the linker also signs it, as
+   Apple's own linker does. With LINK_TEST this part also builds on other systems, to test it there. */
+#if (defined(__APPLE__) && defined(__aarch64__)) || defined(LINK_TEST)
+
+/* SHA-256, for the signature */
+static const uint32_t SHA_K[64] = {
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+    0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+    0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+    0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08,
+    0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+
+static uint32_t rotate(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
+
+static void sha_block(uint32_t state[8], const uint8_t block[64]) {
+    uint32_t w[64];
+    for (int i = 0; i < 16; i++) w[i] = (uint32_t)block[i * 4] << 24 | (uint32_t)block[i * 4 + 1] << 16 | (uint32_t)block[i * 4 + 2] << 8 | block[i * 4 + 3];
+    for (int i = 16; i < 64; i++) {
+        uint32_t s0 = rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ (w[i - 15] >> 3);
+        uint32_t s1 = rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    uint32_t a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
+    for (int i = 0; i < 64; i++) {
+        uint32_t t1 = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i];
+        uint32_t t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+        h = g, g = f, f = e, e = d + t1, d = c, c = b, b = a, a = t1 + t2;
+    }
+    state[0] += a, state[1] += b, state[2] += c, state[3] += d, state[4] += e, state[5] += f, state[6] += g, state[7] += h;
+}
+
+static void sha256(const uint8_t *data, size_t length, uint8_t hash[32]) {
+    uint32_t state[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    size_t whole = length / 64 * 64;
+    for (size_t i = 0; i < whole; i += 64) sha_block(state, data + i);
+    uint8_t last[128] = {0};
+    size_t rest = length - whole;
+    memcpy(last, data + whole, rest);
+    last[rest] = 0x80;
+    size_t blocks = rest + 9 > 64 ? 2 : 1;
+    uint64_t bits = (uint64_t)length * 8;
+    for (int i = 0; i < 8; i++) last[blocks * 64 - 1 - i] = (uint8_t)(bits >> (i * 8));
+    for (size_t i = 0; i < blocks; i++) sha_block(state, last + i * 64);
+    for (int i = 0; i < 8; i++) hash[i * 4] = (uint8_t)(state[i] >> 24), hash[i * 4 + 1] = (uint8_t)(state[i] >> 16),
+                                hash[i * 4 + 2] = (uint8_t)(state[i] >> 8), hash[i * 4 + 3] = (uint8_t)state[i];
+}
+
+static void put32_big(Bytes *bytes, uint32_t x) {
+    uint8_t b[4] = {(uint8_t)(x >> 24), (uint8_t)(x >> 16), (uint8_t)(x >> 8), (uint8_t)x};
+    put(bytes, b, 4);
+}
+
+static void put64_big(Bytes *bytes, uint64_t x) {
+    put32_big(bytes, (uint32_t)(x >> 32));
+    put32_big(bytes, (uint32_t)x);
+}
+
+static void put_uleb(Bytes *bytes, uint64_t x) {
+    do {
+        uint8_t b = x & 0x7F;
+        x >>= 7;
+        if (x) b |= 0x80;
+        put(bytes, &b, 1);
+    } while (x);
+}
+
+static void put_sleb(Bytes *bytes, int64_t x) {
+    bool more = true;
+    while (more) {
+        uint8_t b = x & 0x7F;
+        x >>= 7;
+        if ((x == 0 && !(b & 0x40)) || (x == -1 && (b & 0x40))) more = false;
+        else b |= 0x80;
+        put(bytes, &b, 1);
+    }
+}
+
+static void put_name16(Bytes *bytes, Text name) {
+    char padded[16] = {0};
+    memcpy(padded, name, strlen(name));
+    put(bytes, padded, 16);
+}
+
+enum { M_TEXT, M_CONST, M_DATA, M_BSS, M_PARTS };
+#define M_BASE 0x100000000ull
+#define M_PAGE 0x4000ull
+
+typedef struct MachSection {
+    char segment[17], name[17];
+    uint64_t address, size;
+    uint32_t offset, alignment, relocations, relocation_count, flags;
+    int part;     /* or E_SKIPPED */
+    uint64_t at;  /* where it starts in its part */
+} MachSection;
+
+typedef struct MachImport {
+    char name[256];  /* with the underscore that C names have on a Mac */
+    bool weak, needs_thunk;
+    uint32_t slot;   /* its place in the table of addresses, or NO_SLOT */
+    uint64_t thunk;
+} MachImport;
+
+typedef struct MachLinker {
+    const uint8_t *object;
+    size_t object_size;
+    MachSection *sections;
+    uint32_t section_count;
+    const uint8_t *symbols;
+    uint32_t symbol_count;
+    const char *strings;
+    uint64_t *addresses;
+    uint8_t *known;      /* 0 unknown, 1 known, 2 from the system */
+    int *import_of;
+    uint32_t *slot_of;
+    MachImport *imports;
+    int import_count;
+    uint32_t slot_count;
+    Bytes parts[M_PARTS];
+    uint64_t sizes[M_PARTS], starts[M_PARTS];
+    uint64_t main_address, got;
+    uint64_t *rebases;   /* addresses of pointers to the program itself, which move with it */
+    size_t rebase_count, rebase_size;
+    Bytes binds;         /* pointers that the system's loader fills in, as dyld's instructions */
+    int (*find)(Text name);
+    char problem[300];
+} MachLinker;
+
+static bool mach_failed(MachLinker *l, Text message, Text name) {
+    if (!l->problem[0]) write_text(l->problem, sizeof l->problem, "%s%s", message, name ? name : "");
+    return false;
+}
+
+static const uint8_t *mach_symbol(MachLinker *l, uint32_t i) { return l->symbols + (size_t)i * 16; }
+static Text mach_symbol_name(MachLinker *l, uint32_t i) { return l->strings + get32(mach_symbol(l, i)); }
+
+static bool mach_read(MachLinker *l) {
+    const uint8_t *o = l->object;
+    if (l->object_size < 32 || get32(o) != 0xFEEDFACF || get32(o + 12) != 1) return mach_failed(l, "not a Mach-O object file", NULL);
+    if (get32(o + 4) != 0x0100000C) return mach_failed(l, "an object file for another processor", NULL);
+    uint32_t commands = get32(o + 16);
+    size_t at = 32;
+    for (uint32_t c = 0; c < commands; c++) {
+        if (at + 8 > l->object_size) return mach_failed(l, "a broken object file", NULL);
+        uint32_t command = get32(o + at), size = get32(o + at + 4);
+        if (size < 8 || at + size > l->object_size) return mach_failed(l, "a broken object file", NULL);
+        if (command == 0x19) {
+            uint32_t count = get32(o + at + 64);
+            if (72 + (size_t)count * 80 > size) return mach_failed(l, "a broken object file", NULL);
+            l->sections = realloc(l->sections, (l->section_count + count + 1) * sizeof *l->sections);
+            for (uint32_t k = 0; k < count; k++) {
+                const uint8_t *h = o + at + 72 + (size_t)k * 80;
+                MachSection *s = &l->sections[l->section_count++];
+                memset(s, 0, sizeof *s);
+                memcpy(s->name, h, 16);
+                memcpy(s->segment, h + 16, 16);
+                s->address = get64(h + 32);
+                s->size = get64(h + 40);
+                s->offset = get32(h + 48);
+                s->alignment = get32(h + 52);
+                s->relocations = get32(h + 56);
+                s->relocation_count = get32(h + 60);
+                s->flags = get32(h + 64);
+                s->part = E_SKIPPED;
+                uint32_t type = s->flags & 0xFF;
+                bool zero_filled = type == 1 || type == 12;
+                if (s->alignment > 12) return mach_failed(l, "a section that is aligned too much: ", s->name);
+                if (!zero_filled && (uint64_t)s->offset + s->size > l->object_size) return mach_failed(l, "a broken object file", NULL);
+                if ((uint64_t)s->relocations + (uint64_t)s->relocation_count * 8 > l->object_size) return mach_failed(l, "a broken object file", NULL);
+                if (s->flags & 0x02000000) continue; /* debug information */
+                if (!strcmp(s->segment, "__LD") || !strcmp(s->name, "__eh_frame") || !strcmp(s->segment, "__DWARF")) continue;
+                if (type >= 0x11 && type <= 0x15) return mach_failed(l, "a variable per thread", NULL);
+                if (type == 9 || type == 10 || type == 6 || type == 7 || type == 8) return mach_failed(l, "a section that is not supported: ", s->name);
+                if (!strcmp(s->segment, "__TEXT")) s->part = (s->flags & 0x80000400) ? M_TEXT : M_CONST;
+                else if (!strcmp(s->segment, "__DATA") || !strcmp(s->segment, "__DATA_CONST")) s->part = zero_filled ? M_BSS : M_DATA;
+                else return mach_failed(l, "a section that is not supported: ", s->name);
+                if (s->part == M_TEXT && zero_filled) return mach_failed(l, "a section that is not supported: ", s->name);
+            }
+        } else if (command == 2) {
+            uint32_t offset = get32(o + at + 8), count = get32(o + at + 12), strings = get32(o + at + 16), strings_size = get32(o + at + 20);
+            if ((uint64_t)offset + (uint64_t)count * 16 > l->object_size || (uint64_t)strings + strings_size > l->object_size)
+                return mach_failed(l, "a broken object file", NULL);
+            l->symbols = o + offset;
+            l->symbol_count = count;
+            l->strings = (const char *)o + strings;
+        }
+        at += size;
+    }
+    if (!l->symbols) return mach_failed(l, "an object file without symbols", NULL);
+    return true;
+}
+
+static int mach_find_import(MachLinker *l, Text name) {
+    for (int i = 0; i < l->import_count; i++) {
+        if (!strcmp(l->imports[i].name, name)) return i;
+    }
+    return -1;
+}
+
+static bool mach_find_needs(MachLinker *l) {
+    l->addresses = calloc(l->symbol_count + 1, sizeof *l->addresses);
+    l->known = calloc(l->symbol_count + 1, 1);
+    l->import_of = calloc(l->symbol_count + 1, sizeof *l->import_of);
+    l->slot_of = malloc((l->symbol_count + 1) * sizeof *l->slot_of);
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        l->slot_of[i] = NO_SLOT;
+        l->import_of[i] = -1;
+        const uint8_t *s = mach_symbol(l, i);
+        uint8_t type = s[4];
+        Text name = mach_symbol_name(l, i);
+        if (type & 0xE0) continue; /* debug information */
+        if ((type & 0x0E) != 0 || !(type & 1)) continue;
+        if (get64(s + 8)) continue; /* room for a shared variable, given later */
+        if (name[0] != '_') return mach_failed(l, "a symbol that is not supported: ", name);
+        int found = mach_find_import(l, name);
+        if (found < 0) {
+            bool weak = (get16(s + 6) & 0x40) != 0;
+            if (l->find(name + 1) < 0) {
+                if (!weak) return mach_failed(l, "a function that macOS does not have: ", name);
+                l->known[i] = 1; /* a weak symbol that no one gives: 0 */
+                continue;
+            }
+            l->imports = realloc(l->imports, (size_t)(l->import_count + 1) * sizeof *l->imports);
+            MachImport *import = &l->imports[l->import_count];
+            memset(import, 0, sizeof *import);
+            write_text(import->name, sizeof import->name, "%s", name);
+            import->weak = weak;
+            import->slot = NO_SLOT;
+            found = l->import_count++;
+        }
+        l->known[i] = 2;
+        l->import_of[i] = found;
+    }
+    return true;
+}
+
+/* ARM64 relocation types of Mach-O */
+enum { M_UNSIGNED, M_SUBTRACTOR, M_BRANCH26, M_PAGE21, M_PAGEOFF12, M_GOT_PAGE21, M_GOT_PAGEOFF12, M_POINTER_TO_GOT,
+       M_TLV_PAGE21, M_TLV_PAGEOFF12, M_ADDEND };
+
+static bool mach_plan(MachLinker *l) {
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        MachSection *s = &l->sections[i];
+        if (s->part == E_SKIPPED) continue;
+        for (uint32_t r = 0; r < s->relocation_count; r++) {
+            const uint8_t *entry = l->object + s->relocations + (size_t)r * 8;
+            int32_t address = (int32_t)get32(entry);
+            uint32_t info = get32(entry + 4);
+            if (address < 0) return mach_failed(l, "a scattered relocation", NULL);
+            uint32_t symbol = info & 0xFFFFFF, type = info >> 28;
+            bool external = (info >> 27) & 1;
+            if (type == M_ADDEND) continue;
+            if (type == M_POINTER_TO_GOT || type == M_TLV_PAGE21 || type == M_TLV_PAGEOFF12 || type > M_ADDEND) {
+                char number[16];
+                write_text(number, sizeof number, "%u", type);
+                return mach_failed(l, "a relocation of type ", number);
+            }
+            if (s->part == M_BSS) return mach_failed(l, "relocations in empty memory", NULL);
+            if (!external) {
+                if (type != M_UNSIGNED) return mach_failed(l, "a relocation to a section in code", NULL);
+                if (symbol == 0 || symbol > l->section_count) return mach_failed(l, "a broken relocation", NULL);
+                continue;
+            }
+            if (symbol >= l->symbol_count) return mach_failed(l, "a broken relocation", NULL);
+            int import = l->import_of[symbol];
+            if ((type == M_GOT_PAGE21 || type == M_GOT_PAGEOFF12) && l->slot_of[symbol] == NO_SLOT) {
+                if (import >= 0 && l->imports[import].slot == NO_SLOT) l->imports[import].slot = l->slot_count++;
+                l->slot_of[symbol] = import >= 0 ? l->imports[import].slot : l->slot_count++;
+            }
+            if (import < 0) continue;
+            if (type == M_BRANCH26) {
+                l->imports[import].needs_thunk = true;
+                if (l->imports[import].slot == NO_SLOT) l->imports[import].slot = l->slot_count++;
+            } else if (type == M_UNSIGNED) {
+                if (s->part != M_DATA) return mach_failed(l, "an address from the system in memory that cannot change: ", l->imports[import].name);
+            } else if (type != M_GOT_PAGE21 && type != M_GOT_PAGEOFF12) {
+                return mach_failed(l, "a variable of the system that is used directly: ", l->imports[import].name);
+            }
+        }
+    }
+    return true;
+}
+
+static void mach_place(MachLinker *l) {
+    Bytes *text = &l->parts[M_TEXT];
+    for (int i = 0; i < l->import_count; i++) {
+        if (!l->imports[i].needs_thunk) continue;
+        l->imports[i].thunk = text->length;
+        for (int k = 0; k < 3; k++) put32(text, THUNK_ARM[k]);
+    }
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        MachSection *s = &l->sections[i];
+        if (s->part == E_SKIPPED) continue;
+        uint64_t alignment = (uint64_t)1 << s->alignment;
+        if (s->part == M_BSS) {
+            l->sizes[M_BSS] = align(l->sizes[M_BSS], alignment);
+            s->at = l->sizes[M_BSS];
+            l->sizes[M_BSS] += s->size;
+        } else {
+            Bytes *part = &l->parts[s->part];
+            pad(part, alignment);
+            s->at = part->length;
+            put(part, l->object + s->offset, s->size);
+        }
+    }
+    /* shared variables without a value */
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        const uint8_t *s = mach_symbol(l, i);
+        if ((s[4] & 0xE0) || (s[4] & 0x0E) != 0 || !(s[4] & 1) || !get64(s + 8)) continue;
+        uint64_t alignment = (uint64_t)1 << ((get16(s + 6) >> 8) & 0xF);
+        l->sizes[M_BSS] = align(l->sizes[M_BSS], alignment);
+        l->addresses[i] = l->sizes[M_BSS]; /* from the start of .bss, until it is known */
+        l->known[i] = 1;
+        l->sizes[M_BSS] += get64(s + 8);
+    }
+}
+
+static void mach_add_rebase(MachLinker *l, uint64_t address) {
+    if (l->rebase_count == l->rebase_size) {
+        l->rebase_size = l->rebase_size ? l->rebase_size * 2 : 1024;
+        l->rebases = realloc(l->rebases, l->rebase_size * sizeof *l->rebases);
+    }
+    l->rebases[l->rebase_count++] = address;
+}
+
+/* The section that holds an address of the object file */
+static MachSection *mach_section_of(MachLinker *l, uint32_t ordinal) {
+    return ordinal >= 1 && ordinal <= l->section_count ? &l->sections[ordinal - 1] : NULL;
+}
+
+static bool mach_symbol_address(MachLinker *l, uint32_t i) {
+    const uint8_t *s = mach_symbol(l, i);
+    uint8_t type = s[4];
+    if (type & 0xE0 || l->known[i]) return true;
+    if ((type & 0x0E) == 0x0E) {
+        MachSection *in = mach_section_of(l, s[5]);
+        if (!in) return mach_failed(l, "a broken symbol: ", mach_symbol_name(l, i));
+        if (in->part == E_SKIPPED) return true;
+        l->addresses[i] = l->starts[in->part] + in->at + (get64(s + 8) - in->address);
+        l->known[i] = 1;
+        if ((type & 1) && !strcmp(mach_symbol_name(l, i), "_main")) l->main_address = l->addresses[i];
+    } else if ((type & 0x0E) == 0x02) {
+        l->addresses[i] = get64(s + 8);
+        l->known[i] = 1;
+    } else if ((type & 0x0E) != 0) return mach_failed(l, "a symbol that is not supported: ", mach_symbol_name(l, i));
+    return true;
+}
+
+/* How many low bits an add, load or store instruction leaves out */
+static int instruction_shift(uint32_t instruction) {
+    if ((instruction & 0x3B000000) != 0x39000000) return 0; /* an add */
+    int size = (int)(instruction >> 30);
+    if ((instruction & 0x04800000) == 0x04800000) return 4; /* 128 bits, into a vector register */
+    return size;
+}
+
+static void mach_bind(MachLinker *l, MachImport *import, uint64_t address, int64_t addend) {
+    Bytes *b = &l->binds;
+    uint8_t ordinal = 0x11; /* libSystem */
+    put(b, &ordinal, 1);
+    uint8_t name = (uint8_t)(0x40 | (import->weak ? 1 : 0));
+    put(b, &name, 1);
+    put(b, import->name, strlen(import->name) + 1);
+    uint8_t type = 0x51; /* a pointer */
+    put(b, &type, 1);
+    if (addend) {
+        uint8_t set_addend = 0x60;
+        put(b, &set_addend, 1);
+        put_sleb(b, addend);
+    }
+    uint8_t segment = 0x72; /* __DATA, which is segment 2 */
+    put(b, &segment, 1);
+    put_uleb(b, address - l->got); /* from the start of __DATA, which starts with the table of addresses */
+    uint8_t bind = 0x90;
+    put(b, &bind, 1);
+}
+
+static bool mach_relocate(MachLinker *l) {
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        MachSection *s = &l->sections[i];
+        if (s->part == E_SKIPPED) continue;
+        uint8_t *bytes = l->parts[s->part].data + s->at;
+        uint64_t base = l->starts[s->part] + s->at;
+        int64_t addend = 0;
+        int32_t subtract = -1;
+        for (uint32_t r = 0; r < s->relocation_count; r++) {
+            const uint8_t *entry = l->object + s->relocations + (size_t)r * 8;
+            uint32_t offset = get32(entry), info = get32(entry + 4);
+            uint32_t symbol = info & 0xFFFFFF, length = (info >> 25) & 3, type = info >> 28;
+            bool external = (info >> 27) & 1;
+            if (type == M_ADDEND) {
+                addend = ((int64_t)symbol << 40) >> 40;
+                continue;
+            }
+            size_t width = length == 3 ? 8 : 4;
+            if (offset + width > s->size) return mach_failed(l, "a broken relocation", NULL);
+            uint8_t *place = bytes + offset;
+            uint64_t here = base + offset;
+            if (type == M_SUBTRACTOR) {
+                if (!external || !l->known[symbol] || l->known[symbol] == 2) return mach_failed(l, "a subtraction that is not supported", NULL);
+                subtract = (int32_t)symbol;
+                continue;
+            }
+            if (type == M_UNSIGNED) {
+                uint64_t content = width == 8 ? get64(place) : get32(place);
+                uint64_t value;
+                bool from_system = false;
+                if (!external) {
+                    MachSection *to = mach_section_of(l, symbol);
+                    if (!to || to->part == E_SKIPPED) return mach_failed(l, "a relocation to something left out", NULL);
+                    value = content - to->address + l->starts[to->part] + to->at;
+                } else {
+                    if (!l->known[symbol]) return mach_failed(l, "a relocation to something left out: ", mach_symbol_name(l, symbol));
+                    from_system = l->known[symbol] == 2;
+                    value = from_system ? 0 : l->addresses[symbol] + content;
+                }
+                if (subtract >= 0) {
+                    if (from_system) return mach_failed(l, "a subtraction that is not supported", NULL);
+                    value -= l->addresses[subtract];
+                    subtract = -1;
+                } else if (width != 8) {
+                    return mach_failed(l, "a 32-bit address", NULL);
+                } else if (from_system) {
+                    mach_bind(l, &l->imports[l->import_of[symbol]], here, (int64_t)content);
+                    value = 0;
+                } else {
+                    if (s->part != M_DATA) return mach_failed(l, "an address in memory that cannot change", NULL);
+                    mach_add_rebase(l, here);
+                }
+                if (width == 8) set64(place, value);
+                else set32(place, (uint32_t)value);
+                addend = 0;
+                continue;
+            }
+            if (subtract >= 0) return mach_failed(l, "a broken subtraction", NULL);
+            if (!external) return mach_failed(l, "a relocation to a section in code", NULL);
+            if (!l->known[symbol]) return mach_failed(l, "a relocation to something left out: ", mach_symbol_name(l, symbol));
+            int import = l->import_of[symbol];
+            MachImport *from = import >= 0 ? &l->imports[import] : NULL;
+            uint64_t target = (from ? l->starts[M_TEXT] + from->thunk : l->addresses[symbol]) + (uint64_t)addend;
+            uint64_t got = l->slot_of[symbol] != NO_SLOT ? l->got + (uint64_t)l->slot_of[symbol] * 8 : 0;
+            int64_t value;
+            switch (type) {
+            case M_BRANCH26:
+                if (from && !from->needs_thunk) return mach_failed(l, "a call without a jump: ", from->name);
+                value = (int64_t)(target - here);
+                if ((value & 3) || !fits(value, 28)) return mach_failed(l, "a jump that is too far", NULL);
+                set32(place, (get32(place) & 0xFC000000) | ((uint32_t)(value >> 2) & 0x3FFFFFF));
+                break;
+            case M_PAGE21:
+                if (from) return mach_failed(l, "a variable of the system that is used directly: ", from->name);
+                value = pages_between(target, here);
+                if (!fits(value, 21)) return mach_failed(l, "an address that is too far", NULL);
+                put_page(place, value);
+                break;
+            case M_PAGEOFF12: {
+                if (from) return mach_failed(l, "a variable of the system that is used directly: ", from->name);
+                int shift = instruction_shift(get32(place));
+                if (target & ((1u << shift) - 1)) return mach_failed(l, "an address that is not aligned", NULL);
+                put_low(place, target, shift);
+                break;
+            }
+            case M_GOT_PAGE21:
+                if (!got || addend) return mach_failed(l, "a broken table of addresses", NULL);
+                put_page(place, pages_between(got, here));
+                break;
+            case M_GOT_PAGEOFF12:
+                if (!got || addend || instruction_shift(get32(place)) != 3) return mach_failed(l, "a broken table of addresses", NULL);
+                put_low(place, got, 3);
+                break;
+            default:
+                return mach_failed(l, "a relocation that is not supported", NULL);
+            }
+            addend = 0;
+        }
+        if (subtract >= 0) return mach_failed(l, "a broken subtraction", NULL);
+    }
+    return true;
+}
+
+static int compare_addresses(const void *a, const void *b) {
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return (x > y) - (x < y);
+}
+
+/* Puts the signature of the program at its end: the hash of every 4 KB of it, as Apple's own linker does. */
+static void mach_sign(Bytes *out, uint64_t signature_at, Text identifier, uint64_t text_size) {
+    uint32_t pages = (uint32_t)((signature_at + 4095) / 4096);
+    uint32_t identifier_size = (uint32_t)strlen(identifier) + 1;
+    uint32_t directory_size = 88 + identifier_size + pages * 32;
+    Bytes s = {0};
+    put_zeros(out, signature_at - out->length); /* everything before the signature is in its hashes */
+    put32_big(&s, 0xFADE0CC0); /* a list of blobs */
+    put32_big(&s, 20 + directory_size);
+    put32_big(&s, 1);
+    put32_big(&s, 0);          /* the code directory */
+    put32_big(&s, 20);
+    put32_big(&s, 0xFADE0C02); /* the code directory */
+    put32_big(&s, directory_size);
+    put32_big(&s, 0x20400);
+    put32_big(&s, 0x20002);    /* ad-hoc, by a linker */
+    put32_big(&s, 88 + identifier_size);
+    put32_big(&s, 88);
+    put32_big(&s, 0);          /* no special slots */
+    put32_big(&s, pages);
+    put32_big(&s, (uint32_t)signature_at);
+    uint8_t sizes[4] = {32, 2, 0, 12}; /* SHA-256 hashes of 32 bytes, for pages of 2^12 bytes */
+    put(&s, sizes, 4);
+    put32_big(&s, 0);
+    put32_big(&s, 0);
+    put32_big(&s, 0);
+    put32_big(&s, 0);
+    put64_big(&s, 0);
+    put64_big(&s, 0);          /* the code that runs starts at the start of the file */
+    put64_big(&s, text_size);
+    put64_big(&s, 1);          /* the main program */
+    put(&s, identifier, identifier_size);
+    for (uint32_t p = 0; p < pages; p++) {
+        uint64_t start = (uint64_t)p * 4096, end = start + 4096 < signature_at ? start + 4096 : signature_at;
+        uint8_t hash[32];
+        sha256(out->data + start, (size_t)(end - start), hash);
+        put(&s, hash, 32);
+    }
+    put(out, s.data, s.length);
+    free(s.data);
+}
+
+static uint32_t mach_signature_size(uint64_t signature_at, Text identifier) {
+    uint32_t pages = (uint32_t)((signature_at + 4095) / 4096);
+    return (uint32_t)align(20 + 88 + strlen(identifier) + 1 + (size_t)pages * 32, 16);
+}
+
+#ifdef LINK_TEST
+static void mach_test_map(MachLinker *l) {
+    FILE *map = fopen("link-map.txt", "w");
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        MachSection *s = &l->sections[i];
+        if (s->part != E_SKIPPED) fprintf(map, "section %u %llu\n", i + 1, (unsigned long long)(l->starts[s->part] + s->at));
+    }
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        fprintf(map, "symbol %u %d %llu %lld\n", i, l->known[i], (unsigned long long)l->addresses[i], l->slot_of[i] == NO_SLOT ? -1ll : (long long)(l->got + l->slot_of[i] * 8ull));
+    }
+    for (int i = 0; i < l->import_count; i++) {
+        fprintf(map, "import %s 0 %lld %llu\n", l->imports[i].name, l->imports[i].slot == NO_SLOT ? -1ll : (long long)(l->got + l->imports[i].slot * 8ull),
+                (unsigned long long)(l->imports[i].needs_thunk ? l->starts[M_TEXT] + l->imports[i].thunk : 0));
+    }
+    fprintf(map, "main %llu\n", (unsigned long long)l->main_address);
+    fclose(map);
+}
+#endif
+
+static void put_segment(Bytes *out, Text name, uint64_t address, uint64_t memory_size, uint64_t file_at, uint64_t file_size, uint32_t protection, uint32_t sections) {
+    put32(out, 0x19);
+    put32(out, 72 + sections * 80);
+    put_name16(out, name);
+    put64(out, address);
+    put64(out, memory_size);
+    put64(out, file_at);
+    put64(out, file_size);
+    put32(out, protection);
+    put32(out, protection);
+    put32(out, sections);
+    put32(out, 0);
+}
+
+static void put_section(Bytes *out, Text name, Text segment, uint64_t address, uint64_t size, uint32_t file_at, uint32_t alignment, uint32_t flags) {
+    put_name16(out, name);
+    put_name16(out, segment);
+    put64(out, address);
+    put64(out, size);
+    put32(out, file_at);
+    put32(out, alignment);
+    put32(out, 0), put32(out, 0);
+    put32(out, flags);
+    put32(out, 0), put32(out, 0), put32(out, 0);
+}
+
+static bool mach_build(MachLinker *l, Bytes *out, Text identifier) {
+    if (!mach_read(l) || !mach_find_needs(l) || !mach_plan(l)) return false;
+    mach_place(l);
+
+    /* the commands at the start of the file, which have a fixed size */
+    Text dyld = "/usr/lib/dyld", system = "/usr/lib/libSystem.B.dylib";
+    uint32_t dyld_size = (uint32_t)align(12 + strlen(dyld) + 1, 8), system_size = (uint32_t)align(24 + strlen(system) + 1, 8);
+    uint32_t commands_size = 72 + (72 + 2 * 80) + (72 + 3 * 80) + 72 + 48 + 24 + 80 + dyld_size + 24 + 24 + 24 + system_size + 16;
+    uint32_t command_count = 13;
+    uint64_t text_at = align(32 + commands_size, 16);
+    uint64_t largest = 16;
+    for (uint32_t i = 0; i < l->section_count; i++) {
+        if (l->sections[i].part != E_SKIPPED && ((uint64_t)1 << l->sections[i].alignment) > largest) largest = (uint64_t)1 << l->sections[i].alignment;
+    }
+    text_at = align(text_at, largest);
+    uint64_t const_at = align(text_at + l->parts[M_TEXT].length, largest);
+    uint64_t text_end = const_at + l->parts[M_CONST].length;
+    uint64_t text_size = align(text_end, M_PAGE);
+    uint64_t data_at = text_size; /* in the file, and from the start of the program in memory */
+    uint64_t got_size = (uint64_t)l->slot_count * 8;
+    uint64_t data_part_at = align(data_at + got_size, largest);
+    uint64_t data_end = data_part_at + l->parts[M_DATA].length;
+    uint64_t data_file_size = align(data_end - data_at, M_PAGE);
+    uint64_t bss_at = data_at + data_file_size;
+    uint64_t data_memory_size = align(data_file_size + l->sizes[M_BSS], M_PAGE);
+    uint64_t linkedit_at = data_at + data_file_size;
+    uint64_t linkedit_address = data_at + data_memory_size;
+
+    l->starts[M_TEXT] = M_BASE + text_at;
+    l->starts[M_CONST] = M_BASE + const_at;
+    l->starts[M_DATA] = M_BASE + data_part_at;
+    l->starts[M_BSS] = M_BASE + bss_at;
+    l->got = M_BASE + data_at;
+
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        const uint8_t *s = mach_symbol(l, i);
+        if (!(s[4] & 0xE0) && (s[4] & 0x0E) == 0 && (s[4] & 1) && get64(s + 8)) l->addresses[i] += l->starts[M_BSS];
+    }
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        if (!mach_symbol_address(l, i)) return false;
+    }
+    if (!l->main_address) return mach_failed(l, "no main function", NULL);
+
+    /* the table of addresses */
+    uint64_t *slots = calloc(l->slot_count + 1, sizeof *slots);
+    for (uint32_t i = 0; i < l->symbol_count; i++) {
+        if (l->slot_of[i] != NO_SLOT && l->known[i] == 1) {
+            slots[l->slot_of[i]] = l->addresses[i];
+            if (l->addresses[i]) mach_add_rebase(l, l->got + (uint64_t)l->slot_of[i] * 8);
+        }
+    }
+    for (int i = 0; i < l->import_count; i++) {
+        if (l->imports[i].slot != NO_SLOT) mach_bind(l, &l->imports[i], l->got + (uint64_t)l->imports[i].slot * 8, 0);
+    }
+    bool worked = mach_relocate(l);
+#ifdef LINK_TEST
+    if (worked) mach_test_map(l);
+#endif
+    if (worked) {
+        /* the jumps to functions of the system */
+        uint8_t *text = l->parts[M_TEXT].data;
+        for (int i = 0; i < l->import_count; i++) {
+            MachImport *import = &l->imports[i];
+            if (!import->needs_thunk) continue;
+            uint64_t at = l->starts[M_TEXT] + import->thunk, slot = l->got + (uint64_t)import->slot * 8;
+            put_page(text + import->thunk, pages_between(slot, at));
+            put_low(text + import->thunk + 4, slot, 3);
+        }
+        /* dyld's instructions: the pointers that move with the program, those it fills in, and what the
+           program gives to others (nothing) */
+        Bytes rebase = {0};
+        qsort(l->rebases, l->rebase_count, sizeof *l->rebases, compare_addresses);
+        uint8_t set_type = 0x11;
+        if (l->rebase_count) put(&rebase, &set_type, 1);
+        for (size_t i = 0; i < l->rebase_count; i++) {
+            uint8_t segment = 0x22, once = 0x51;
+            put(&rebase, &segment, 1);
+            put_uleb(&rebase, l->rebases[i] - (M_BASE + data_at));
+            put(&rebase, &once, 1);
+        }
+        put_zeros(&rebase, 1);
+        pad(&rebase, 8);
+        put_zeros(&l->binds, 1);
+        pad(&l->binds, 8);
+        uint8_t exports[8] = {0};
+        uint64_t rebase_at = linkedit_at, bind_at = rebase_at + rebase.length, exports_at = bind_at + l->binds.length;
+        uint64_t strings_at = exports_at + 8;
+        uint64_t signature_at = align(strings_at + 8, 16);
+        uint32_t signature_size = mach_signature_size(signature_at, identifier);
+        uint64_t linkedit_size = signature_at + signature_size - linkedit_at;
+
+        uint8_t uuid[32];
+        sha256(l->object, l->object_size, uuid);
+        uuid[6] = (uint8_t)((uuid[6] & 0x0F) | 0x30), uuid[8] = (uint8_t)((uuid[8] & 0x3F) | 0x80);
+
+        put32(out, 0xFEEDFACF);
+        put32(out, 0x0100000C);
+        put32(out, 0);
+        put32(out, 2); /* a program */
+        put32(out, command_count);
+        put32(out, commands_size);
+        put32(out, 0x00200085); /* no undefined symbols, for dyld, two-level names, can move */
+        put32(out, 0);
+        size_t commands_start = out->length;
+        put_segment(out, "__PAGEZERO", 0, M_BASE, 0, 0, 0, 0);
+        put_segment(out, "__TEXT", M_BASE, text_size, 0, text_size, 5, 2);
+        put_section(out, "__text", "__TEXT", l->starts[M_TEXT], l->parts[M_TEXT].length, (uint32_t)text_at, 4, 0x80000400);
+        put_section(out, "__const", "__TEXT", l->starts[M_CONST], l->parts[M_CONST].length, (uint32_t)const_at, 4, 0);
+        put_segment(out, "__DATA", M_BASE + data_at, data_memory_size, data_at, data_file_size, 3, 3);
+        put_section(out, "__got", "__DATA", l->got, got_size, (uint32_t)data_at, 3, 0);
+        put_section(out, "__data", "__DATA", l->starts[M_DATA], l->parts[M_DATA].length, (uint32_t)data_part_at, 4, 0);
+        put_section(out, "__bss", "__DATA", l->starts[M_BSS], l->sizes[M_BSS], 0, 4, 1);
+        put_segment(out, "__LINKEDIT", M_BASE + linkedit_address, align(linkedit_size, M_PAGE), linkedit_at, linkedit_size, 1, 0);
+        put32(out, 0x80000022), put32(out, 48); /* dyld's instructions */
+        put32(out, (uint32_t)rebase_at), put32(out, (uint32_t)rebase.length);
+        put32(out, (uint32_t)bind_at), put32(out, (uint32_t)l->binds.length);
+        put32(out, 0), put32(out, 0), put32(out, 0), put32(out, 0);
+        put32(out, (uint32_t)exports_at), put32(out, 8);
+        put32(out, 2), put32(out, 24); /* symbols: none */
+        put32(out, (uint32_t)strings_at), put32(out, 0), put32(out, (uint32_t)strings_at), put32(out, 8);
+        put32(out, 0xB), put32(out, 80);
+        put_zeros(out, 72);
+        put32(out, 0xE), put32(out, dyld_size), put32(out, 12);
+        put(out, dyld, strlen(dyld) + 1);
+        pad(out, 8);
+        put32(out, 0x1B), put32(out, 24); /* a unique number for the program */
+        put(out, uuid, 16);
+        put32(out, 0x32), put32(out, 24); /* for macOS 11 and later */
+        put32(out, 1), put32(out, 0x000B0000), put32(out, 0x000B0000), put32(out, 0);
+        put32(out, 0x80000028), put32(out, 24); /* where main is */
+        put64(out, l->main_address - M_BASE);
+        put64(out, 0);
+        put32(out, 0xC), put32(out, system_size), put32(out, 24), put32(out, 2), put32(out, 0x05276403), put32(out, 0x00010000);
+        put(out, system, strlen(system) + 1);
+        pad(out, 8);
+        put32(out, 0x1D), put32(out, 16); /* the signature */
+        put32(out, (uint32_t)signature_at), put32(out, signature_size);
+        if (out->length - commands_start != commands_size) worked = mach_failed(l, "a mistake in the size of the commands", NULL);
+        put_zeros(out, text_at - out->length);
+        put(out, l->parts[M_TEXT].data, l->parts[M_TEXT].length);
+        put_zeros(out, const_at - out->length);
+        put(out, l->parts[M_CONST].data, l->parts[M_CONST].length);
+        put_zeros(out, data_at - out->length);
+        for (uint32_t i = 0; i < l->slot_count; i++) put64(out, slots[i]);
+        put_zeros(out, data_part_at - out->length);
+        put(out, l->parts[M_DATA].data, l->parts[M_DATA].length);
+        put_zeros(out, linkedit_at - out->length);
+        put(out, rebase.data, rebase.length);
+        put(out, l->binds.data, l->binds.length);
+        put(out, exports, 8);
+        put_zeros(out, 8); /* the names of symbols: none */
+        mach_sign(out, signature_at, identifier, text_size);
+        put_zeros(out, signature_at + signature_size - out->length);
+        free(rebase.data);
+    }
+    free(slots);
+    return worked;
+}
+
+static void mach_free(MachLinker *l) {
+    for (int p = 0; p < M_PARTS; p++) free(l->parts[p].data);
+    free(l->sections), free(l->addresses), free(l->known), free(l->import_of), free(l->slot_of), free(l->imports);
+    free(l->rebases), free(l->binds.data);
+    memset(l, 0, sizeof *l);
+}
+
+/* Puts the program file in out. Gives back "" if it worked, and otherwise why not. */
+static Text link_macho(const uint8_t *object, size_t size, int (*find)(Text name), Text identifier, Bytes *out) {
+    static MachLinker l;
+    static char problem[300];
+    mach_free(&l);
+    l.object = object;
+    l.object_size = size;
+    l.find = find;
+    bool worked = mach_build(&l, out, identifier);
+    write_text(problem, sizeof problem, "%s", worked ? "" : l.problem);
+    mach_free(&l);
+    return problem;
+}
+#endif
+
+#if defined(__APPLE__) && defined(__aarch64__)
+#include <dlfcn.h>
+#include <sys/stat.h>
+
+/* 0 if libSystem has it, as the program will find it when it starts, and otherwise -1 */
+static int find_in_mac(Text name) {
+    void *found = dlsym(RTLD_DEFAULT, name);
+    Dl_info info;
+    if (!found || !dladdr(found, &info) || !info.dli_fname) return -1;
+    return !strncmp(info.dli_fname, "/usr/lib/system/", 16) || !strcmp(info.dli_fname, "/usr/lib/libSystem.B.dylib") ? 0 : -1;
+}
+
+static Text link_mac(Text object, Text program) {
+    FILE *file = fopen(object, "rb");
+    if (!file) return "cannot read the object file";
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    uint8_t *data = malloc((size_t)size + 1);
+    bool complete = data && fread(data, 1, (size_t)size, file) == (size_t)size;
+    fclose(file);
+    if (!complete) {
+        free(data);
+        return "cannot read the object file";
+    }
+    Text identifier = strrchr(program, '/') ? strrchr(program, '/') + 1 : program;
+    Bytes out = {0};
+    Text problem = link_macho(data, (size_t)size, find_in_mac, identifier, &out);
+    free(data);
+    if (!problem[0]) {
+        /* a new file: macOS remembers the signature of a file that ran before */
+        remove(program);
+        file = fopen(program, "wb");
+        bool written = file && fwrite(out.data, 1, out.length, file) == out.length;
+        if (file) written = fclose(file) == 0 && written;
+        if (!written || chmod(program, 0755) != 0) problem = "cannot write the program file";
+    }
+    free(out.data);
+    return problem;
+}
+#endif
+
 /* Turns the object file into a program file. Gives back "" if it worked, and otherwise why not. */
 Text link_program(Text object, Text program, int64_t stack) {
 #if defined(_WIN32)
@@ -1392,6 +2202,9 @@ Text link_program(Text object, Text program, int64_t stack) {
 #elif defined(__linux__)
     (void)stack;
     return link_linux(object, program);
+#elif defined(__APPLE__) && defined(__aarch64__)
+    (void)stack;
+    return link_mac(object, program);
 #else
     (void)object, (void)program, (void)stack;
     return "not on this system yet";
