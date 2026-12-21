@@ -36,7 +36,7 @@ AIPL is at an early stage, so names and rules can still change.
 
 ## Start
 
-The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs needs, and on Windows building program files too (AIPL has its own linker). On Linux and Mac, and for programs with their own C files, the first build also downloads Clang, about 100 MB. Nothing is installed outside the AIPL folder.
+The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs and building program files needs (AIPL has its own linker for Windows, Linux and Macs with Apple chips). Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, the first time. Nothing is installed outside the AIPL folder.
 
 **Windows** (64-bit Intel or AMD):
 
@@ -70,6 +70,7 @@ cd AIPL
 | [primes.aipl](examples/primes.aipl) | Counting prime numbers, to see the speed |
 | [expenses.aipl](examples/expenses.aipl) | A web app that keeps shared expenses in a database |
 | [store/](examples/store) | An online store with products, customers, orders and a web page |
+| [linking.aipl](examples/linking.aipl) | A tour of many features at once; the tests build it to check AIPL's own linker |
 
 ## Use it with AI
 
