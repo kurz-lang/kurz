@@ -1,0 +1,35 @@
+name: Debug the Linux linker
+on:
+  push:
+    branches: [linux-linker]
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./setup.sh && ./setup.sh clang
+      - name: Build the compiler with the own linker
+        run: |
+          mkdir -p cache/me
+          cp compiler/aipl.aipl compiler/llvm.c compiler/link.c cache/me/
+          ./aipl build cache/me/aipl.aipl
+          ls -la cache/me
+          file cache/me/aipl || true
+      - name: Compare
+        run: |
+          ./aipl llvm compiler/aipl.aipl > want.txt; echo "want exit $?"
+          cache/me/aipl llvm compiler/aipl.aipl > got.txt 2> err.txt; echo "got exit $?"
+          wc -c want.txt got.txt err.txt
+          head -c 2000 err.txt
+          cmp want.txt got.txt || diff want.txt got.txt | head -40
+          cache/me/aipl llvm examples/primes.aipl > p1.txt; ./aipl llvm examples/primes.aipl > p2.txt; cmp p1.txt p2.txt && echo "primes same"
+      - name: Which versions of glibc functions it uses
+        run: |
+          LD_DEBUG=bindings cache/me/aipl llvm examples/primes.aipl 2>&1 >/dev/null | grep -o "normal symbol .*" | sort -u | head -80
+      - name: Where it stops
+        run: |
+          sudo apt-get install -y -qq gdb > /dev/null 2>&1 || true
+          gdb -batch -ex run -ex bt -ex "info registers" --args cache/me/aipl llvm compiler/aipl.aipl > /dev/null 2> gdb.txt || true
+          gdb -batch -ex run -ex bt --args cache/me/aipl llvm compiler/aipl.aipl 2>&1 | grep -v '^[^#]*$' | head -40 || true
