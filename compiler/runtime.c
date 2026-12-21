@@ -1454,6 +1454,39 @@ void rt_write(Text path, Text text, int line) {
     if (!written) rt_fail(rt_join("cannot write ", path), line);
 }
 
+/* A file as a list of numbers from 0 to 255, for pictures, sounds and other files that are not text */
+List *rt_read_bytes(Text path, int line) {
+    FILE *file = open_file(path, "rb");
+    if (!file) rt_fail(rt_join("cannot read ", path), line);
+    List *bytes = rt_list(0, false);
+    unsigned char part[4096];
+    size_t count;
+    while ((count = fread(part, 1, sizeof part, file)) > 0) {
+        for (size_t i = 0; i < count; i++) rt_list_add(bytes, part[i]);
+    }
+    fclose(file);
+    return bytes;
+}
+
+void rt_write_bytes(Text path, List *bytes, int line) {
+    unsigned char *data = malloc(bytes->length ? (size_t)bytes->length : 1);
+    if (!data) out_of_memory();
+    for (int64_t i = 0; i < bytes->length; i++) {
+        int64_t byte = bytes->items[i];
+        if (byte < 0 || byte > 255) {
+            free(data);
+            rt_fail(rt_join(rt_join("a byte is a number from 0 to 255, not ", rt_int_text(byte)),
+                            rt_join(" at position ", rt_int_text(i))), line);
+        }
+        data[i] = (unsigned char)byte;
+    }
+    FILE *file = open_file(path, "wb");
+    bool written = file && fwrite(data, 1, (size_t)bytes->length, file) == (size_t)bytes->length;
+    if (file && fclose(file)) written = false;
+    free(data);
+    if (!written) rt_fail(rt_join("cannot write ", path), line);
+}
+
 /* These give back whether they worked. */
 int64_t rt_delete_file(Text path) {
 #ifdef _WIN32

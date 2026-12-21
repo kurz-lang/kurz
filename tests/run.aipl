@@ -82,6 +82,8 @@ if PART == PARTS:
     write("cache/aipl.aipl", read("compiler/aipl.aipl"))
     write("cache/llvm.c", read("compiler/llvm.c"))
     write("cache/link.c", read("compiler/link.c"))
+    make_folder("cache/lib")                        # the compiler uses the standard library, which is beside it
+    for file in ["time.aipl", "math.aipl", "web.aipl", "tables.aipl"]: write("cache/lib/{file}", read("lib/{file}"))
     run_program([COMPILER, "build", "cache/aipl.aipl"])
     run_with_files([if COMPILER == "./aipl.exe": "cache/aipl.exe" else: "cache/aipl", "llvm", "compiler/aipl.aipl"], "", OUTPUT)
     expect("the compiler compiling itself", if read(OUTPUT) == first and first.length > 100000: "same" else: "different", "same")

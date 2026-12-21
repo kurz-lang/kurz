@@ -1,0 +1,3 @@
+default_missing.aipl, line 2: greet(name, greeting) needs 1 to 2 inputs, but got 0
+    print(greet())
+exit 1

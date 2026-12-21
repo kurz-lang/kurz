@@ -469,8 +469,12 @@ B</pre>
 <li>Functions can be used before the line where they are written, and can call themselves.</li>
 <li>One function can work with several types, like <code>area</code> above.</li>
 <li>To require a type, add it after the input: <code>half(x: float) = x / 2</code>.</li>
+<li>An input can have a value for when it is left out. Such inputs come last.</li>
 <li>A function can read the main program's variables. <code>:=</code> inside a function makes a separate variable of its own.</li>
 </ul>
+<pre class="run">greet(name, greeting = "Hello") = "{greeting}, {name}!"
+print(greet("Ana"), greet("Bo", "Hi"))</pre>
+<pre class="out">Hello, Ana! Hi, Bo!</pre>
 <h3>Inputs: copied or shared</h3>
 <p>Numbers, <code>true</code> and <code>false</code>, and text are copied: changing an input inside a function does not change it outside. Lists, maps and models are shared: a function that adds to a list changes the caller's list too. Giving an input a whole new value only changes the function's own name for it.</p>
 <pre class="run">change(count, words, other) =
@@ -615,7 +619,8 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 </ul>
 
 <h2 id="standard">Standard library</h2>
-<p>These come with AIPL. They need no install and no <code>use</code> line: call them, and only the parts you use go into your program. You may still write <code>use time</code> or <code>use json</code> if you like to show where things come from; it changes nothing. Libraries that other people write are <a href="#packages">packages</a>, which need <code>aipl install</code> and <code>use</code>. <code>aipl search</code> finds both.</p>
+<p>These come with AIPL and are always there, like <code>print</code>: just call them. Only the parts you use go into your program, and your own function or variable with the same name always comes first, so the library never takes a name from you. Writing <code>use time</code> to show where things come from is allowed and changes nothing.</p>
+<p>Everything else is a <a href="#packages">package</a>, which always needs <code>aipl install</code> and a <code>use</code> line. So there is one rule: <strong>no <code>use</code> line means it comes with AIPL.</strong> <code>aipl search</code> finds both.</p>
 <div class="scroll"><table>
 <tr><th>Part</th><th>What it gives</th><th>Like Python's</th></tr>
 <tr><td><a href="#time">Dates and times</a></td><td><code>now()</code> <code>today()</code> <code>parse_time(text)</code> and a <code>Time</code> to add to and compare</td><td><code>datetime</code></td></tr>
@@ -623,11 +628,12 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <tr><td><a href="#json">JSON</a></td><td><code>to_json(value)</code> <code>from_json(text, Type)</code></td><td><code>json</code></td></tr>
 <tr><td><a href="#tables">Tables</a></td><td>A database in a file: <code>table("app.db", Model)</code></td><td><code>sqlite3</code></td></tr>
 <tr><td><a href="#web">The web</a></td><td>Servers with <code>serve</code>, and asking other servers with <code>fetch</code> and <code>send</code></td><td><code>http.server</code> <code>urllib</code>, or Flask and Requests</td></tr>
-<tr><td><a href="#files">Files and programs</a></td><td><code>read</code> <code>write</code> <code>read_csv</code> <code>run_program</code> <code>arguments()</code></td><td><code>os</code> <code>csv</code> <code>subprocess</code> <code>sys.argv</code></td></tr>
+<tr><td><a href="#files">Files and programs</a></td><td><code>read</code> <code>write</code> <code>read_csv</code> <code>read_bytes</code> <code>write_bytes</code> <code>run_program</code> <code>arguments()</code></td><td><code>os</code> <code>csv</code> <code>subprocess</code> <code>sys.argv</code></td></tr>
 <tr><td><a href="#tests">Tests</a></td><td><code>test "name":</code> and <code>check</code>, run with <code>aipl test</code></td><td><code>unittest</code>, or pytest</td></tr>
 <tr><td><a href="#builtins">Input and random</a></td><td><code>ask</code> <code>ask_number</code> <code>random(1, 6)</code></td><td><code>input</code> <code>random</code></td></tr>
 <tr><td><a href="#c">C code</a></td><td><code>use "tools.c":</code> with the functions you need</td><td><code>ctypes</code></td></tr>
 </table></div>
+<p>The parts written in AIPL are in the <code>lib</code> folder, where you can read them: <code>lib/time.aipl</code>, <code>lib/math.aipl</code>, <code>lib/web.aipl</code> and <code>lib/tables.aipl</code>. JSON, <code>table(...)</code> and files are built into the compiler, because they work with the types of your models.</p>
 
 <h2 id="builtins">Built-in functions</h2>
 <div class="scroll"><table>
@@ -659,6 +665,7 @@ true false</pre>
 <tr><td><code>read(path)</code></td><td>The text in a file</td></tr>
 <tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
 <tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
+<tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/examples/picture.aipl">examples/picture.aipl</a> makes a picture</td></tr>
 <tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
 <tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
 <tr><td><code>arguments()</code></td><td>A list of what was typed after the program's name</td></tr>
@@ -1818,7 +1825,6 @@ int main(void) {
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
 <li>Lists, maps and models cannot be compared with <code>==</code>. A model can only be compared with <code>nothing</code>.</li>
-<li>When a function of the standard library stops the program, such as <code>sqrt(-1)</code>, the message names the line in <code>lib/</code>, not yours.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 <li>A function that calls itself forever crashes without a clear message.</li>
 </ul>

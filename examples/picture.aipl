@@ -1,0 +1,39 @@
+# Makes a picture file with write_bytes: a BMP, which is a short header and then the colour of each pixel.
+# Open picture.bmp to see a sunset with a sun.
+
+WIDTH :: 200
+HEIGHT :: 120
+
+# A number as bytes, lowest first
+two(n) = [n % 256, n // 256 % 256]
+four(n) = [n % 256, n // 256 % 256, n // 65536 % 256, n // 16777216 % 256]
+
+row_size := (WIDTH * 3 + 3) // 4 * 4             # each row is a multiple of 4 bytes
+size := 54 + row_size * HEIGHT
+
+data: [int] = []
+data.add_all([66, 77])                            # "BM"
+data.add_all(four(size))
+data.add_all(four(0))
+data.add_all(four(54))                            # where the pixels start
+data.add_all(four(40))                            # the size of the second header
+data.add_all(four(WIDTH))
+data.add_all(four(HEIGHT))
+data.add_all(two(1))
+data.add_all(two(24))                             # bits for each pixel
+data.add_all(four(0))
+data.add_all(four(row_size * HEIGHT))
+data.add_all([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+
+# Rows go from the bottom up; each pixel is blue, green, red
+for y in 0..<HEIGHT:
+    for x in 0..<WIDTH:
+        dx := x - 140
+        dy := y - 60
+        if dx * dx + dy * dy < 400: data.add_all([60, 220, 255])
+        else if y < 30: data.add_all([90, 60, 20])
+        else: data.add_all([80 + y, 100 + y // 2, 255 - y])
+    for padding in 0..<(row_size - WIDTH * 3): data.add(0)
+
+write_bytes("picture.bmp", data)
+print("made picture.bmp: {WIDTH} x {HEIGHT}, {data.length} bytes")

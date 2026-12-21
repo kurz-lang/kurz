@@ -37,7 +37,7 @@ Sum: 17.20 ["cake", "milk"]
 
 - Blocks are indented by 4 spaces after `:` or after a function's `=`. One short statement can go on the same line. `#` starts a comment.
 - Types are worked out for you: int (64-bit), float, bool (`true`, `false`), text (double quotes only), lists `[int]`, maps `{text: int}`, models. A variable keeps its type.
-- Write a type only when needed: `scores: [float] = []` (a new variable), or on an input: `half(x: float) = x / 2`.
+- Write a type only when needed: `scores: [float] = []` (a new variable), or on an input: `half(x: float) = x / 2`. An input can have a value for when it is left out, last: `greet(name, greeting = "Hello") =`.
 - New names always start with `:`: `x := 5` makes a variable, `x: int = 5` one with a type, `TAX :: 0.2` a constant, `MAX: int : 100` a typed constant. `x = 6` only changes a variable that exists; using it for a new name is an error. In a function, `:=` makes its own variable (functions cannot change the main program's).
 - `type Phonebook = {text: text}` names a type; then `book: Phonebook = {}`.
 - Join text by putting values inside it: `"{first} {last}"`. `+` is only for numbers. Formats: `{x:.2f}`, `{x:+.2f}`. Write `\{` for a plain bracket.
@@ -87,7 +87,7 @@ Sum: 17.20 ["cake", "milk"]
 
 - `print(a, b)` `ask("Name? ")` `ask_number("Age? ")` `random(1, 6)` (includes both) `min(a, b)` `max(a, b)`
 - `check(test, "message")` stops if the test is false; `fail("message")` stops with an error (`fail(404, "message")` also gives a web server its answer); `exit("message")` or `exit(0)` ends the program
-- `read(path)` `read_csv(path)` (a list of maps; every value is text: `int(row.units)`) `write(path, text)` `file_exists(path)` `delete_file(path)` `move_file(from, to)` `make_folder(path)`
+- `read(path)` `read_csv(path)` (a list of maps; every value is text: `int(row.units)`) `write(path, text)` `read_bytes(path)` `write_bytes(path, bytes)` (lists of numbers from 0 to 255, for files that are not text) `file_exists(path)` `delete_file(path)` `move_file(from, to)` `make_folder(path)`
 - `arguments()` `run_program(["git", "status"])` `warn("message")` (shown on the error output)
 
 ## Errors
@@ -108,7 +108,7 @@ size := try: int(answer) catch: 0
 
 ## Packages
 
-`aipl install money` (or `owner/name` from GitHub, `name@v1.2` for a version) puts a package in `packages/` and notes its version in `packages.txt`. Then `use money` at the top, without quotes. `aipl install` alone gets all of packages.txt; `aipl run` gets missing ones itself. Also `aipl update`, `aipl remove money`, `aipl search word`. Standard library, built in with no install or `use` line: dates and times, maths, JSON, tables, the web, files, tests, ask and random. (`use time` is allowed but does nothing.) `aipl search word` finds built-in parts and packages.
+`aipl install money` (or `owner/name` from GitHub, `name@v1.2` for a version) puts a package in `packages/` and notes its version in `packages.txt`. Then `use money` at the top, without quotes. `aipl install` alone gets all of packages.txt; `aipl run` gets missing ones itself. Also `aipl update`, `aipl remove money`, `aipl search word`. Standard library, built in with no install or `use` line: dates and times, maths, JSON, tables, the web, files, tests, ask and random. (`use time` is allowed but does nothing.) No `use` line means it comes with AIPL; a package always needs one. `aipl search word` finds built-in parts and packages.
 
 ## Dates and times
 

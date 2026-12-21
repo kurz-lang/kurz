@@ -1,0 +1,4 @@
+# A problem in the standard library shows the line of the program that uses it
+print(sqrt(16))
+x := -1
+print(sqrt(x))

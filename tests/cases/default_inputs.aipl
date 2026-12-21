@@ -1,0 +1,15 @@
+# An input with a value can be left out
+greet(name, greeting = "Hello") = "{greeting}, {name}!"
+print(greet("Ana"))
+print(greet("Bo", "Hi"))
+
+# The value is worked out at each call, and the input can have a type
+add_to(items: [int] = [], extra = 1) =
+    items.add(extra)
+    items
+print(add_to(), add_to(), add_to([5], 6))
+
+model Shop:
+    name: text
+    price(cents: int, sale = false) = if sale: cents - 20 else: cents
+print(Shop("Lamp").price(100), Shop("Lamp").price(100, true))

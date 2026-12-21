@@ -102,3 +102,8 @@ unset_in_loop
 unused_value
 widened_input
 widening
+bytes
+default_inputs
+default_missing
+default_order
+library_lines

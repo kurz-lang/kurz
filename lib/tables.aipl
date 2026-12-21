@@ -1,0 +1,12 @@
+# Tables: a database in a file. Part of AIPL's standard library. table("shop.db", Product) and the functions of a
+# table are built into AIPL, because they need to know the model; this file has the parts written in AIPL.
+
+# shop.all_or_nothing(action): keeps all the changes that action makes to the table, or none if it stops
+aipl_together(table, action) =
+    aipl_start(table)
+    try:
+        action()
+        aipl_keep(table)
+    catch:
+        aipl_undo(table)
+        aipl_fail_again()

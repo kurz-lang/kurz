@@ -1,0 +1,11 @@
+# Files that are not text are lists of numbers from 0 to 255
+data := [137, 80, 78, 71, 0, 255, 10]
+write_bytes("cache/bytes_test.bin", data)
+back := read_bytes("cache/bytes_test.bin")
+print(back, back.length)
+print("ok".bytes(), read_bytes("cache/bytes_test.bin")[5])
+delete_file("cache/bytes_test.bin")
+
+try: write_bytes("cache/bytes_test.bin", [1, 256])
+catch problem: print(problem)
+print(read_bytes("cache/missing.bin"))

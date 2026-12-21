@@ -1,0 +1,43 @@
+# Web servers and asking other servers. Part of AIPL's standard library: a program that uses serve(...), page(...),
+# fetch(...), send(...), Request or Response gets the parts of this file that it needs, without a use line.
+
+# What a visitor asks for. values holds the parts of the address for each :name in the route.
+model Request:
+    method: text
+    path: text
+    text: text
+    values: {text: text}
+    query: {text: text}
+    headers: {text: text}
+    id: int = 0
+
+# The answer to a request, or what another server answers
+model Response:
+    status: int
+    text: text = ""
+    headers: {text: text} = {}
+
+# Answers visitors on this port, for ever. routes: a map from "GET /path" to a function that is given the Request.
+# The address "0.0.0.0" lets other computers in.
+serve(port: int, routes, address = "127.0.0.1") =
+    aipl_routes(routes)
+    aipl_open(port, address)
+    while true:
+        request: Request = aipl_next(routes.keys())
+        action := routes[aipl_route()]
+        try:
+            answer: Response = aipl_reply(action(request))
+            aipl_answer(answer)
+        catch:
+            aipl_problem()
+
+# A web page as the answer to a request
+page(html) = Response(200, html, {"Content-Type" = "text/html; charset=utf-8"})
+
+# Asks another server for a page: fetch("https://example.com").text
+fetch(url, headers: {text: text} = {}) = send("GET", url, "", headers)
+
+# Sends text to another server: send("POST", url, to_json(order))
+send(method, url, body, headers: {text: text} = {}) =
+    answer: Response = aipl_send(method, url, body, headers)
+    answer
