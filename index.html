@@ -12,7 +12,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:84px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Segoe UI",system-ui,sans-serif}
-a{color:var(--accent);text-underline-offset:3px}
+a{color:var(--acce nt);text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wide{max-width:1180px;width:calc(100% - 2*max(5vw,20px));margin:auto}
 #top{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -1602,6 +1602,15 @@ int main(void) {
 </div></figure>
 </div>
 <p>AIPL is 39% shorter than the version with FastAPI and SQLModel, and 52% shorter than the one with Flask and <code>sqlite3</code>. One visitor asked 3000 times for the totals. Flask ran on its built-in server, which is meant for development.</p>
+<h3>A bigger app</h3>
+<p><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples/store"><code>examples/store</code></a> is an online store with products, customers, orders, stock, a sales report and a web page. The same store with FastAPI and SQLModel gives the same answers to 30 requests.</p>
+<div class="scroll"><table>
+<tr><th>What an AI writes or reads</th><th>AIPL</th><th>Python</th><th>AIPL saves</th></tr>
+<tr><td>The server</td><td><strong>971</strong></td><td>1269</td><td>23%</td></tr>
+<tr><td>The server and its web page, which is the same in both</td><td><strong>1423</strong></td><td>1721</td><td>17%</td></tr>
+<tr><td>Also the AIPL guide, for an AI that does not know AIPL</td><td>4012</td><td><strong>1721</strong></td><td>−133%</td></tr>
+</table></div>
+<p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it only pays off in long work with AIPL.</p>
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by AIPL, average per task</figcaption><div class="bars one">

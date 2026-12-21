@@ -27,7 +27,7 @@ Sum: 16.00
 ## Why AIPL
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** 14% fewer than Python on average in small tasks, and 39% fewer in a [web app with a database](examples/expenses.aipl).
+- **Few tokens:** 14% fewer than Python on average in small tasks, and 23–39% fewer in web apps with a database, such as the [online store](examples/store/store.aipl). An AI that does not know AIPL also needs to read its 2,600-token guide first.
 - **Fast:** programs become machine code through LLVM. Most of our [speed tests](https://theabdullahsaleem.github.io/AIPL/#results) finish between half and twice the time of C.
 - **Finds mistakes early:** wrong types, missing values and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, web servers, requests and tests need no extra packages.
@@ -69,6 +69,7 @@ cd AIPL
 | [game.aipl](examples/game.aipl) | A number guessing game |
 | [primes.aipl](examples/primes.aipl) | Counting prime numbers, to see the speed |
 | [expenses.aipl](examples/expenses.aipl) | A web app that keeps shared expenses in a database |
+| [store/](examples/store) | An online store with products, customers, orders and a web page |
 
 ## Use it with AI
 

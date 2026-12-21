@@ -5,6 +5,7 @@ How AIPL compares with other languages in tokens and speed. Every program runs, 
 | Path | Contents |
 |---|---|
 | `app/` | A web app with a database: [examples/expenses.aipl](../examples/expenses.aipl) and the same app in Python, twice |
+| `store/` | A bigger web app: [examples/store](../examples/store) and the same store with FastAPI |
 | `shop/` | One ordinary program in seven languages: `compare.py` measures size, time, memory and build time |
 | `mistakes/` | Three common mistakes in the same languages |
 | `new/` | 10 tasks written after the language was settled, in AIPL and Python |
@@ -19,6 +20,7 @@ pip install tiktoken fastapi sqlmodel uvicorn flask
 python benchmark/check.py
 python benchmark/app/compare.py
 python benchmark/shop/compare.py
+python benchmark/store/compare.py
 ```
 
 ## Tokens
@@ -47,6 +49,14 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 | Python | 571 | 7% | 10.27 s | 15 MB |
 
 Python takes 15.47 s as written, and 10.27 s with its main code in a function.
+
+## A bigger web app
+
+| | AIPL | Python | AIPL saves |
+|---|---|---|---|
+| Server | 971 | 1269 | 23% |
+| With the web page | 1423 | 1721 | 17% |
+| With the page and the AIPL guide | 4012 | 1721 | -133% |
 
 ## The web app
 
