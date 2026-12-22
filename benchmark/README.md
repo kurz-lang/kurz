@@ -8,7 +8,7 @@ How Kurz compares with other languages in tokens and speed. Every program runs, 
 | `store/` | A bigger web app: [examples/store](../examples/store) and the same store with FastAPI |
 | `shop/` | One ordinary program in seven languages: `compare.py` measures size, time, memory and build time |
 | `mistakes/` | Three common mistakes in the same languages |
-| `new/` | 15 tasks written after the language was settled, in Kurz and Python. h8, h11 and h13 showed that `.title()`, `.wrap()` and `%=` were missing; they were added and the tasks use them. Before h11 and h13 did, the 15 averaged 2% |
+| `new/` | 15 tasks written after the language was settled, in Kurz and Python. h8, h11 and h13 showed that `.title()`, `.wrap()` and `%=` were missing; they were added and the tasks use them. Before h11 and h13 did, the 15 averaged 2%. h10, h13 and h14 now also use widths in `{}`, `+=` on text and open slices such as `s[2..]` |
 | `tasks/` | Kurz solutions to 20 of the tasks in `draft/tasks/`; 13 of those are also in Python, JavaScript, TypeScript, Java, Go, Nim and C. Task 13 showed that records were missing; they were added and it uses one |
 | `speed/` | The programs behind the speed table in the documentation: `compare.py` measures them |
 | `draft/` | The first study, made before Kurz had a compiler, with the solutions in the other languages |
@@ -30,14 +30,14 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 | Tasks | Compared with | Tokens saved |
 |---|---|---|
-| 15 new tasks | Python | 15% |
-| 20 tasks used while designing the language | Python | 15% |
+| 15 new tasks | Python | 17% |
+| 20 tasks used while designing the language | Python | 16% |
 | 13 of those tasks | JavaScript | 31% |
 | | Nim | 32% |
 | | TypeScript | 36% |
 | | Java | 48% |
 | | Go | 51% |
-| | C | 58% |
+| | C | 59% |
 
 ## One program in seven languages
 
@@ -59,7 +59,7 @@ Python takes 14.03 s as written, and 9.13 s with its main code in a function. Ku
 |---|---|---|---|
 | Server | 875 | 1269 | 31% |
 | With the web page | 1327 | 1721 | 23% |
-| With the page and the short Kurz guide | 2920 | 1721 | -70% |
+| With the page and the short Kurz guide | 2940 | 1721 | -71% |
 
 ## The web app
 

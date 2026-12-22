@@ -654,7 +654,7 @@ model Parser:
         if at("or"):
             line := advance().line
             if not (at_kind("name") and advance().value == "nothing"): mistake(line, "after a type, \"or\" can only be followed by \"nothing\"")
-            type = "{type}?"
+            type += "?"
         type
 
     read_plain_type() =
@@ -862,6 +862,16 @@ model Parser:
         low := sum()
         if at_any(["..", "..<"]): range(low) else: low
 
+    # What goes in brackets after a list or text: an item, or a part, which can leave out where it starts or ends:
+    # text[2..] is from position 2 to the end, text[..<3] the first three
+    position(line) =
+        low := if at_any(["..", "..<"]): Node("number", line, "0") else: sum()
+        if not at_any(["..", "..<"]): return low
+        if tokens[i + 1].is_symbol("]"):
+            advance()
+            return Node("range", line, "", [low, Node("number", line, "-1")], [], [], true)
+        range(low)
+
     range(low: Node) =
         token := advance()
         high := sum()
@@ -958,7 +968,7 @@ model Parser:
                 name := read_name("a field or method name")
                 node = if accept("("): Node("method", token.line, name, [node], arguments(true)) else: Node("field", token.line, name, [node])
             else:
-                place := read_source()
+                place := position(token.line)
                 expect("]", "to close the position")
                 # user.name is written user.name: one way for each thing. Words that maps use for their own
                 # functions, such as keys, still need the brackets.
@@ -975,7 +985,7 @@ model Parser:
         kind := token.kind
         if kind == "number":
             digits := token.value
-            while digits.length > 1 and digits.starts_with("0"): digits = digits[1..-1]
+            while digits.length > 1 and digits.starts_with("0"): digits = digits[1..]
             if digits.length > 19 or digits.length == 19 and digits > "9223372036854775807":
                 mistake(line, "this number is too large")
             return Node("number", line, digits)
@@ -1183,12 +1193,32 @@ model Parser:
         parts
 
 # The .2f in "price:.2f", or ""
+# The format after the last : in "{price:>8.2f}": an optional < > or ^ (left, right, middle), a width, and .2f or +.2f
+# for decimals. {x:5} needs no spaces before the :, so that the end of {if ok: 1 else:5} is not taken for a format.
 number_format(text) =
-    if not text.ends_with("f") or not text.has(":"): return ""
+    if not text.has(":"): return ""
     style := text.split(":")[-1]
-    digits := style.replace("+", "").replace(".", "").replace("f", "")
-    if digits.length in 1..2 and digits.characters().all(c => is_digit(c)) and style in [".{digits}f", "+.{digits}f"]: style
-    else: ""
+    if style == "": return ""
+    parts := format_parts(style)
+    decimals := parts[2].replace("+", "")
+    if decimals != "":
+        places := decimals[1..<decimals.length - 1]
+        if not (decimals.starts_with(".") and decimals.ends_with("f") and places.length in 1..2 and places.characters().all(c => is_digit(c))):
+            return ""
+        if parts[2].replace(decimals, "") not in ["", "+"]: return ""
+    if parts[1].length > 3 or (parts[1] == "" and decimals == ""): return ""
+    if parts[0] == "" and decimals == "" and text[0..<text.length - style.length - 1].has(" "): return ""
+    style
+
+# "<", "12", ".2f" for "<12.2f"
+format_parts(style) =
+    align := if style[0] in ["<", ">", "^"]: style[0] else: ""
+    rest := style[align.length..]
+    width := ""
+    while rest != "" and is_digit(rest[0]):
+        width += rest[0]
+        rest = rest[1..]
+    [align, width, rest]
 
 
 # ---------------------------------------------------------------- types and LLVM code
@@ -1224,10 +1254,10 @@ with_groups(type, has_numbers) =
     if not type.has("=>"): return type
     parts := type.split("=>")
     result := parts[0]
-    for part in parts[1..-1]:
+    for part in parts[1..]:
         size := 0
         while size < part.length and is_digit(part[size]): size++
-        result = "{result}=>{if has_numbers: group(part[0..<size]) else: ""}{part[size..-1]}"
+        result += "=>{if has_numbers: group(part[0..<size]) else: ""}{part[size..]}"
     result
 
 # The type that can hold both, or "" if there is none
@@ -1240,7 +1270,7 @@ join_types(a, b) =
     if b in [UNKNOWN, NEVER] and a != UNKNOWN: return a
     if a in [UNKNOWN, NEVER]: return b
     if is_function(a) and is_function(b):
-        join_groups(a[2..-1], b[2..-1])
+        join_groups(a[2..], b[2..])
         return a
     if is_list(a) and is_list(b):
         item := join_types(item_type(a), item_type(b))
@@ -1491,7 +1521,7 @@ model Compiler:
         shapes := ""
         for name, item in models:
             fields := item.fields.map(x => "\t{x.name}\t{x.type}\t{x.default.length}").join("")
-            shapes = "{shapes}{name}{fields}\n"
+            shapes += "{name}{fields}\n"
         shapes
 
     # A function that gives a field its default value, for JSON and tables
@@ -2188,7 +2218,7 @@ model Compiler:
         needs_value(held, at)
         if held.type in [UNKNOWN, NEVER]: return unknown()
         if not is_function(held.type): mistake(at, "{a(held.type)} cannot be called, because it is not a function")
-        wanted := group(held.type[2..-1])
+        wanted := group(held.type[2..])
         numbers := closures.keys().where(x => (x in made or x in made_before) and group(x) == wanted)
         if numbers.length == 0: return unknown()
         if numbers.length == 1: return call_one(closures[numbers[0]], held, values, arguments, at, is_reply)
@@ -2307,7 +2337,7 @@ model Compiler:
         call_at("Nothing", changes[name], values, at)
 
     table_method(name, owner: Value, given: [Node], at) =
-        type := owner.type[6..-1]
+        type := owner.type[6..]
         if name == "all_or_nothing":
             if given.length != 1: mistake(at, "all_or_nothing needs 1 input, a function, but got {given.length}")
             outer := scope.renamed
@@ -2336,12 +2366,12 @@ model Compiler:
             if is_plain: is_plain = pieces[0].kind == "plain"
             if not is_plain: mistake(at, "where needs a plain condition, with a ? for each value, such as: where(\"age > ?\", 18)")
             condition = pieces[0].name
-            values = given[1..-1].map(x => expression(x, UNKNOWN))
+            values = given[1..].map(x => expression(x, UNKNOWN))
         kinds := ""
         items := call("[int]", "rt_list", [whole(values.length), whole(1)])
         for value in values:
             if not (value.type in TYPES or value.type in [UNKNOWN, NEVER] or is_clock(value.type)): mistake(at, "where cannot compare with {a(value.type)}")
-            kinds = "{kinds}{value.type}:"
+            kinds += "{value.type}:"
             call("Nothing", "rt_list_add", [items, to_item(value)])
         call_at("[{type}]", "rt_table_where", [owner, constant(condition), items, constant(kinds)], at)
 
@@ -2761,7 +2791,7 @@ model Compiler:
             type = joined
         if type == UNKNOWN: return unknown()
         result := convert(values[0], type)
-        for value in values[1..-1]:
+        for value in values[1..]:
             other := convert(value, type)
             test := compare(if node.name == "min": "<" else: ">", other, result)
             result = produce(type, "select i1 {test.code}, {llvm_type(type)} {other.code}, {llvm_type(type)} {result.code}")
@@ -2871,7 +2901,7 @@ model Compiler:
         values: [Value] = []
         for part in node.parts:
             value := text_piece(part)
-            kinds = "{kinds}{value.type[0]}"
+            kinds += "{value.type[0]}"
             values.add(value)
         for j, value in values:
             keep(to_item(value), produce("text", "getelementptr i64, ptr {pieces}, i64 {j}").code)
@@ -2883,19 +2913,27 @@ model Compiler:
         value := expression(node.parts[0], UNKNOWN)
         needs_value(value, node.line)
         if node.name == "": return if value.type in ["int", "float"]: value else: value_text(value, node.line)
-        number(value, node.line, "a number format")
-        call("text", "rt_format", [constant("%{node.name}"), convert(value, "float")])
+        parts := format_parts(node.name)
+        is_number := value.type in ["int", "float"]
+        shown := value_text(value, node.line)
+        if parts[2] != "":
+            number(value, node.line, "a number format")
+            shown = call("text", "rt_format", [constant("%{parts[2]}"), convert(value, "float")])
+        if parts[1] == "": return shown
+        # numbers go to the right and text to the left, unless the format says
+        side := if parts[0] == "": (if is_number: ">" else: "<") else: parts[0]
+        call("text", "rt_pad", [shown, whole(int(parts[1])), whole(["<", ">", "^"].find(side))])
 
     # A type as the support code reads it, with @ before the names of models: [@Person]
     shown_type(type) =
         result := ""
         word := ""
         for letter in "{type} ".characters():
-            if letter == "_" or letter.lower() != letter.upper() or letter in "0123456789": word = "{word}{letter}"
+            if letter == "_" or letter.lower() != letter.upper() or letter in "0123456789": word += letter
             else:
-                if word != "": result = "{result}{if word in models: "@" else: ""}{word}"
+                if word != "": result += "{if word in models: "@" else: ""}{word}"
                 word = ""
-                result = "{result}{letter}"
+                result += letter
         result[0..<result.length - 1]
 
     # The fields of every model, for rt_show: |, then a line "@Name<tab>field<tab>type..." for each
@@ -2995,8 +3033,9 @@ model Compiler:
     binary(operator, first: Value, second: Node, at) = binary_values(operator, first, expression(second, UNKNOWN), at)
 
     binary_values(operator, first: Value, other: Value, at) =
-        if operator == "+" and (first.type == "text" or other.type == "text"):
-            mistake(at, "join text by putting values inside it: \"\{first} \{second}\"")
+        if operator == "+" and first.type == "text" and other.type == "text": return call("text", "rt_join", [first, other])
+        if operator == "+" and (first.type == "text" or other.type == "text") and not (UNKNOWN in [first.type, other.type]):
+            mistake(at, "only text can be added to text; put other values inside it: \"total: \{total}\"")
         number(first, at, "\"{operator}\"")
         number(other, at, "\"{operator}\"")
         type := if operator == "/": "float" else: join_types(first.type, other.type)
@@ -3131,7 +3170,7 @@ model Compiler:
 
     join_texts(pieces: [Value]) =
         result := pieces[0]
-        for piece in pieces[1..-1]: result = call("text", "rt_join", [result, piece])
+        for piece in pieces[1..]: result = call("text", "rt_join", [result, piece])
         result
 
     # One side of a comparison, for the message of a check that did not pass
@@ -3149,12 +3188,12 @@ model Compiler:
         pieces.add(Node("plain", at, "\n"))
         values: [Value] = []
         for piece in pieces.where(x => x.kind != "plain"):
+            if piece.name != "":                     # with a format, such as {price:>8.2f}
+                values.add(text_piece(piece))
+                continue
             value := expression(piece.parts[0], UNKNOWN)
             needs_value(value, at)
-            if piece.name != "":
-                number(value, at, "a number format")
-                value = convert(value, "float")
-            else if not (value.type in ["int", "float"]): value = value_text(value, at)
+            if not (value.type in ["int", "float"]): value = value_text(value, at)
             values.add(value)
         plain: [text] = []
         next := 0
@@ -3165,8 +3204,7 @@ model Compiler:
                 plain = []
                 value = values[next]
                 next += 1
-                if piece.name != "": call("Nothing", "rt_print_format", [constant("%{piece.name}"), value])
-                else if value.type == "int": call("Nothing", "rt_print_int", [value])
+                if value.type == "int": call("Nothing", "rt_print_int", [value])
                 else if value.type == "float": call("Nothing", "rt_print_dec", [value])
                 else: call("Nothing", "rt_print", [value])
         call("Nothing", "rt_print", [constant(plain.join(""))])
@@ -3193,7 +3231,7 @@ model Compiler:
             "a list of {if inner.has("=>"): "functions" else: MANY_NAMES.get(inner, "{inner} values")}"
         else if is_map(type): "a map"
         else if type.starts_with("table "): "a table"
-        else if type.starts_with("__"): "a record ({type[2..-1].split("__").join(", ")})"
+        else if type.starts_with("__"): "a record ({type[2..].split("__").join(", ")})"
         else if type in models: "a {type}"
         else if is_maybe(type): "{a(type[0..-2])} or nothing"
         else: KIND_NAMES.get(type, "an unknown value")
@@ -3252,8 +3290,8 @@ without_settings(line) =
         start := " \"{name}\"=\""
         while start in result:
             before := result.split(start)[0]
-            rest := result[before.length + start.length..-1]
-            result = "{before}{rest[rest.find("\"") + 1..-1]}"
+            rest := result[before.length + start.length..]
+            result = "{before}{rest[rest.find("\"") + 1..]}"
     result
 
 # A short fingerprint of a text. Line ends do not count, so that a copy with Windows line ends gives the same one.
@@ -3275,7 +3313,7 @@ c_code(path, part, target) =
     make_folder("{home()}/cache")
     folder := if target == "": "{home()}/cache" else: "{home()}/cache/{target}"
     make_folder(folder)
-    name := if is_support: "{part}.c" else: path[after_folder(path)..-1]
+    name := if is_support: "{part}.c" else: path[after_folder(path)..]
     current := read(path)
     if file_exists("{folder}/{name}") and file_exists("{folder}/{name}.ll"):
         if read("{folder}/{name}") == current: return read("{folder}/{name}.ll")
@@ -3293,7 +3331,7 @@ c_code(path, part, target) =
         if line.starts_with("attributes "): lines.add(without_settings(line))
         # Clang names the C file with its whole path, which would show the folders of whoever translated it
         else if line.starts_with("!") and line.has(" = !DIFile("):
-            lines.add("{line.split(" = ")[0]} = !DIFile(filename: \"{path[after_folder(path)..-1]}\", directory: \".\")")
+            lines.add("{line.split(" = ")[0]} = !DIFile(filename: \"{path[after_folder(path)..]}\", directory: \".\")")
         else if is_support and line.starts_with("define ") and not line.starts_with("define internal "):
             lines.add(line.replace("define dso_local ", "define ").replace("define ", "define internal "))
         else: lines.add(line)
@@ -3383,7 +3421,7 @@ project_folder(start) =
     folder := start
     for level in 1..30:
         if file_exists("{folder}packages.txt"): return folder
-        folder = "{folder}../"
+        folder += "../"
     start
 
 read_packages(folder) =
@@ -3443,10 +3481,10 @@ source_of(word) =
 package_name(source) =
     place := source.replace("\\", "/")
     while place.ends_with("/"): place = place[0..<place.length - 1]
-    name := place[after_folder(place)..-1]
+    name := place[after_folder(place)..]
     if name.has(":"): name = name.split(":")[-1]
     if name.ends_with(".git"): name = name[0..<name.length - 4]
-    if name.starts_with("kurz-"): name = name[5..-1]
+    if name.starts_with("kurz-"): name = name[5..]
     name
 
 is_package_name(name) =
@@ -3459,7 +3497,7 @@ split_version(word) =
     for i, letter in word:
         if letter == "@": place = i
     if place <= 0: return [word, ""]
-    version := word[place + 1..-1]
+    version := word[place + 1..]
     if version == "" or version.has("/") or version.has(":"): return [word, ""]
     [word[0..<place], version]
 
@@ -3482,7 +3520,7 @@ listed_packages() =
     for line in package_list().replace("\r\n", "\n").lines():
         parts := line.replace("\t", " ").split(" ").where(x => x != "")
         if parts.length < 2 or parts[0].starts_with("#"): continue
-        found.add([parts[0], parts[1], if parts.length > 2: parts[2..-1].join(" ") else: ""])
+        found.add([parts[0], parts[1], if parts.length > 2: parts[2..].join(" ") else: ""])
     found
 
 # Gets a package into the folder packages of the project and gives back its exact version.
@@ -3598,7 +3636,7 @@ package_file(base, folder, name) =
     for level in 1..30:
         place := "{folder}{up}packages/{name}/{name}.kurz"
         if file_exists("{base}{place}"): return place
-        up = "{up}../"
+        up += "../"
     ""
 
 if inputs.length > 0 and inputs[0] in PACKAGE_COMMANDS:
@@ -3618,7 +3656,7 @@ if not (command in ["run", "test", "build", "llvm"]): exit(HELP)
 path := inputs[1]
 target = if command == "build" and inputs.length > 2: inputs[2] else: ""
 if target != "" and not (target in TARGETS): exit("cannot build for \"{target}\"; use {TARGETS.keys().join(", ")}")
-file_name := path[after_folder(path)..-1]
+file_name := path[after_folder(path)..]
 if not file_exists(path): exit("cannot read {path}: there is no such file")
 
 # Reads one file of the program. All the files share their functions, models and C functions.
@@ -3754,7 +3792,7 @@ add_library(file, text_so_far) =
         if line == "" or line.starts_with(" ") or line.starts_with("#"):
             if parts: parts[-1].last = i
         else if line.starts_with("model "):
-            parts.add(LibraryPart(first_name(line[6..-1]), true, i, i))
+            parts.add(LibraryPart(first_name(line[6..]), true, i, i))
         else:
             parts.add(LibraryPart(first_name(line), false, i, i))
     # Names the program gives to the functions of its models also stay its own: in a model, a function with the
@@ -3765,7 +3803,7 @@ add_library(file, text_so_far) =
     chosen: {int: bool} = {}
     text := code_only(text_so_far)
     for method, function in LIBRARY_HOOKS:
-        if text.has(".{method}("): text = "{text}\n{function}()"
+        if text.has(".{method}("): text += "\n{function}()"
     words: {text: bool} = {}
     for word in text.words(): words[word] = true
     changed := true
@@ -3777,7 +3815,7 @@ add_library(file, text_so_far) =
             chosen[p] = true
             changed = true
             code := lines[part.first..part.last].join("\n")
-            text = "{text}\n{code_only(code)}"
+            text += "\n{code_only(code)}"
             for word in code.words(): words[word] = true
     if not chosen: return text_so_far
     kept: [text] = []
@@ -3981,7 +4019,7 @@ if target != "":
     write(all_code, "{support}\n{code}{MAIN}")
     for_windows := target.starts_with("windows")
     other_program := "{program_file(path, for_windows)}"
-    if not for_windows: other_program = "{other_program}-{target}"
+    if not for_windows: other_program += "-{target}"
     options := ["-target", TARGETS[target], "-std=gnu17", "-O2", "-fno-sanitize=undefined", all_code]
     for library in parser.libraries: options.add("{folder}{library.path}")
     options.add_all(["-o", other_program])
@@ -4004,11 +4042,11 @@ if command != "build":
 add_code("{llvm_reachable(support_code, "{own_code}\n{library_code.join("\n")}")}\n{own_code}")
 for other in library_code: add_code(other)
 
-if command != "build": exit(llvm_run(inputs[2..-1]))
+if command != "build": exit(llvm_run(inputs[2..]))
 
 is_windows := system_name() == "windows"
 program := program_file(path, is_windows)
-if is_folder(program) == 1: program = "{program}.out"    # bank.kurz can have a folder called bank beside it
+if is_folder(program) == 1: program += ".out"    # bank.kurz can have a folder called bank beside it
 part = "{home()}/cache/{random(1, 1000000000)}.o"
 if llvm_save(part) == 0: exit("cannot write {part}")
 # a program that is running cannot be deleted, but it can be moved out of the way

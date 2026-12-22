@@ -3,7 +3,7 @@ NUMERALS :: {1000 = "M", 900 = "CM", 500 = "D", 400 = "CD", 100 = "C", 90 = "XC"
 to_roman(number) =
     result := ""
     for value, letters in NUMERALS:
-        result = "{result}{letters.repeat(number // value)}"
+        result += letters.repeat(number // value)
         number %= value
     result
 
@@ -12,7 +12,7 @@ from_roman(text) =
     for value, letters in NUMERALS:
         while text.starts_with(letters):
             total += value
-            text = text[letters.length..-1]
+            text = text[letters.length..]
     total
 
 for number in [4, 9, 14, 1994, 2026]:

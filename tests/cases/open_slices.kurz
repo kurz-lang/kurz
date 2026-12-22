@@ -1,0 +1,10 @@
+# Parts that leave out where they start or end, and text joined with +
+word := "kurzweil"
+print(word[4..], word[..<4], word[..3], word[..])
+items := [1, 2, 3, 4, 5]
+print(items[2..], items[..<2], items[-2..])
+result := ""
+for letter in ["a", "b", "c"]: result += letter
+print(result, "x" + result + "y")
+greeting := "Hi " + word[0..<4].title()
+print(greeting)

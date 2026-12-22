@@ -143,3 +143,5 @@ hint_braces
 guide_short
 security
 table_more
+open_slices
+text_width

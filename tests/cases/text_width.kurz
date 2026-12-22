@@ -1,0 +1,7 @@
+# Widths in text: < left, > right, ^ in the middle; numbers go right and text left by themselves
+for name, price in {tea = 2.5, "big cake" = 12.25, "café" = 0.8}:
+    print("|{name:<9}|{price:>7.2f}|{name:>9}|{name:^10}|{price:8}|")
+count := 7
+print("[{count:3}] [{count:<3}] [{"ok":5}] [{count:+.1f}]")
+ok := true
+print("{if ok: 1 else:2}")

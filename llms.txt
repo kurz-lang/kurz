@@ -28,7 +28,7 @@ p := (name = "Ana", age = 30)                    # a record: a model with no nam
 
 - A block follows `:` or a function's `=`, indented 4 spaces, or on the same line.
 - `x := 5` makes a variable, `x = 6` changes it, `TAX :: 0.2` is a constant. Types are worked out and never change: int, float, bool, text, `[int]`, `{text: int}`, models. Write one only if needed: `half(x: float) = x / 2`.
-- Text uses double quotes, with values inside: `"{a} {b:.2f}"`; no `+` on text; `\{` for a bracket.
+- Text uses double quotes, with values inside: `"{a} {b:.2f} {c:>5}"`; `+` joins texts; `\{` for a bracket. Parts: `s[2..]` (to the end), `s[..<3]`.
 - `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10`, `10..0 by -2`, `(1..5).map(x => x * x)`.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false.
 - Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. Small ones: `x => x * 2`, `(a, b) => a + b`. Functions are values.
@@ -79,4 +79,4 @@ A route takes the `request`, the JSON with its type, or both: `(request, user: U
 
 ## Not in Kurz
 
-`def class import let var null None True len() str() except '...' f"..."`, `+` on text, functions inside functions, time zones and threads. The compiler says what to write instead.
+`def class import let var null None True len() str() except '...' f"..."`, functions inside functions, time zones and threads. The compiler says what to write instead.

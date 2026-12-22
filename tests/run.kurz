@@ -54,7 +54,7 @@ for block in read("index.html").replace("\r\n", "\n").split("<pre class=\""):
     if block.has("</pre>") and not block.starts_with("<!"):
         this_kind := block[0..<block.find("\">")]
         if this_kind in ["run", "bad", "code", "test"]: number += 1
-        content := from_page(block.split("</pre>")[0][this_kind.length + 2..-1])
+        content := from_page(block.split("</pre>")[0][this_kind.length + 2..])
         is_mine := number % PARTS == PART - 1
         if is_mine and this_kind in ["run", "bad", "code", "test"]:
             example = content
@@ -126,7 +126,7 @@ if PART == PARTS:
     git_in("{root}/greet", ["commit", "-q", "-a", "-m", "newer"])
     write("{root}/shout/packages.txt", "greet ../greet {first}\n")
     for command in [["init", "-q"], ["add", "."], ["commit", "-q", "-m", "first"]]: git_in("{root}/shout", command)
-    program = "../../../{COMPILER[2..-1]}"
+    program = "../../../{COMPILER[2..]}"
     app := "{root}/app"
     run_with_files(in_folder(app, "{program} install ../shout"), "", OUTPUT)
     noted := if file_exists("{app}/packages.txt"): read("{app}/packages.txt").replace("\r\n", "\n").lines() else: []

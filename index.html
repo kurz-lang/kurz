@@ -269,17 +269,20 @@ A plain bracket: { and a quote: "</pre>
 <tr><th>Write</th><th>To get</th></tr>
 <tr><td><code>{x:.2f}</code></td><td>A number with 2 decimal places (any number of digits works)</td></tr>
 <tr><td><code>{x:+.2f}</code></td><td>The same, always showing + or -</td></tr>
+<tr><td><code>{name:&lt;10}</code> <code>{x:&gt;5}</code> <code>{x:^7}</code></td><td>At least 10, 5 or 7 characters wide, on the left, right or in the middle, as for a table. Without <code>&lt;</code> or <code>&gt;</code>, numbers go to the right and text to the left. It works with decimals too: <code>{price:&gt;8.2f}</code></td></tr>
 <tr><td><code>\n</code>, <code>\t</code> and <code>\r</code></td><td>A new line, a tab and a carriage return</td></tr>
 <tr><td><code>\"</code> <code>\\</code> <code>\{</code> <code>\}</code></td><td>The character itself</td></tr>
 </table></div>
 
-<p>Text can also continue over several lines. Positions count characters from 0, and negative positions count from the end.</p>
+<p>Text can also continue over several lines. Positions count characters from 0, and negative positions count from the end. <code>name[4..]</code> goes on to the end, and <code>name[..&lt;3]</code> is the first three characters. <code>+</code> joins two texts, and <code>line += "!"</code> adds to one.</p>
 <pre class="run">name := "Zoë Smith"
-print(name.length, name[0], name[-1], name[0..2])
+print(name.length, name[0], name[-1], name[0..2], name[4..])
 print(name.upper(), name.find("Smith"), name.split(" "))
+print("Dr " + name[..&lt;3])
 print(name.replace("Smith", "Jones"), "Zo" in name)</pre>
-<pre class="out">9 Z h Zoë
+<pre class="out">9 Z h Zoë Smith
 ZOë SMITH 4 ["Zoë", "Smith"]
+Dr Zoë
 Zoë Jones true</pre>
 <div class="scroll"><table>
 <tr><th>On a text</th><th>What it gives</th></tr>
@@ -1866,20 +1869,20 @@ int main(void) {
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
 <tr><td>The server</td><td><strong>875</strong></td><td>1269</td><td>31%</td></tr>
 <tr><td>The server and its web page, which is the same in both</td><td><strong>1327</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2920</td><td><strong>1721</strong></td><td>−70%</td></tr>
+<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2940</td><td><strong>1721</strong></td><td>−71%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it pays off from about the fourth program of this size in the same conversation. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">
-<span>against Python, 15 new tasks</span><i style="width:15%"></i><span>15%</span>
-<span>against Python, 20 earlier tasks</span><i style="width:15%"></i><span>15%</span>
+<span>against Python, 15 new tasks</span><i style="width:17%"></i><span>17%</span>
+<span>against Python, 20 earlier tasks</span><i style="width:16%"></i><span>16%</span>
 <span>against JavaScript, 13 of those</span><i style="width:31%"></i><span>31%</span>
 <span>against Nim, 13 of those</span><i style="width:32%"></i><span>32%</span>
 <span>against TypeScript, 13 of those</span><i style="width:36%"></i><span>36%</span>
 <span>against Java, 13 of those</span><i style="width:48%"></i><span>48%</span>
 <span>against Go, 13 of those</span><i style="width:51%"></i><span>51%</span>
-<span>against C, 13 of those</span><i style="width:58%"></i><span>58%</span>
+<span>against C, 13 of those</span><i style="width:59%"></i><span>59%</span>
 </div></figure>
 <p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Task 13 showed that Kurz needed a model where Python used a tuple, so records were added and the task uses one. Kurz is still a few tokens longer than Python in 2 of the new tasks and 3 of the earlier ones. It is shorter than JavaScript, TypeScript, Java, Go, Nim and C in every one of the 13 tasks written in those languages. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
 <h3>Speed in seven kinds of work</h3>

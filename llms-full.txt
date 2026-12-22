@@ -26,7 +26,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - Indent blocks 4 spaces after `:` or a function's `=`; a short statement can follow on the same line. `#` comments.
 - Types are worked out and never change: int (64-bit), float, bool, text (double quotes only), `[int]`, `{text: int}`, models. Even `scores := []` gets its type from later use; write one only when needed: `half(x: float) = x / 2`, `type Phonebook = {text: text}`.
 - `x := 5` makes a variable, `x = 6` changes it. Constants: `TAX :: 0.2`.
-- Text: `"{first} {last}"` (no `+` on text), `{x:.2f}`, `\{` for a plain bracket.
+- Text: `"{first} {last}"`, `{x:.2f}`, widths as in Python: `{name:<10}` `{x:>5}` `{x:^7}` `{price:>8.2f}`, `\{` for a plain bracket; `+` joins two texts, `line += "!"`. Parts of text and lists: `text[2..5]` (includes 5), `text[2..]` (to the end), `text[..<3]`, `items[-2..]`.
 - `/` always gives float, `//` rounds down; `x++` only as a statement. Ranges: `1..10` (includes 10), `1..<10`, `10..0 by -2`, also as lists: `(1..5).map(x => x * x)`.
 - `elif` (or `else if`); as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`.
 - Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. `keep count := 0` keeps its value between calls.
@@ -125,5 +125,5 @@ int is `int64_t`, float `double`, bool `bool`, text `const char *`.
 ## What Kurz does not have
 
 - No time zones or running several things at once.
-- No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
+- No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()` or single quotes.
 - No functions inside functions. Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.

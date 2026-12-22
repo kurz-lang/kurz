@@ -533,6 +533,22 @@ Text rt_format(Text format, double x) {
     return result;
 }
 
+/* "{x:>5}": text made as wide as width, with spaces on the left (side 1), right (0) or both (2). Letters are counted,
+   not bytes, so that é takes one place. */
+Text rt_pad(Text text, int64_t width, int64_t side) {
+    int64_t letters = 0;
+    for (Text c = text; *c; c++) letters += (*c & 0xC0) != 0x80;
+    if (letters >= width) return text;
+    int64_t space = width - letters, before = side == 1 ? space : side == 2 ? space / 2 : 0;
+    size_t length = strlen(text);
+    char *result = rt_alloc(length + (size_t)space + 1, false);
+    memset(result, ' ', (size_t)before);
+    memcpy(result + before, text, length);
+    memset(result + before + length, ' ', (size_t)(space - before));
+    result[length + (size_t)space] = '\0';
+    return result;
+}
+
 /* One text from several pieces. kinds has a letter for each: t for text, i for int, f for float. */
 Text rt_build(int64_t count, Text kinds, int64_t *pieces) {
     char small[512];
