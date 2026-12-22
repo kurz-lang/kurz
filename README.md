@@ -39,6 +39,8 @@ Kurz is at an early stage, so names and rules can still change.
 
 The easiest way: install the [Kurz Language extension](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang) in VS Code (search for "Kurz" in the Extensions view). It comes with the whole language and gives run and build buttons.
 
+> **The extension is out of date.** It comes with an older Kurz, without the newest parts such as the backend features, `it`, widths in `{}` and open parts like `s[2..]`. It gets the newest Kurz from GitHub once a day; run **Kurz: Get the Newest Version** from the command palette to get it right away, or set Kurz up without VS Code as described below.
+
 Without VS Code:
 
 The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs and building program files needs (Kurz has its own linker for Windows, Linux and Macs with Apple chips). Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, the first time. Nothing is installed outside the Kurz folder.
