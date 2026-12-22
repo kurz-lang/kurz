@@ -1,0 +1,3 @@
+short_it_print.kurz, line 2: it and .name only work inside a call that takes a function, such as items.where(it > 0)
+    print(it)
+exit 1

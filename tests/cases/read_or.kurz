@@ -1,0 +1,10 @@
+model Task:
+    text: text
+    done: bool = false
+
+tasks := from_json(read("no such file.json", "[]"), [Task])
+print(tasks.length)
+tasks.add(Task("tea"))
+write("read_or.json", to_json(tasks))
+print(from_json(read("read_or.json", "[]"), [Task])[0].text)
+delete_file("read_or.json")

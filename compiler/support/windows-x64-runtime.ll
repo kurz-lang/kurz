@@ -1,4 +1,4 @@
-; translated from runtime.c 545488846
+; translated from runtime.c 575461805
 target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-unknown-windows-gnu"
 
@@ -6677,6 +6677,22 @@ declare dso_local noundef i64 @fread(ptr noundef writeonly captures(none), i64 n
 
 ; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(argmem: read)
 declare dso_local i32 @memcmp(ptr noundef captures(none), ptr noundef captures(none), i64 noundef) local_unnamed_addr #12
+
+; Function Attrs: nounwind uwtable
+define internal noundef ptr @rt_read_or(ptr noundef %0, ptr noundef readnone captures(ret: address, provenance) %1, i32 noundef %2) local_unnamed_addr #6 {
+  %4 = tail call fastcc ptr @open_file(ptr noundef %0, ptr noundef nonnull @.str.23)
+  %5 = icmp eq ptr %4, null
+  br i1 %5, label %9, label %6
+
+6:                                                ; preds = %3
+  %7 = tail call i32 @fclose(ptr noundef nonnull %4)
+  %8 = tail call ptr @rt_read(ptr noundef %0, i32 noundef %2)
+  br label %9
+
+9:                                                ; preds = %3, %6
+  %10 = phi ptr [ %8, %6 ], [ %1, %3 ]
+  ret ptr %10
+}
 
 ; Function Attrs: nounwind uwtable
 define internal ptr @rt_read_csv(ptr noundef %0, i32 noundef %1) local_unnamed_addr #6 {

@@ -488,6 +488,11 @@ model Library:
     line: int
     path: text
 
+# In words.map(LETTERS.find(it)), it belongs to map, because find does not take a function.
+TAKES_FUNCTION :: ["map", "where", "any", "all", "sum", "sort", "count", "top", "group", "min", "max", "average", "parallel"]
+
+IT_KEPT :: "\"it\" is kept for short functions, such as items.where(it > 0); choose another name"
+
 # Functions without a name, such as x => x * 2
 SMALL_FUNCTIONS: {text: Function} = {}
 
@@ -568,6 +573,7 @@ model Parser:
 
     read_name(what) =
         if not at_kind("name"): mistake(now().line, "expected {what}, but found {describe()}")
+        if now().value == "it" and what in ["a variable name", "an input name"]: mistake(now().line, IT_KEPT)
         advance().value
 
     # type Phonebook = {text: text}, at the start of a line outside any block
@@ -851,6 +857,7 @@ model Parser:
         else: Node("change", line, operator[0..<operator.length - 1], [place, expression()])
 
     checked_target(node: Node) =
+        if node.kind == "name" and node.name == "it": mistake(node.line, IT_KEPT)
         if not (node.kind in ["name", "field", "index"]):
             mistake(node.line, "only a variable, a field or an item can be given a value")
         if node.kind == "name" and not in_library and (is_builtin(node.name) or node.name in functions):
@@ -966,7 +973,7 @@ model Parser:
             if token.value == "(": node = Node("apply", token.line, "", [node], arguments(false))
             else if token.value == ".":
                 name := read_name("a field or method name")
-                node = if accept("("): Node("method", token.line, name, [node], arguments(true)) else: Node("field", token.line, name, [node])
+                node = if accept("("): Node("method", token.line, name, [node], arguments(name in TAKES_FUNCTION)) else: Node("field", token.line, name, [node])
             else:
                 place := position(token.line)
                 expect("]", "to close the position")
@@ -996,7 +1003,13 @@ model Parser:
             if accept("("):
                 start := i - 1
                 given := arguments(false)
+                if token.value == "print" and given.any(x => x.kind == "lambda" and SMALL_FUNCTIONS[x.type].inputs[0].name == " it"):
+                    mistake(line, "it and .name only work inside a call that takes a function, such as items.where(it > 0)")
                 return Node("call", line, token.value, given, [], [], false, if token.value == "check": first_input(start) else: "")
+            # items.where(it > 0) is short for items.where(x => x > 0)
+            if token.value == "it" and is_open:
+                is_short = true
+                return Node("name", line, " it")
             return Node("name", line, token.value)
         if kind == "symbol":
             if token.value == "(":
@@ -3097,6 +3110,7 @@ model Compiler:
             if name in methods: return call_function(methods[name], [name_value(Node("name", at, "self"))], node.parts, at)
         if name in models: return new_item(models[name], node.parts, at)
         if name in outside: return call_outside(name, node.parts, at)
+        if name == "read" and node.parts.length == 2: return standard(name, Standard(["text", "text"], "text", "rt_read_or", true), [], node.parts, at)
         if name in FUNCTIONS: return standard(name, FUNCTIONS[name], [], node.parts, at)
         if name == "min" or name == "max": return limit_value(node)
         if name in ["from_json", "to_json", "table"]: return extra(name, node)

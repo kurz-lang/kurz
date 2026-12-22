@@ -1,5 +1,5 @@
-lines := read("notes.txt").lines().where(x => x != "")
+lines := read("notes.txt").lines().where(it != "")
 for i, line in lines: print("{i + 1}: {line.title()}")
 counts := lines.count()
-print("repeated:", counts.keys().where(x => counts[x] > 1).join(" "))
+print("repeated:", counts.keys().where(counts[it] > 1).join(" "))
 print("longest:", lines.max(.length))

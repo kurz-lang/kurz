@@ -30,14 +30,31 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 | Tasks | Compared with | Tokens saved |
 |---|---|---|
-| 15 new tasks | Python | 17% |
+| 15 new tasks | Python | 18% |
 | 20 tasks used while designing the language | Python | 16% |
-| 13 of those tasks | JavaScript | 31% |
-| | Nim | 32% |
-| | TypeScript | 36% |
-| | Java | 48% |
-| | Go | 51% |
+| 13 of those tasks | JavaScript | 32% |
+| | Nim | 33% |
+| | TypeScript | 37% |
+| | Java | 49% |
+| | Go | 52% |
 | | C | 59% |
+
+## Everyday programs
+
+`real/` has programs of the kind people ask an AI for, in Kurz and in Python as it is usually written. `check.py` runs each in a fresh folder and checks that both show the same; `real/links_check.py` sends the same requests to both link shorteners. The expense tracker and the shop below count too. Comment lines are not counted.
+
+| Program | Kurz | Python | Kurz saves |
+|---|---|---|---|
+| links: link shortener, web and SQLite (Flask) | 216 | 457 | 53% |
+| expenses: web and SQLite (Flask) | 253 | 555 | 54% |
+| logs: web server log summary | 183 | 271 | 32% |
+| sales: report from CSV | 171 | 225 | 24% |
+| members: renewals with dates | 187 | 227 | 18% |
+| todo: command line, JSON file | 176 | 215 | 18% |
+| shop: simulation, all logic | 494 | 539 | 8% |
+| Average | | | 29.7% |
+
+With FastAPI instead of Flask, expenses saves 42%. Writing them showed that `read(path, other)` and dates in JSON were missing; both were added and the programs use them.
 
 ## One program in seven languages
 
@@ -59,7 +76,7 @@ Python takes 14.03 s as written, and 9.13 s with its main code in a function. Ku
 |---|---|---|---|
 | Server | 875 | 1269 | 31% |
 | With the web page | 1327 | 1721 | 23% |
-| With the page and the short Kurz guide | 2940 | 1721 | -71% |
+| With the page and the short Kurz guide | 2982 | 1721 | -73% |
 
 ## The web app
 
@@ -74,5 +91,5 @@ One visitor asked 3000 times for the totals on one Windows computer; each number
 ## Limits
 
 - The same author wrote the language, the tasks and all the solutions.
-- The tasks are small, and there is only one web app. Programs that are mostly logic save little; in some, the saving is close to zero.
+- The tasks are small, and there are only seven everyday programs, two of them web apps. Programs that are mostly logic save little; in some, the saving is close to zero.
 - Only the size of the source is measured, not the guide that an AI needs to read first.

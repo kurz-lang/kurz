@@ -1465,6 +1465,11 @@ Text rt_read(Text path, int line) {
     return result;
 }
 
+/* read(path, other): other if there is no such file */
+Text rt_read_or(Text path, Text other, int line) {
+    return rt_file_exists(path) ? rt_read(path, line) : other;
+}
+
 /* One cell of a CSV file. Moves the text to the comma or line end after it. */
 static Text csv_cell(Text *text) {
     Text from = *text;
@@ -2213,6 +2218,9 @@ static void put_json_text(Buffer *out, Text text) {
     put(out, "\"", 1);
 }
 
+static Text time_text(int64_t *time);
+static int64_t *text_time(Text text);
+
 static void put_json(Buffer *out, int64_t item, Text type, int depth, int line) {
     char number[40];
     if (depth > DEEPEST) {
@@ -2246,6 +2254,10 @@ static void put_json(Buffer *out, int64_t item, Text type, int depth, int line) 
         double x = as_decimal(item);
         if (__builtin_isfinite(x)) write_dec(number, sizeof number, x);
         put_text(out, __builtin_isfinite(x) ? number : "null");
+    } else if (item && is_type(type, "Time")) {
+        int64_t *time = (int64_t *)item; /* 2026-12-21, or 2026-12-21 14:30:00 */
+        Text shown = time_text(time);
+        put_json_text(out, time[3] || time[4] || time[5] ? shown : copy_part(shown, 10));
     } else if (!item) {
         put_text(out, "null"); /* a model that is nothing */
     } else {
@@ -2535,6 +2547,11 @@ static int64_t json_value(Reader *from, Text type) {
         return item;
     }
     if (type[strcspn(type, "]}:?")] == '?' && json_word(from, "null")) return 0;
+    if (is_type(type, "Time")) {
+        Text text = c == '"' ? json_text(from) : "";
+        if (strlen(text) < 10 || text[4] != '-' || text[7] != '-') json_problem(from, "needs a date as text, such as \"2026-12-21\" or \"2026-12-21 14:30\"");
+        return (int64_t)text_time(text);
+    }
     return json_model(from, find_shape(type));
 }
 

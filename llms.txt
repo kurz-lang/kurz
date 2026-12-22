@@ -31,7 +31,7 @@ p := (name = "Ana", age = 30)                    # a record: a model with no nam
 - Text uses double quotes, with values inside: `"{a} {b:.2f} {c:>5}"`; `+` joins texts; `\{` for a bracket. Parts: `s[2..]` (to the end), `s[..<3]`.
 - `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10`, `10..0 by -2`, `(1..5).map(x => x * x)`.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false.
-- Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. Small ones: `x => x * 2`, `(a, b) => a + b`. Functions are values.
+- Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. Small ones: `x => x * 2`, `(a, b) => a + b`, `items.where(it > 0)`. Functions are values.
 - Lists, maps and models are shared (`.copy()`); compare them as text: `"{a}" == "{b}"`.
 - Models: typed fields, then functions that use them by name; `self` is the item. Only a field such as `next: Item or nothing` can be `nothing`.
 - `test "adds": check(add(2, 3) == 5)`. Positions start at 0, `-1` is the last, `items[0..2]` is a part. `use "bank.kurz"` uses another file.
@@ -42,7 +42,7 @@ p := (name = "Ana", age = 30)                    # a record: a model with no nam
 - Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count() .count(.city) .group(.city)`. `.sum .sort .min .max .average` take a function or none; `.min(f)` and `.max(f)` give the item.
 - Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`. `ages.Ana`, `ages[name]`, `ages["full name"]`, never `ages["Ana"]`. `groups[key].add(x)` starts a list. `"Ana" in ages`, `.get(key, other) .remove .keys() .values() .sort() .top(3)`. Keys are all text or all int, in the order added.
 - `print ask("Name? ") random(1, 6) min max sqrt power abs round floor ceil PI`. `check(test, "why")` and `fail("why")` stop with an error; `exit(0)`.
-- Files: `read(path) write(path, text) read_csv(path) file_exists delete_file make_folder`
+- Files: `read(path) read(path, "[]")` (if missing) `write(path, text) read_csv(path) file_exists delete_file make_folder`
 - `try: ... catch problem: ...`, `x := try: int(s) catch: 0`; it catches `fail` and `check` too.
 - Dates: `parse_time("2026-12-21 14:30")`, `now()`, `today()`; `.year .text() .date() .weekday() .add_days(30) .days_until(t) .before(t)`
 
@@ -53,7 +53,7 @@ model User:
     name: text
     age: int = 0
 
-people := from_json(read("people.json"), [User])
+people := from_json(read("people.json"), [User])   # a Time field is text: "2026-12-21"
 write("copy.json", to_json(people))
 users := table("app.db", User)            # SQLite, or "postgres://..."; adds id: int
 id := users.add(User("Ana", 30))

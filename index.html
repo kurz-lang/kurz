@@ -382,14 +382,16 @@ print(numbers, numbers.length, numbers[-1], numbers[0..1])
 print(numbers.sort(), numbers.sum(), 9 in numbers)</pre>
 <pre class="out">[7, 2, 9, 4] 4 4 [7, 2]
 [2, 4, 7, 9] 22 true</pre>
-<p>Some list functions take a small function, written <code>x =&gt; ...</code>. Inside such a call, <code>.age</code> is short for the <code>age</code> of each item: <code>people.map(.age)</code> means <code>people.map(x =&gt; x.age)</code>, and <code>people.sort(-.age)</code> puts the oldest first.</p>
+<p>Some list functions take a small function, written <code>x =&gt; ...</code>. Inside such a call, <code>.age</code> is short for the <code>age</code> of each item: <code>people.map(.age)</code> means <code>people.map(x =&gt; x.age)</code>, and <code>people.sort(-.age)</code> puts the oldest first. <code>it</code> is each item: <code>numbers.where(it &gt; 4)</code> means <code>numbers.where(x =&gt; x &gt; 4)</code>. It belongs to the nearest call that takes a function, and cannot be the name of a variable.</p>
 <pre class="run">numbers := [5, 2, 9]
 print(numbers.map(x =&gt; x * 10))
 print(numbers.where(x =&gt; x &gt; 4), numbers.any(x =&gt; x &gt; 8), numbers.all(x =&gt; x &gt; 8))
-print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))</pre>
+print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))
+print(numbers.where(it &gt; 4), numbers.map(it * it))</pre>
 <pre class="out">[50, 20, 90]
 [5, 9] true false
-[9, 5, 2] 8.0</pre>
+[9, 5, 2] 8.0
+[5, 9] [25, 4, 81]</pre>
 <div class="scroll"><table>
 <tr><th>On a list</th><th>What it does</th></tr>
 <tr><td><code>.length</code></td><td>The number of items</td></tr>
@@ -681,6 +683,7 @@ true false</pre>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it does</th></tr>
 <tr><td><code>read(path)</code></td><td>The text in a file</td></tr>
+<tr><td><code>read(path, other)</code></td><td>The text in a file, or other if there is no such file: <code>read("todo.json", "[]")</code></td></tr>
 <tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
 <tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
 <tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/picture.kurz">examples/picture.kurz</a> makes a picture</td></tr>
@@ -789,6 +792,7 @@ catch problem: print(problem)</pre>
 "name" is missing (line 1 of the JSON)</pre>
 <ul>
 <li>The type can be a model, a list such as <code>[Person]</code>, a map such as <code>{text: int}</code>, or <code>int</code>, <code>float</code>, <code>bool</code> or <code>text</code>.</li>
+<li>A <code>Time</code> field is read from text such as <code>"2026-12-21"</code> or <code>"2026-12-21 14:30"</code>, and written the same way.</li>
 <li>A field that is missing or <code>null</code> gets the value from the model. Without one, it is an error. Fields that the model does not have are skipped.</li>
 </ul>
 
@@ -1869,22 +1873,36 @@ int main(void) {
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
 <tr><td>The server</td><td><strong>875</strong></td><td>1269</td><td>31%</td></tr>
 <tr><td>The server and its web page, which is the same in both</td><td><strong>1327</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2940</td><td><strong>1721</strong></td><td>−71%</td></tr>
+<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2982</td><td><strong>1721</strong></td><td>−73%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it pays off from about the fourth program of this size in the same conversation. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
+<h3>Tokens in everyday programs</h3>
+<p>Seven programs of the kind people ask an AI for, written the usual way in each language: a to-do list on the command line that keeps its tasks in JSON, a sales report from a CSV file, a summary of a web server's log, membership renewals with dates, a link shortener and an expense tracker with SQLite (Flask in Python), and the shop simulation below. Each gives the same output, or the same answers to the same requests, in both languages. Comment lines are not counted.</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
+<tr><td>Link shortener, web and SQLite</td><td>216</td><td>457</td><td>53%</td></tr>
+<tr><td>Expense tracker, web and SQLite</td><td>253</td><td>555</td><td>54%</td></tr>
+<tr><td>Web server log summary</td><td>183</td><td>271</td><td>32%</td></tr>
+<tr><td>Sales report from CSV</td><td>171</td><td>225</td><td>24%</td></tr>
+<tr><td>Membership renewals with dates</td><td>187</td><td>227</td><td>18%</td></tr>
+<tr><td>To-do list in JSON</td><td>176</td><td>215</td><td>18%</td></tr>
+<tr><td>Shop simulation, all logic</td><td>494</td><td>539</td><td>8%</td></tr>
+<tr><td><strong>Average</strong></td><td></td><td></td><td><strong>30%</strong></td></tr>
+</table></div>
+<p>The average is 29.7%. With FastAPI and SQLModel instead of Flask, the expense tracker saves 42%. Writing these showed that Kurz was missing <code>read(path, other)</code> and dates in JSON; both were added and the programs use them.</p>
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">
-<span>against Python, 15 new tasks</span><i style="width:17%"></i><span>17%</span>
+<span>against Python, 15 new tasks</span><i style="width:18%"></i><span>18%</span>
 <span>against Python, 20 earlier tasks</span><i style="width:16%"></i><span>16%</span>
-<span>against JavaScript, 13 of those</span><i style="width:31%"></i><span>31%</span>
-<span>against Nim, 13 of those</span><i style="width:32%"></i><span>32%</span>
-<span>against TypeScript, 13 of those</span><i style="width:36%"></i><span>36%</span>
-<span>against Java, 13 of those</span><i style="width:48%"></i><span>48%</span>
-<span>against Go, 13 of those</span><i style="width:51%"></i><span>51%</span>
+<span>against JavaScript, 13 of those</span><i style="width:32%"></i><span>32%</span>
+<span>against Nim, 13 of those</span><i style="width:33%"></i><span>33%</span>
+<span>against TypeScript, 13 of those</span><i style="width:37%"></i><span>37%</span>
+<span>against Java, 13 of those</span><i style="width:49%"></i><span>49%</span>
+<span>against Go, 13 of those</span><i style="width:52%"></i><span>52%</span>
 <span>against C, 13 of those</span><i style="width:59%"></i><span>59%</span>
 </div></figure>
-<p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Task 13 showed that Kurz needed a model where Python used a tuple, so records were added and the task uses one. Kurz is still a few tokens longer than Python in 2 of the new tasks and 3 of the earlier ones. It is shorter than JavaScript, TypeScript, Java, Go, Nim and C in every one of the 13 tasks written in those languages. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
+<p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Task 13 showed that Kurz needed a model where Python used a tuple, so records were added and the task uses one. Tasks h10, h13, h14, 20 and 24 now use widths in <code>{}</code>, <code>+=</code> on text and open parts such as <code>s[2..]</code>, and several tasks use <code>it</code>. Kurz is still a few tokens longer than Python in 1 of the new tasks and 2 of the earlier ones. It is shorter than JavaScript, TypeScript, Java, Go, Nim and C in every one of the 13 tasks written in those languages. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
 <h3>Speed in seven kinds of work</h3>
 <p><strong>On average, Kurz is as fast as C:</strong> it takes 3% longer, counting each kind of work equally, and all seven together take 1.77 seconds in Kurz and 1.92 in C. Kurz is faster in four of them; the range goes from 2.6 times faster than C, with many small objects, to 2.3 times slower, in matrix maths. On average it is 2.2 times as fast as JavaScript and 14 times as fast as Python.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>

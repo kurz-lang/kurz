@@ -1,0 +1,34 @@
+model Link:
+    code: text
+    url: text
+    visits: int = 0
+
+links := table("links.db", Link)
+links.unique("code")
+
+find(code) =
+    found := links.where("code = ?", code)
+    if not found: fail(404, "there is no such link")
+    found[0]
+
+add_link(link: Link) =
+    if not link.url.starts_with("https://"): fail(422, "the address must start with https://")
+    links.add(link)
+    link
+
+visit(request) =
+    link := find(request.values.code)
+    link.visits += 1
+    links.save(link)
+    redirect(link.url)
+
+remove_link(request) =
+    links.remove(find(request.values.code).id)
+    Response(204)
+
+serve(8000, {
+    "POST /links" = add_link
+    "GET /links" = request => links.where("order by visits desc")
+    "DELETE /links/:code" = remove_link
+    "GET /:code" = visit
+})

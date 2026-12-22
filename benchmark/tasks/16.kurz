@@ -3,6 +3,6 @@ primes(limit) =
     for n in 2..limit:
         if is_prime[n]:
             for multiple in n * n..limit by n: is_prime[multiple] = false
-    (2..limit).where(n => is_prime[n])
+    (2..limit).where(is_prime[it])
 
 print(primes(50).join(" "))

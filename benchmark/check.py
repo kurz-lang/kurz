@@ -4,11 +4,16 @@ Usage: python benchmark/check.py    (after `pip install tiktoken`)
 
 tasks/ has Kurz solutions to the tasks in draft/tasks that Kurz can do so far; they must show expected.txt.
 new/ has tasks written after the language was settled; the Kurz and Python programs must show the same.
+real/ has everyday programs in Kurz and Python: each runs in a fresh copy of the folder, with the arguments on each line
+of its .commands file if it has one. links is a web app: real/links_check.py compares its answers (it needs flask).
+Comment lines are not counted there, and the web app and the shop from app/ and shop/ count too.
 speed/ has the programs behind the speed table in the documentation.
 """
 
 import os
+import shutil
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -55,4 +60,36 @@ for program in sorted((HERE / "new").glob("*.kurz")):
         failed += 1
     savings.setdefault("py", []).append(1 - tokens(program) / tokens(other))
 report("New tasks", savings)
+
+
+def code_tokens(path):
+    lines = path.read_text(encoding="utf-8").split("\n")
+    return len(encoding.encode("\n".join(x for x in lines if not x.lstrip().startswith("#"))))
+
+
+def everyday_output(program, command):
+    folder = Path(tempfile.mkdtemp())
+    for data in (HERE / "real").iterdir():
+        if data.suffix not in [".kurz", ".py"]:
+            shutil.copy(data, folder)
+    commands = program.with_suffix(".commands")
+    lines = commands.read_text().splitlines() if commands.exists() else [""]
+    shown = "".join(output(command + [program] + line.split(), folder) for line in lines)
+    shutil.rmtree(folder, ignore_errors=True)
+    return shown
+
+
+savings = []
+print("Everyday programs, against Python")
+pairs = [(x, x.with_suffix(".py")) for x in sorted((HERE / "real").glob("*.kurz"))]
+pairs += [(ROOT / "examples" / "expenses.kurz", HERE / "app" / "flask_app.py"), (HERE / "shop" / "shop.kurz", HERE / "shop" / "shop.py")]
+for program, other in pairs:
+    if program.parent.name == "real" and program.stem != "links":
+        if everyday_output(program, [Kurz, "run"]) != everyday_output(other, [sys.executable]):
+            print("FAILED", program.stem)
+            failed += 1
+    saving = 1 - code_tokens(program) / code_tokens(other)
+    savings.append(saving)
+    print(f"  {program.stem}: {code_tokens(program)} and {code_tokens(other)} tokens, {100 * saving:.0f}% fewer")
+print(f"  {100 * sum(savings) / len(savings):.1f}% fewer tokens on average, in {len(savings)} programs")
 sys.exit(failed > 0)

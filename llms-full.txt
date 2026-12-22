@@ -30,7 +30,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - `/` always gives float, `//` rounds down; `x++` only as a statement. Ranges: `1..10` (includes 10), `1..<10`, `10..0 by -2`, also as lists: `(1..5).map(x => x * x)`.
 - `elif` (or `else if`); as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`.
 - Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. `keep count := 0` keeps its value between calls.
-- Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. Functions are values: `items.map(double)`.
+- Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. `it` is each item: `items.where(it > 0)`, `words.sort(it.length)`; it belongs to the nearest call that takes a function and is not a variable name. Functions are values: `items.map(double)`.
 - Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`) and cannot be compared with `==`; compare them as text: `"{items}" == "[1, 2]"`.
 - Models: typed fields, then functions that use them by name; `self` is the item. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
 - `test "adds": check(add(2, 3) == 5)` at the top level; in tests the main program does not run, only `::` constants exist.
@@ -43,7 +43,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ")`; new lists: `.sort() .reverse() .copy()`. `.map(f) .where(f) .any(f) .all(f)`; `.sum .sort .min .max .average`, with or without a function (`.min(f)` and `.max(f)` give the item). `.top(3)` (largest first), `.count()` (a map of how often each is there), `.count(.city)`, `.count(x => x > 5)` (how many pass), `.group(.city)` (a map of lists)
 - Maps: `{name = "Ana", "full name" = "Ana K", (who) = "Bo"}`: a word is the key, `(who)` uses a value; `{1 = "one"}`. `ages.Ana` (stops if missing), `ages.Ana = 30`; brackets only for variables and keys that are not words: `ages[name]`, `ages["full name"]`, never `ages["Ana"]`. `counts[word] += 1` starts at 0, `groups[key].add(x)` with an empty list. `"Ana" in ages`, `.get(key, other) .remove .keys() .values() .length .copy() .map(f)` (of the values) `.sort()` (by key) `.top(3)`. Keys are all text or all int, in the order added.
 - `print(a, b) ask("Name? ") ask_number("Age? ") random(1, 6)` (both included, not for keys) `min max arguments() warn(text)` (to the error output) `environment("API_KEY", "other")` (a setting from outside, or other) `wait(0.5)` (seconds). `check(test, "message")` and `fail("message")` stop with an error, `fail(404, "message")` also answers a web request. `exit("message")`, `exit(0)`
-- Files: `read(path) write(path, text) read_csv(path)` (a list of maps of text) `read_bytes write_bytes` (numbers 0 to 255) `file_exists delete_file move_file(from, to) make_folder run_program(["git", "status"])`
+- Files: `read(path)`, `read(path, "[]")` (that text if there is no file) `write(path, text) read_csv(path)` (a list of maps of text) `read_bytes write_bytes` (numbers 0 to 255) `file_exists delete_file move_file(from, to) make_folder run_program(["git", "status"])`
 
 ## Errors
 
@@ -72,7 +72,7 @@ model User:
     name: text
     age: int = 0
 
-people := from_json(read("people.json"), [User])     # wrong data is an error
+people := from_json(read("people.json"), [User])     # wrong data is an error; a Time field is text: "2026-12-21 14:30"
 write("copy.json", to_json(people))
 
 users := table("app.db", User)        # SQLite, ":memory:", or "postgres://user:password@host/name"; adds id: int if there is none

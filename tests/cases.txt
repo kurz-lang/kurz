@@ -145,3 +145,8 @@ security
 table_more
 open_slices
 text_width
+short_it
+short_it_name
+short_it_print
+read_or
+json_time

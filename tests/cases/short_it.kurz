@@ -1,0 +1,9 @@
+items := [3, -1, 4, -5, 9]
+print(items.where(it > 0), items.map(it * 2).sum())
+words := ["kurz", "is", "short"]
+print(words.sort(it.length), words.max(it.length))
+print(words.map("{it}!").join(" "))
+LETTERS := "abc"
+print("cab".characters().map(LETTERS.find(it)))
+print([[1, 2], [3, 4]].map(it.map(it * 10)))
+print((1..10).where(it % 3 == 0).map(x => x * x))

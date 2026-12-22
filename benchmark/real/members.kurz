@@ -1,0 +1,18 @@
+model Member:
+    name: text
+    plan: text
+    joined: Time
+
+PERIODS :: {monthly = 30, yearly = 365}
+PRICES :: {monthly = 9.0, yearly = 90.0}
+today := parse_time("2026-12-22")
+members := from_json(read("members.json"), [Member])
+
+print("Renewing in the next 14 days")
+for member in members:
+    days := PERIODS[member.plan]
+    left := days - member.joined.days_until(today) % days
+    if left <= 14: print("{member.name:<8} {member.plan:<8} in {left} days")
+
+print("Money each year")
+for plan, group in members.group(.plan): print("{plan:<8} {group.length * PRICES[plan] * 365 / PERIODS[plan]:>8.2f}")

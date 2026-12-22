@@ -1,7 +1,7 @@
 LETTERS := "abcdefghijklmnopqrstuvwxyz"
 
 shift(text, amount) =
-    text.characters().map(x => if x in LETTERS: LETTERS[(LETTERS.find(x) + amount) % 26] else: x).join("")
+    text.characters().map(if it in LETTERS: LETTERS[(LETTERS.find(it) + amount) % 26] else: it).join("")
 
 secret := shift("meet me at noon", 3)
 print(secret)

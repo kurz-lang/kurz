@@ -9,4 +9,4 @@ fill(x, y) =
 sizes := []
 for y in 0..<grid.length:
     for x in 0..<grid[0].length: sizes.add(fill(x, y))
-print(sizes.where(x => x > 0).top())
+print(sizes.where(it > 0).top())

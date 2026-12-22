@@ -1,0 +1,8 @@
+model Visit:
+    name: text
+    at: Time
+
+visits := from_json("[\{\"name\": \"Ana\", \"at\": \"2026-01-05\"}, \{\"name\": \"Bo\", \"at\": \"2026-02-01 14:30\"}]", [Visit])
+print(visits[0].at.days_until(visits[1].at), visits[1].at.hour, visits[0].at.weekday())
+print(to_json(visits))
+print(try: text(from_json("[\{\"name\": \"Cy\", \"at\": \"soon\"}]", [Visit]).length) catch problem: problem)

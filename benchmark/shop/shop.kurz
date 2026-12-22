@@ -61,7 +61,7 @@ for i in 1..5000000:
         city_totals[customer.city] += total
 
 print("Products")
-for product in products.sort(x => -x.revenue):
+for product in products.sort(-it.revenue):
     print("{product.name}: {product.sold} sold, {money(product.revenue)}")
 
 print("Cities")
@@ -69,7 +69,7 @@ for city, total in city_totals.sort():
     print("{city}: {money(total)}")
 
 print("Best customers")
-for customer in customers.sort(x => -x.spent)[0..2]:
+for customer in customers.sort(-it.spent)[..2]:
     print("{customer.name} from {customer.city}: {money(customer.spent)}")
 
 print("Refused orders: {refused}")

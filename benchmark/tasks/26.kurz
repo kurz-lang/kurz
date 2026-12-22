@@ -1,6 +1,6 @@
 merge(intervals) =
     merged := []
-    for item in intervals.sort(x => x[0]):
+    for item in intervals.sort(it[0]):
         if merged and item[0] <= merged[-1][1]: merged[-1][1] = max(merged[-1][1], item[1])
         else: merged.add(item)
     merged

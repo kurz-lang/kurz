@@ -1,4 +1,4 @@
-; translated from runtime.c 545488846
+; translated from runtime.c 575461805
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx13.0.0-unknown"
 
@@ -6514,6 +6514,45 @@ declare noundef i64 @fread(ptr noundef writeonly captures(none), i64 noundef, i6
 
 ; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(argmem: read)
 declare i32 @memcmp(ptr noundef captures(none), ptr noundef captures(none), i64 noundef) local_unnamed_addr #13
+
+; Function Attrs: nounwind uwtable
+define internal noundef ptr @rt_read_or(ptr noundef %0, ptr noundef readnone captures(ret: address, provenance) %1, i32 noundef %2) local_unnamed_addr #6 {
+  %4 = alloca %struct.stat, align 8
+  call void @llvm.lifetime.start.p0(ptr nonnull %4) #36
+  %5 = call i32 @"\01_stat"(ptr noundef %0, ptr noundef nonnull %4) #36
+  %6 = icmp eq i32 %5, 0
+  br i1 %6, label %7, label %16
+
+7:                                                ; preds = %3
+  %8 = getelementptr inbounds nuw i8, ptr %4, i64 4
+  %9 = load i16, ptr %8, align 4, !tbaa !147
+  %10 = and i16 %9, -4096
+  %11 = icmp eq i16 %10, 16384
+  br i1 %11, label %16, label %12
+
+12:                                               ; preds = %7
+  %13 = call ptr @"\01_fopen"(ptr noundef %0, ptr noundef nonnull @.str.23) #36
+  %14 = icmp eq ptr %13, null
+  br i1 %14, label %15, label %17
+
+15:                                               ; preds = %12
+  call void @llvm.lifetime.end.p0(ptr nonnull %4) #36
+  br label %20
+
+16:                                               ; preds = %7, %3
+  call void @llvm.lifetime.end.p0(ptr nonnull %4) #36
+  br label %20
+
+17:                                               ; preds = %12
+  %18 = call i32 @fclose(ptr noundef nonnull %13)
+  call void @llvm.lifetime.end.p0(ptr nonnull %4) #36
+  %19 = call ptr @rt_read(ptr noundef %0, i32 noundef %2)
+  br label %20
+
+20:                                               ; preds = %15, %16, %17
+  %21 = phi ptr [ %19, %17 ], [ %1, %15 ], [ %1, %16 ]
+  ret ptr %21
+}
 
 ; Function Attrs: nounwind uwtable
 define internal ptr @rt_read_csv(ptr noundef %0, i32 noundef %1) local_unnamed_addr #6 {
