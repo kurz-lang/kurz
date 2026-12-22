@@ -1,0 +1,3 @@
+no_brackets.kurz, line 1: "sum" is a function; call it with brackets: .sum(...)
+    print([1, 2].sum)
+exit 1

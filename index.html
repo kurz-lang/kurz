@@ -235,6 +235,7 @@ print(price * count * (1 + TAX), LIMIT)</pre>
 <tr><td><code>TAX :: 0.2</code></td><td>Makes a constant</td></tr>
 <tr><td><code>LIMIT: int : 100</code></td><td>Makes a constant with the type written out</td></tr>
 <tr><td><code>price = 60</code></td><td>Changes a variable that already exists</td></tr>
+<tr><td><code>low, high := 0, 9</code></td><td>Several at once. <code>a, b = b, a</code> swaps two, and <code>name, city := line.split(",")</code> takes a list apart</td></tr>
 </table></div>
 <p>The rule is <code>name : type = value</code> for a variable and <code>name : type : value</code> for a constant. Without the type, the two signs meet: <code>:=</code> and <code>::</code>. Because new names are always marked, a misspelt name is found at once:</p>
 <pre class="bad">total := 0
@@ -354,6 +355,10 @@ if names and not missing: print("ready")</pre>
 5
 0</pre>
 <p><code>for</code> also goes through the items of a list, the keys of a map or the characters of a text. With two names, you get the position and the item, or the key and the value.</p>
+<pre class="run">for [start, end] in [[1, 3], [8, 10]]: print(end - start)</pre>
+<pre class="out">2
+2</pre>
+<p>Names in <code>[ ]</code> take the items of each list, as above. Two names without brackets give the position and the item.</p>
 <pre class="run">for i, name in ["Ana", "Bo"]: print(i, name)</pre>
 <pre class="out">0 Ana
 1 Bo</pre>
@@ -584,7 +589,7 @@ print("start at {Point(1, 2)}")</pre>
 <pre class="out">Point(x = 3, y = 4) [Point(x = 0, y = 0)]
 start at Point(x = 1, y = 2)</pre>
 <p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
-<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and an input written as <code>Item</code> does not take a value that may be nothing.</p>
+<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and so does giving nothing to an input written as <code>Item</code>.</p>
 <pre class="run">model Item:
     name: text
     next: Item or nothing
@@ -659,7 +664,7 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <h2 id="builtins">Built-in functions</h2>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it does</th></tr>
-<tr><td><code>print(a, b, ...)</code></td><td>Shows the values with a space between them, then starts a new line</td></tr>
+<tr><td><code>print(a, b, ...)</code></td><td>Shows the values with a space between them, then starts a new line. <code>print(*items)</code> shows the items of a list the same way</td></tr>
 <tr><td><code>ask("Name? ")</code></td><td>Shows the question and gives back the typed text</td></tr>
 <tr><td><code>ask_number("Age? ")</code></td><td>Gives back a whole number, asking again until it gets one</td></tr>
 <tr><td><code>min(a, b)</code> <code>max(a, b)</code></td><td>The smallest or largest of two or more values</td></tr>
@@ -748,7 +753,7 @@ print(Time(2024, 1, 31).add_months(1).date())</pre>
 <tr><td><code>add_seconds(n)</code> <code>add_minutes(n)</code> <code>add_hours(n)</code> <code>add_days(n)</code></td><td>A new time; <code>n</code> can be below zero</td></tr>
 <tr><td><code>add_months(n)</code> <code>add_years(n)</code></td><td>A new time. A day that the month does not have becomes its last day, so January 31 plus one month is February 28 or 29</td></tr>
 <tr><td><code>days_until(other)</code> <code>seconds_until(other)</code></td><td>How many whole days or seconds there are until the other time</td></tr>
-<tr><td><code>before(other)</code> <code>after(other)</code></td><td>Whether it comes before or after the other time</td></tr>
+<tr><td><code>before(other)</code> <code>after(other)</code></td><td>Whether it comes before or after the other time. <code>&lt;</code>, <code>&gt;</code> and <code>==</code> work too, and lists sort by times: <code>people.sort(.born)</code></td></tr>
 <tr><td><code>stamp()</code></td><td>Seconds since 1970, to sort or compare times: <code>meetings.sort(.stamp())</code></td></tr>
 </table></div>
 <p>Times are in the computer's own time zone. These functions are written in Kurz, in <code>lib/time.kurz</code>, and are part of the <strong>standard library</strong>: a program can use them without a <code>use</code> line, and only the parts it uses are compiled into it. A function, model or variable of your own with the same name, such as <code>today</code>, takes the place of the library's.</p>
@@ -1042,7 +1047,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,600 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,650 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -1845,7 +1850,7 @@ int main(void) {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,600 tokens, so short talks with an AI can cost more.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,650 tokens, so short talks with an AI can cost more.</li>
 <li>C and Go are still faster in some programs, and they can do several things at once.</li>
 </ul>
 <h3>A web app</h3>
@@ -1874,7 +1879,7 @@ int main(void) {
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
 <tr><td>The server</td><td><strong>875</strong></td><td>1269</td><td>31%</td></tr>
 <tr><td>The server and its web page, which is the same in both</td><td><strong>1327</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2982</td><td><strong>1721</strong></td><td>−73%</td></tr>
+<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2973</td><td><strong>1721</strong></td><td>−73%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it pays off from about the fourth program of this size in the same conversation. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
 <h3>Tokens in everyday programs</h3>
@@ -1891,6 +1896,16 @@ int main(void) {
 <tr><td><strong>Average</strong></td><td></td><td></td><td><strong>30%</strong></td></tr>
 </table></div>
 <p>The average is 29.7%. With FastAPI and SQLModel instead of Flask, the expense tracker saves 42%. Writing these showed that Kurz was missing <code>read(path, other)</code> and dates in JSON; both were added and the programs use them.</p>
+<h3>What an AI spends in practice</h3>
+<p>Finished programs are only part of the cost: an AI also reads the guide and corrects its mistakes. In this test, a model that has never seen Kurz gets the <a href="llms.txt">short guide</a> and one of 20 tasks, without any tools. If its program does not compile or shows the wrong thing, it gets the message and may try again. Averages per task, in tokens:</p>
+<div class="scroll"><table>
+<tr><th>Model and language</th><th>Right the first time</th><th>Solved</th><th>Last program</th><th>All programs written</th><th>Output with thinking</th><th>Read</th></tr>
+<tr><td>Claude Haiku, Kurz</td><td>54 of 60</td><td>60</td><td>164</td><td><strong>183</strong></td><td>1849</td><td>1755</td></tr>
+<tr><td>Claude Haiku, Python</td><td>57 of 60</td><td>60</td><td>241</td><td>248</td><td><strong>909</strong></td><td><strong>90</strong></td></tr>
+<tr><td>Claude Sonnet, Kurz</td><td>20 of 20</td><td>20</td><td>155</td><td><strong>155</strong></td><td>668</td><td>1751</td></tr>
+<tr><td>Claude Sonnet, Python</td><td>19 of 20</td><td>20</td><td>249</td><td>253</td><td><strong>490</strong></td><td><strong>92</strong></td></tr>
+</table></div>
+<p>So an AI can write Kurz from the guide alone, and the code it writes is 26 to 39% shorter, mistakes included. But it thinks longer about a language it has never seen, and it has to read the guide, so for one small program Kurz still costs more in total. The first version of the guide got 31 of 40 right; the mistakes led to changes in Kurz, its messages and the guide, so these tasks are no longer new to it. A guide of 1,480 tokens did worse than the one of 1,660. The runs vary by a few programs each time. <code>benchmark/ai</code> has the tasks and the test.</p>
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">
@@ -1903,15 +1918,15 @@ int main(void) {
 <span>against Go, 13 of those</span><i style="width:52%"></i><span>52%</span>
 <span>against C, 13 of those</span><i style="width:59%"></i><span>59%</span>
 </div></figure>
-<p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Task 13 showed that Kurz needed a model where Python used a tuple, so records were added and the task uses one. Tasks h10, h13, h14, 20 and 24 now use widths in <code>{}</code>, <code>+=</code> on text and open parts such as <code>s[2..]</code>, and several tasks use <code>it</code>. Kurz is still a few tokens longer than Python in 1 of the new tasks and 2 of the earlier ones. It is shorter than JavaScript, TypeScript, Java, Go, Nim and C in every one of the 13 tasks written in those languages. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
+<p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Task 13 showed that Kurz needed a model where Python used a tuple, so records were added and the task uses one. Tasks h10, h13, h14, 20 and 24 now use widths in <code>{}</code>, <code>+=</code> on text and open parts such as <code>s[2..]</code>; several tasks use <code>it</code>, and 12, 15, 16, 26, 29, h1 and h4 use <code>for [a, b] in</code>, <code>low, high :=</code>, <code>print(*items)</code> or <code>text.map</code>. Kurz is still a few tokens longer than Python in 1 of the new tasks and 2 of the earlier ones. It is shorter than JavaScript, TypeScript, Java, Go, Nim and C in every one of the 13 tasks written in those languages. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
 <h3>Speed in seven kinds of work</h3>
-<p><strong>On average, Kurz is as fast as C:</strong> it takes 3% longer, counting each kind of work equally, and all seven together take 1.77 seconds in Kurz and 1.92 in C. Kurz is faster in four of them; the range goes from 2.6 times faster than C, with many small objects, to 2.3 times slower, in matrix maths. On average it is 2.2 times as fast as JavaScript and 14 times as fast as Python.</p>
+<p><strong>On average, Kurz is as fast as C:</strong> counting each kind of work equally, the two are within 3% of each other, and all seven together take 1.72 seconds in Kurz and 1.92 in C. Kurz is faster in four of them; the range goes from 2.6 times faster than C, with many small objects, to 1.9 times slower, with text. On average it is more than twice as fast as JavaScript and 14 times as fast as Python.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
 <tr><td>Prime numbers</td><td><strong>0.46</strong></td><td>0.49</td><td>0.58</td><td>15.07</td></tr>
 <tr><td>Function calls</td><td><strong>0.25</strong></td><td>0.19</td><td>0.76</td><td>12.27</td></tr>
-<tr><td>Matrix maths</td><td><strong>0.14</strong></td><td>0.06</td><td>0.24</td><td>3.59</td></tr>
+<tr><td>Matrix maths</td><td><strong>0.09</strong></td><td>0.06</td><td>0.24</td><td>3.57</td></tr>
 <tr><td>Sorting</td><td><strong>0.19</strong></td><td>0.23</td><td>0.61</td><td>1.30</td></tr>
 <tr><td>Counting with a map</td><td><strong>0.43</strong></td><td>0.55</td><td>1.01</td><td>2.64</td></tr>
 <tr><td>Many small objects</td><td><strong>0.11</strong></td><td>0.29</td><td>0.20</td><td>1.78</td></tr>
@@ -1922,7 +1937,7 @@ int main(void) {
 <tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
 <tr><td>Prime numbers</td><td><strong>7</strong></td><td>5</td><td>39</td><td>11</td></tr>
 <tr><td>Function calls</td><td><strong>7</strong></td><td>5</td><td>38</td><td>11</td></tr>
-<tr><td>Matrix maths</td><td><strong>15</strong></td><td>6</td><td>42</td><td>19</td></tr>
+<tr><td>Matrix maths</td><td><strong>12</strong></td><td>6</td><td>42</td><td>19</td></tr>
 <tr><td>Sorting</td><td><strong>54</strong></td><td>12</td><td>93</td><td>63</td></tr>
 <tr><td>Counting with a map</td><td><strong>27</strong></td><td>10</td><td>61</td><td>18</td></tr>
 <tr><td>Many small objects</td><td><strong>26</strong></td><td>6</td><td>57</td><td>17</td></tr>
@@ -1934,7 +1949,7 @@ int main(void) {
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
 <li>Times have no time zones other than the computer's own.</li>
-<li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>.</li>
+<li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>. Giving one to a list function works: <code>row.map(text)</code>.</li>
 <li>Functions cannot be written inside other blocks.</li>
 <li>Lists, maps and models cannot be compared with <code>==</code>. A model can only be compared with <code>nothing</code>.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>

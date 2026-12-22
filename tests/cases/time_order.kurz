@@ -1,0 +1,10 @@
+model Person:
+    name: text
+    born: Time
+
+a := parse_time("2026-01-05")
+b := parse_time("2026-01-05 10:00")
+print(a < b, a == b, a >= b, a != parse_time("2026-01-05"))
+print([b, a].sort().map(.text()), [b, a].min(), [a, b].max())
+people := [Person("Ana", b), Person("Bo", a)]
+print(people.sort(.born).map(.name), people.max(.born).name)

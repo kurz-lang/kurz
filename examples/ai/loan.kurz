@@ -1,0 +1,9 @@
+# A loan of 1000.00 costs 1% interest each month, added to what is owed before the payment of 250.00 (the last payment is only what is left). Print a line for each month: the month, the payment and what is left, as `1 250.00 760.00`, rounding only when printing.
+
+owed := 1000.0
+for month in 1..1000:
+    if owed > 0:
+        owed = owed * 1.01
+        payment := min(250.0, owed)
+        owed = owed - payment
+        print("{month} {payment:.2f} {owed:.2f}")

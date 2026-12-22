@@ -1,0 +1,3 @@
+2
+error on line 6: "node" is nothing here, but it needs a value
+exit 1

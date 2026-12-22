@@ -311,10 +311,6 @@ model Token:
 
 is_digit(c) = c >= "0" and c <= "9"
 
-# A name such as full_name: letters, digits and _, not starting with a digit
-is_simple_word(word) =
-    if word == "" or is_digit(word[0]): return false
-    word.characters().all(x => x == "_" or is_digit(x) or x.lower() != x.upper())
 is_letter(c) = c >= "a" and c <= "z" or c >= "A" and c <= "Z" or c == "_" or c > "~"
 char_at(chars: [text], i) = if i < chars.length: chars[i] else: ""
 
@@ -529,6 +525,7 @@ model Parser:
     # whether that is possible here, and is_short whether it happened.
     is_open: bool = false
     is_short: bool = false
+    earlier: [Node] = []                           # what a, b = b, a does before its last part
     in_list: bool = false                          # directly inside [ ], where a new line can start a new item
     in_library: bool = false                       # in lib/, where variables can have the names of the program's functions
     standard: bool = false                         # in lib/ itself, not in a package
@@ -624,7 +621,9 @@ model Parser:
                 others.add(Library(line, advance().value))
                 end_statement()
             else if at("use"): read_use()
-            else: body.add(statement_line())
+            else:
+                if at_kind("name") and brackets_before(":", i + 1): mistake(now().line, "a function is written with =, not \":\": {now().value}(...) =")
+                add_to(body, statement_line())
         body
 
     # test "name": ... The word test has no meaning anywhere else.
@@ -777,13 +776,82 @@ model Parser:
         body: [Node] = []
         if not at_kind("newline"):
             many := joins
-            body.add(statement())
-            while many and more_statements(): body.add(statement())
+            add_to(body, statement())
+            while many and more_statements(): add_to(body, statement())
             return body
         open_block()
-        while not at_kind("dedent"): body.add(statement_line())
+        while not at_kind("dedent"): add_to(body, statement_line())
         advance()
         body
+
+    add_to(body: [Node], node: Node) =
+        body.add_all(earlier)
+        earlier = []
+        body.add(node)
+
+    # low, high := 0, 9 or a, b = b, a: names, fields or items with commas between them, then = or :=, but not inside
+    # brackets, as in (size = if big: a else: b, age = 3)
+    starts_many() =
+        if not at_kind("name"): return false
+        depth := 0
+        commas := 0
+        j := i
+        while true:
+            token := tokens[j]
+            if token.kind in ["newline", "end"]: return false
+            if token.kind == "symbol":
+                if token.value in ["(", "["]: depth += 1
+                elif token.value in [")", "]"]: depth -= 1
+                elif depth == 0 and token.value == ",": commas += 1
+                elif depth == 0 and token.value in ["=", ":="]: break
+                elif depth == 0 and token.value != ".": return false
+            if depth < 0: return false
+            j += 1
+        if commas == 0: return false
+        j = i - 1
+        while j >= 0 and not (tokens[j].kind in ["newline", "indent", "dedent"]):
+            if tokens[j].is_symbol("(") or tokens[j].is_symbol("[") or tokens[j].is_symbol("\{"): depth += 1
+            if tokens[j].is_symbol(")") or tokens[j].is_symbol("]") or tokens[j].is_symbol("}"): depth -= 1
+            j -= 1
+        depth <= 0
+
+    # Every value is worked out before the first one is set, so a, b = b, a swaps them. One value for several names is
+    # a list: name, age := line.split(",")
+    set_many(line) =
+        places := [expression()]
+        while accept(","): places.add(expression())
+        operator := advance().value
+        for place in places:
+            checked_target(place)
+            if operator == ":=" and place.kind != "name": mistake(line, "\":=\" makes new names, so it needs plain names before it")
+        values := [expression()]
+        while accept(","): values.add(expression())
+        if values.length > 1 and values.length != places.length:
+            mistake(line, "there are {places.length} names but {values.length} values")
+        steps: [Node] = []
+        for j, value in values: steps.add(Node("set", line, ":=", [Node("name", line, " {i} {j}"), value]))
+        for j, place in places: steps.add(Node("set", line, if operator == "=": "" else: ":=", [place, many_value(line, values.length, j)]))
+        last := steps.remove_last()
+        earlier = steps
+        last
+
+    many_value(line, count, j) =
+        if count > 1: return Node("name", line, " {i} {j}")
+        Node("index", line, "", [Node("name", line, " {i} 0"), Node("number", line, text(j))])
+
+    # A name in a loop, or several in [ ] for the items of a list: for [start, end] in pairs. The items are set at the
+    # start of the loop's block, marked with flag because another loop can use the same names.
+    loop_name(unpacked: [Node]) =
+        line := now().line
+        if not accept("["): return read_name("a variable name")
+        whole := " {i}"
+        j := 0
+        while j == 0 or accept(","):
+            part := Node("name", line, read_name("a variable name"))
+            unpacked.add(Node("set", line, ":=", [checked_target(part), Node("index", line, "", [Node("name", line, whole), Node("number", line, text(j))])], [], [], true))
+            j += 1
+        expect("]", "after the names")
+        whole
 
     statement_line() =
         if at_kind("indent"): mistake(now().line, "this line is indented, but no block starts here")
@@ -814,13 +882,16 @@ model Parser:
             joins = true
             return Node("while", line, "", [test], block())
         if accept("for"):
-            names := [read_name("a variable name")]
-            if accept(","): names.add(read_name("a variable name"))
+            unpacked: [Node] = []
+            names := [loop_name(unpacked)]
+            if accept(","): names.add(loop_name(unpacked))
             expect("in", "in this loop")
             items := read_source()
             expect(":", "at the end of the \"for\" line")
             joins = true
-            return Node("for", line, "", [items], block(), [], false, "", names)
+            body := block()
+            unpacked.add_all(body)
+            return Node("for", line, "", [items], unpacked, [], false, "", names)
         if accept("return"):
             node := Node("return", line)
             if not at_kind("newline") and not at_kind("end") and not at_kind("dedent") and not at_any(["else", "elif", ";"]):
@@ -843,8 +914,9 @@ model Parser:
             # x: int = 5 makes a variable, and MAX: int : 100 a constant
             type = read_type()
             sign := if accept(":"): "::" else: ":="
-            if sign == ":=": expect("=", "after the type")
+            if sign == ":=" and not accept(":="): expect("=", "after the type")
             return Node("set", line, sign, [checked_target(place), expression()], [], [], false, type)
+        if starts_many(): return set_many(line)
         place = expression()
         operator := accept_any(["=", ":=", "::", "++", "+=", "-=", "*=", "/=", "//=", "%="])
         if operator == "": return Node("do", line, "", [place])
@@ -977,12 +1049,6 @@ model Parser:
             else:
                 place := position(token.line)
                 expect("]", "to close the position")
-                # user.name is written user.name: one way for each thing. Words that maps use for their own
-                # functions, such as keys, still need the brackets.
-                if place.kind == "text" and place.parts.length == 1 and place.parts[0].kind == "plain":
-                    word := place.parts[0].name
-                    if is_simple_word(word) and not (word in KEYWORDS or word in MAP_METHODS or word == "length"):
-                        mistake(token.line, "write .{word} instead of [\"{word}\"]")
                 node = Node(if place.kind == "range": "slice" else: "index", token.line, "", [node, place])
         node
 
@@ -1104,8 +1170,13 @@ model Parser:
         outer := in_list
         in_list = false
         more := true
+        prints := i >= 2 and tokens[i - 2].kind == "name" and tokens[i - 2].value == "print"
         while more and not at(")"):
-            values.add(argument(is_method))
+            # print(*row): the items with spaces between them
+            if prints and at("*"):
+                line := advance().line
+                values.add(Node("method", line, "join", [read_source()], [Node("text", line, "", [Node("plain", line, " ")])]))
+            else: values.add(argument(is_method))
             more = accept(",")
         in_list = outer
         expect(")", "to end the call")
@@ -1121,6 +1192,11 @@ model Parser:
         is_open = true
         is_short = false
         value := expression()
+        # row.map(text) is short for row.map(x => text(x))
+        if is_method and value.kind == "name":
+            one_input := value.name in FUNCTIONS and FUNCTIONS[value.name].inputs.length == 1
+            if value.name in ["text", "int", "float"] or one_input:
+                value = small_function(line, [Input("x", "")], [Node("do", line, "", [Node("call", line, value.name, [Node("name", line, "x")])])])
         if is_short: value = small_function(line, [Input(" it", "")], [Node("do", line, "", [value])])
         is_open = outer_open
         is_short = outer_short
@@ -1769,6 +1845,8 @@ model Compiler:
         if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
         place := if owner.type in models: models[owner.type].place(name) else: -1
         if place < 0:
+            if not (owner.type in models) and (name in TAKES_FUNCTION or name in TEXT_METHODS or name in ["reverse", "join", "copy", "keys", "values", "remove_last"]):
+                mistake(at, "\"{name}\" is a function; call it with brackets: .{name}(...)")
             known := if owner.type in models: models[owner.type].fields.map(.name) else: []
             if owner.type in models: known.add_all(models[owner.type].methods.keys())
             mistake(at, "{a(owner.type)} has nothing called \"{name}\"{hint_or_guess(METHOD_HINTS, name, known)}")
@@ -2140,6 +2218,9 @@ model Compiler:
     fit(input: Input, value: Value, at) =
         needs_value(value, at)
         if input.type == "": return value
+        if is_maybe(value.type) and value.type == "{input.type}?":
+            call_at("Nothing", "rt_not_missing", [value, constant(input.name)], at)
+            return Value(input.type, value.code)
         if join_types(input.type, value.type) != input.type:
             mistake(at, "\"{input.name}\" must be {a(input.type)}, not {a(value.type)}")
         convert(value, input.type)
@@ -2570,7 +2651,7 @@ model Compiler:
             value := expression(part, type)
             needs_value(value, node.line)
             joined := join_types(type, value.type)
-            if joined == "": mistake(node.line, "this list holds {a(type)}, so it cannot also hold {a(value.type)}")
+            if joined == "": mistake(node.line, "this list holds {a(type)}, so it cannot also hold {a(value.type)}; a record can hold both: (size = 1, name = \"a\")")
             type = joined
             values.add(value)
         if type == NEVER: type = UNKNOWN
@@ -2677,6 +2758,10 @@ model Compiler:
         else if type == "text":
             if name == "split" and given.length == 0: return call("[text]", "rt_split_spaces", [owner])
             if name in TEXT_METHODS: return standard(name, TEXT_METHODS[name], [owner], given, at)
+            # word.any(it in "aeiou") goes through the characters, like a loop
+            if name in ["map", "where", "any", "all", "count"]:
+                letters := call("[text]", "rt_characters", [owner])
+                return if name == "count": summary(name, letters, given, at, source) else: with_each(name, letters, given, at, source)
         else if is_list(type):
             if name in ["map", "where", "any", "all", "sum", "sort"]: return with_each(name, owner, given, at, source)
             if name in ["count", "group", "min", "max", "average", "top"]: return summary(name, owner, given, at, source)
@@ -2765,6 +2850,9 @@ model Compiler:
         if arguments.length == 0: return whole(9223372036854775807)
         check_inputs_of("top", arguments.map(x => expression(x, UNKNOWN)), ["int"], at)[0]
 
+    # A Time as the seconds since 1970, for comparing and sorting
+    stamp(time: Value, at) = call_function(models.Time.methods.stamp, [time], [], at)
+
     # What a whole list comes to. With a function, it is about what the function gives for each item.
     summary(name, owner: Value, arguments: [Node], at, source: Node) =
         type := item_type(owner.type)
@@ -2777,9 +2865,10 @@ model Compiler:
         if arguments.length > 1 or arguments.length == 0 and name == "group":
             mistake(at, "{name} needs 1 input, but got {arguments.length}")
         keys := owner
-        if arguments.length == 1: keys = with_each("map", owner, arguments, at, source)
+        is_best := name == "min" or name == "max"
+        if arguments.length == 1 or is_best and is_clock(type): keys = with_each(if is_best: "keys" else: "map", owner, arguments, at, source)
         kind := item_type(keys.type)
-        if name == "min" or name == "max":
+        if is_best:
             if kind == "bool": mistake(at, "{name} needs numbers or text to compare, not {a(kind)}")
             return from_item(call_at("int", "rt_list_best", [owner, keys, order(kind, at), whole(if name == "min": -1 else: 1)], at), type)
         if name == "count" and kind == "bool": return call("int", "rt_count_true", [keys])
@@ -2832,10 +2921,11 @@ model Compiler:
             mistake(at, "this map holds {a(type)}, so the other value cannot be {a(other.type)}")
         from_item(call("int", "rt_map_get_or", [owner, key, to_item(convert(other, joined))]), joined)
 
-    # map, where, any, all, sum and sort: the small function is written straight into a loop.
+    # map, where, any, all, sum and sort: the small function is written straight into a loop. "keys" is map for min and
+    # max, which compare times by their seconds.
     # source is where the list comes from. When that is a range, no list is made.
     with_each(name, owner: Value, arguments: [Node], at, source: Node) =
-        if arguments.length > 1 or arguments.length == 0 and not (name in ["sum", "sort"]):
+        if arguments.length > 1 or arguments.length == 0 and not (name in ["sum", "sort", "keys"]):
             mistake(at, "{name} needs 1 input, but got {arguments.length}")
         held := nothing()
         is_simple := arguments.length == 1
@@ -2867,6 +2957,7 @@ model Compiler:
             if not (value.type in ["bool", UNKNOWN]):
                 mistake(at, "{name} needs true or false for each item, not {a(value.type)}")
             value = convert(value, "bool")
+        if name in ["sort", "keys"] and is_clock(value.type): value = stamp(value, at)
         total := if value.type == NEVER: UNKNOWN else: value.type
         n := fresh()
         if name == "any" or name == "all":
@@ -2997,9 +3088,12 @@ model Compiler:
 
     compare_value(node: Node) = compare_sides(node, expression(node.parts[0], UNKNOWN), expression(node.parts[1], UNKNOWN))
 
-    compare_sides(node: Node, left: Value, right: Value) =
-        needs_value(left, node.line)
-        needs_value(right, node.line)
+    compare_sides(node: Node, a_side: Value, b_side: Value) =
+        needs_value(a_side, node.line)
+        needs_value(b_side, node.line)
+        dates := is_clock(a_side.type) and is_clock(b_side.type)
+        left := if dates: stamp(a_side, node.line) else: a_side
+        right := if dates: stamp(b_side, node.line) else: b_side
         type := join_types(left.type, right.type)
         is_equal := node.name == "==" or node.name == "!="
         with_nothing := is_equal and is_maybe(type) and (left.type == "nothing" or right.type == "nothing")
@@ -3906,11 +4000,17 @@ new_name_needed(node: Node, name) =
     file := file_of(node.line)
     print("NEW|{file.name}|{node.line - file.before}|{name}|{LINES[node.line - 1]}")
 
+# After a block, := can use the names that were new in it again, as when two loops both have a total := 0.
+end_names(known: {text: text}, outside: {text: text}) =
+    for name, kind in known:
+        if kind == "variable" and outside.get(name, "ended") == "ended": known[name] = "ended"
+
 check_names(nodes: [Node], known: {text: text}, fields: [text]) =
     for node in nodes:
         if node.kind in ["if", "try"]:
             check_names(node.parts, known, fields)
             others := known.copy()
+            outside := known.copy()
             check_names(node.body, known, fields)
             for name in node.names:
                 if others.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
@@ -3918,13 +4018,14 @@ check_names(nodes: [Node], known: {text: text}, fields: [text]) =
             check_names(node.other, others, fields)
             for name, kind in others:
                 if known.get(name, "") != "constant": known[name] = kind
+            end_names(known, outside)
         else if node.kind in ["set", "change"] and node.parts[0].kind == "name":
             check_names([node.parts[1]], known, fields)
             name := node.parts[0].name
             old := known.get(name, "")
             if node.kind == "set" and node.name != "":
                 if name in fields: mistake(node.line, "\"{name}\" is a field of this model, so it cannot be a new variable")
-                if old != "": mistake(node.line, "\"{name}\" already exists{if old == "variable": "; use = to change it" else: ""}")
+                if old != "" and old != "ended" and (old == "constant" or not node.flag): mistake(node.line, "\"{name}\" already exists{if old == "variable": "; use = to change it" else: ""}")
                 known[name] = if node.name == "::": "constant" else: "variable"
             else:
                 if old == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
@@ -3936,8 +4037,10 @@ check_names(nodes: [Node], known: {text: text}, fields: [text]) =
             for name in node.names:
                 if known.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
                 known[name] = "variable"
+            outside := known.copy()
             check_names(node.body, known, fields)
             check_names(node.other, known, fields)
+            end_names(known, outside)
 
 check_function(function: Function, fields) =
     known: {text: text} = {}

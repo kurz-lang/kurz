@@ -25,24 +25,24 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 
 - Indent blocks 4 spaces after `:` or a function's `=`; a short statement can follow on the same line. `#` comments.
 - Types are worked out and never change: int (64-bit), float, bool, text (double quotes only), `[int]`, `{text: int}`, models. Even `scores := []` gets its type from later use; write one only when needed: `half(x: float) = x / 2`, `type Phonebook = {text: text}`.
-- `x := 5` makes a variable, `x = 6` changes it. Constants: `TAX :: 0.2`.
+- `x := 5` makes a variable, `x = 6` changes it. Several at once: `low, high := 0, 9`, `a, b = b, a`, `name, age := line.split(",")`. After a block ends, `:=` can use its names again. Constants: `TAX :: 0.2`.
 - Text: `"{first} {last}"`, `{x:.2f}`, widths as in Python: `{name:<10}` `{x:>5}` `{x:^7}` `{price:>8.2f}`, `\{` for a plain bracket; `+` joins two texts, `line += "!"`. Parts of text and lists: `text[2..5]` (includes 5), `text[2..]` (to the end), `text[..<3]`, `items[-2..]`.
 - `/` always gives float, `//` rounds down; `x++` only as a statement. Ranges: `1..10` (includes 10), `1..<10`, `10..0 by -2`, also as lists: `(1..5).map(x => x * x)`.
-- `elif` (or `else if`); as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`.
+- `elif` (or `else if`); as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`, `for [start, end] in pairs:` (the items of each list).
 - Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. `keep count := 0` keeps its value between calls.
-- Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. `it` is each item: `items.where(it > 0)`, `words.sort(it.length)`; it belongs to the nearest call that takes a function and is not a variable name. Functions are values: `items.map(double)`.
+- Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. `it` is each item: `items.where(it > 0)`, `words.sort(it.length)`; it belongs to the nearest call that takes a function and is not a variable name. Functions are values: `items.map(double)`, `row.map(text)`.
 - Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`) and cannot be compared with `==`; compare them as text: `"{items}" == "[1, 2]"`.
-- Models: typed fields, then functions that use them by name; `self` is the item. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
+- Models: typed fields, then functions that use them by name; `self` is the item. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`; given to a function that needs an `Item`, it is checked when the program runs. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
 - `test "adds": check(add(2, 3) == 5)` at the top level; in tests the main program does not run, only `::` constants exist.
 - Positions start at 0, `-1` is the last, `items[0..2]` is a part.
 
 ## Built in
 
-- Text: `.length .has .starts_with .ends_with .find` (-1 if missing) `.replace .trim .lower .upper .title .repeat .split(",") .split()` (at spaces) `.words()` (without signs) `.lines() .characters() .bytes() .wrap(30)`. `int("42") float("2.5") text(42) int(true)`
+- Text: `.length .has .starts_with .ends_with .find` (-1 if missing) `.replace .trim .lower .upper .title .repeat .split(",") .split()` (at spaces) `.words()` (without signs) `.lines() .characters() .bytes() .wrap(30)`, and `.any .all .where .map .count` on the characters: `word.any(it in "aeiou")`. `int("42") float("2.5") text(42) int(true)`
 - Maths: `sqrt power abs round floor ceil` (the last three give int) `sin cos tan log exp PI`
 - Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ")`; new lists: `.sort() .reverse() .copy()`. `.map(f) .where(f) .any(f) .all(f)`; `.sum .sort .min .max .average`, with or without a function (`.min(f)` and `.max(f)` give the item). `.top(3)` (largest first), `.count()` (a map of how often each is there), `.count(.city)`, `.count(x => x > 5)` (how many pass), `.group(.city)` (a map of lists)
-- Maps: `{name = "Ana", "full name" = "Ana K", (who) = "Bo"}`: a word is the key, `(who)` uses a value; `{1 = "one"}`. `ages.Ana` (stops if missing), `ages.Ana = 30`; brackets only for variables and keys that are not words: `ages[name]`, `ages["full name"]`, never `ages["Ana"]`. `counts[word] += 1` starts at 0, `groups[key].add(x)` with an empty list. `"Ana" in ages`, `.get(key, other) .remove .keys() .values() .length .copy() .map(f)` (of the values) `.sort()` (by key) `.top(3)`. Keys are all text or all int, in the order added.
-- `print(a, b) ask("Name? ") ask_number("Age? ") random(1, 6)` (both included, not for keys) `min max arguments() warn(text)` (to the error output) `environment("API_KEY", "other")` (a setting from outside, or other) `wait(0.5)` (seconds). `check(test, "message")` and `fail("message")` stop with an error, `fail(404, "message")` also answers a web request. `exit("message")`, `exit(0)`
+- Maps: `{name = "Ana", "full name" = "Ana K", (who) = "Bo"}`: a word is the key, `(who)` uses a value; `{1 = "one"}`. `ages.Ana` (stops if missing), `ages.Ana = 30`; `ages[name]`, `ages["full name"]`. `counts[word] += 1` starts at 0, `groups[key].add(x)` with an empty list. `"Ana" in ages`, `.get(key, other) .remove .keys() .values() .length .copy() .map(f)` (of the values) `.sort()` (by key) `.top(3)`. Keys are all text or all int, in the order added.
+- `print(a, b) print(*items)` (with spaces between them) `ask("Name? ") ask_number("Age? ") random(1, 6)` (both included, not for keys) `min max arguments() warn(text)` (to the error output) `environment("API_KEY", "other")` (a setting from outside, or other) `wait(0.5)` (seconds). `check(test, "message")` and `fail("message")` stop with an error, `fail(404, "message")` also answers a web request. `exit("message")`, `exit(0)`
 - Files: `read(path)`, `read(path, "[]")` (that text if there is no file) `write(path, text) read_csv(path)` (a list of maps of text) `read_bytes write_bytes` (numbers 0 to 255) `file_exists delete_file move_file(from, to) make_folder run_program(["git", "status"])`
 
 ## Errors
@@ -63,7 +63,7 @@ size := try: int(answer) catch: 0
 
 ## Dates and times
 
-`parse_time("2026-12-21 14:30")` (or just the date), `now()`, `today()`. A `Time` has `.year` to `.second`, `.text()` (2026-12-21 14:30:00) `.date() .clock() .weekday()` (Monday) `.month_name() .add_days(30)` (also seconds to years) `.days_until(t) .seconds_until(t) .before(t) .after(t) .stamp()` (seconds since 1970).
+`parse_time("2026-12-21 14:30")` (or just the date), `now()`, `today()`. A `Time` has `.year` to `.second`, `.text()` (2026-12-21 14:30:00) `.date() .clock() .weekday()` (Monday) `.month_name() .add_days(30)` (also seconds to years) `.days_until(t) .seconds_until(t) .before(t) .after(t) .stamp()` (seconds since 1970). Times compare with `<` and `==`, and sort: `people.sort(.born)`.
 
 ## JSON and tables
 

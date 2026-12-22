@@ -1,0 +1,16 @@
+# Keep a to-do list in todo.json as a list of objects with text and done. The file may not exist yet. Add the tasks `buy milk` and `call Bo`, mark the first as done, save the file, read it again, and print each task as `[x] buy milk` or `[ ] call Bo`.
+
+model Task:
+    text: text
+    done: bool = false
+
+tasks: [Task] = from_json(read("todo.json", "[]"), [Task])
+tasks.add(Task("buy milk"))
+tasks.add(Task("call Bo"))
+tasks[0].done = true
+write("todo.json", to_json(tasks))
+
+loaded := from_json(read("todo.json"), [Task])
+for t in loaded:
+    mark := if t.done: "x" else: " "
+    print("[{mark}] {t.text}")

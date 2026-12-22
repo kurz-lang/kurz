@@ -1,6 +1,5 @@
 search(items, target) =
-    low := 0
-    high := items.length - 1
+    low, high := 0, items.length - 1
     while low <= high:
         middle := (low + high) // 2
         if items[middle] == target: return middle

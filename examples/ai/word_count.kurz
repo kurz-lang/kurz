@@ -1,0 +1,27 @@
+# Read text.txt. Print the five most common words (lowercase, only the letters a to z count as part of a word), each as `word: count`, most common first and equal counts in alphabetical order.
+
+text := read("text.txt").lower()
+letters :: "abcdefghijklmnopqrstuvwxyz"
+cleaned := ""
+for c in text.characters():
+    if c in letters:
+        cleaned = cleaned + c
+    else:
+        cleaned = cleaned + " "
+
+counts: {text: int} = {}
+for w in cleaned.split():
+    counts[w] += 1
+
+words := counts.keys().sort()
+picked: [text] = []
+for k in 1..5:
+    best := ""
+    bestn := 0
+    for w in words:
+        if not (w in picked) and counts[w] > bestn:
+            best = w
+            bestn = counts[w]
+    if bestn > 0:
+        picked.add(best)
+        print("{best}: {bestn}")

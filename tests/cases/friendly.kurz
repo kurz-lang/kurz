@@ -1,0 +1,8 @@
+ages := {Ana = 3, "Bo K" = 4}
+print(ages["Ana"], ages["Bo K"], ages.Ana)
+ages["Ana"] += 1
+print(ages["Ana"])
+print([1, 2].map(text).join("-"), "4 5".split(" ").map(int).sum(), ["1.5"].map(float))
+print("kurz".any(it in "aeiou"), "a1b2".where(it in "0123456789").join(""), "tea".map(it.upper()), "banana".count(it == "a"))
+size: int := 5
+print(size)

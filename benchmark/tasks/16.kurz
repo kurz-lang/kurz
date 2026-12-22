@@ -5,4 +5,4 @@ primes(limit) =
             for multiple in n * n..limit by n: is_prime[multiple] = false
     (2..limit).where(is_prime[it])
 
-print(primes(50).join(" "))
+print(*primes(50))

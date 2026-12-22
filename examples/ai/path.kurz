@@ -1,0 +1,30 @@
+# In the maze below, S is the start, E the end and # a wall. Print only the smallest number of steps from S to E, moving up, down, left or right, or `no way`.
+#
+# S..#....
+# .#.#.##.
+# .#...#..
+# .####.#.
+# ......#E
+
+maze := ["S..#....", ".#.#.##.", ".#...#..", ".####.#.", "......#E"]
+rows := maze.length
+cols := maze[0].length
+dr := [-1, 1, 0, 0]
+dc := [0, 0, -1, 1]
+dist := {}
+dist[0] = 0
+for step in 0..<60:
+    for key in dist.keys().copy():
+        if dist[key] == step:
+            r := key // cols
+            c := key - r * cols
+            for k in 0..3:
+                nr := r + dr[k]
+                nc := c + dc[k]
+                if nr >= 0 and nr < rows and nc >= 0 and nc < cols:
+                    idx := nr * cols + nc
+                    if maze[nr][nc] != "#" and not (idx in dist):
+                        dist[idx] = step + 1
+target := (rows - 1) * cols + (cols - 1)
+if target in dist: print(dist[target])
+else: print("no way")

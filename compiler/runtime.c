@@ -114,6 +114,11 @@ void rt_not_nothing(void *item, Text name, int line) {
     if (!item) rt_fail(rt_join(rt_join("this is nothing, so it has no \"", name), "\""), line);
 }
 
+/* A model that may be nothing, given to a function that needs one */
+void rt_not_missing(void *item, Text name, int line) {
+    if (!item) rt_fail(rt_join(rt_join("\"", name), "\" is nothing here, but it needs a value"), line);
+}
+
 /* Where a line is: " on line 3", or " in bank.kurz on line 3" if it is not in the main file */
 static void write_place(char *buffer, size_t size, int line) {
     int best = 0, length = 0;
@@ -207,7 +212,7 @@ double rt_div(double a, double b, int line) {
    stack, the shared variables or another reachable object is kept, and the rest is free again.
    Small objects live in 64 KB blocks of equal-sized cells. Large objects get blocks of their own. */
 #define UNIT 65536
-#define SMALL 8192
+#define SMALL 8256
 #define FIRST_COLLECTION (16 * 1024 * 1024)
 
 typedef struct Block {
@@ -224,8 +229,10 @@ typedef struct Cell {
     struct Cell *next;
 } Cell;
 
-static const uint16_t class_sizes[] = {16,  24,  32,  48,  64,  96,   128,  192,  256,  384,
-                                       512, 768, 1024, 1536, 2048, 3072, 4096, 6144, SMALL};
+/* Lists double as they grow, and every object needs a byte more than it holds, so the larger sizes are a little above
+   a power of two. That also keeps neighbouring lists out of the same few places of the processor's cache. */
+static const uint16_t class_sizes[] = {16,  24,  32,  48,   64,   96,   128,  144,  192,  272,
+                                       384, 528, 768, 1088, 1536, 2112, 3072, 4160, 6144, SMALL};
 #define CLASSES (sizeof class_sizes / sizeof *class_sizes)
 
 static Block *blocks, *spare_blocks;
@@ -781,9 +788,10 @@ int64_t rt_item(List *list, int64_t i) {
     return list->items[i];
 }
 
+/* Both are read before the check, so that LLVM can move them out of a loop that does not change the list. */
 int64_t rt_get(List *list, int64_t i, int line) {
-    if ((uint64_t)i >= (uint64_t)list->length) i = position(i, list->length, line);
-    return list->items[i];
+    int64_t length = list->length, *items = list->items;
+    return items[position(i, length, line)];
 }
 
 void rt_set(List *list, int64_t i, int64_t item, int line) {

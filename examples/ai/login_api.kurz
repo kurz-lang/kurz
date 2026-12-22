@@ -1,0 +1,26 @@
+# Write a web server on port 8000 without a database. POST /login with JSON {"name", "password"} checks the password (only the user ana with the password `kurz123` exists); a wrong name or password is answered with status 401. If it is right, set a cookie `session` with a random key and answer with JSON {"name": "ana"}. GET /me answers with the same JSON if the cookie is right, and with status 401 otherwise.
+
+model Login:
+    name: text
+    password: text
+
+model Who:
+    name: text
+
+sessions: {text: text} = {}
+
+login(creds: Login) =
+    if creds.name != "ana" or creds.password != "kurz123": fail(401, "wrong name or password")
+    key := secret()
+    sessions[key] = "ana"
+    Response(200, to_json(Who("ana"))).cookie("session", key)
+
+me(request) =
+    key := request.cookies.get("session", "")
+    if key in sessions: Who(sessions[key])
+    else: fail(401, "not logged in")
+
+serve(8000, {
+    "POST /login" = login
+    "GET /me" = me
+})

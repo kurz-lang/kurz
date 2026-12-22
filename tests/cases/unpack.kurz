@@ -1,0 +1,32 @@
+for [start, end] in [[1, 3], [8, 10]]: print(start, end - start)
+for i, [name, age] in ["Ana,30", "Bo,25"].map(.split(",")):
+    print("{i}: {name} is {age}")
+groups := {fruit = ["apple", "pear"], tea = ["green", "black"]}
+for kind, [first, second] in groups: print(kind, first, second)
+
+low, high := 0, 9
+low, high = high, low
+print(low, high)
+items := [1, 2, 3]
+if low > high: items[0], items[2] = items[2], items[0]
+print(*items)
+print("Items:", *items, *1..3, "end")
+for [name, age] in [["Cy", "5"]]: print(name, age)
+person, city := "Ana,Oslo".split(",")
+print("{person} from {city}")
+
+model Pair:
+    a: int
+    b: int
+    swap() = a, b = b, a
+
+fibonacci(n) =
+    a, b := 0, 1
+    for i in 1..n: a, b = b, a + b
+    a
+
+pair := Pair(1, 2)
+pair.swap()
+print(pair.a, pair.b, fibonacci(50))
+record := (size = if low > 5: "big" else: "small", age = 3)
+print(record.size, record.age, if low > 5: low else: high, 7)

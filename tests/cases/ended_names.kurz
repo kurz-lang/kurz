@@ -1,0 +1,10 @@
+for n in 1..2:
+    total := n * 2
+    print(total)
+for n in 1..2:
+    total := n * 3
+    print(total)
+total := 9
+print(total)
+if total > 5: small := false else: small := true
+print(small)

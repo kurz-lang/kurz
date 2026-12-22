@@ -150,3 +150,13 @@ short_it_name
 short_it_print
 read_or
 json_time
+unpack
+unpack_count
+unpack_short
+friendly
+no_brackets
+ended_names
+exists_inside
+time_order
+maybe_input
+function_colon

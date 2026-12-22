@@ -1,0 +1,3 @@
+exists_inside.kurz, line 2: "total" already exists; use = to change it
+    for n in 1..3: total := n
+exit 1

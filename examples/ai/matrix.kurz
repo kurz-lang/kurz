@@ -1,0 +1,30 @@
+# Write functions to transpose a matrix (a list of lists) and to multiply two matrices. Print the product of [[1,2,3],[4,5,6]] and its transpose, one row per line with a space between the numbers.
+
+transpose(m: [[int]]) =
+    rows := m.length
+    cols := m[0].length
+    result: [[int]] = []
+    for c in 0..<cols:
+        row: [int] = []
+        for r in 0..<rows:
+            row.add(m[r][c])
+        result.add(row)
+    result
+
+multiply(a: [[int]], b: [[int]]) =
+    bt := transpose(b)
+    result: [[int]] = []
+    for row in a:
+        out: [int] = []
+        for col in bt:
+            total := 0
+            for k in 0..<row.length:
+                total += row[k] * col[k]
+            out.add(total)
+        result.add(out)
+    result
+
+m := [[1, 2, 3], [4, 5, 6]]
+product := multiply(m, transpose(m))
+for row in product:
+    print(*row)

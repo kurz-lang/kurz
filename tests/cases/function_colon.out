@@ -1,0 +1,3 @@
+function_colon.kurz, line 1: a function is written with =, not ":": double(...) =
+    double(x):
+exit 1

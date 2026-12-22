@@ -56,6 +56,19 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 With FastAPI instead of Flask, expenses saves 42%. Writing them showed that `read(path, other)` and dates in JSON were missing; both were added and the programs use them.
 
+## What an AI spends in practice
+
+`ai/test.py` gives a model the short guide and one of 20 tasks, without tools, and lets it correct its program up to three times from the messages it gets. Averages per task, in tokens:
+
+| Model and language | Right the first time | Solved | Last program | All programs written | Output with thinking | Read |
+|---|---|---|---|---|---|---|
+| Claude Haiku, Kurz | 54 of 60 | 60 | 164 | 183 | 1849 | 1755 |
+| Claude Haiku, Python | 57 of 60 | 60 | 241 | 248 | 909 | 90 |
+| Claude Sonnet, Kurz | 20 of 20 | 20 | 155 | 155 | 668 | 1751 |
+| Claude Sonnet, Python | 19 of 20 | 20 | 249 | 253 | 490 | 92 |
+
+The first guide got 31 of 40 right with Haiku. Its mistakes led to changes in Kurz, its messages and the guide, so the tasks are no longer unseen: a new set would be a fairer test. Three tasks were also reworded, for both languages. The code is shorter even with the corrections, but the guide and the longer thinking make a single small program cost more in total.
+
 ## One program in seven languages
 
 | Language | Tokens | Kurz saves | Time | Memory |
@@ -76,7 +89,7 @@ Python takes 14.03 s as written, and 9.13 s with its main code in a function. Ku
 |---|---|---|---|
 | Server | 875 | 1269 | 31% |
 | With the web page | 1327 | 1721 | 23% |
-| With the page and the short Kurz guide | 2982 | 1721 | -73% |
+| With the page and the short Kurz guide | 2973 | 1721 | -73% |
 
 ## The web app
 

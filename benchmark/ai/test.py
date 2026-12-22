@@ -1,0 +1,179 @@
+"""Lets an AI write programs in Kurz from the guide alone, and counts what that costs with the mistakes it makes.
+
+Usage: python benchmark/ai/test.py MODEL LANGUAGE [GUIDE] [--runs 1] [task ...]
+    python benchmark/ai/test.py haiku kurz llms.txt
+    python benchmark/ai/test.py haiku python
+
+Needs the Claude Code command `claude` and uses your account. The AI has no tools: it gets the guide and the task, and
+gives a program. If that does not compile or shows something else, it gets the output and may try again, three times.
+Every program and message is kept in cache/ai/. Tokens are counted with o200k_base, as in the other benchmarks.
+"""
+
+import concurrent.futures
+import http.client
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import tiktoken
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tasks import TASKS
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+KURZ = ROOT / ("kurz.exe" if os.name == "nt" else "kurz")
+count = lambda text: len(tiktoken.get_encoding("o200k_base").encode(text, disallowed_special=()))
+TRIES = 4
+
+
+def ask(model, prompt):
+    command = [shutil.which("claude"), "-p", "--model", model, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
+               "--no-session-persistence", "--output-format", "json", "--system-prompt", "You write programs. Answer with one code block that holds the whole program, and nothing else."]
+    done = subprocess.run(command, input=prompt, capture_output=True, text=True, encoding="utf-8", cwd=tempfile.gettempdir(), timeout=400)
+    answer = json.loads(done.stdout)
+    if answer.get("is_error"):
+        raise RuntimeError(answer.get("result"))
+    text = answer["result"]
+    block = re.search(r"```\w*\r?\n(.*?)```", text, re.S)
+    return (block.group(1) if block else text), answer["usage"]["output_tokens"]
+
+
+class Port:
+    """One web server at a time, also between two of these tests: whoever holds port 8001 may use 8000."""
+
+    def __enter__(self):
+        while True:
+            self.held = socket.socket()
+            try:
+                self.held.bind(("127.0.0.1", 8001))
+                return
+            except OSError:
+                self.held.close()
+                time.sleep(0.2)
+
+    def __exit__(self, *_):
+        self.held.close()
+
+
+def run_web(command, folder, steps):
+    """What went wrong, or "" """
+    with Port(), open(folder / "shown.txt", "w+") as shown:
+        server = subprocess.Popen(command, cwd=folder, stdout=shown, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(150):
+                if server.poll() is not None:
+                    shown.seek(0)
+                    return "the server stopped:\n" + shown.read()[-1500:]
+                try:
+                    http.client.HTTPConnection("127.0.0.1", 8000, timeout=1).connect()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            cookie = ""
+            for method, path, body, status, wanted in steps:
+                connection = http.client.HTTPConnection("127.0.0.1", 8000, timeout=10)
+                headers = {"Content-Type": "application/json"} if body else {}
+                if cookie:
+                    headers["Cookie"] = cookie
+                try:
+                    connection.request(method, path, body, headers)
+                    answer = connection.getresponse()
+                    text = answer.read().decode()
+                except OSError as problem:
+                    return f"{method} {path} got no answer: {problem}"
+                if answer.getheader("Set-Cookie"):
+                    cookie = answer.getheader("Set-Cookie").split(";")[0]
+                good = answer.status == status or status == 200 and answer.status == 201
+                if good and wanted is not None:
+                    try:
+                        good = json.loads(text) == wanted
+                    except ValueError:
+                        good = False
+                if not good:
+                    return f"{method} {path} {body or ''} should give {status} {json.dumps(wanted) if wanted else ''}, but gave {answer.status} {text[:500]}"
+            return ""
+        finally:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(server.pid)], capture_output=True) if os.name == "nt" else server.kill()
+            server.wait()
+
+
+def check(program, language, files, solution):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
+        folder = Path(name)
+        for file, text in files.items():
+            (folder / file).write_text(text, newline="\n")
+        source = folder / ("main.kurz" if language == "kurz" else "main.py")
+        source.write_text(program, encoding="utf-8", newline="\n")
+        command = [str(KURZ), "run", source.name] if language == "kurz" else [sys.executable, source.name]
+        if not isinstance(solution, str):
+            return run_web(command, folder, solution)
+        wanted = subprocess.run([sys.executable, "-c", solution], cwd=folder, capture_output=True, text=True, check=True).stdout
+        try:
+            done = subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding="utf-8", timeout=30, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return "it did not end within 30 seconds"
+        lines = lambda text: [x.rstrip() for x in text.rstrip().splitlines()]
+        if done.returncode == 0 and lines(done.stdout) == lines(wanted):
+            return ""
+        return (done.stdout[-1000:] + done.stderr[-1500:]).strip() if done.returncode else f"it showed\n{done.stdout[-1000:]}\nbut should show\n{wanted}"
+
+
+def solve(model, language, guide, label, task, run):
+    name, wish, files, solution = task
+    start = f"Write a {language.title()} program. {'Use only the standard library and Flask. ' if language == 'python' else ''}{wish}"
+    prompt = (f"This is the guide to the programming language Kurz:\n\n{guide}\n\n" if guide else "") + start
+    folder = ROOT / "cache" / "ai" / f"{label}-{run}"
+    folder.mkdir(parents=True, exist_ok=True)
+    read, written, billed, problems = count(prompt), 0, 0, []
+    problem = "-"
+    for attempt in range(1, TRIES + 1):
+        program, tokens = ask(model, prompt)
+        written += count(program)
+        billed += tokens
+        problem = check(program, language, files, solution)
+        (folder / f"{name}-{attempt}.txt").write_text(program + ("\n\n=== " + problem if problem else ""), encoding="utf-8")
+        if not problem:
+            break
+        problems.append(problem)
+        more = f"\n\nThis program:\n\n```\n{program}```\n\ndoes not work:\n\n{problem}\n\nGive the whole corrected program."
+        read += count(problem)
+        prompt += more
+    return name, attempt, not problem, count(program), written, read, billed, problems
+
+
+def main():
+    arguments = sys.argv[1:]
+    runs = 1
+    if "--runs" in arguments:
+        at = arguments.index("--runs")
+        runs = int(arguments[at + 1])
+        del arguments[at : at + 2]
+    model, language = arguments[:2]
+    rest = arguments[2:]
+    guide_file = Path(rest.pop(0)) if language == "kurz" else None
+    guide = guide_file.read_text(encoding="utf-8") if guide_file else ""
+    label = f"{model}-{guide_file.stem if guide_file else language}"
+    tasks = [x for x in TASKS if not rest or x[0] in rest]
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        jobs = [pool.submit(solve, model, language, guide, label, task, run) for run in range(runs) for task in tasks]
+        results = [job.result() for job in jobs]
+    for name, attempt, good, size, written, read, billed, problems in results:
+        print(f"{name:12} {'ok    ' if good else 'FAILED'} tries {attempt}  program {size:4}  written {written:4}")
+        for problem in problems:
+            print("      " + problem.replace("\n", "\n      ")[:300])
+    total = len(results)
+    first = sum(x[1] == 1 and x[2] for x in results)
+    print(f"{label}: {first} of {total} right the first time, {sum(x[2] for x in results)} in the end; "
+          f"program {sum(x[3] for x in results) / total:.0f}, written {sum(x[4] for x in results) / total:.0f}, "
+          f"read {sum(x[5] for x in results) / total:.0f}, output with thinking {sum(x[6] for x in results) / total:.0f} tokens per task")
+
+
+if __name__ == "__main__":
+    main()

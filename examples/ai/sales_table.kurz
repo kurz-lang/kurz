@@ -1,0 +1,12 @@
+# Read sales.csv (columns day, shop, item, amount). Print a table with one line per shop in alphabetical order: the shop name left-aligned in 8 places, then the total amount right-aligned in 10 places with 2 decimals. End with the same kind of line for `Total`.
+
+rows := read_csv("sales.csv")
+totals := {}
+grand := 0.0
+for row in rows:
+    amount := float(row["amount"])
+    totals[row["shop"]] += amount
+    grand += amount
+for shop in totals.keys().sort():
+    print("{shop:<8}{totals[shop]:>10.2f}")
+print("{"Total":<8}{grand:>10.2f}")
