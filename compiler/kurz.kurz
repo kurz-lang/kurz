@@ -7,6 +7,7 @@ use "llvm.c":
     llvm_start(library: text): int            # 1 if it worked
     llvm_add(code: text): text                    # gives back the problem, if any
     llvm_reachable(support: text, used: text): text    # only the support code that used can reach
+    llvm_split(support: text, folder: text): text    # the small half of the support code; the rest is kept as machine code
     llvm_run(arguments: [text]): int          # gives back the exit code
     llvm_save(path: text): int                # 1 if it worked
     is_folder(path: text): int                # 1 if it is one
@@ -3015,6 +3016,9 @@ c_code(path, part, target) =
     for line in read("{new}.ll").lines():
         if line.starts_with("; ModuleID") or line.starts_with("source_filename"): continue
         if line.starts_with("attributes "): lines.add(without_settings(line))
+        # Clang names the C file with its whole path, which would show the folders of whoever translated it
+        else if line.starts_with("!") and line.has(" = !DIFile("):
+            lines.add("{line.split(" = ")[0]} = !DIFile(filename: \"{path[after_folder(path)..-1]}\", directory: \".\")")
         else if is_support and line.starts_with("define ") and not line.starts_with("define internal "):
             lines.add(line.replace("define dso_local ", "define ").replace("define ", "define internal "))
         else: lines.add(line)
@@ -3716,7 +3720,12 @@ if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM
 # each time: a program with JSON, tables or the web is ready several times sooner.
 own_code := "{code}{if command == "build": MAIN else: ""}"
 library_code := parser.libraries.map(x => c_code("{folder}{x.path}", "", ""))
-add_code("{llvm_reachable(c_code(runtime, support_part, ""), "{own_code}\n{library_code.join("\n")}")}\n{own_code}")
+support_code := c_code(runtime, support_part, "")
+# kurz run: most of the support code is kept as machine code, made the first time, so only the small rest goes to LLVM
+if command != "build":
+    small := llvm_split(support_code, "{home()}/cache")
+    if small != "": support_code = small
+add_code("{llvm_reachable(support_code, "{own_code}\n{library_code.join("\n")}")}\n{own_code}")
 for other in library_code: add_code(other)
 
 if command != "build": exit(llvm_run(inputs[2..-1]))

@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -65,6 +66,8 @@ typedef struct List {
     F(uint64_t, GetFunctionAddress, (Ref, Text)) \
     F(void, AddSymbol, (Text, void *)) \
     F(Ref, TargetMachineEmitToMemory, (Ref, Ref, int, Text *)) \
+    F(Ref, CreateObjectFile, (const char *, size_t)) \
+    F(void, MCJITAddObjectFile, (Ref, Ref)) \
     F(void *, GetBufferStart, (Ref)) \
     F(size_t, GetBufferSize, (Ref))
 
@@ -176,12 +179,18 @@ static void add_system_functions(Text code) {
 }
 #endif
 
-/* The parts of the support code: a function, a global or a line that always stays */
+/* The parts of the support code: a function ('f'), a global ('g') or a line that always stays (' ') */
 typedef struct Part {
     Text start, end, name;
-    size_t name_length;
-    bool needed;
+    size_t name_length, lines;
+    char kind;
+    bool needed, small;
 } Part;
+
+typedef struct Parts {
+    Part *items;
+    size_t count, *table, table_size;
+} Parts;
 
 static bool name_char(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '$' ||
@@ -210,23 +219,68 @@ static size_t name_hash(Text name, size_t length) {
     return hash;
 }
 
+static Parts parts_of(Text support) {
+    Parts parts = {malloc(1024 * sizeof(Part)), 0, NULL, 64};
+    size_t capacity = 1024;
+    for (Text line = support; *line;) {
+        Text end = strchr(line, '\n');
+        end = end ? end + 1 : line + strlen(line);
+        bool is_function = strncmp(line, "define ", 7) == 0, is_global = *line == '@';
+        Text last = end;
+        size_t lines = 1;
+        /* a function's body goes on until a line that is only }, with Windows line ends too */
+        while (is_function && *last && !(last[0] == '}' && (last[1] == '\n' || last[1] == '\r' || !last[1]))) {
+            Text next = strchr(last, '\n');
+            last = next ? next + 1 : last + strlen(last);
+            lines++;
+        }
+        if (is_function && *last) {
+            Text next = strchr(last, '\n');
+            last = next ? next + 1 : last + strlen(last);
+        }
+        if (parts.count == capacity) parts.items = realloc(parts.items, (capacity *= 2) * sizeof(Part));
+        Part *part = &parts.items[parts.count++];
+        *part = (Part){line, last, NULL, 0, lines, ' ', true, false};
+        if (is_function || is_global) {
+            Text at = is_global ? line : memchr(line, '@', (size_t)(end - line));
+            if (at) {
+                name_after(at + 1, &part->name, &part->name_length);
+                part->kind = is_global ? 'g' : 'f';
+                /* LLVM's own lists, such as @llvm.used, always stay */
+                part->needed = part->name_length > 5 && strncmp(part->name, "llvm.", 5) == 0;
+            }
+        }
+        line = last;
+    }
+    while (parts.table_size < parts.count * 2) parts.table_size *= 2;
+    parts.table = calloc(parts.table_size, sizeof *parts.table);
+    for (size_t p = 0; p < parts.count; p++) {
+        if (!parts.items[p].name_length) continue;
+        size_t i = name_hash(parts.items[p].name, parts.items[p].name_length) & (parts.table_size - 1);
+        while (parts.table[i]) i = (i + 1) & (parts.table_size - 1);
+        parts.table[i] = p + 1;
+    }
+    return parts;
+}
+
+static Part *find_part(Parts *parts, Text name, size_t length) {
+    for (size_t i = name_hash(name, length) & (parts->table_size - 1); parts->table[i]; i = (i + 1) & (parts->table_size - 1)) {
+        Part *part = &parts->items[parts->table[i] - 1];
+        if (part->name_length == length && memcmp(part->name, name, length) == 0) return part;
+    }
+    return NULL;
+}
+
 /* Marks each part that the code from start to end names, and the parts that those name, and so on. */
-static void mark_named(Text start, Text end, Part *parts, size_t *table, size_t table_size, size_t *waiting,
-                       size_t *waiting_count) {
+static void mark_named(Text start, Text end, Parts *parts, size_t *waiting, size_t *waiting_count) {
     for (Text at = start; (at = memchr(at, '@', (size_t)(end - at))) != NULL;) {
         Text name;
         size_t length;
         at = name_after(at + 1, &name, &length);
-        if (!length) continue;
-        for (size_t i = name_hash(name, length) & (table_size - 1); table[i]; i = (i + 1) & (table_size - 1)) {
-            Part *part = &parts[table[i] - 1];
-            if (part->name_length == length && memcmp(part->name, name, length) == 0) {
-                if (!part->needed) {
-                    part->needed = true;
-                    waiting[(*waiting_count)++] = table[i] - 1;
-                }
-                break;
-            }
+        Part *part = length ? find_part(parts, name, length) : NULL;
+        if (part && !part->needed) {
+            part->needed = true;
+            waiting[(*waiting_count)++] = (size_t)(part - parts->items);
         }
     }
 }
@@ -234,67 +288,293 @@ static void mark_named(Text start, Text end, Part *parts, size_t *table, size_t 
 /* Leaves out the functions and globals of the support code that the program can never reach, so that LLVM does not
    improve and translate them each time. used: the program's own code. */
 Text llvm_reachable(Text support, Text used) {
-    size_t count = 0, capacity = 1024;
-    Part *parts = malloc(capacity * sizeof *parts);
-    for (Text line = support; *line;) {
-        Text end = strchr(line, '\n');
-        end = end ? end + 1 : line + strlen(line);
-        bool is_function = strncmp(line, "define ", 7) == 0, is_global = *line == '@';
-        Text last = end;
-        /* a function's body goes on until a line that is only }, with Windows line ends too */
-        while (is_function && *last && !(last[0] == '}' && (last[1] == '\n' || last[1] == '\r' || !last[1]))) {
-            Text next = strchr(last, '\n');
-            last = next ? next + 1 : last + strlen(last);
-        }
-        if (is_function && *last) {
-            Text next = strchr(last, '\n');
-            last = next ? next + 1 : last + strlen(last);
-        }
-        if (count == capacity) parts = realloc(parts, (capacity *= 2) * sizeof *parts);
-        Part *part = &parts[count++];
-        part->start = line;
-        part->end = last;
-        part->name = NULL;
-        part->name_length = 0;
-        part->needed = true;
-        if (is_function || is_global) {
-            Text at = is_global ? line : memchr(line, '@', (size_t)(end - line));
-            if (at) {
-                name_after(at + 1, &part->name, &part->name_length);
-                /* LLVM's own lists, such as @llvm.used, always stay */
-                part->needed = part->name_length > 5 && strncmp(part->name, "llvm.", 5) == 0;
-            }
-        }
-        line = last;
+    Parts parts = parts_of(support);
+    size_t *waiting = malloc((parts.count + 1) * sizeof *waiting), waiting_count = 0;
+    for (size_t p = 0; p < parts.count; p++) {
+        if (parts.items[p].needed) waiting[waiting_count++] = p;
     }
-    size_t table_size = 64;
-    while (table_size < count * 2) table_size *= 2;
-    size_t *table = calloc(table_size, sizeof *table), *waiting = malloc(count * sizeof *waiting), waiting_count = 0;
-    for (size_t p = 0; p < count; p++) {
-        if (!parts[p].name_length) continue;
-        size_t i = name_hash(parts[p].name, parts[p].name_length) & (table_size - 1);
-        while (table[i]) i = (i + 1) & (table_size - 1);
-        table[i] = p + 1;
-    }
-    for (size_t p = 0; p < count; p++) {
-        if (parts[p].needed) waiting[waiting_count++] = p;
-    }
-    mark_named(used, used + strlen(used), parts, table, table_size, waiting, &waiting_count);
+    mark_named(used, used + strlen(used), &parts, waiting, &waiting_count);
     while (waiting_count) {
-        Part *part = &parts[waiting[--waiting_count]];
-        mark_named(part->start, part->end, parts, table, table_size, waiting, &waiting_count);
+        Part *part = &parts.items[waiting[--waiting_count]];
+        mark_named(part->start, part->end, &parts, waiting, &waiting_count);
     }
     char *result = malloc(strlen(support) + 1), *out = result;
-    for (size_t p = 0; p < count; p++) {
-        if (!parts[p].needed) continue;
-        memcpy(out, parts[p].start, (size_t)(parts[p].end - parts[p].start));
-        out += parts[p].end - parts[p].start;
+    for (size_t p = 0; p < parts.count; p++) {
+        if (!parts.items[p].needed) continue;
+        memcpy(out, parts.items[p].start, (size_t)(parts.items[p].end - parts.items[p].start));
+        out += parts.items[p].end - parts.items[p].start;
     }
     *out = 0;
-    free(parts);
-    free(table);
+    free(parts.items);
+    free(parts.table);
     free(waiting);
     return result;
+}
+
+/* Running sooner. The support code is split in two: its small functions stay with each program, so that LLVM can build
+   them into it, and the rest, such as collecting unused memory, JSON and the web, is turned into machine code once and
+   kept in the cache folder. kurz run then only loads it. */
+#define SMALL_FUNCTION 40 /* lines */
+#define SPLIT_VERSION 5   /* change it when the way of splitting changes, so that old machine code is not used */
+
+static char *heavy_code; /* the machine code of the rest, for llvm_run */
+static size_t heavy_size;
+
+typedef struct Out {
+    char *text;
+    size_t length, capacity;
+} Out;
+
+static void out_add(Out *out, Text text, size_t length) {
+    if (out->length + length + 1 > out->capacity) {
+        while (out->length + length + 1 > out->capacity) out->capacity = out->capacity ? out->capacity * 2 : 65536;
+        out->text = realloc(out->text, out->capacity);
+    }
+    memcpy(out->text + out->length, text, length);
+    out->length += length;
+    out->text[out->length] = 0;
+}
+
+static void out_text(Out *out, Text text) {
+    out_add(out, text, strlen(text));
+}
+
+/* Whether both halves use this function or global, so that it needs one name for both. Names that do not start with
+   rt_ get kurz.rt. in front, so that they cannot meet a name in the program's own C files. */
+static bool is_shared(Part *part) {
+    return part && (part->kind == 'g' || (part->kind == 'f' && !part->small));
+}
+
+/* Copies code, with the new names of shared functions and globals. Text in quotes stays as it is. */
+static void copy_code(Out *out, Parts *parts, Text start, Text end) {
+    Text done = start;
+    for (Text at = start; at < end; at++) {
+        if (*at == '"') {
+            Text close = memchr(at + 1, '"', (size_t)(end - at - 1));
+            if (!close) break;
+            at = close;
+        } else if (*at == '@') {
+            Text name;
+            size_t length;
+            Text after = name_after(at + 1, &name, &length);
+            Part *part = length ? find_part(parts, name, length) : NULL;
+            if (is_shared(part) && !(length > 3 && strncmp(name, "rt_", 3) == 0)) {
+                out_add(out, done, (size_t)(at - done));
+                out_text(out, "@\"kurz.rt.");
+                out_add(out, name, length);
+                out_text(out, "\"");
+                done = after;
+            }
+            at = after - 1;
+        }
+    }
+    out_add(out, done, (size_t)(end - done));
+}
+
+/* declare ... for a function that the other half holds: its first line up to the end of its inputs, without their
+   names */
+static bool add_declaration(Out *out, Parts *parts, Part *part) {
+    Text after_define = part->start + 7, name;
+    size_t length;
+    if (strncmp(after_define, "internal ", 9) == 0) after_define += 9;
+    Text open = name_after(memchr(part->start, '@', (size_t)(part->end - part->start)) + 1, &name, &length);
+    if (*open != '(') return false;
+    out_text(out, "declare ");
+    copy_code(out, parts, after_define, open + 1);
+    int depth = 0;
+    for (Text at = open + 1, input = open + 1;; at++) {
+        if (!*at || *at == '\n') return false;
+        if (*at == '(') {
+            depth++;
+        } else if (*at == ')' && depth > 0) {
+            depth--;
+        } else if (*at == ',' || *at == ')') {
+            /* the name is the last word, such as %0 in "ptr noundef %0" */
+            Text word = at;
+            while (word > input && word[-1] != ' ') word--;
+            copy_code(out, parts, input, *word == '%' && word - 1 > input ? word - 1 : at);
+            if (*at == ')') break;
+            out_text(out, ",");
+            input = at + 1;
+        }
+    }
+    out_text(out, ")\n");
+    return true;
+}
+
+/* @name = external global type, for a global that the other half holds */
+static bool add_global_declaration(Out *out, Parts *parts, Part *part) {
+    Text equals = strstr(part->start, " = "), line_end = strchr(part->start, '\n');
+    if (!equals || !line_end || equals > line_end) return false;
+    Text global = strstr(equals, " global "), constant = strstr(equals, " constant ");
+    if (global && global > line_end) global = NULL;
+    if (constant && constant > line_end) constant = NULL;
+    if (!global && !constant) return false;
+    bool is_constant = !global || (constant && constant < global);
+    Text type = is_constant ? constant + 10 : global + 8, end = type;
+    if (*end == '[' || *end == '{' || *end == '<') {
+        int depth = 0;
+        do {
+            if (*end == '[' || *end == '{' || *end == '<') depth++;
+            if (*end == ']' || *end == '}' || *end == '>') depth--;
+            end++;
+        } while (depth > 0 && end < line_end);
+    } else {
+        while (end < line_end && *end != ' ' && *end != ',') end++;
+    }
+    copy_code(out, parts, part->start, equals);
+    out_text(out, is_constant ? " = external constant " : " = external global ");
+    out_add(out, type, (size_t)(end - type));
+    out_text(out, "\n");
+    return true;
+}
+
+/* A shared function or global as the half that holds it writes it: without "internal" or "private", so that the other
+   half can use it */
+static void add_shared(Out *out, Parts *parts, Part *part) {
+    Text start = part->start;
+    /* dso_local: it is in this same half, so LLVM can reach it directly and needs no table of addresses */
+    if (part->kind == 'f') {
+        out_text(out, "define dso_local ");
+        start += 7;
+        if (strncmp(start, "internal ", 9) == 0) start += 9;
+    } else {
+        Text equals = strstr(start, " = ");
+        copy_code(out, parts, start, equals + 3);
+        out_text(out, "dso_local ");
+        start = equals + 3;
+        if (strncmp(start, "internal ", 9) == 0) start += 9;
+        if (strncmp(start, "private ", 8) == 0) start += 8;
+    }
+    copy_code(out, parts, start, part->end);
+}
+
+static FILE *open_file(Text path, Text mode) {
+#ifdef _WIN32
+    wchar_t wide[4096], wide_mode[8];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 4096);
+    MultiByteToWideChar(CP_UTF8, 0, mode, -1, wide_mode, 8);
+    return _wfopen(wide, wide_mode);
+#else
+    return fopen(path, mode);
+#endif
+}
+
+static bool read_file(Text path) {
+    FILE *file = open_file(path, "rb");
+    if (!file) return false;
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    heavy_code = size > 0 ? malloc((size_t)size) : NULL;
+    bool worked = heavy_code && fread(heavy_code, 1, (size_t)size, file) == (size_t)size;
+    fclose(file);
+    if (!worked) {
+        free(heavy_code);
+        heavy_code = NULL;
+        return false;
+    }
+    heavy_size = (size_t)size;
+    return true;
+}
+
+static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end);
+
+#ifdef _WIN32
+#define JIT_TRIPLE_END "-elf" /* LLVM runs code straight from memory on Windows in the ELF format */
+#else
+#define JIT_TRIPLE_END ""
+#endif
+
+/* Turns the rest into machine code and keeps it at path. */
+static bool make_heavy_code(Parts *parts, Text path) {
+    Out code = {0};
+    for (size_t p = 0; p < parts->count; p++) {
+        Part *part = &parts->items[p];
+        if (is_shared(part)) add_shared(&code, parts, part);
+        else copy_code(&code, parts, part->start, part->end);
+    }
+    Text problem = "";
+    Ref module_of_rest = ParseAssembly(GetGlobalContext(), code.text, &problem);
+    free(code.text);
+    if (!module_of_rest) return false;
+    /* On Intel and AMD processors, plain addresses of 64 bits, which LLVM can always put in place when it loads the code */
+    Text triple;
+    GetTarget(module_of_rest, &triple);
+    bool is_x64 = strncmp(triple, "x86_64", 6) == 0;
+    Ref machine = optimise(module_of_rest, is_x64 ? "static" : "pic", is_x64 ? "large" : "jitdefault", JIT_TRIPLE_END);
+    Ref memory = TargetMachineEmitToMemory(machine, module_of_rest, 1, &problem);
+    if (!memory) return false;
+    heavy_size = GetBufferSize(memory);
+    heavy_code = malloc(heavy_size);
+    memcpy(heavy_code, GetBufferStart(memory), heavy_size);
+    char partial[4200];
+    write_text(partial, sizeof partial, "%s.%u", path, (unsigned)clock());
+    FILE *file = open_file(partial, "wb");
+    if (file) {
+        bool written = fwrite(heavy_code, 1, heavy_size, file) == heavy_size;
+        fclose(file);
+        /* written under another name first, so that a program that runs at the same time never reads half of it */
+#ifdef _WIN32
+        wchar_t from[4200], to[4200];
+        MultiByteToWideChar(CP_UTF8, 0, partial, -1, from, 4200);
+        MultiByteToWideChar(CP_UTF8, 0, path, -1, to, 4200);
+        if (!written || !MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(from);
+#else
+        if (!written || rename(partial, path) != 0) remove(partial);
+#endif
+    }
+    return true;
+}
+
+/* Whether a function can stay with the program: it is short, and uses no globals and no outside functions, such as
+   those of the C library. Only the other half has those, so that there is one of each, which all the code shares. */
+static bool can_stay(Parts *parts, Part *function) {
+    if (function->lines > SMALL_FUNCTION) return false;
+    for (Text at = function->start; (at = memchr(at, '@', (size_t)(function->end - at))) != NULL;) {
+        Text name;
+        size_t length;
+        at = name_after(at + 1, &name, &length);
+        if (!length || (length > 5 && strncmp(name, "llvm.", 5) == 0)) continue;
+        Part *part = find_part(parts, name, length);
+        if (!part || part->kind == 'g') return false;
+    }
+    return true;
+}
+
+/* Gives back the small half, to go with the program's code, and gets the machine code of the rest ready for llvm_run.
+   "" if it cannot, and then the whole support code is used as before. folder: where the machine code is kept. */
+Text llvm_split(Text support, Text folder) {
+    Parts parts = parts_of(support);
+    for (size_t p = 0; p < parts.count; p++) {
+        Part *part = &parts.items[p];
+        if (part->kind == 'f') part->small = can_stay(&parts, part);
+        if (part->name_length > 5 && strncmp(part->name, "llvm.", 5) == 0) {
+            free(parts.items);
+            free(parts.table);
+            return "";
+        }
+    }
+    char path[4200];
+    write_text(path, sizeof path, "%s/heavy-%d-%d-%016llx.o", folder, SPLIT_VERSION, SMALL_FUNCTION,
+               (unsigned long long)name_hash(support, strlen(support)));
+    Out small = {0};
+    bool worked = read_file(path) || make_heavy_code(&parts, path);
+    for (size_t p = 0; worked && p < parts.count; p++) {
+        Part *part = &parts.items[p];
+        if (part->kind == 'g') worked = add_global_declaration(&small, &parts, part);
+        else if (part->kind == 'f' && !part->small) worked = add_declaration(&small, &parts, part);
+        else copy_code(&small, &parts, part->start, part->end);
+    }
+    free(parts.items);
+    free(parts.table);
+    if (!worked) {
+        free(heavy_code);
+        heavy_code = NULL;
+        free(small.text);
+        return "";
+    }
+    return small.text;
 }
 
 /* Adds code to the program. Gives back the problem, or "". */
@@ -313,16 +593,16 @@ Text llvm_add(Text code) {
     return VerifyModule(module, &problem) ? "" : problem;
 }
 
-/* Lets LLVM improve the whole program. */
-static Ref optimise(Text code_model, Text triple_end) {
+/* Lets LLVM improve the whole program, or the rest of the support code. */
+static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end) {
     Text triple, layout, problem;
     char full[256];
-    GetTarget(module, &triple);
+    GetTarget(code, &triple);
     write_text(full, sizeof full, "%s%s", triple, triple_end);
     Ref target = GetTargetFromTriple(triple, &problem);
     /* Any 64-bit Intel or AMD processor. Naming it lets LLVM use what is fastest on them, such as quicker division. */
     Text processor = strncmp(triple, "x86_64", 6) == 0 ? "x86-64" : "";
-    Ref machine = target ? CreateTargetMachine(target, full, processor, "", 2, "pic", code_model, 0, 0, "") : NULL;
+    Ref machine = target ? CreateTargetMachine(target, full, processor, "", 2, relocations, code_model, 0, 0, "") : NULL;
     if (!machine) {
         fputs("LLVM does not support ", stderr);
         fputs(triple, stderr);
@@ -330,19 +610,15 @@ static Ref optimise(Text code_model, Text triple_end) {
         exit(1);
     }
     CopyStringRepOfTargetData(CreateTargetMachineData(machine), &layout);
-    SetDataLayout(module, layout);
+    SetDataLayout(code, layout);
     Ref builder = CreatePassBuilder(machine, CreatePipelineTuningOptions());
-    RunNewModulePassManager(buildPerModuleDefaultPipeline(builder, 2), module, builder);
+    RunNewModulePassManager(buildPerModuleDefaultPipeline(builder, 2), code, builder);
     return machine;
 }
 
 /* Runs the program straight from memory. Gives back its exit code. */
 int64_t llvm_run(List *arguments) {
-#ifdef _WIN32
-    Ref machine = optimise("jitdefault", "-elf");
-#else
-    Ref machine = optimise("jitdefault", "");
-#endif
+    Ref machine = optimise(module, "pic", "jitdefault", JIT_TRIPLE_END);
     Text problem;
 #if defined(__aarch64__)
     Ref engine = CreateMCJITCompiler(module, machine, true, &problem);
@@ -355,6 +631,7 @@ int64_t llvm_run(List *arguments) {
         fputs("\n", stderr);
         return 1;
     }
+    if (heavy_code) MCJITAddObjectFile(engine, CreateObjectFile(heavy_code, heavy_size));
     FinalizeObject(engine);
     int (*start)(int, int64_t *) = (int (*)(int, int64_t *))GetFunctionAddress(engine, "kurz_main");
     return start((int)arguments->length, arguments->items);
@@ -363,7 +640,7 @@ int64_t llvm_run(List *arguments) {
 /* Saves the program as an object file, ready to be turned into a program file. */
 int64_t llvm_save(Text path) {
     Text problem;
-    Ref memory = TargetMachineEmitToMemory(optimise("default", ""), module, 1, &problem);
+    Ref memory = TargetMachineEmitToMemory(optimise(module, "pic", "default", ""), module, 1, &problem);
     if (!memory) return 0;
 #ifdef _WIN32
     wchar_t wide[4096];
