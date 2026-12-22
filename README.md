@@ -28,9 +28,9 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** 30% fewer than Python on average in [everyday programs](benchmark/README.md#everyday-programs), from 8% in pure logic to 53% in web apps with a database, and 16–18% in small tasks. An AI that does not know Kurz also needs to read its 1,650-token guide first.
+- **Few tokens:** 30% fewer than Python on average in [everyday programs](benchmark/README.md#everyday-programs), from 8% in pure logic to 53% in web apps with a database, and 16–18% in small tasks. An AI that does not know Kurz also needs to read its 1,650-token guide first, so it pays off over several programs or a longer one.
 - **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run as fast as C (within 3%), from 2.6 times faster to 1.9 times slower, and 14 times as fast as Python.
-- **Finds mistakes early:** wrong types, missing values and unknown names are found before the program runs.
+- **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 
 Kurz is at an early stage, so names and rules can still change.
@@ -77,12 +77,17 @@ cd kurz
 | [game.kurz](examples/game.kurz) | A number guessing game |
 | [primes.kurz](examples/primes.kurz) | Counting prime numbers, to see the speed |
 | [expenses.kurz](examples/expenses.kurz) | A web app that keeps shared expenses in a database |
+| [login.kurz](examples/login.kurz) | Accounts with passwords and cookies |
+| [everyday/](examples/everyday) | A to-do list, a sales report, a log summary, memberships and a link shortener |
+| [ai/](examples/ai) | 20 small programs that an AI wrote from the short guide |
 | [store/](examples/store) | An online store with products, customers, orders and a web page |
 | [linking.kurz](examples/linking.kurz) | A tour of many features at once; the tests build it to check Kurz's own linker |
 
 ## Use it with AI
 
 AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,650 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
+
+We [tested this](benchmark/README.md#what-an-ai-spends-in-practice) with 20 tasks. From the short guide alone, Claude Haiku got 54 of 60 programs right the first time and all 60 after corrections; Claude Sonnet got 20 of 20 the first time. They wrote 26–39% fewer tokens of code than in Python, but with the guide and more thinking, one small program still costs more in total.
 
 ## What is in this folder
 

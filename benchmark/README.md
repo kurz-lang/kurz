@@ -8,8 +8,10 @@ How Kurz compares with other languages in tokens and speed. Every program runs, 
 | `store/` | A bigger web app: [examples/store](../examples/store) and the same store with FastAPI |
 | `shop/` | One ordinary program in seven languages: `compare.py` measures size, time, memory and build time |
 | `mistakes/` | Three common mistakes in the same languages |
-| `new/` | 15 tasks written after the language was settled, in Kurz and Python. h8, h11 and h13 showed that `.title()`, `.wrap()` and `%=` were missing; they were added and the tasks use them. Before h11 and h13 did, the 15 averaged 2%. h10, h13 and h14 now also use widths in `{}`, `+=` on text and open slices such as `s[2..]` |
-| `tasks/` | Kurz solutions to 20 of the tasks in `draft/tasks/`; 13 of those are also in Python, JavaScript, TypeScript, Java, Go, Nim and C. Task 13 showed that records were missing; they were added and it uses one |
+| `new/` | 15 tasks written after the language was settled, in Kurz and Python. h8, h11 and h13 showed that `.title()`, `.wrap()` and `%=` were missing; they were added and the tasks use them. Before h11 and h13 did, the 15 averaged 2%. h10, h13 and h14 now also use widths in `{}`, `+=` on text and open slices such as `s[2..]`, and h1 and h4 `print(*items)` and `text.map` |
+| `tasks/` | Kurz solutions to 20 of the tasks in `draft/tasks/`; 13 of those are also in Python, JavaScript, TypeScript, Java, Go, Nim and C. Task 13 showed that records were missing; they were added and it uses one. 12, 15, 16, 20, 24, 26 and 29 were rewritten with later additions |
+| `real/` | Everyday programs in Kurz and Python |
+| `ai/` | 20 tasks for an AI that only has the short guide: `test.py` counts its mistakes and tokens |
 | `speed/` | The programs behind the speed table in the documentation: `compare.py` measures them |
 | `draft/` | The first study, made before Kurz had a compiler, with the solutions in the other languages |
 
@@ -22,6 +24,7 @@ python benchmark/app/compare.py
 python benchmark/shop/compare.py
 python benchmark/store/compare.py
 python benchmark/speed/compare.py
+python benchmark/ai/test.py haiku kurz llms.txt     (needs Claude Code, and uses your account)
 ```
 
 ## Tokens

@@ -242,7 +242,7 @@ print(price * count * (1 + TAX), LIMIT)</pre>
 totl = total + 5</pre>
 <pre class="msg">example.kurz, line 2: "totl" does not exist yet; make it with totl := ...
     totl = total + 5</pre>
-<p>In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can read the main program's variables, but not change them.</p>
+<p>After a loop or another block has ended, <code>:=</code> can use the names that were made in it again. In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can read the main program's variables, but not change them.</p>
 <pre class="bad">TAX :: 0.2
 TAX = 0.3</pre>
 <pre class="msg">example.kurz, line 2: "TAX" is a constant, so it cannot be changed
@@ -296,6 +296,7 @@ Zoë Jones true</pre>
 <tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters (A to Z only)</td></tr>
 <tr><td><code>.title()</code></td><td>A copy with each word starting with a capital: <code>"ana khan".title()</code> is <code>Ana Khan</code></td></tr>
 <tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
+<tr><td><code>.any(...)</code> <code>.all(...)</code> <code>.where(...)</code> <code>.map(...)</code> <code>.count(...)</code></td><td>Work on the characters, as on a list: <code>word.any(it in "aeiou")</code></td></tr>
 <tr><td><code>.words()</code></td><td>A list of the words, without spaces, commas and other signs</td></tr>
 <tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row</td></tr>
 <tr><td><code>.wrap(30)</code></td><td>A list of lines of at most 30 characters, with the words in order. A longer word gets a line of its own</td></tr>
@@ -450,7 +451,7 @@ print(user.name, user)</pre>
 <p class="note">A word without quotes is the key itself: <code>{key = 30}</code> has the key <code>"key"</code>. To use the value of a variable as the key, put it in brackets: if <code>who</code> holds <code>"Ana"</code>, <code>{(who) = 30}</code> has the key <code>"Ana"</code>. Numbers work as keys too: <code>{1 = "one"}</code>. Inside <code>{ }</code>, <code>:</code> only appears in types, such as <code>{text: int}</code>.</p>
 <div class="scroll"><table>
 <tr><th>On a map</th><th>What it does</th></tr>
-<tr><td><code>ages.Ana</code></td><td>The value; stops the program if the key is missing. For a key in a variable, with spaces or signs, or a number, use brackets: <code>ages[name]</code>, <code>ages["full name"]</code>, <code>squares[2]</code></td></tr>
+<tr><td><code>ages.Ana</code></td><td>The value; stops the program if the key is missing. For a key in a variable, with spaces or signs, or a number, use brackets: <code>ages[name]</code>, <code>ages["full name"]</code>, <code>squares[2]</code>. <code>ages["Ana"]</code> is the same as <code>ages.Ana</code></td></tr>
 <tr><td><code>ages.Ana += 1</code></td><td>Adds to the value. A missing key starts from 0. <code>-=</code> and <code>++</code> work too</td></tr>
 <tr><td><code>groups[key].add(x)</code></td><td>Adds to the list kept under the key. A missing key starts with an empty list, so <code>for word in words: groups[word[0..0]].add(word)</code> groups words by their first letter</td></tr>
 <tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
@@ -1047,7 +1048,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,650 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,650 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a> with 20 tasks, two AI models solved all of them with it.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -1896,7 +1897,7 @@ int main(void) {
 <tr><td><strong>Average</strong></td><td></td><td></td><td><strong>30%</strong></td></tr>
 </table></div>
 <p>The average is 29.7%. With FastAPI and SQLModel instead of Flask, the expense tracker saves 42%. Writing these showed that Kurz was missing <code>read(path, other)</code> and dates in JSON; both were added and the programs use them.</p>
-<h3>What an AI spends in practice</h3>
+<h3 id="ai-test">What an AI spends in practice</h3>
 <p>Finished programs are only part of the cost: an AI also reads the guide and corrects its mistakes. In this test, a model that has never seen Kurz gets the <a href="llms.txt">short guide</a> and one of 20 tasks, without any tools. If its program does not compile or shows the wrong thing, it gets the message and may try again. Averages per task, in tokens:</p>
 <div class="scroll"><table>
 <tr><th>Model and language</th><th>Right the first time</th><th>Solved</th><th>Last program</th><th>All programs written</th><th>Output with thinking</th><th>Read</th></tr>
