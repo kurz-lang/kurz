@@ -103,7 +103,7 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <div id="top"><div class="wide">
 <a class="name" href="#">Kurz</a>
 <button type="button" id="open">Search <kbd>/</kbd></button>
-<a class="repo" href="https://github.com/TheAbdullahSaleem/AIPL">GitHub</a>
+<a class="repo" href="https://github.com/TheAbdullahSaleem/kurz">GitHub</a>
 <button type="button" id="menu" aria-expanded="false" aria-controls="contents">Menu</button>
 </div></div>
 <header><div class="wide">
@@ -111,7 +111,7 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <h1>Kurz documentation</h1>
 <p>Kurz is a small, readable programming language designed to use fewer AI tokens. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
 <p>The compiler is written in Kurz itself. <strong>It is at an early stage:</strong> names and rules can still change.</p>
-<div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples">See examples</a><a href="#results">Compare</a></div>
+<div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/examples">See examples</a><a href="#results">Compare</a></div>
 </div>
 <pre class="code">secret := random(1, 100)
 guess := 0
@@ -165,19 +165,19 @@ print("Correct! Tries: {tries}")</pre>
 <h2 id="start">Get started</h2>
 <p>Kurz works on 64-bit Windows, on Linux (Intel, AMD or Arm) and on Macs with an Apple chip.</p>
 <h3>The easy way: VS Code</h3>
-<p>Download <a href="https://github.com/TheAbdullahSaleem/AIPL/raw/main/vscode/kurz.vsix"><code>kurz.vsix</code></a>, then in VS Code open the Extensions view, click <strong>…</strong> at its top right and choose <strong>Install from VSIX</strong>. You do not need anything else.</p>
+<p>Download <a href="https://github.com/TheAbdullahSaleem/kurz/raw/main/vscode/kurz.vsix"><code>kurz.vsix</code></a>, then in VS Code open the Extensions view, click <strong>…</strong> at its top right and choose <strong>Install from VSIX</strong>. You do not need anything else.</p>
 <p>Open any <code>.kurz</code> file and click <strong>▷ Run Kurz File</strong> at the top right. The first time, the extension downloads LLVM, about 50 MB. After that it works offline. The button beside it builds a program file, and your code is coloured too.</p>
 <p>The extension comes with the whole language, and once a day it gets a newer version of Kurz from GitHub, if there is one that passed all tests. <strong>Kurz: Get the Newest Version</strong> in the command palette checks right away; the setting <code>kurz.updates</code> turns this off.</p>
 <p>If your program is in a Kurz folder that is already set up, as described below, the extension uses that compiler instead.</p>
 <h3>In a terminal</h3>
 <p>On Windows:</p>
-<pre class="shell">git clone https://github.com/TheAbdullahSaleem/AIPL.git
-cd AIPL
+<pre class="shell">git clone https://github.com/TheAbdullahSaleem/kurz.git
+cd kurz
 .\setup.cmd
 .\kurz run examples\game.kurz</pre>
 <p>On Linux or a Mac:</p>
-<pre class="shell">git clone https://github.com/TheAbdullahSaleem/AIPL.git
-cd AIPL
+<pre class="shell">git clone https://github.com/TheAbdullahSaleem/kurz.git
+cd kurz
 ./setup.sh
 ./kurz run examples/game.kurz</pre>
 <p>The setup script downloads LLVM, about 45 MB (60 MB on Linux), into the <code>tools</code> folder. That is all that running programs needs, and building program files too: Kurz has its own linker for Windows, Linux and Macs with Apple chips. Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, by itself the first time. Nothing is installed anywhere else. The rest of this page shows the Windows commands; on Linux and Mac, write <code>./kurz</code> instead of <code>.\kurz</code>.</p>
@@ -667,7 +667,7 @@ true false</pre>
 <tr><td><code>read(path)</code></td><td>The text in a file</td></tr>
 <tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
 <tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
-<tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/examples/picture.kurz">examples/picture.kurz</a> makes a picture</td></tr>
+<tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/picture.kurz">examples/picture.kurz</a> makes a picture</td></tr>
 <tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
 <tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
 <tr><td><code>arguments()</code></td><td>A list of what was typed after the program's name</td></tr>
@@ -708,7 +708,7 @@ print(convert(20, "EUR", "USD"))</pre>
 </ul>
 <h3>Making a package</h3>
 <p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.kurz</code>. The repository can also be called <code>kurz-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.kurz"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
-<p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to <a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/package-list.txt">package-list.txt</a> with a pull request.</p>
+<p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/package-list.txt">package-list.txt</a> with a pull request.</p>
 
 <h2 id="time">Dates and times</h2>
 <p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>
@@ -870,7 +870,7 @@ serve(8000, {
 <li>Only this computer can reach the server. <code>serve(8000, routes, "0.0.0.0")</code> opens it to others.</li>
 <li>Requests are answered one at a time, so two of them can never change the same data at once. There is no HTTPS; on the internet, put a server such as Caddy or nginx in front.</li>
 </ul>
-<p><a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/examples/expenses.kurz"><code>examples/expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>.\kurz run examples\expenses.kurz</code>.</p>
+<p><a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/expenses.kurz"><code>examples/expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>.\kurz run examples\expenses.kurz</code>.</p>
 <h3>Asking other servers</h3>
 <pre class="code">model Repo:
     name: text
@@ -999,7 +999,7 @@ print(size)</pre>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
 <h3>One program in seven languages</h3>
 <p>A small shop works through 5 million orders, then prints its sales. Each version is written in the usual style of its language, with the same steps, and shows the same result. Lower is better everywhere.</p>
 <div class="charts">
@@ -1755,7 +1755,7 @@ int main(void) {
 <li>C and Go are still faster in some programs, and they can do several things at once.</li>
 </ul>
 <h3>A web app</h3>
-<p><a href="https://github.com/TheAbdullahSaleem/AIPL/blob/main/examples/expenses.kurz"><code>examples/expenses.kurz</code></a> is a server that keeps shared expenses in a database and answers with JSON. Two versions in Python give the same answers.</p>
+<p><a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/expenses.kurz"><code>examples/expenses.kurz</code></a> is a server that keeps shared expenses in a database and answers with JSON. Two versions in Python give the same answers.</p>
 <div class="charts">
 <figure><figcaption>Tokens, lower is better</figcaption><div class="bars">
 <span>Kurz</span><i class="us" style="width:45.6%"></i><span>253</span>
@@ -1775,7 +1775,7 @@ int main(void) {
 </div>
 <p>Kurz is 42% shorter than the version with FastAPI and SQLModel, and 54% shorter than the one with Flask and <code>sqlite3</code>. One visitor asked 3000 times for the totals. Flask ran on its built-in server, which is meant for development.</p>
 <h3>A bigger app</h3>
-<p><a href="https://github.com/TheAbdullahSaleem/AIPL/tree/main/examples/store"><code>examples/store</code></a> is an online store with products, customers, orders, stock, a sales report and a web page. The same store with FastAPI and SQLModel gives the same answers to 30 requests.</p>
+<p><a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/examples/store"><code>examples/store</code></a> is an online store with products, customers, orders, stock, a sales report and a web page. The same store with FastAPI and SQLModel gives the same answers to 30 requests.</p>
 <div class="scroll"><table>
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
 <tr><td>The server</td><td><strong>881</strong></td><td>1269</td><td>31%</td></tr>

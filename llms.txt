@@ -2,7 +2,7 @@
 
 > A small, readable, compiled language. It looks like Python but is not: use only what is here.
 
-`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`. Docs: https://theabdullahsaleem.github.io/Kurz/
+`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`. Docs: https://theabdullahsaleem.github.io/KURZ/
 
 ## Example
 
