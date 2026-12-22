@@ -1,2 +1,2 @@
-error on line 3: there is no key "a" in this map
+error on line 3: there is no key "a" in this map; .get(key, other) gives another value when it is missing
 exit 1

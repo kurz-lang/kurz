@@ -1,0 +1,3 @@
+hint_call.kurz, line 1: did not expect text here; to call print, write print(...)
+    print "hi"
+exit 1

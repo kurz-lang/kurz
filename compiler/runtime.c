@@ -1117,7 +1117,7 @@ int64_t rt_map_get(Map *map, int64_t key, int line) {
     int64_t found = rt_map_find(map, key);
     if (found < 0) {
         Text shown = map->text_keys ? rt_join(rt_join("\"", (Text)key), "\"") : rt_int_text(key);
-        rt_fail(rt_join(rt_join("there is no key ", shown), " in this map"), line);
+        rt_fail(rt_join(rt_join("there is no key ", shown), " in this map; .get(key, other) gives another value when it is missing"), line);
     }
     return map->entries[found].value;
 }

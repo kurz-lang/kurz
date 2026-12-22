@@ -1,4 +1,4 @@
-; translated from runtime.c 75445527
+; translated from runtime.c 427414468
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-apple-macosx13.0.0-unknown"
 
@@ -50,7 +50,7 @@ target triple = "x86_64-apple-macosx13.0.0-unknown"
 @.str.16 = private unnamed_addr constant [33 x i8] c"wrap needs a width of at least 1\00", align 1
 @.str.17 = private unnamed_addr constant [2 x i8] c" \00", align 1
 @.str.18 = private unnamed_addr constant [17 x i8] c"there is no key \00", align 1
-@.str.19 = private unnamed_addr constant [13 x i8] c" in this map\00", align 1
+@.str.19 = private unnamed_addr constant [70 x i8] c" in this map; .get(key, other) gives another value when it is missing\00", align 1
 @model_shapes = internal unnamed_addr global ptr null, align 8
 @.str.20 = private unnamed_addr constant [28 x i8] c"the program ended with exit\00", align 1
 @.str.21 = private unnamed_addr constant [43 x i8] c"the input ended before an answer was given\00", align 1

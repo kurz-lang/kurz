@@ -131,3 +131,7 @@ guess_field
 map_list
 guide
 map_untyped_key
+bracket_open
+bracket_mismatch
+bracket_extra
+hint_call

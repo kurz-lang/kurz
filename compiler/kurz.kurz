@@ -313,6 +313,8 @@ tokenize(text, first_line, inside) =
     tokens: [Token] = []
     indents := [0]
     brackets := 0
+    opened: [text] = []                            # the brackets that are open, and their lines
+    opened_lines: [int] = []
     i := 0
     line := first_line
     at_start := not inside
@@ -371,10 +373,20 @@ tokenize(text, first_line, inside) =
             symbol := symbol_at(chars, i)
             if c == "*" and char_at(chars, i + 1) == "*": mistake(line, "write power(x, y) instead of x ** y")
             if symbol == "": mistake(line, "unexpected character '{c}'{hint_for(CHARACTER_HINTS, c)}")
-            if symbol in ["(", "[", "\{"]: brackets += 1
-            if symbol in [")", "]", "}"]: brackets -= 1
+            if symbol in ["(", "[", "\{"]:
+                brackets += 1
+                opened.add(symbol)
+                opened_lines.add(line)
+            if symbol in [")", "]", "}"]:
+                brackets -= 1
+                if opened.length == 0: mistake(line, "this \"{symbol}\" closes nothing")
+                first := opened.remove_last()
+                opened_lines.remove_last()
+                wanted := {"(" = ")", "[" = "]", "\{" = "}"}[first]
+                if symbol != wanted: mistake(line, "this \"{symbol}\" does not close the \"{first}\" before it; that needs \"{wanted}\"")
             tokens.add(Token("symbol", symbol, line, if inside: -1 else: i))
             i += symbol.length
+    if opened.length > 0 and not inside: mistake(opened_lines[-1], "this \"{opened[-1]}\" is never closed")
     if not inside:
         if tokens.length > 0 and tokens[-1].kind != "newline": tokens.add(Token("newline", "", line))
         for j in 1..<indents.length: tokens.add(Token("dedent", "", line))
@@ -742,7 +754,10 @@ model Parser:
         accept(";")
         if at_kind("newline"): i += 1
         else if not at_kind("end") and not at_kind("dedent") and tokens[i - 1].kind != "dedent":
-            mistake(now().line, "did not expect {describe()} here")
+            # print "hi": a name on its own, then a value
+            alone := i >= 1 and tokens[i - 1].kind == "name" and (i == 1 or tokens[i - 2].kind in ["newline", "indent", "dedent"] or tokens[i - 2].is_symbol(":"))
+            hint := if alone: "; to call {tokens[i - 1].value}, write {tokens[i - 1].value}(...)" else: ""
+            mistake(now().line, "did not expect {describe()} here{hint}")
 
     statement() =
         line := now().line

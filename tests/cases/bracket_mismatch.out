@@ -1,0 +1,3 @@
+bracket_mismatch.kurz, line 1: this "]" does not close the "(" before it; that needs ")"
+    print((1 + 2]
+exit 1
