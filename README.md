@@ -1,6 +1,7 @@
 # Kurz
 
 [![Tests](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml/badge.svg)](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml)
+[![VS Code extension](https://img.shields.io/visual-studio-marketplace/v/Mewton1.kurz-lang?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang)
 
 Kurz is a small, readable programming language that uses few AI tokens and runs as fast native code.
 
@@ -35,6 +36,10 @@ Sum: 16.00
 Kurz is at an early stage, so names and rules can still change.
 
 ## Start
+
+The easiest way: install the [Kurz Language extension](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang) in VS Code (search for "Kurz" in the Extensions view). It comes with the whole language and gives run and build buttons.
+
+Without VS Code:
 
 The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs and building program files needs (Kurz has its own linker for Windows, Linux and Macs with Apple chips). Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, the first time. Nothing is installed outside the Kurz folder.
 
