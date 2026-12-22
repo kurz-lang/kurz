@@ -1,0 +1,14 @@
+grade(n) =
+    if n >= 90: "A"
+    elif n >= 80: "B"
+    else if n >= 70: "C"
+    else: "F"
+for n in [95, 85, 75, 10]:
+    if n > 90: print("top", grade(n))
+    elif n > 80:
+        print("good", grade(n))
+    else: print(grade(n))
+size := if 5 > 9: "big" elif 5 > 3: "middle" else: "small"
+print(size)
+x := 2
+if x == 1: print(1) elif x == 2: print(2) else: print(3)

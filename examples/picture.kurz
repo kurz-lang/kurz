@@ -31,7 +31,7 @@ for y in 0..<HEIGHT:
         dx := x - 140
         dy := y - 60
         if dx * dx + dy * dy < 400: data.add_all([60, 220, 255])
-        else if y < 30: data.add_all([90, 60, 20])
+        elif y < 30: data.add_all([90, 60, 20])
         else: data.add_all([80 + y, 100 + y // 2, 255 - y])
     for padding in 0..<(row_size - WIDTH * 3): data.add(0)
 

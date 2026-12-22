@@ -28,7 +28,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - `x := 5` makes a variable, `x = 6` changes it. Constants: `TAX :: 0.2`.
 - Text: `"{first} {last}"` (no `+` on text), `{x:.2f}`, `\{` for a plain bracket.
 - `/` always gives float, `//` rounds down; `x++` only as a statement. Ranges: `1..10` (includes 10), `1..<10`, `10..0 by -2`, also as lists: `(1..5).map(x => x * x)`.
-- `else if`, not elif; as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`.
+- `elif` (or `else if`); as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`.
 - Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. `keep count := 0` keeps its value between calls.
 - Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. Functions are values: `items.map(double)`.
 - Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`) and cannot be compared with `==`; compare them as text: `"{items}" == "[1, 2]"`.
@@ -117,5 +117,5 @@ int is `int64_t`, float `double`, bool `bool`, text `const char *`.
 ## What Kurz does not have
 
 - No time zones, HTTPS servers or running several things at once.
-- No `def`, `elif`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
+- No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
 - No functions inside functions. Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.

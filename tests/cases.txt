@@ -114,7 +114,6 @@ catch_value_name
 divide_change
 wrap
 wrap_width
-hint_elif
 hint_def
 hint_none
 hint_len
@@ -135,3 +134,4 @@ bracket_open
 bracket_mismatch
 bracket_extra
 hint_call
+elif

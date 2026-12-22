@@ -4,7 +4,7 @@ balanced(text) =
     stack := []
     for letter in text:
         if letter in "([\{": stack.add(letter)
-        else if letter in PAIRS:
+        elif letter in PAIRS:
             if not stack or stack.remove_last() != PAIRS[letter]: return false
     not stack
 

@@ -27,7 +27,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 TASKS = HERE / "tasks"
 WORK = os.environ.get("WORK_DIR", HERE)
-LANGUAGES = ("py", "ts", "go", "c", "nim")
+LANGUAGES = ("py", "ts", "js", "java", "go", "c", "nim")
 BUILD = {
     ".c": ["gcc", "-std=c17", "-O2", "-Wall", "-Wextra", "main.c", "-o", "main.exe", "-lsqlite3", "-lm"],
     ".go": ["go", "build", "-o", "main.exe", "main.go"],
@@ -62,7 +62,7 @@ def prepare(source, temp):
         if build.returncode or build.stderr:
             raise AssertionError("build: " + (build.stderr or build.stdout).strip())
         return folder, [str(folder / "main.exe")]
-    return folder, [{".py": sys.executable, ".ts": "node"}[source.suffix], source.name]
+    return folder, [{".py": sys.executable, ".ts": "node", ".js": "node", ".java": "java"}[source.suffix], source.name]
 
 
 def check_output(source, temp, calls, expected):

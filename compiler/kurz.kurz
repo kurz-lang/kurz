@@ -34,7 +34,7 @@ HELP := "The Kurz compiler.
     kurz remove money        remove a package
     kurz search word         search the list of packages"
 
-KEYWORDS := "if else for in while return and or not model use try fail break continue".split(" ")
+KEYWORDS := "if else elif for in while return and or not model use try fail break continue".split(" ")
 TYPES := ["int", "float", "bool", "text"]
 LLVM_TYPES := {"int" = "i64", "float" = "double", "bool" = "i1", "text" = "ptr", "Nothing" = "void", "?" = "i64", "!" = "i64", " line" = "i32"}
 ZEROS := {"int" = "0", "float" = "0.0", "bool" = "false", "?" = "0", "!" = "0"}
@@ -153,7 +153,6 @@ mistake(place, message) =
 
 # What Kurz writes instead of words that other languages, such as Python, have. Each is added to a mistake.
 LINE_HINTS := {
-    elif = "write \"else if\""
     def = "write add(a, b) = a + b, or add(a, b) = and an indented block"
     function = "write add(a, b) = a + b"
     fn = "write add(a, b) = a + b"
@@ -724,7 +723,7 @@ model Parser:
 
     # After a statement: whether a semicolon and another statement follow. A semicolon at the end changes nothing.
     more_statements() =
-        accept(";") and not (at_kind("newline") or at_kind("end") or at_kind("dedent") or at("else") or starts_catch())
+        accept(";") and not (at_kind("newline") or at_kind("end") or at_kind("dedent") or at("else") or at("elif") or starts_catch())
 
     # catch has no meaning anywhere else.
     starts_catch() = at_kind("name") and now().value == "catch" and (tokens[i + 1].is_symbol(":") or tokens[i + 1].kind == "name")
@@ -780,7 +779,7 @@ model Parser:
             return Node("for", line, "", [items], block(), [], false, "", names)
         if accept("return"):
             node := Node("return", line)
-            if not at_kind("newline") and not at_kind("end") and not at_kind("dedent") and not at_any(["else", ";"]):
+            if not at_kind("newline") and not at_kind("end") and not at_kind("dedent") and not at_any(["else", "elif", ";"]):
                 node.parts.add(expression())
             return node
         if at_any(["break", "continue"]): return Node("leave", line, advance().value)
@@ -1058,8 +1057,14 @@ model Parser:
         expect(":", "after the \"if\" test")
         joins = many
         node := Node("if", line, "", [test], block())
-        if at_kind("newline") and tokens[i + 1].is_symbol("else"): i += 1
-        if accept("else"):
+        if at_kind("newline") and (tokens[i + 1].is_symbol("else") or tokens[i + 1].is_symbol("elif")): i += 1
+        # elif is short for else if
+        if at("elif"):
+            node.flag = true
+            joins = many
+            token := advance()
+            node.other.add(Node("do", token.line, "", [condition(token.line)]))
+        else if accept("else"):
             node.flag = true
             joins = many
             token := now()
