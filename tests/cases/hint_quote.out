@@ -1,0 +1,3 @@
+hint_quote.kurz, line 1: unexpected character '''; text uses double quotes: "hi"
+    print('hi')
+exit 1

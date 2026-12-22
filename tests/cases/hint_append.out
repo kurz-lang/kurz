@@ -1,0 +1,3 @@
+hint_append.kurz, line 2: a list of whole numbers has no function called "append"; write .add(x)
+    items.append(2)
+exit 1

@@ -114,3 +114,17 @@ catch_value_name
 divide_change
 wrap
 wrap_width
+hint_elif
+hint_def
+hint_none
+hint_len
+hint_append
+hint_quote
+hint_fstring
+hint_power
+hint_except
+hint_choose
+hint_slice
+guess_name
+guess_method
+guess_field

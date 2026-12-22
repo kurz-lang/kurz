@@ -1,0 +1,4 @@
+try:
+    x := int("a")
+except:
+    print(2)

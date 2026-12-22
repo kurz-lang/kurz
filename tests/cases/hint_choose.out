@@ -1,0 +1,3 @@
+hint_choose.kurz, line 1: expected ")" to end the call, but found "if"; to choose between two values, write: if test: a else: b
+    print(5 if true else 3)
+exit 1

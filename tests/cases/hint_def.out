@@ -1,0 +1,3 @@
+hint_def.kurz, line 1: Kurz has no def; write add(a, b) = a + b, or add(a, b) = and an indented block
+    def add(a, b):
+exit 1

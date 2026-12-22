@@ -1,0 +1,3 @@
+hint_fstring.kurz, line 2: a text needs no f before it: values go straight in, as in "Hi {name}"
+    print(f"hi {name}")
+exit 1

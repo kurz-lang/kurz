@@ -1,0 +1,3 @@
+hint_power.kurz, line 1: write power(x, y) instead of x ** y
+    print(2 ** 3)
+exit 1

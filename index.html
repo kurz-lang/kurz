@@ -902,10 +902,10 @@ print(cube(3))</pre>
 </table></div>
 
 <h2 id="errors">Errors</h2>
-<p>Kurz finds many mistakes before the program runs, and shows the line where each was found.</p>
+<p>Kurz finds many mistakes before the program runs, and shows the line where each was found. It also says what was probably meant: the name closest to a misspelled one, or what Kurz writes instead of a habit from Python, such as <code>else if</code> for <code>elif</code> and <code>items.length</code> for <code>len(items)</code>.</p>
 <pre class="bad">age := 30
 print(aeg)</pre>
-<pre class="msg">example.kurz, line 2: nothing is called "aeg"
+<pre class="msg">example.kurz, line 2: nothing is called "aeg"; did you mean "age"?
     print(aeg)</pre>
 <pre class="bad">count := 1
 count = "one"</pre>

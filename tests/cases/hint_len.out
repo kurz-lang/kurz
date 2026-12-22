@@ -1,0 +1,3 @@
+hint_len.kurz, line 2: there is no function called "len"; write items.length
+    print(len(items))
+exit 1

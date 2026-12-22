@@ -1,0 +1,3 @@
+guess_method.kurz, line 2: text has no function called "uper"; did you mean "upper"?
+    print(s.uper())
+exit 1

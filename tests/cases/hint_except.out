@@ -1,0 +1,3 @@
+hint_except.kurz, line 1: "try" needs a "catch" after it, which says what to do if something fails; Kurz writes catch, not except
+    try:
+exit 1

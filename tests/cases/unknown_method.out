@@ -1,3 +1,3 @@
-unknown_method.kurz, line 2: a list of whole numbers has no function called "push"
+unknown_method.kurz, line 2: a list of whole numbers has no function called "push"; write .add(x)
     x.push(2)
 exit 1

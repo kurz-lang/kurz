@@ -1,0 +1,3 @@
+guess_field.kurz, line 4: a User has nothing called "nmae"; did you mean "name"?
+    print(u.nmae)
+exit 1

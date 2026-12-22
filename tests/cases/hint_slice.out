@@ -1,0 +1,3 @@
+hint_slice.kurz, line 2: expected "]" to close the position, but found ":"; for a part, write items[1..<3]
+    print(s[0:2])
+exit 1
