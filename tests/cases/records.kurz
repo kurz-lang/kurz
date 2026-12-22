@@ -1,0 +1,15 @@
+p := (name = "Ana", age = 30)
+print(p, p.name, p.age + 1)
+people := [p, (name = "Bo", age = 25)]
+print(people.sort(.age).map(.name), people.max(.age).name)
+p.age += 1
+print(p)
+f(x) = (double = x * 2, text = "{x}")
+r := f(4)
+print(r.double, r.text)
+print(to_json(people))
+queue := []
+queue.add((distance = 2, node = "B"))
+print(queue)
+big := (1..30000).map(i => (n = i, s = "x{i}"))
+print(big.length, big[-1].s)

@@ -1,0 +1,3 @@
+hint_braces.kurz, line 2: expected ":" after the "if" test, but found "{"; a block starts with : and its lines are indented, without { }
+    if x > 1 {
+exit 1

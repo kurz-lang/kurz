@@ -1252,7 +1252,8 @@ static void show_model(List *parts, int64_t item, Text type) {
         if (!strncmp(found + 2, type, length) && found[2 + length] == '\t') break;
         found += 2;
     }
-    rt_list_add(parts, (int64_t)text_part(type, length));
+    bool is_record = length > 2 && type[0] == '_' && type[1] == '_'; /* (distance = 0, node = "A") has no name */
+    if (!is_record) rt_list_add(parts, (int64_t)text_part(type, length));
     bool shown_already = false;                     /* an item that holds itself */
     for (int i = 0; i < model_depth; i++) shown_already |= model_stack[i] == item;
     if (!found || shown_already || model_depth >= 9) {

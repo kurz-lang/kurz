@@ -1,0 +1,3 @@
+record_types.kurz, line 2: "age" holds a whole number in another record like this, so it cannot hold text
+    w := (name = "Di", age = "old")
+exit 1

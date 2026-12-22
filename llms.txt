@@ -32,7 +32,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. `keep count := 0` keeps its value between calls.
 - Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. Functions are values: `items.map(double)`.
 - Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`) and cannot be compared with `==`; compare them as text: `"{items}" == "[1, 2]"`.
-- Models: typed fields, then functions that use them by name; `self` is the item. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`.
+- Models: typed fields, then functions that use them by name; `self` is the item. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
 - `test "adds": check(add(2, 3) == 5)` at the top level; in tests the main program does not run, only `::` constants exist.
 - Positions start at 0, `-1` is the last, `items[0..2]` is a part.
 

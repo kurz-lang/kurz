@@ -594,6 +594,17 @@ milk
 cake
 true</pre>
 
+<h3 id="records">Records</h3>
+<p>For a few values that belong together, a record needs no model: write each field's name and value in brackets. Kurz works out the types of the fields. Records with the same field names have the same type, so they can share a list.</p>
+<pre class="run">queue := [(distance = 4, node = "B"), (distance = 1, node = "C")]
+queue.add((distance = 3, node = "D"))
+nearest := queue.min(.distance)
+print(nearest.node, queue.sort(.distance).map(.node))
+print(nearest)</pre>
+<pre class="out">C ["C", "D", "B"]
+(distance = 1, node = "C")</pre>
+<p>Use a model when the item has functions, fields with values to start with, or is read from JSON or a table.</p>
+
 <h2 id="tests">Tests</h2>
 <p>A test checks that your code does what you expect. Write tests in the same file as the code: the word <code>test</code>, a name in quotes, then one or more <code>check</code>s. Run them with <code>.\kurz test example.kurz</code>.</p>
 <pre class="test">MAX :: 100
@@ -1799,7 +1810,7 @@ int main(void) {
 <span>against Go, 13 of those</span><i style="width:51%"></i><span>51%</span>
 <span>against C, 13 of those</span><i style="width:58%"></i><span>58%</span>
 </div></figure>
-<p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Kurz is still a few tokens longer than Python in 2 of the new tasks and 4 of the earlier ones. It is shorter than JavaScript, TypeScript, Java, Go, Nim and C in every one of the 13 tasks written in those languages. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
+<p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Task 13 showed that Kurz needed a model where Python used a tuple, so records were added and the task uses one. Kurz is still a few tokens longer than Python in 2 of the new tasks and 3 of the earlier ones. It is shorter than JavaScript, TypeScript, Java, Go, Nim and C in every one of the 13 tasks written in those languages. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
 <h3>Speed in seven kinds of work</h3>
 <p><strong>On average, Kurz is as fast as C:</strong> it takes 3% longer, counting each kind of work equally, and all seven together take 1.77 seconds in Kurz and 1.92 in C. Kurz is faster in four of them; the range goes from 2.6 times faster than C, with many small objects, to 2.3 times slower, in matrix maths. On average it is 2.2 times as fast as JavaScript and 14 times as fast as Python.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>

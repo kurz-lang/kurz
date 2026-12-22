@@ -1,16 +1,12 @@
-model Step:
-    distance: int
-    node: text
-
 shortest(graph, start) =
     distances := {}
-    queue := [Step(0, start)]
+    queue := [(distance = 0, node = start)]
     while queue:
         queue = queue.sort(.distance)
         step := queue.remove_at(0)
         if step.node in distances: continue
         distances[step.node] = step.distance
-        for next, cost in graph[step.node]: queue.add(Step(step.distance + cost, next))
+        for next, cost in graph[step.node]: queue.add((distance = step.distance + cost, node = next))
     distances
 
 graph := {A = {B = 4, C = 1}, B = {D = 5}, C = {B = 2, D = 8}, D = {}}

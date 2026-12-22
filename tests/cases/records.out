@@ -1,0 +1,7 @@
+(name = "Ana", age = 30) Ana 31
+["Bo", "Ana"] Ana
+(name = "Ana", age = 31)
+8 4
+[{"name":"Ana","age":31},{"name":"Bo","age":25}]
+[(distance = 2, node = "B")]
+30000 x30000
