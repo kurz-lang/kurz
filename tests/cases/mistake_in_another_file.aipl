@@ -1,2 +1,0 @@
-use "shared_files/mistake.aipl"
-print(half("x"))

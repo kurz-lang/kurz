@@ -1,4 +1,4 @@
-; translated from runtime.c 676965
+; translated from runtime.c 914556381
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx13.0.0-unknown"
 
@@ -118,9 +118,9 @@ target triple = "arm64-apple-macosx13.0.0-unknown"
 @.str.64 = private unnamed_addr constant [26 x i8] c"cannot change the table: \00", align 1
 @.str.65 = private unnamed_addr constant [22 x i8] c"SELECT COUNT(*) FROM \00", align 1
 @sql_column_int64 = internal unnamed_addr global ptr null, align 8
-@.str.66 = private unnamed_addr constant [15 x i8] c"SAVEPOINT aipl\00", align 1
-@.str.67 = private unnamed_addr constant [13 x i8] c"RELEASE aipl\00", align 1
-@.str.68 = private unnamed_addr constant [31 x i8] c"ROLLBACK TO aipl; RELEASE aipl\00", align 1
+@.str.66 = private unnamed_addr constant [15 x i8] c"SAVEPOINT kurz\00", align 1
+@.str.67 = private unnamed_addr constant [13 x i8] c"RELEASE kurz\00", align 1
+@.str.68 = private unnamed_addr constant [31 x i8] c"ROLLBACK TO kurz; RELEASE kurz\00", align 1
 @.str.69 = private unnamed_addr constant [9 x i8] c"https://\00", align 1
 @.str.70 = private unnamed_addr constant [8 x i8] c"http://\00", align 1
 @.str.71 = private unnamed_addr constant [7 x i8] c" \22\\\09\0D\0A\00", align 1
@@ -291,7 +291,7 @@ target triple = "arm64-apple-macosx13.0.0-unknown"
 @.str.203 = private unnamed_addr constant [14 x i8] c" with the id \00", align 1
 @.str.204 = private unnamed_addr constant [78 x i8] c"!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\00", align 1
 @.str.205 = private unnamed_addr constant [29 x i8] c"this header is not allowed: \00", align 1
-@__const.temporary_folder.name = private unnamed_addr constant [16 x i8] c"/tmp/aiplXXXXXX\00", align 1
+@__const.temporary_folder.name = private unnamed_addr constant [16 x i8] c"/tmp/kurzXXXXXX\00", align 1
 @.str.206 = private unnamed_addr constant [31 x i8] c"cannot make a temporary folder\00", align 1
 @.str.207 = private unnamed_addr constant [5 x i8] c"\0D\0A\0D\0A\00", align 1
 @.str.208 = private unnamed_addr constant [4 x i8] c" \0D\0A\00", align 1

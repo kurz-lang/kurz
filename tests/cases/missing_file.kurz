@@ -1,0 +1,2 @@
+use "nowhere.kurz"
+print(1)

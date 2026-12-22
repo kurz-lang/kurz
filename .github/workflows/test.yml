@@ -24,24 +24,24 @@ jobs:
       - name: Run a program without Clang
         shell: bash
         run: |
-          aipl=./aipl
-          [ "$RUNNER_OS" = Windows ] && aipl=./aipl.exe
+          kurz=./kurz
+          [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
           [ ! -e tools/zig ] || { echo "::error::setup downloaded Clang"; exit 1; }
-          $aipl run examples/primes.aipl
-          $aipl test tests/cases/tests.aipl > /dev/null || true
+          $kurz run examples/primes.kurz
+          $kurz test tests/cases/tests.kurz > /dev/null || true
           [ ! -e tools/zig ] || { echo "::error::running a program downloaded Clang"; exit 1; }
       - name: Build programs without Clang
         shell: bash
         run: |
-          aipl=./aipl
-          [ "$RUNNER_OS" = Windows ] && aipl=./aipl.exe
-          # AIPL's own linker makes these; if it could not, AIPL would download Clang
-          $aipl build examples/primes.aipl
+          kurz=./kurz
+          [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
+          # Kurz's own linker makes these; if it could not, Kurz would download Clang
+          $kurz build examples/primes.kurz
           examples/primes | tail -1
-          $aipl build examples/linking.aipl
+          $kurz build examples/linking.kurz
           examples/linking > linking.txt
           diff --strip-trailing-cr linking.txt examples/linking.out
-          $aipl build examples/store/store.aipl
+          $kurz build examples/store/store.kurz
           [ ! -e tools/zig ] || { echo "::error::building a program downloaded Clang"; exit 1; }
       - name: Get Clang
         if: runner.os != 'Windows'
@@ -53,18 +53,18 @@ jobs:
       - name: Test the compiler
         shell: bash
         run: |
-          aipl=./aipl
-          [ "$RUNNER_OS" = Windows ] && aipl=./aipl.exe
+          kurz=./kurz
+          [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
           # shows the output of a command, also beside the failed step if there was a problem
           try() {
             "$@" > output.txt 2>&1 && code=0 || code=$?
             cat output.txt
             [ $code = 0 ] || { head -10 output.txt | sed 's/^/::error::/'; echo "::error::exit $code: $*"; exit 1; }
           }
-          try $aipl run examples/primes.aipl
-          try $aipl build examples/primes.aipl
+          try $kurz run examples/primes.kurz
+          try $kurz build examples/primes.kurz
           for part in 1 2 3 4; do
-            $aipl run tests/run.aipl $part 4 > part$part.txt 2>&1 &
+            $kurz run tests/run.kurz $part 4 > part$part.txt 2>&1 &
             jobs[$part]=$!
           done
           failed=0
@@ -85,13 +85,13 @@ jobs:
       - name: Run a program built for Intel Macs
         if: runner.os == 'macOS'
         run: |
-          ./aipl build examples/primes.aipl mac-x64
+          ./kurz build examples/primes.kurz mac-x64
           arch -x86_64 examples/primes-mac-x64
       - uses: actions/setup-node@v5
         if: matrix.os != 'ubuntu-24.04-arm'
         with:
           node-version: 22
-      - name: Test how the extension chooses a version of AIPL
+      - name: Test how the extension chooses a version of Kurz
         if: matrix.os != 'ubuntu-24.04-arm'
         shell: bash
         working-directory: vscode/test
@@ -104,7 +104,7 @@ jobs:
           npm install --no-save --no-audit --no-fund @vscode/test-electron@2
           start=
           [ "$RUNNER_OS" = Linux ] && start="xvfb-run -a"
-          $start node run.js ../aipl.vsix > output.txt 2>&1 && code=0 || code=$?
+          $start node run.js ../kurz.vsix > output.txt 2>&1 && code=0 || code=$?
           cat output.txt
           [ $code = 0 ] && echo "::notice::$(grep -E 'took|The extension works' output.txt | tr '\n' ' ')"
           [ $code = 0 ] || grep -v '^ *$' output.txt | tail -10 | sed 's/^/::error::/'

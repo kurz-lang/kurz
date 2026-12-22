@@ -1,11 +1,11 @@
-# The first token study, with draft AIPL
+# The first token study, with draft Kurz
 
-How many tokens does draft AIPL save compared with other languages, while staying readable?
+How many tokens does draft Kurz save compared with other languages, while staying readable?
 The target was 40% fewer than Python. For the language as it works today, see [the benchmarks](../README.md).
 
 - `SYNTAX.md`: the draft syntax (v1)
 - `tasks/`: one folder per task, with solutions, input files and expected output
-- `v0/`: the first version of the syntax and the AIPL solutions to tasks 1-20
+- `v0/`: the first version of the syntax and the Kurz solutions to tasks 1-20
 - `python benchmark/draft/run.py`: runs the solutions and checks them (its header lists what it needs)
 - `python benchmark/draft/count.py`: counts tokens, after `pip install tiktoken "tokenizers<1"`
 
@@ -25,13 +25,13 @@ plain logic such as tasks 26, 27, 29 and 30 saves only 1-5%.
 - Token counts come from real tokenizers: two from OpenAI, plus Qwen2.5-Coder and DeepSeek-V3.
   Claude's tokenizer is not included.
 - All 101 Python, TypeScript, Go, Nim and C programs pass their checks, including the web servers.
-- The AIPL programs here cannot be run: they use the draft syntax, which the language has since left behind.
-- Tasks 21-30 have only AIPL and Python versions. Nim has 17 of tasks 1-20, and C has 14.
+- The Kurz programs here cannot be run: they use the draft syntax, which the language has since left behind.
+- Tasks 21-30 have only Kurz and Python versions. Nim has 17 of tasks 1-20, and C has 14.
 
 ## Limits of this comparison
 
 - The same author wrote the syntax, the tasks and every solution.
-- The new AIPL solutions needed a few things `SYNTAX.md` does not describe: `redirect`, a length for
+- The new Kurz solutions needed a few things `SYNTAX.md` does not describe: `redirect`, a length for
   `random_token`, `extension` and `size` on files, and negative list positions.
 - The standard messages in `SYNTAX.md` match the wording required by task 4.
 - The tasks are small. Larger programs may give different results.
@@ -41,7 +41,7 @@ plain logic such as tasks 26, 27, 29 and 30 saves only 1-5%.
 
 ### OpenAI o200k_base
 
-| Task | AIPL | Python | TypeScript | Go | Nim | C |
+| Task | Kurz | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|---|
 | 01_web_crud | 96 | 313 | 351 | 727 | - | - |
 | 02_web_auth | 138 | 321 | 428 | 690 | - | - |
@@ -74,7 +74,7 @@ plain logic such as tasks 26, 27, 29 and 30 saves only 1-5%.
 | 29_tic_tac_toe | 157 | 164 | - | - | - | - |
 | 30_button_debounce | 74 | 75 | - | - | - | - |
 
-Tokens saved by AIPL, on the tasks both languages have:
+Tokens saved by Kurz, on the tasks both languages have:
 
 | Group | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|
@@ -90,7 +90,7 @@ Tokens saved by AIPL, on the tasks both languages have:
 
 ### OpenAI cl100k_base
 
-| Task | AIPL | Python | TypeScript | Go | Nim | C |
+| Task | Kurz | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|---|
 | 01_web_crud | 96 | 312 | 351 | 708 | - | - |
 | 02_web_auth | 137 | 314 | 426 | 674 | - | - |
@@ -123,7 +123,7 @@ Tokens saved by AIPL, on the tasks both languages have:
 | 29_tic_tac_toe | 159 | 167 | - | - | - | - |
 | 30_button_debounce | 74 | 75 | - | - | - | - |
 
-Tokens saved by AIPL, on the tasks both languages have:
+Tokens saved by Kurz, on the tasks both languages have:
 
 | Group | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|
@@ -139,7 +139,7 @@ Tokens saved by AIPL, on the tasks both languages have:
 
 ### Qwen/Qwen2.5-Coder-7B
 
-| Task | AIPL | Python | TypeScript | Go | Nim | C |
+| Task | Kurz | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|---|
 | 01_web_crud | 100 | 324 | 361 | 735 | - | - |
 | 02_web_auth | 139 | 329 | 445 | 702 | - | - |
@@ -172,7 +172,7 @@ Tokens saved by AIPL, on the tasks both languages have:
 | 29_tic_tac_toe | 159 | 167 | - | - | - | - |
 | 30_button_debounce | 84 | 85 | - | - | - | - |
 
-Tokens saved by AIPL, on the tasks both languages have:
+Tokens saved by Kurz, on the tasks both languages have:
 
 | Group | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|
@@ -188,7 +188,7 @@ Tokens saved by AIPL, on the tasks both languages have:
 
 ### deepseek-ai/DeepSeek-V3
 
-| Task | AIPL | Python | TypeScript | Go | Nim | C |
+| Task | Kurz | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|---|
 | 01_web_crud | 98 | 324 | 371 | 775 | - | - |
 | 02_web_auth | 143 | 342 | 435 | 749 | - | - |
@@ -221,7 +221,7 @@ Tokens saved by AIPL, on the tasks both languages have:
 | 29_tic_tac_toe | 158 | 166 | - | - | - | - |
 | 30_button_debounce | 77 | 78 | - | - | - | - |
 
-Tokens saved by AIPL, on the tasks both languages have:
+Tokens saved by Kurz, on the tasks both languages have:
 
 | Group | Python | TypeScript | Go | Nim | C |
 |---|---|---|---|---|---|

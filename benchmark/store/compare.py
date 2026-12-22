@@ -3,7 +3,7 @@
 Usage: python benchmark/store/compare.py    (after `pip install tiktoken fastapi sqlmodel uvicorn`)
 
 Both run the same 30 requests, which must give the same answers. Then it counts the tokens of everything an AI
-would write or read: the server, the web page they share, and for AIPL the guide llms.txt. Port 8000 must be free.
+would write or read: the server, the web page they share, and for Kurz the guide llms.txt. Port 8000 must be free.
 """
 
 import http.client
@@ -21,7 +21,7 @@ import tiktoken
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 STORE = ROOT / "examples" / "store"
-AIPL = ROOT / ("aipl.exe" if os.name == "nt" else "aipl")
+Kurz = ROOT / ("kurz.exe" if os.name == "nt" else "kurz")
 PRODUCT = "/products"
 STEPS = [
     ("POST", "/products", {"name": "Lamp", "price": 25.5, "stock": 10}),
@@ -77,7 +77,7 @@ def answers(command, folder):
             connection.request(method, path, None if body is None else json.dumps(body), {"Content-Type": "application/json"})
             answer = connection.getresponse()
             text = answer.read()
-            # Wrong input gets 400 in AIPL and 422 in FastAPI; only the status of a refusal is compared.
+            # Wrong input gets 400 in Kurz and 422 in FastAPI; only the status of a refusal is compared.
             status = "refused" if answer.status in (400, 422) else answer.status
             result.append((method, path, status, json.loads(text) if answer.status == 200 else None))
         return result
@@ -95,18 +95,18 @@ def tokens(path):
 
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as first, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as second:
-    shutil.copy(STORE / "store.aipl", first)
-    subprocess.run([AIPL, "build", Path(first) / "store.aipl"], check=True, stdout=subprocess.DEVNULL)
+    shutil.copy(STORE / "store.kurz", first)
+    subprocess.run([Kurz, "build", Path(first) / "store.kurz"], check=True, stdout=subprocess.DEVNULL)
     ours = answers([Path(first) / ("store.exe" if os.name == "nt" else "store")], Path(first))
     theirs = answers([sys.executable, HERE / "store_fastapi.py"], Path(second))
 different = [(a, b) for a, b in zip(ours, theirs) if a != b]
 for a, b in different:
-    print("AIPL:   ", a, "\nPython: ", b)
+    print("Kurz:   ", a, "\nPython: ", b)
 print(f"{len(STEPS)} requests and the page: {'the same answers' if not different else f'{len(different)} differ'}")
 
-server, python, html, guide = tokens(STORE / "store.aipl"), tokens(HERE / "store_fastapi.py"), tokens(STORE / "store.html"), tokens(ROOT / "llms.txt")
-print(f"| | AIPL | Python | AIPL saves |\n|---|---|---|---|")
+server, python, html, guide = tokens(STORE / "store.kurz"), tokens(HERE / "store_fastapi.py"), tokens(STORE / "store.html"), tokens(ROOT / "llms.txt")
+print(f"| | Kurz | Python | Kurz saves |\n|---|---|---|---|")
 print(f"| Server | {server} | {python} | {100 * (1 - server / python):.0f}% |")
 print(f"| With the web page | {server + html} | {python + html} | {100 * (1 - (server + html) / (python + html)):.0f}% |")
-print(f"| With the page and the AIPL guide | {server + html + guide} | {python + html} | {100 * (1 - (server + html + guide) / (python + html)):.0f}% |")
+print(f"| With the page and the Kurz guide | {server + html + guide} | {python + html} | {100 * (1 - (server + html + guide) / (python + html)):.0f}% |")
 sys.exit(1 if different else 0)

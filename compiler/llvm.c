@@ -1,4 +1,4 @@
-/* Lets the AIPL compiler (aipl.aipl) use LLVM, through the functions of the llvmlite library. */
+/* Lets the Kurz compiler (kurz.kurz) use LLVM, through the functions of the llvmlite library. */
 #ifndef _WIN32
 #define _GNU_SOURCE
 #endif
@@ -92,13 +92,13 @@ Text system_name(void) {
 #endif
 }
 
-/* The folder that holds the compiler: AIPL_HOME if it is set, otherwise the folder of this program. */
+/* The folder that holds the compiler: KURZ_HOME if it is set, otherwise the folder of this program. */
 Text home(void) {
     static char folder[4096];
     if (*folder) return folder;
 #ifdef _WIN32
     wchar_t path[2048];
-    if (!GetEnvironmentVariableW(L"AIPL_HOME", path, 2048)) {
+    if (!GetEnvironmentVariableW(L"KURZ_HOME", path, 2048)) {
         GetModuleFileNameW(NULL, path, 2048);
         wchar_t *end = wcsrchr(path, L'\\');
         if (end) *end = 0;
@@ -108,7 +108,7 @@ Text home(void) {
         if (*c == '\\') *c = '/';
     }
 #else
-    Text chosen = getenv("AIPL_HOME");
+    Text chosen = getenv("KURZ_HOME");
     if (chosen) {
         write_text(folder, sizeof folder, "%s", chosen);
         return folder;
@@ -235,7 +235,7 @@ int64_t llvm_run(List *arguments) {
         return 1;
     }
     FinalizeObject(engine);
-    int (*start)(int, int64_t *) = (int (*)(int, int64_t *))GetFunctionAddress(engine, "aipl_main");
+    int (*start)(int, int64_t *) = (int (*)(int, int64_t *))GetFunctionAddress(engine, "kurz_main");
     return start((int)arguments->length, arguments->items);
 }
 

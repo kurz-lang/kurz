@@ -1,3 +1,3 @@
-never_ends.aipl, line 1: cannot work out what "f" gives back
+never_ends.kurz, line 1: cannot work out what "f" gives back
     f(x) = f(x)
 exit 1

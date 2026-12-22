@@ -1,7 +1,7 @@
 MAX :: 100
 NAMES :: ["Ann", "Bob"]
 add(a, b) = a + b
-# run and build leave the tests out; aipl test runs only them
+# run and build leave the tests out; kurz test runs only them
 only_test(x) = x * 2
 name := "main"
 print("main program {name}")

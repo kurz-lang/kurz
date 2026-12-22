@@ -1,3 +1,3 @@
-input_type.aipl, line 2: "a" must be a whole number, not text
+input_type.kurz, line 2: "a" must be a whole number, not text
     print(f("x"))
 exit 1

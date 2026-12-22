@@ -4,7 +4,7 @@ Usage: python benchmark/shop/compare.py    (after `pip install tiktoken`)
 
 It shows the size, build time, running time and memory of each version, after checking that all of them show the same.
 Then it runs the programs in benchmark/mistakes. Needs Windows, with go, nim, java and node on PATH. C uses the Clang
-that comes with AIPL. Do nothing else on the computer meanwhile.
+that comes with Kurz. Do nothing else on the computer meanwhile.
 """
 
 import ctypes
@@ -22,7 +22,7 @@ import tiktoken
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-AIPL = ROOT / "aipl.exe"
+Kurz = ROOT / "kurz.exe"
 CLANG = [ROOT / "tools/zig/zig.exe", "cc", "-O2", "-mcpu=baseline", "-fno-sanitize=undefined", "-s"]
 ROUNDS = 5
 
@@ -36,7 +36,7 @@ def java_folder():
 JAVA = java_folder()
 # language: source, how to build it, how to run it, the program file
 LANGUAGES = {
-    "AIPL": ("shop.aipl", [AIPL, "build", "shop.aipl"], ["shop.exe"], "shop.exe"),
+    "Kurz": ("shop.kurz", [Kurz, "build", "shop.kurz"], ["shop.exe"], "shop.exe"),
     "C": ("shop.c", [*CLANG, "shop.c", "-o", "c.exe"], ["c.exe"], "c.exe"),
     "Go": ("shop.go", ["go", "build", "-o", "go.exe", "shop.go"], ["go.exe"], "go.exe"),
     "Nim": ("shop.nim", ["nim", "c", "-d:release", "--hints:off", "--nimcache:nc", "-o:nim.exe", "shop.nim"], ["nim.exe"], "nim.exe"),
@@ -44,7 +44,7 @@ LANGUAGES = {
     "TypeScript": ("shop.ts", None, ["node", "shop.ts"], None),
     "Python": ("shop.py", None, [sys.executable, "shop.py"], None),
     "Python, in a function": ("shop_in_function.py", None, [sys.executable, "shop_in_function.py"], None),
-    "AIPL, from memory": ("shop.aipl", None, [AIPL, "run", "shop.aipl"], None),
+    "Kurz, from memory": ("shop.kurz", None, [Kurz, "run", "shop.kurz"], None),
 }
 
 
@@ -69,7 +69,7 @@ def run(command, folder):
 def build_seconds(source, command, folder):
     """The middle of three builds, each after a change, so that nothing is reused"""
     original = (folder / source).read_text(encoding="utf-8")
-    comment = "#" if source.endswith((".aipl", ".nim")) else "//"
+    comment = "#" if source.endswith((".kurz", ".nim")) else "//"
     seconds = []
     for i in range(4):  # the first one also prepares the language's own libraries
         (folder / source).write_text(f"{original}{comment} {i}\n", encoding="utf-8", newline="\n")
@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
     for mistake in ("typo", "position", "large_number"):
         print(f"\n{mistake}")
         commands = {
-            "AIPL": [AIPL, "run", f"{mistake}.aipl"], "C": [*CLANG, f"{mistake}.c", "-o", "m.exe"],
+            "Kurz": [Kurz, "run", f"{mistake}.kurz"], "C": [*CLANG, f"{mistake}.c", "-o", "m.exe"],
             "Go": ["go", "run", f"{mistake}.go"], "Nim": ["nim", "r", "-d:release", "--hints:off", "--nimcache:nm", f"{mistake}.nim"],
             "Java": [JAVA / "java", f"{mistake}.java"], "TypeScript": ["node", f"{mistake}.ts"],
             "Python": [sys.executable, f"{mistake}.py"],

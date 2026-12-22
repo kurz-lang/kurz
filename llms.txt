@@ -1,12 +1,12 @@
-# AIPL
+# Kurz
 
 > A small, readable, compiled language. It looks like Python but is not: use only what is here.
 
-`aipl run f.aipl`, `aipl build f.aipl` (makes a program file), `aipl test f.aipl`. Docs: https://theabdullahsaleem.github.io/AIPL/
+`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`. Docs: https://theabdullahsaleem.github.io/Kurz/
 
 ## Example
 
-```aipl
+```kurz
 model Item:
     name: text
     price: float
@@ -68,7 +68,7 @@ print("Sum: {items.sum(x => x.total()):.2f}", items.where(.count == 1).map(.name
 
 ## Errors
 
-```aipl
+```kurz
 try:
     total := int(answer)
 catch problem:                  # the message, as text; the name is optional
@@ -80,13 +80,13 @@ size := try: int(answer) catch: 0
 
 ## Files and packages
 
-- `use "bank.aipl"` gives the functions, models and `::` constants of another file; its main program does not run.
-- `aipl install money` (or `owner/name`, `name@v1.2`) puts a package in `packages/` and `packages.txt`; then `use money`. Also `aipl install` (all of them), `aipl update`, `aipl remove money`, `aipl search word`. `aipl run` gets missing ones.
-- The standard library needs no `use`: dates, maths, JSON, tables, the web, files, tests, ask and random. No `use` line means it comes with AIPL. Your own names win.
+- `use "bank.kurz"` gives the functions, models and `::` constants of another file; its main program does not run.
+- `kurz install money` (or `owner/name`, `name@v1.2`) puts a package in `packages/` and `packages.txt`; then `use money`. Also `kurz install` (all of them), `kurz update`, `kurz remove money`, `kurz search word`. `kurz run` gets missing ones.
+- The standard library needs no `use`: dates, maths, JSON, tables, the web, files, tests, ask and random. No `use` line means it comes with Kurz. Your own names win.
 
 ## Dates and times
 
-```aipl
+```kurz
 start := parse_time("2026-12-21 14:30")     # or "2026-12-21"; also now() and today()
 print(start.text(), start.weekday())       # 2026-12-21 14:30:00 Monday
 due := start.add_days(30)                   # add_seconds/minutes/hours/days/months/years
@@ -98,7 +98,7 @@ A `Time` has year, month, day, hour, minute, second, `clock()`, `month_name()`, 
 
 ## JSON and tables
 
-```aipl
+```kurz
 model User:
     name: text
     age: int = 0
@@ -118,7 +118,7 @@ Also `.all()` `.has(id)` `.remove(id)` `.count()`, and `users.all_or_nothing(() 
 
 ## The web
 
-```aipl
+```kurz
 add_user(user: User) =                    # reads the JSON that was sent
     if not user.name: fail(422, "a name is needed")
     users.add(user)
@@ -140,14 +140,14 @@ serve(8000, {
 
 ## C code
 
-```aipl
+```kurz
 use "tools.c":
     cube(x: int): int
 ```
 
 int is `int64_t`, float `double`, bool `bool`, text `const char *`.
 
-## What AIPL does not have
+## What Kurz does not have
 
 - No time zones, HTTPS servers or running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.

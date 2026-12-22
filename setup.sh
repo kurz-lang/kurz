@@ -1,6 +1,6 @@
 #!/bin/sh
 # Downloads LLVM into the tools folder. Run this once. Nothing is installed elsewhere.
-# "setup.sh clang" downloads Clang as well, which building program files needs. AIPL gets it by itself the first time.
+# "setup.sh clang" downloads Clang as well, which building program files needs. Kurz gets it by itself the first time.
 cd "$(dirname "$0")" || exit 1
 
 case "$(uname -s)-$(uname -m)" in
@@ -23,10 +23,10 @@ Darwin-arm64)
     clang=ea/e1/4a9a97324fcf2d292c14a2e0121ea0df86c01d0c307ea24fa35aebaccd15/ziglang-0.17.1-py3-none-macosx_13_0_arm64.whl
     clang_sum=09953b6af7f64168b915180a42774f520f92d86ef6331b28e33915c7e1f0bb23 ;;
 Darwin-x86_64)
-    echo "AIPL cannot run on Intel Macs yet. It can build programs for them from another computer." >&2
+    echo "Kurz cannot run on Intel Macs yet. It can build programs for them from another computer." >&2
     exit 1 ;;
 *)
-    echo "AIPL does not support $(uname -s) on $(uname -m) yet." >&2
+    echo "Kurz does not support $(uname -s) on $(uname -m) yet." >&2
     exit 1 ;;
 esac
 
@@ -51,10 +51,10 @@ get() {
 
 unpack() {
     if command -v unzip >/dev/null; then unzip -q -o "$1" -d "$2"; else python3 -I -m zipfile -e "$1" "$2"; fi ||
-        fail "Could not unpack. AIPL needs unzip or Python 3 for this step."
+        fail "Could not unpack. Kurz needs unzip or Python 3 for this step."
 }
 
-command -v curl >/dev/null || fail "AIPL needs curl for the download."
+command -v curl >/dev/null || fail "Kurz needs curl for the download."
 if [ "$1" = clang ]; then
     if [ -x tools/zig/zig ]; then
         echo "Clang is already there."
@@ -73,7 +73,7 @@ if [ "$1" = clang ]; then
 fi
 
 # Put in place in one step, so that it is never replaced while it is running
-cp "bin/aipl-$system" aipl.new && chmod +x aipl.new && mv -f aipl.new aipl || fail "Could not create aipl."
+cp "bin/kurz-$system" kurz.new && chmod +x kurz.new && mv -f kurz.new kurz || fail "Could not create kurz."
 if [ -f "tools/llvm/$library" ]; then
     echo "Already set up."
     exit 0
@@ -85,4 +85,4 @@ echo "Unpacking..."
 unpack tools/download/LLVM.zip tools/download/llvm
 mv "tools/download/llvm/llvmlite/binding/$library" tools/llvm/ || fail "Could not unpack."
 rm -rf tools/download
-echo "Done. Try: ./aipl run examples/game.aipl"
+echo "Done. Try: ./kurz run examples/game.kurz"

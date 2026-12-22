@@ -1,5 +1,5 @@
-# Lets AI tools look things up in the AIPL guide (llms.txt), through the Model Context Protocol (MCP).
-# An AI tool starts it with: aipl run mcp.aipl <the AIPL folder>
+# Lets AI tools look things up in the Kurz guide (llms.txt), through the Model Context Protocol (MCP).
+# An AI tool starts it with: kurz run mcp.kurz <the Kurz folder>
 # Each message is one line of JSON.
 
 VERSIONS := ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -89,9 +89,9 @@ tool(name, description, inputs, required) =
     object([pair("name", quoted(name)), pair("description", quoted(description)), pair("inputSchema", schema)])
 
 TOOLS := [
-    tool("aipl_guide", "The whole guide to the AIPL programming language. Read it once before writing AIPL code.", "\{\}", "[]"),
+    tool("kurz_guide", "The whole guide to the Kurz programming language. Read it once before writing Kurz code.", "\{\}", "[]"),
     tool(
-        "aipl_search", "Finds lines about a function, method, keyword or topic in the AIPL guide.",
+        "kurz_search", "Finds lines about a function, method, keyword or topic in the Kurz guide.",
         object([pair("query", object([pair("type", quoted("string")), pair("description", quoted("such as: sort, or: read file"))]))]),
         "[\"query\"]"
     )
@@ -107,16 +107,16 @@ search(query) =
         else if line.trim() != "" and not line.starts_with("```"):
             place := "{section} {line}".lower()
             if words.all(x => place.has(x)): found.add("{section}: {line.trim()}")
-    if words.length == 0 or found.length == 0: "Nothing in the AIPL guide matches \"{query}\". Try one shorter word, or read aipl_guide."
+    if words.length == 0 or found.length == 0: "Nothing in the Kurz guide matches \"{query}\". Try one shorter word, or read kurz_guide."
     else: found.join("\n")
 
 call_tool(id, values) =
     name := plain_text(values.get("params.name", "\"\""))
-    if name == "aipl_guide": answer(id, tool_result(guide, false))
-    else if name == "aipl_search":
+    if name == "kurz_guide": answer(id, tool_result(guide, false))
+    else if name == "kurz_search":
         query := values.get("params.arguments.query", "")
         if query.starts_with("\""): answer(id, tool_result(search(plain_text(query)), false))
-        else: answer(id, tool_result("aipl_search needs a query, written as text", true))
+        else: answer(id, tool_result("kurz_search needs a query, written as text", true))
     else: answer_problem(id, -32602, "there is no tool called {name}")
 
 handle(line) =
@@ -128,12 +128,12 @@ handle(line) =
     if id == "": return                          # a notice, which needs no answer
     if method == "initialize":
         wanted := plain_text(values.get("params.protocolVersion", "\"\""))
-        info := object([pair("name", quoted("aipl")), pair("version", quoted("1.0.0"))])
+        info := object([pair("name", quoted("kurz")), pair("version", quoted("1.0.0"))])
         answer(id, object([
             pair("protocolVersion", quoted(if wanted in VERSIONS: wanted else: VERSIONS[0])),
             pair("capabilities", "\{\"tools\":\{\}\}"),
             pair("serverInfo", info),
-            pair("instructions", quoted("Read aipl_guide before writing AIPL code."))
+            pair("instructions", quoted("Read kurz_guide before writing Kurz code."))
         ]))
     else if method == "ping": answer(id, "\{\}")
     else if method == "tools/list": answer(id, object([pair("tools", "[{TOOLS.join(",")}]")]))
@@ -141,7 +141,7 @@ handle(line) =
     else: answer_problem(id, -32601, "this server does not support {method}")
 
 folder := if arguments().length > 0: arguments()[0] else: "."
-if not file_exists("{folder}/llms.txt"): exit("cannot find llms.txt; start this with: aipl run mcp.aipl <the AIPL folder>")
+if not file_exists("{folder}/llms.txt"): exit("cannot find llms.txt; start this with: kurz run mcp.kurz <the Kurz folder>")
 guide := read("{folder}/llms.txt").replace("\r\n", "\n")
 # The AI tool closes the input when it is done, and then this ends quietly
 while true:

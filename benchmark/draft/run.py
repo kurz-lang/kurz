@@ -1,4 +1,4 @@
-"""Run every solution except AIPL (which has no compiler yet) and check what it does.
+"""Run every solution except Kurz (which has no compiler yet) and check what it does.
 
 Usage: python benchmark/draft/run.py
 

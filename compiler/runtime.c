@@ -1,4 +1,4 @@
-/* Support code for compiled AIPL programs. Clang turns it into LLVM code, which is joined to each program. */
+/* Support code for compiled Kurz programs. Clang turns it into LLVM code, which is joined to each program. */
 #ifndef _WIN32
 #define _GNU_SOURCE
 #endif
@@ -114,7 +114,7 @@ void rt_not_nothing(void *item, Text name, int line) {
     if (!item) rt_fail(rt_join(rt_join("this is nothing, so it has no \"", name), "\""), line);
 }
 
-/* Where a line is: " on line 3", or " in bank.aipl on line 3" if it is not in the main file */
+/* Where a line is: " on line 3", or " in bank.kurz on line 3" if it is not in the main file */
 static void write_place(char *buffer, size_t size, int line) {
     int best = 0, length = 0;
     Text name = "";
@@ -1259,7 +1259,7 @@ static void show(List *parts, int64_t item, Text type) {
         rt_list_add(parts, (int64_t)"{");
         for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0; first = false) {
             if (!first) rt_list_add(parts, (int64_t)", ");
-            /* as it is written in AIPL: {name = "Ana", "full name" = "Ana K", 1 = "one"} */
+            /* as it is written in Kurz: {name = "Ana", "full name" = "Ana K", 1 = "one"} */
             Text key = (Text)map->entries[i].key;
             bool is_word = type[1] == 't' && *key && !(*key >= '0' && *key <= '9');
             for (Text c = key; is_word && *c; c++) is_word = is_name_letter(*c);
@@ -1749,7 +1749,7 @@ int64_t rt_random(int64_t low, int64_t high, int line) {
 }
 
 /* The date and time on the computer's clock: year, month, day, hour, minute, second and millisecond. The library in
-   lib/time.aipl does the rest. */
+   lib/time.kurz does the rest. */
 List *rt_local_now(void) {
     int64_t parts[7];
 #ifdef _WIN32
@@ -1770,7 +1770,7 @@ List *rt_local_now(void) {
     return list;
 }
 
-/* Maths, for lib/math.aipl */
+/* Maths, for lib/math.kurz */
 double rt_sqrt(double x, int line) {
     if (x < 0) rt_fail(rt_join("sqrt needs a number that is not below zero, not ", rt_dec_text(x)), line);
     return sqrt(x);
@@ -2533,16 +2533,16 @@ int64_t rt_table_count(Table *table, int line) {
 
 /* Changes that are kept together or not at all. They can be inside each other. */
 void rt_changes_start(Table *table, int line) {
-    run_sql(table->database, "SAVEPOINT aipl", line);
+    run_sql(table->database, "SAVEPOINT kurz", line);
 }
 
 void rt_changes_keep(Table *table, int line) {
-    run_sql(table->database, "RELEASE aipl", line);
+    run_sql(table->database, "RELEASE kurz", line);
 }
 
 void rt_changes_undo(Table *table, int line) {
     Text message = problem; /* what went wrong must still be there afterwards */
-    run_sql(table->database, "ROLLBACK TO aipl; RELEASE aipl", line);
+    run_sql(table->database, "ROLLBACK TO kurz; RELEASE kurz", line);
     problem = message;
 }
 
@@ -2590,10 +2590,10 @@ static Text temporary_folder(int line) {
     char name[4 * MAX_PATH + 64];
     GetTempPathW(MAX_PATH + 1, folder);
     size_t length = (size_t)WideCharToMultiByte(CP_UTF8, 0, folder, -1, name, sizeof name, NULL, NULL) - 1;
-    write_text(name + length, sizeof name - length, "aipl%016llx", (unsigned long long)rt_random_bits());
+    write_text(name + length, sizeof name - length, "kurz%016llx", (unsigned long long)rt_random_bits());
     if (!CreateDirectoryW(wide(name), NULL)) rt_fail("cannot make a temporary folder", line);
 #else
-    char name[] = "/tmp/aiplXXXXXX";
+    char name[] = "/tmp/kurzXXXXXX";
     if (!mkdtemp(name)) rt_fail("cannot make a temporary folder", line);
 #endif
     return rt_copy(name);

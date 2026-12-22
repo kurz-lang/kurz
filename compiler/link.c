@@ -1,5 +1,5 @@
-/* AIPL's own linker. It turns the one object file that LLVM makes into a program file, so that building a
-   program needs no Clang. It only handles what AIPL's code contains. For anything else it gives back the
+/* Kurz's own linker. It turns the one object file that LLVM makes into a program file, so that building a
+   program needs no Clang. It only handles what Kurz's code contains. For anything else it gives back the
    reason, and the compiler uses Clang instead.
 
    Windows: the object file is COFF and the program file is PE. The program uses functions of Windows itself
@@ -772,7 +772,7 @@ static bool elf_read(ElfLinker *l) {
         if (!(s->flags & 2)) continue; /* not loaded into memory */
         if (s->flags & 0x400) return elf_failed(l, "a section that is not supported: ", name); /* one per thread */
         if (s->type == 14 || s->type == 15 || s->type == 16) return elf_failed(l, "a section that is not supported: ", name);
-        if (!strcmp(name, ".eh_frame") || s->type == 0x70000001) continue; /* unwind information, which AIPL does not use */
+        if (!strcmp(name, ".eh_frame") || s->type == 0x70000001) continue; /* unwind information, which Kurz does not use */
         if (s->alignment > 4096) return elf_failed(l, "a section that is aligned too much: ", name);
         if (s->type == 8) s->part = E_BSS;
         else if (s->type != 1) return elf_failed(l, "a section that is not supported: ", name);

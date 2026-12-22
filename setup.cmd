@@ -1,6 +1,6 @@
 @echo off
 rem Downloads LLVM into the tools folder. Run this once. Nothing is installed elsewhere.
-rem "setup.cmd clang" downloads Clang as well, which building program files needs. AIPL gets it by itself the first time.
+rem "setup.cmd clang" downloads Clang as well, which building program files needs. Kurz gets it by itself the first time.
 setlocal
 cd /d "%~dp0"
 set SYS=%SystemRoot%\System32
@@ -21,7 +21,7 @@ mkdir tools\llvm || goto failed
 "%SYS%\tar.exe" -xf tools\download\llvm.zip -C tools\llvm --strip-components 1 llvmlite.libs || goto failed
 "%SYS%\tar.exe" -xf tools\download\llvm.zip -C tools\llvm --strip-components 2 llvmlite/binding/llvmlite.dll || goto failed
 rmdir /s /q tools\download
-echo Done. Try: .\aipl run examples\game.aipl
+echo Done. Try: .\kurz run examples\game.kurz
 exit /b 0
 
 :clang

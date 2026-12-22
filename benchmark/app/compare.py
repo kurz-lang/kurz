@@ -1,4 +1,4 @@
-"""Compares examples/expenses.aipl with the same web app in Python: answers, tokens, speed and memory.
+"""Compares examples/expenses.kurz with the same web app in Python: answers, tokens, speed and memory.
 
 Usage: python benchmark/app/compare.py    (after `pip install tiktoken fastapi sqlmodel uvicorn flask`)
 
@@ -20,9 +20,9 @@ import tiktoken
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-AIPL = ROOT / ("aipl.exe" if os.name == "nt" else "aipl")
+Kurz = ROOT / ("kurz.exe" if os.name == "nt" else "kurz")
 SOURCES = {
-    "AIPL": ROOT / "examples" / "expenses.aipl",
+    "Kurz": ROOT / "examples" / "expenses.kurz",
     "Python, FastAPI and SQLModel": HERE / "fastapi_app.py",
     "Python, Flask and sqlite3": HERE / "flask_app.py",
 }
@@ -100,22 +100,22 @@ with socket.socket() as test:
         sys.exit("port 8000 is in use")
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as build:
-    source = Path(build) / "expenses.aipl"
-    shutil.copy(SOURCES["AIPL"], source)
-    subprocess.run([AIPL, "build", source], check=True, stdout=subprocess.DEVNULL)
+    source = Path(build) / "expenses.kurz"
+    shutil.copy(SOURCES["Kurz"], source)
+    subprocess.run([Kurz, "build", source], check=True, stdout=subprocess.DEVNULL)
     commands = {name: [sys.executable, path] for name, path in SOURCES.items()}
-    commands["AIPL"] = [source.with_suffix(".exe" if os.name == "nt" else "")]
+    commands["Kurz"] = [source.with_suffix(".exe" if os.name == "nt" else "")]
     results = {name: [] for name in SOURCES}
     for _ in range(ROUNDS):
         for name, command in commands.items():
             results[name].append(try_app(command))
 
-expected = results["AIPL"][0][0]
-own = tokens(SOURCES["AIPL"])
+expected = results["Kurz"][0][0]
+own = tokens(SOURCES["Kurz"])
 for name, rounds in results.items():
     if any(answers != expected for answers, _, _ in rounds):
         sys.exit(f"{name} gives other answers")
     size = tokens(SOURCES[name])
     speed = sorted(speed for _, speed, _ in rounds)[ROUNDS // 2]
     used = sorted(used for _, _, used in rounds)[ROUNDS // 2]
-    print(f"{name}: {size} tokens (AIPL saves {100 * (1 - own / size):.0f}%), {speed:.0f} requests per second, {used:.0f} MB")
+    print(f"{name}: {size} tokens (Kurz saves {100 * (1 - own / size):.0f}%), {speed:.0f} requests per second, {used:.0f} MB")

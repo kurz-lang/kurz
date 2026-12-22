@@ -1,6 +1,6 @@
-# AIPL draft syntax (v0)
+# Kurz draft syntax (v0)
 
-This is a design draft. No compiler exists yet, so `.aipl` files cannot be run.
+This is a design draft. No compiler exists yet, so `.kurz` files cannot be run.
 
 ## Core
 

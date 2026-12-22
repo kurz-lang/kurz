@@ -1,5 +1,5 @@
 # An online store: products, customers and orders, with a web page and a JSON API.
-# Start it from this folder: aipl run store.aipl, then open http://127.0.0.1:8000
+# Start it from this folder: kurz run store.kurz, then open http://127.0.0.1:8000
 
 model Product:
     name: text

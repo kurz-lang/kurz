@@ -1,3 +1,3 @@
-not_yet.aipl, line 4: there is no package called "money" here; get it with: aipl install money
+not_yet.kurz, line 4: there is no package called "money" here; get it with: kurz install money
     use money
 exit 1

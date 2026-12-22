@@ -1,4 +1,4 @@
-# A package for the tests: tests/run.aipl makes a git repository of it, with the version v1 and a newer one
+# A package for the tests: tests/run.kurz makes a git repository of it, with the version v1 and a newer one
 hello(name) = "Hello, {name}{greet_mark()}"
 greet_mark() = "!"
 

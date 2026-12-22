@@ -1,17 +1,17 @@
 # Benchmarks
 
-How AIPL compares with other languages in tokens and speed. Every program runs, and gives the same answers in each language.
+How Kurz compares with other languages in tokens and speed. Every program runs, and gives the same answers in each language.
 
 | Path | Contents |
 |---|---|
-| `app/` | A web app with a database: [examples/expenses.aipl](../examples/expenses.aipl) and the same app in Python, twice |
+| `app/` | A web app with a database: [examples/expenses.kurz](../examples/expenses.kurz) and the same app in Python, twice |
 | `store/` | A bigger web app: [examples/store](../examples/store) and the same store with FastAPI |
 | `shop/` | One ordinary program in seven languages: `compare.py` measures size, time, memory and build time |
 | `mistakes/` | Three common mistakes in the same languages |
-| `new/` | 10 tasks written after the language was settled, in AIPL and Python. h8 later showed that `.title()` was missing; it was added, and h8 uses it |
-| `tasks/` | AIPL solutions to 20 of the tasks in `draft/tasks/` |
+| `new/` | 10 tasks written after the language was settled, in Kurz and Python. h8 later showed that `.title()` was missing; it was added, and h8 uses it |
+| `tasks/` | Kurz solutions to 20 of the tasks in `draft/tasks/` |
 | `speed/` | The programs behind the speed table in the documentation: `compare.py` measures them |
-| `draft/` | The first study, made before AIPL had a compiler, with the solutions in the other languages |
+| `draft/` | The first study, made before Kurz had a compiler, with the solutions in the other languages |
 
 ## Run them
 
@@ -39,9 +39,9 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 ## One program in seven languages
 
-| Language | Tokens | AIPL saves | Time | Memory |
+| Language | Tokens | Kurz saves | Time | Memory |
 |---|---|---|---|---|
-| AIPL | 531 |  | 0.28 s | 8 MB |
+| Kurz | 531 |  | 0.28 s | 8 MB |
 | C | 1048 | 49% | 0.21 s | 5 MB |
 | Go | 703 | 24% | 0.26 s | 6 MB |
 | Nim | 637 | 17% | 0.30 s | 5 MB |
@@ -49,21 +49,21 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 | TypeScript | 702 | 24% | 0.75 s | 55 MB |
 | Python | 571 | 7% | 9.13 s | 15 MB |
 
-Python takes 14.03 s as written, and 9.13 s with its main code in a function. AIPL's program file is 16 KB; C's is 74 KB, Go's 2533 KB and Nim's 204 KB.
+Python takes 14.03 s as written, and 9.13 s with its main code in a function. Kurz's program file is 16 KB; C's is 74 KB, Go's 2533 KB and Nim's 204 KB.
 
 ## A bigger web app
 
-| | AIPL | Python | AIPL saves |
+| | Kurz | Python | Kurz saves |
 |---|---|---|---|
 | Server | 881 | 1269 | 31% |
 | With the web page | 1333 | 1721 | 23% |
-| With the page and the AIPL guide | 4213 | 1721 | -145% |
+| With the page and the Kurz guide | 4213 | 1721 | -145% |
 
 ## The web app
 
-| App | Tokens | AIPL saves | Requests per second | Memory |
+| App | Tokens | Kurz saves | Requests per second | Memory |
 |---|---|---|---|---|
-| AIPL | 253 | | 1959 | 17 MB |
+| Kurz | 253 | | 1959 | 17 MB |
 | Python, FastAPI and SQLModel | 439 | 42% | 430 | 84 MB |
 | Python, Flask and sqlite3 | 555 | 54% | 141 | 54 MB |
 

@@ -1,4 +1,4 @@
-# Dates and times. Part of AIPL's standard library: a program that uses now(), today(), parse_time(...) or Time gets
+# Dates and times. Part of Kurz's standard library: a program that uses now(), today(), parse_time(...) or Time gets
 # the parts of this file that it needs, without a use line.
 #
 # A Time is a date and a time on the clock, as people read them, without a time zone. Adding days moves the date and
@@ -9,27 +9,27 @@ model Time:
     hour, minute, second: int = 0
 
     # Seconds since 1 January 1970 at 00:00, for sorting and comparing
-    stamp() = aipl_time_days(year, month, day) * 86400 + hour * 3600 + minute * 60 + second
+    stamp() = kurz_time_days(year, month, day) * 86400 + hour * 3600 + minute * 60 + second
 
     # 2026-12-21 14:30:05
-    text() = "{self.date()} {self.clock()}:{aipl_time_two(second)}"
+    text() = "{self.date()} {self.clock()}:{kurz_time_two(second)}"
 
     # 2026-12-21
-    date() = "{aipl_time_four(year)}-{aipl_time_two(month)}-{aipl_time_two(day)}"
+    date() = "{kurz_time_four(year)}-{kurz_time_two(month)}-{kurz_time_two(day)}"
 
     # 14:30
-    clock() = "{aipl_time_two(hour)}:{aipl_time_two(minute)}"
+    clock() = "{kurz_time_two(hour)}:{kurz_time_two(minute)}"
 
     # Monday
-    weekday() = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(aipl_time_days(year, month, day) + 3) % 7]
+    weekday() = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(kurz_time_days(year, month, day) + 3) % 7]
 
     # December
     month_name() = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][(month - 1) % 12]
 
-    add_seconds(count: int) = aipl_time_at(self.stamp() + count)
-    add_minutes(count: int) = aipl_time_at(self.stamp() + count * 60)
-    add_hours(count: int) = aipl_time_at(self.stamp() + count * 3600)
-    add_days(count: int) = aipl_time_at(self.stamp() + count * 86400)
+    add_seconds(count: int) = kurz_time_at(self.stamp() + count)
+    add_minutes(count: int) = kurz_time_at(self.stamp() + count * 60)
+    add_hours(count: int) = kurz_time_at(self.stamp() + count * 3600)
+    add_days(count: int) = kurz_time_at(self.stamp() + count * 86400)
     add_years(count: int) = self.add_months(count * 12)
 
     # The same day in a later month, or the last day of that month if it is shorter: 31 January and a month is 28 or 29 February
@@ -37,44 +37,44 @@ model Time:
         months := year * 12 + month - 1 + count
         new_year := months // 12
         new_month := months % 12 + 1
-        Time(new_year, new_month, min(day, aipl_time_month_days(new_year, new_month)), hour, minute, second)
+        Time(new_year, new_month, min(day, kurz_time_month_days(new_year, new_month)), hour, minute, second)
 
     # Whole days between the two dates, not counting the time on the clock; less than 0 if the other is earlier
-    days_until(other: Time) = aipl_time_days(other.year, other.month, other.day) - aipl_time_days(year, month, day)
+    days_until(other: Time) = kurz_time_days(other.year, other.month, other.day) - kurz_time_days(year, month, day)
     seconds_until(other: Time) = other.stamp() - self.stamp()
 
     before(other: Time) = self.stamp() < other.stamp()
     after(other: Time) = self.stamp() > other.stamp()
 
 # The date and time on the computer's clock now
-now() = aipl_time_now()
+now() = kurz_time_now()
 
 # Today, at 00:00
-today() = aipl_time_today()
+today() = kurz_time_today()
 
 # Reads 2026-12-21, 2026-12-21 14:30 or 2026-12-21 14:30:05. A T may stand for the space, as JSON often has it, and
 # parts of a second and a Z at the end are left out.
-parse_time(written: text) = aipl_time_parse(written)
+parse_time(written: text) = kurz_time_parse(written)
 
-aipl_time_now() =
-    parts := aipl_local_now()
+kurz_time_now() =
+    parts := kurz_local_now()
     Time(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5])
 
-aipl_time_today() =
-    parts := aipl_local_now()
+kurz_time_today() =
+    parts := kurz_local_now()
     Time(parts[0], parts[1], parts[2])
 
-aipl_time_two(number: int) = if number < 10: "0{number}" else: "{number}"
-aipl_time_four(number: int) = if number in 0..999: "{"0".repeat(4 - "{number}".length)}{number}" else: "{number}"
+kurz_time_two(number: int) = if number < 10: "0{number}" else: "{number}"
+kurz_time_four(number: int) = if number in 0..999: "{"0".repeat(4 - "{number}".length)}{number}" else: "{number}"
 
-aipl_time_leap(year: int) = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
+kurz_time_leap(year: int) = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
 
-aipl_time_month_days(year: int, month: int) =
-    if month == 2: return if aipl_time_leap(year): 29 else: 28
+kurz_time_month_days(year: int, month: int) =
+    if month == 2: return if kurz_time_leap(year): 29 else: 28
     if month in [4, 6, 9, 11]: 30 else: 31
 
 # Days since 1 January 1970, from Howard Hinnant's method for dates
-aipl_time_days(year: int, month: int, day: int) =
+kurz_time_days(year: int, month: int, day: int) =
     months := year * 12 + month - 3
     y := months // 12
     m := months % 12
@@ -84,7 +84,7 @@ aipl_time_days(year: int, month: int, day: int) =
     era * 146097 + year_of_era * 365 + year_of_era // 4 - year_of_era // 100 + day_of_year - 719468
 
 # The Time that is this many seconds after 1 January 1970 at 00:00
-aipl_time_at(stamp: int) =
+kurz_time_at(stamp: int) =
     days := stamp // 86400
     rest := stamp - days * 86400
     shifted := days + 719468
@@ -98,7 +98,7 @@ aipl_time_at(stamp: int) =
     year := year_of_era + era * 400 + (if month <= 2: 1 else: 0)
     Time(year, month, day, rest // 3600, rest % 3600 // 60, rest % 60)
 
-aipl_time_parse(written: text) =
+kurz_time_parse(written: text) =
     shown := written.trim()
     problem := "cannot read the time \"{written}\"; write it as 2026-12-21 or 2026-12-21 14:30"
     if shown.ends_with("Z"): shown = shown[0..-2]
@@ -118,6 +118,6 @@ aipl_time_parse(written: text) =
     year := numbers[0]
     month := numbers[1]
     day := numbers[2]
-    if not (month in 1..12) or not (day in 1..aipl_time_month_days(year, month)): fail(problem)
+    if not (month in 1..12) or not (day in 1..kurz_time_month_days(year, month)): fail(problem)
     if not (numbers[3] in 0..23) or not (numbers[4] in 0..59) or not (numbers[5] in 0..59): fail(problem)
     Time(year, month, day, numbers[3], numbers[4], numbers[5])

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Tests the web features: a server and a client that talk to each other. From the AIPL folder: bash tests/web.sh
-compiler=./aipl
-[ -f aipl ] || compiler=./aipl.exe
+# Tests the web features: a server and a client that talk to each other. From the Kurz folder: bash tests/web.sh
+compiler=./kurz
+[ -f kurz ] || compiler=./kurz.exe
 mkdir -p cache
 
 # check name server client...
@@ -20,9 +20,9 @@ check() {
     diff tests/web/client.out cache/client.txt || { echo "FAILED: the web ($name)"; cat cache/server.txt; exit 1; }
 }
 
-check "from memory" "$compiler run tests/web/server.aipl" $compiler run tests/web/client.aipl
-$compiler build tests/web/server.aipl
-$compiler build tests/web/client.aipl
+check "from memory" "$compiler run tests/web/server.kurz" $compiler run tests/web/client.kurz
+$compiler build tests/web/server.kurz
+$compiler build tests/web/client.kurz
 end=
 [ -f tests/web/server.exe ] && end=.exe
 check "built" tests/web/server$end tests/web/client$end

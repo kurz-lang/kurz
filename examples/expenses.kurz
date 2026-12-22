@@ -1,6 +1,6 @@
 # A small web app for shared expenses. It keeps them in expenses.db and answers with JSON.
 #
-# Start it:  aipl run examples/expenses.aipl
+# Start it:  kurz run examples/expenses.kurz
 # Try it:    curl http://127.0.0.1:8000/expenses -d "{\"person\": \"Ana\", \"item\": \"tea\", \"amount\": 2.5}"
 #            curl http://127.0.0.1:8000/totals
 

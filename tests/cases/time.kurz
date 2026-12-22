@@ -1,4 +1,4 @@
-# The dates and times in lib/time.aipl. The program has its own today and date, which the library leaves alone.
+# The dates and times in lib/time.kurz. The program has its own today and date, which the library leaves alone.
 today := "my own today"
 date(x) = "my own date {x}"
 

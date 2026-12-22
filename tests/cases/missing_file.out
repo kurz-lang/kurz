@@ -1,3 +1,3 @@
-missing_file.aipl, line 1: cannot find the file nowhere.aipl
-    use "nowhere.aipl"
+missing_file.kurz, line 1: cannot find the file nowhere.kurz
+    use "nowhere.kurz"
 exit 1

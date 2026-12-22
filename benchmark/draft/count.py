@@ -54,12 +54,12 @@ def main():
         }
         present = [x for x in OTHERS if any(x in s for s in sizes.values())]
         print(f"\n## {name}\n")
-        print("| Task | AIPL | " + " | ".join(OTHERS[x] for x in present) + " |")
+        print("| Task | Kurz | " + " | ".join(OTHERS[x] for x in present) + " |")
         print("|---" * (len(present) + 2) + "|")
         for task, s in sizes.items():
-            print(f"| {task} | {s['aipl']} | " + " | ".join(str(s.get(x, "-")) for x in present) + " |")
+            print(f"| {task} | {s['kurz']} | " + " | ".join(str(s.get(x, "-")) for x in present) + " |")
 
-        print("\nTokens saved by AIPL, on the tasks both languages have:\n")
+        print("\nTokens saved by Kurz, on the tasks both languages have:\n")
         print("| Group | " + " | ".join(OTHERS[x] for x in present) + " |")
         print("|---" * (len(present) + 1) + "|")
         totals = {f"**{name}: total**": span for name, span in SETS.items()}
@@ -67,12 +67,12 @@ def main():
             cells = []
             for x in present:
                 shared = [s for t, s in sizes.items() if x in s and first <= int(t[:2]) <= last]
-                cells.append(saving(sum(s["aipl"] for s in shared), sum(s[x] for s in shared)))
+                cells.append(saving(sum(s["kurz"] for s in shared), sum(s[x] for s in shared)))
             print(f"| {group} | " + " | ".join(cells) + " |")
         for group, (first, last) in SETS.items():
             averages = []
             for x in present:
-                ratios = [s["aipl"] / s[x] for t, s in sizes.items() if x in s and first <= int(t[:2]) <= last]
+                ratios = [s["kurz"] / s[x] for t, s in sizes.items() if x in s and first <= int(t[:2]) <= last]
                 averages.append(saving(sum(ratios), len(ratios)))
             print(f"| **{group}: average per task** | " + " | ".join(averages) + " |")
 

@@ -1,11 +1,11 @@
-# Tests the compiler. From the AIPL folder: aipl run tests/run.aipl
+# Tests the compiler. From the Kurz folder: kurz run tests/run.kurz
 #
 # Each name in cases.txt stands for a program in the cases folder. name.out holds what it should show,
-# and name.in what the user types, if anything. name.tests holds what "aipl test" should show. Working programs are tested twice: run from memory and built.
+# and name.in what the user types, if anything. name.tests holds what "kurz test" should show. Working programs are tested twice: run from memory and built.
 #
-# To test faster, start several parts at the same time, such as: aipl run tests/run.aipl 1 4 (part 1 of 4)
+# To test faster, start several parts at the same time, such as: kurz run tests/run.kurz 1 4 (part 1 of 4)
 
-COMPILER := if file_exists("aipl"): "./aipl" else: "./aipl.exe"
+COMPILER := if file_exists("kurz"): "./kurz" else: "./kurz.exe"
 make_folder("cache")
 PART := if arguments().length == 2: int(arguments()[0]) else: 1
 PARTS := if arguments().length == 2: int(arguments()[1]) else: 1
@@ -34,11 +34,11 @@ for name in names:
     path := "tests/cases/{name}"
     input := if file_exists("{path}.in"): "{path}.in" else: ""
     wanted := read("{path}.out")
-    expect(name, shown_by([COMPILER, "run", "{path}.aipl"], input), wanted)
-    if file_exists("{path}.tests"): expect("{name} (tests)", shown_by([COMPILER, "test", "{path}.aipl"], ""), read("{path}.tests"))
-    if not wanted.has(".aipl, line "):
-        made := shown_by([COMPILER, "build", "{path}.aipl"], "")
-        program := if COMPILER == "./aipl.exe": "{path}.exe" else: path
+    expect(name, shown_by([COMPILER, "run", "{path}.kurz"], input), wanted)
+    if file_exists("{path}.tests"): expect("{name} (tests)", shown_by([COMPILER, "test", "{path}.kurz"], ""), read("{path}.tests"))
+    if not wanted.has(".kurz, line "):
+        made := shown_by([COMPILER, "build", "{path}.kurz"], "")
+        program := if COMPILER == "./kurz.exe": "{path}.exe" else: path
         if file_exists(program):
             expect("{name} (built)", shown_by([program], input), wanted)
             delete_file(program)
@@ -59,11 +59,11 @@ for block in read("index.html").replace("\r\n", "\n").split("<pre class=\""):
         if is_mine and this_kind in ["run", "bad", "code", "test"]:
             example = content
             examples += 1
-            write("{EXAMPLE}/example.aipl", content)
-            if this_kind == "code": expect("documentation", "{run_with_files([COMPILER, "llvm", "{EXAMPLE}/example.aipl"], "", OUTPUT)}", "0")
+            write("{EXAMPLE}/example.kurz", content)
+            if this_kind == "code": expect("documentation", "{run_with_files([COMPILER, "llvm", "{EXAMPLE}/example.kurz"], "", OUTPUT)}", "0")
         if is_mine and this_kind in ["out", "msg"]:
             wanted = if kind == "run": "{content}\n" else: "{content}\nexit 1\n"
-            expect("documentation: {example}", shown_by([COMPILER, if kind == "test": "test" else: "run", "{EXAMPLE}/example.aipl"], ""), wanted)
+            expect("documentation: {example}", shown_by([COMPILER, if kind == "test": "test" else: "run", "{EXAMPLE}/example.kurz"], ""), wanted)
         kind = this_kind
 print("{examples} examples from the documentation tested")
 
@@ -71,25 +71,25 @@ print("{examples} examples from the documentation tested")
 if PART == PARTS:
     make_folder("cache/same_name")
     write("cache/same_name/keep.txt", "here")
-    write("cache/same_name.aipl", "print(1)")
-    run_program([COMPILER, "build", "cache/same_name.aipl"])
+    write("cache/same_name.kurz", "print(1)")
+    run_program([COMPILER, "build", "cache/same_name.kurz"])
     expect("a folder with the name of the program", "{file_exists("cache/same_name/keep.txt")} {file_exists("cache/same_name")}", "true false")
 
 # 4. The compiler can compile itself, and the result gives the same code
 if PART == PARTS:
-    run_with_files([COMPILER, "llvm", "compiler/aipl.aipl"], "", OUTPUT)
+    run_with_files([COMPILER, "llvm", "compiler/kurz.kurz"], "", OUTPUT)
     first := read(OUTPUT)
-    write("cache/aipl.aipl", read("compiler/aipl.aipl"))
+    write("cache/kurz.kurz", read("compiler/kurz.kurz"))
     write("cache/llvm.c", read("compiler/llvm.c"))
     write("cache/link.c", read("compiler/link.c"))
     make_folder("cache/lib")                        # the compiler uses the standard library, which is beside it
-    for file in ["time.aipl", "math.aipl", "web.aipl", "tables.aipl"]: write("cache/lib/{file}", read("lib/{file}"))
-    run_program([COMPILER, "build", "cache/aipl.aipl"])
-    run_with_files([if COMPILER == "./aipl.exe": "cache/aipl.exe" else: "cache/aipl", "llvm", "compiler/aipl.aipl"], "", OUTPUT)
+    for file in ["time.kurz", "math.kurz", "web.kurz", "tables.kurz"]: write("cache/lib/{file}", read("lib/{file}"))
+    run_program([COMPILER, "build", "cache/kurz.kurz"])
+    run_with_files([if COMPILER == "./kurz.exe": "cache/kurz.exe" else: "cache/kurz", "llvm", "compiler/kurz.kurz"], "", OUTPUT)
     expect("the compiler compiling itself", if read(OUTPUT) == first and first.length > 100000: "same" else: "different", "same")
     print("The compiler compiled itself")
 
-# 5. The translated support code in compiler/support belongs to the current runtime.c. After changing runtime.c, run: aipl support
+# 5. The translated support code in compiler/support belongs to the current runtime.c. After changing runtime.c, run: kurz support
 fingerprint(text) =
     hash := 0
     for byte in text.replace("\r", "").bytes(): hash = (hash * 131 + byte) % 1000000007
@@ -101,28 +101,28 @@ if PART == PARTS:
         for part in ["runtime", "extras"]:
             path = "compiler/support/{target}-{part}.ll"
             first = if file_exists(path): read(path).lines()[0] else: "missing"
-            expect("{path} is out of date; run: aipl support", first, wanted)
+            expect("{path} is out of date; run: kurz support", first, wanted)
 
-# 6. Packages: aipl install gets them with git, "use greet" uses them, and aipl run gets them again from packages.txt.
+# 6. Packages: kurz install gets them with git, "use greet" uses them, and kurz run gets them again from packages.txt.
 # The packages are in tests/packages; each becomes a git repository here.
 in_folder(folder, command) =
-    if COMPILER == "./aipl.exe": return ["cmd", "/c", "cd /d {folder.replace("/", "\\")} && {command.replace("/", "\\")}"]
+    if COMPILER == "./kurz.exe": return ["cmd", "/c", "cd /d {folder.replace("/", "\\")} && {command.replace("/", "\\")}"]
     ["sh", "-c", "cd {folder} && {command}"]
 
 git_in(folder, command: [text]) =
-    full := ["git", "-C", folder, "-c", "user.name=AIPL tests", "-c", "user.email=tests@example.com", "-c", "core.autocrlf=false"]
+    full := ["git", "-C", folder, "-c", "user.name=Kurz tests", "-c", "user.email=tests@example.com", "-c", "core.autocrlf=false"]
     full.add_all(command)
     run_with_files(full, "", OUTPUT)
     read(OUTPUT).trim()
 
 if PART == PARTS:
     root := "cache/packages_test"
-    run_with_files(if COMPILER == "./aipl.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test"] else: ["rm", "-rf", root], "", OUTPUT)
+    run_with_files(if COMPILER == "./kurz.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test"] else: ["rm", "-rf", root], "", OUTPUT)
     for folder in ["", "/greet", "/shout", "/shout/parts", "/app"]: make_folder("{root}{folder}")
-    for file in ["greet/greet.aipl", "shout/shout.aipl", "shout/parts/loud.aipl", "app/app.aipl"]: write("{root}/{file}", read("tests/packages/{file}"))
+    for file in ["greet/greet.kurz", "shout/shout.kurz", "shout/parts/loud.kurz", "app/app.kurz"]: write("{root}/{file}", read("tests/packages/{file}"))
     for command in [["init", "-q"], ["add", "."], ["commit", "-q", "-m", "first"], ["tag", "v1"]]: git_in("{root}/greet", command)
     first = git_in("{root}/greet", ["rev-parse", "HEAD"])
-    write("{root}/greet/greet.aipl", read("{root}/greet/greet.aipl").replace("\"!\"", "\"!!\""))
+    write("{root}/greet/greet.kurz", read("{root}/greet/greet.kurz").replace("\"!\"", "\"!!\""))
     git_in("{root}/greet", ["commit", "-q", "-a", "-m", "newer"])
     write("{root}/shout/packages.txt", "greet ../greet {first}\n")
     for command in [["init", "-q"], ["add", "."], ["commit", "-q", "-m", "first"]]: git_in("{root}/shout", command)
@@ -130,15 +130,15 @@ if PART == PARTS:
     app := "{root}/app"
     run_with_files(in_folder(app, "{program} install ../shout"), "", OUTPUT)
     noted := if file_exists("{app}/packages.txt"): read("{app}/packages.txt").replace("\r\n", "\n").lines() else: []
-    expect("aipl install notes the packages ({read(OUTPUT).trim()})", "{noted.length} {noted.any(x => x.starts_with("greet ") and x.ends_with(first))}", "3 true")
-    expect("using packages", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "HELLO, ANA! Hello, Bo! Hi Cy my own\n")
-    run_with_files(if COMPILER == "./aipl.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test\\app\\packages"] else: ["rm", "-rf", "{app}/packages"], "", OUTPUT)
-    expect("getting packages again", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "getting the package shout...\ngetting the package greet...\nHELLO, ANA! Hello, Bo! Hi Cy my own\n")
+    expect("kurz install notes the packages ({read(OUTPUT).trim()})", "{noted.length} {noted.any(x => x.starts_with("greet ") and x.ends_with(first))}", "3 true")
+    expect("using packages", shown_by([COMPILER, "run", "{app}/app.kurz"], ""), "HELLO, ANA! Hello, Bo! Hi Cy my own\n")
+    run_with_files(if COMPILER == "./kurz.exe": ["cmd", "/c", "rmdir", "/s", "/q", "cache\\packages_test\\app\\packages"] else: ["rm", "-rf", "{app}/packages"], "", OUTPUT)
+    expect("getting packages again", shown_by([COMPILER, "run", "{app}/app.kurz"], ""), "getting the package shout...\ngetting the package greet...\nHELLO, ANA! Hello, Bo! Hi Cy my own\n")
     run_with_files(in_folder(app, "{program} update greet"), "", OUTPUT)
-    expect("aipl update", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "HELLO, ANA!! Hello, Bo!! Hi Cy my own\n")
+    expect("kurz update", shown_by([COMPILER, "run", "{app}/app.kurz"], ""), "HELLO, ANA!! Hello, Bo!! Hi Cy my own\n")
     run_with_files(in_folder(app, "{program} remove shout"), "", OUTPUT)
-    expect("aipl remove", shown_by([COMPILER, "run", "{app}/app.aipl"], ""), "app.aipl, line 1: there is no package called \"shout\" here; get it with: aipl install shout\n    use shout\nexit 1\n")
-    expect("aipl install of a built-in part", shown_by([COMPILER, "install", "json"], "").split(":")[0], "\"json\" is built into AIPL, with no install or use line")
+    expect("kurz remove", shown_by([COMPILER, "run", "{app}/app.kurz"], ""), "app.kurz, line 1: there is no package called \"shout\" here; get it with: kurz install shout\n    use shout\nexit 1\n")
+    expect("kurz install of a built-in part", shown_by([COMPILER, "install", "json"], "").split(":")[0], "\"json\" is built into Kurz, with no install or use line")
     print("Packages work")
 
 for problem in problems: print("FAILED {problem}")

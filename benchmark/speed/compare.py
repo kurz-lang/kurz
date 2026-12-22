@@ -1,10 +1,10 @@
-"""The speed table in the documentation: each program here in AIPL (built), C, JavaScript and Python.
+"""The speed table in the documentation: each program here in Kurz (built), C, JavaScript and Python.
 
 Usage: python benchmark/speed/compare.py [primes calls ...]
 
 It checks that the four versions show the same, then shows the fastest of seven runs (three for Python) and the
 largest memory each used. The runs take turns, so that other work on the computer slows every program alike.
-Needs Windows, node on PATH, and the Clang that AIPL downloads (setup.cmd clang). Do nothing else on the computer
+Needs Windows, node on PATH, and the Clang that Kurz downloads (setup.cmd clang). Do nothing else on the computer
 meanwhile.
 """
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-AIPL = ROOT / "aipl.exe"
+Kurz = ROOT / "kurz.exe"
 CLANG = [ROOT / "tools/zig/zig.exe", "cc", "-O2", "-mcpu=baseline", "-fno-sanitize=undefined", "-s"]
 PROGRAMS = ["primes", "calls", "matrix", "sort", "maps", "objects", "text"]
 
@@ -44,10 +44,10 @@ with tempfile.TemporaryDirectory() as folder:
     names = sys.argv[1:] or PROGRAMS
     commands = {}
     for name in names:
-        subprocess.run([AIPL, "build", HERE / f"{name}.aipl"], check=True, capture_output=True)
-        (HERE / f"{name}.exe").replace(folder / f"{name}-aipl.exe")
+        subprocess.run([Kurz, "build", HERE / f"{name}.kurz"], check=True, capture_output=True)
+        (HERE / f"{name}.exe").replace(folder / f"{name}-kurz.exe")
         subprocess.run([*CLANG, HERE / f"{name}.c", "-o", folder / f"{name}-c.exe"], check=True)
-        commands[name] = [[folder / f"{name}-aipl.exe"], [folder / f"{name}-c.exe"], ["node", f"{name}.js"], [sys.executable, f"{name}.py"]]
+        commands[name] = [[folder / f"{name}-kurz.exe"], [folder / f"{name}-c.exe"], ["node", f"{name}.js"], [sys.executable, f"{name}.py"]]
     # Every program runs once in each round, so that anything else the computer does slows all of them alike.
     # The first round only warms up: Windows checks a new program file the first times it runs.
     best = {}
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as folder:
                     continue
                 old = best[name, language]
                 best[name, language] = [min(old[0], seconds), max(old[1], memory), old[2]]
-    print("| Program | AIPL | C | JavaScript | Python |")
+    print("| Program | Kurz | C | JavaScript | Python |")
     print("|---|---|---|---|---|")
     for name in names:
         results = [best[name, language] for language in range(4)]

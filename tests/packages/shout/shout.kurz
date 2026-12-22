@@ -1,5 +1,5 @@
 # A package that needs another one, and has a file of its own
 use greet
-use "parts/loud.aipl"
+use "parts/loud.kurz"
 
 shout(name) = loud(hello(name))

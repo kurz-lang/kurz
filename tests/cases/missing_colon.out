@@ -1,3 +1,3 @@
-missing_colon.aipl, line 1: expected ":" after the "if" test, but found "print"
+missing_colon.kurz, line 1: expected ":" after the "if" test, but found "print"
     if true print(1)
 exit 1

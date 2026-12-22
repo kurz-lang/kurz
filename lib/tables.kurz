@@ -1,0 +1,12 @@
+# Tables: a database in a file. Part of Kurz's standard library. table("shop.db", Product) and the functions of a
+# table are built into Kurz, because they need to know the model; this file has the parts written in Kurz.
+
+# shop.all_or_nothing(action): keeps all the changes that action makes to the table, or none if it stops
+kurz_together(table, action) =
+    kurz_start(table)
+    try:
+        action()
+        kurz_keep(table)
+    catch:
+        kurz_undo(table)
+        kurz_fail_again()

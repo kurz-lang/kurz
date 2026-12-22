@@ -1,0 +1,2 @@
+use "shared_files/mistake.kurz"
+print(half("x"))

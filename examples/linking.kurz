@@ -1,5 +1,5 @@
-# A small tour of AIPL that uses many parts of the system at once: text, numbers, lists, maps, models,
-# files, JSON, a database and errors. AIPL's tests build it into a program file and compare what it
+# A small tour of Kurz that uses many parts of the system at once: text, numbers, lists, maps, models,
+# files, JSON, a database and errors. Kurz's tests build it into a program file and compare what it
 # prints with linking.out, to check that the program file was put together correctly.
 
 model Book:

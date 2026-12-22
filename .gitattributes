@@ -1,5 +1,5 @@
 *.cmd text eol=crlf
-*.aipl text eol=lf
+*.kurz text eol=lf
 *.c text eol=lf
 /tests/cases/* -text
 *.exe binary
