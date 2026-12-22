@@ -1,10 +1,8 @@
 # Kurz
 
-> A small compiled language that looks like Python but is not: use only what is here.
+> A compiled language that looks like Python but is not: use only what is here. All of it: llms-full.txt
 
-`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`. Docs: https://theabdullahsaleem.github.io/kurz/
-
-## Example
+`kurz run f.kurz`, `kurz build f.kurz`, `kurz test f.kurz`
 
 ```kurz
 model Item:
@@ -15,107 +13,70 @@ model Item:
 
 items := [Item("tea", 2.5, 4), Item("cake", 6)]
 items.add(Item("milk", 1.2))
-for i, item in items: print("{i + 1}. {item.name}: {item.total():.2f}")    # 1. tea: 10.00
-best := items.max(.total())
-if best.total() > 8: print("Most: {best.name}") else: print("All are cheap")
-print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    # Sum: 17.20 ["cake", "milk"]
+for i, item in items: print("{i + 1}. {item.name}: {item.total():.2f}")
+best := items.max(.total())                      # .total() means x => x.total()
+if best.total() > 20: print("Most: {best.name}")
+elif items: print("All cheap")
+print(items.where(.count == 1).map(.name))       # ["cake", "milk"]
+counts := {}
+for word in "a b a".split(): counts[word] += 1   # a new key starts at 0
+print(counts, counts.a)                          # {a = 2, b = 1} 2
+p := (name = "Ana", age = 30)                    # a record: a model with no name
 ```
 
 ## Rules
 
-- Indent blocks 4 spaces after `:` or a function's `=`; a short statement can follow on the same line. `#` comments.
-- Types are worked out and never change: int (64-bit), float, bool, text (double quotes only), `[int]`, `{text: int}`, models. Even `scores := []` gets its type from later use; write one only when needed: `half(x: float) = x / 2`, `type Phonebook = {text: text}`.
-- `x := 5` makes a variable, `x = 6` changes it. Constants: `TAX :: 0.2`.
-- Text: `"{first} {last}"` (no `+` on text), `{x:.2f}`, `\{` for a plain bracket.
-- `/` always gives float, `//` rounds down; `x++` only as a statement. Ranges: `1..10` (includes 10), `1..<10`, `10..0 by -2`, also as lists: `(1..5).map(x => x * x)`.
-- `elif` (or `else if`); as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`.
-- Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. `keep count := 0` keeps its value between calls.
-- Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. Functions are values: `items.map(double)`.
-- Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`) and cannot be compared with `==`; compare them as text: `"{items}" == "[1, 2]"`.
-- Models: typed fields, then functions that use them by name; `self` is the item. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
-- `test "adds": check(add(2, 3) == 5)` at the top level; in tests the main program does not run, only `::` constants exist.
-- Positions start at 0, `-1` is the last, `items[0..2]` is a part.
+- A block follows `:` or a function's `=`, indented 4 spaces, or on the same line.
+- `x := 5` makes a variable, `x = 6` changes it, `TAX :: 0.2` is a constant. Types are worked out and never change: int, float, bool, text, `[int]`, `{text: int}`, models. Write one only if needed: `half(x: float) = x / 2`.
+- Text uses double quotes, with values inside: `"{a} {b:.2f}"`; no `+` on text; `\{` for a bracket.
+- `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10`, `10..0 by -2`, `(1..5).map(x => x * x)`.
+- `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false.
+- Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. Small ones: `x => x * 2`, `(a, b) => a + b`. Functions are values.
+- Lists, maps and models are shared (`.copy()`); compare them as text: `"{a}" == "{b}"`.
+- Models: typed fields, then functions that use them by name; `self` is the item. Only a field such as `next: Item or nothing` can be `nothing`.
+- `test "adds": check(add(2, 3) == 5)`. Positions start at 0, `-1` is the last, `items[0..2]` is a part. `use "bank.kurz"` uses another file.
 
 ## Built in
 
-- Text: `.length .has .starts_with .ends_with .find` (-1 if missing) `.replace .trim .lower .upper .title .repeat .split(",") .split()` (at spaces) `.words()` (without signs) `.lines() .characters() .bytes() .wrap(30)`. `int("42") float("2.5") text(42) int(true)`
-- Maths: `sqrt power abs round floor ceil` (the last three give int) `sin cos tan log exp PI`
-- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ")`; new lists: `.sort() .reverse() .copy()`. `.map(f) .where(f) .any(f) .all(f)`; `.sum .sort .min .max .average`, with or without a function (`.min(f)` and `.max(f)` give the item). `.top(3)` (largest first), `.count()` (a map of how often each is there), `.count(.city)`, `.count(x => x > 5)` (how many pass), `.group(.city)` (a map of lists)
-- Maps: `{name = "Ana", "full name" = "Ana K", (who) = "Bo"}`: a word is the key, `(who)` uses a value; `{1 = "one"}`. `ages.Ana` (stops if missing), `ages.Ana = 30`; brackets only for variables and keys that are not words: `ages[name]`, `ages["full name"]`, never `ages["Ana"]`. `counts[word] += 1` starts at 0, `groups[key].add(x)` with an empty list. `"Ana" in ages`, `.get(key, other) .remove .keys() .values() .length .copy() .map(f)` (of the values) `.sort()` (by key) `.top(3)`. Keys are all text or all int, in the order added.
-- `print(a, b) ask("Name? ") ask_number("Age? ") random(1, 6)` (both included) `min max arguments() warn(text)` (to the error output). `check(test, "message")` and `fail("message")` stop with an error, `fail(404, "message")` also answers a web request. `exit("message")`, `exit(0)`
-- Files: `read(path) write(path, text) read_csv(path)` (a list of maps of text) `read_bytes write_bytes` (numbers 0 to 255) `file_exists delete_file move_file(from, to) make_folder run_program(["git", "status"])`
+- Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .title .split(",") .split() .words() .lines() .characters() .repeat .wrap(30)`; `int("4") float("2.5") text(4)`
+- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count() .count(.city) .group(.city)`. `.sum .sort .min .max .average` take a function or none; `.min(f)` and `.max(f)` give the item.
+- Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`. `ages.Ana`, `ages[name]`, `ages["full name"]`, never `ages["Ana"]`. `groups[key].add(x)` starts a list. `"Ana" in ages`, `.get(key, other) .remove .keys() .values() .sort() .top(3)`. Keys are all text or all int, in the order added.
+- `print ask("Name? ") random(1, 6) min max sqrt power abs round floor ceil PI`. `check(test, "why")` and `fail("why")` stop with an error; `exit(0)`.
+- Files: `read(path) write(path, text) read_csv(path) file_exists delete_file make_folder`
+- `try: ... catch problem: ...`, `x := try: int(s) catch: 0`; it catches `fail` and `check` too.
+- Dates: `parse_time("2026-12-21 14:30")`, `now()`, `today()`; `.year .text() .date() .weekday() .add_days(30) .days_until(t) .before(t)`
 
-## Errors
-
-```kurz
-try:
-    total := int(answer)
-catch problem:                  # the message; the name is optional
-    print("Failed: {problem}")
-size := try: int(answer) catch: 0
-```
-
-`try` needs `catch`. It catches everything that stops the program, also `fail` and `check`.
-
-## Files and packages
-
-`use "bank.kurz"` gives another file's functions, models and `::` constants. `kurz install money` (or `owner/name`, `name@v1.2`), then `use money`; also `kurz update`, `kurz remove money`, `kurz search word`. Dates, JSON, tables and the web need no `use`.
-
-## Dates and times
-
-`parse_time("2026-12-21 14:30")` (or just the date), `now()`, `today()`. A `Time` has `.year` to `.second`, `.text()` (2026-12-21 14:30:00) `.date() .clock() .weekday()` (Monday) `.month_name() .add_days(30)` (also seconds to years) `.days_until(t) .seconds_until(t) .before(t) .after(t) .stamp()` (seconds since 1970).
-
-## JSON and tables
+## JSON, tables and the web
 
 ```kurz
 model User:
     name: text
     age: int = 0
 
-people := from_json(read("people.json"), [User])     # wrong data is an error
+people := from_json(read("people.json"), [User])
 write("copy.json", to_json(people))
-
-users := table("app.db", User)        # SQLite, or ":memory:"; adds id: int if there is none
+users := table("app.db", User)            # SQLite; adds id: int
 id := users.add(User("Ana", 30))
 ana := users.get(id)
 ana.age += 1
 users.save(ana)
-adults := users.where("age > ? and name != ?", 18, "Bo")
-```
+adults := users.where("age > ?", 18)      # also .all() .has(id) .remove(id) .count()
+users.all_or_nothing(() => users.remove(id))    # undoes everything if it fails
 
-Also `.all() .has(id) .remove(id) .count()`, and `users.all_or_nothing(() => transfer(1, 2, 50))`, which undoes everything if it fails. Fields: int, float, bool, text.
-
-## The web
-
-```kurz
 add_user(user: User) =                    # the JSON that was sent
     if not user.name: fail(422, "a name is needed")
     users.add(user)
     user
 
 serve(8000, {
-    "GET /" = request => page("<h1>Hello</h1>")
     "GET /users/:id" = request => users.get(request.id)
     "POST /users" = add_user
+    "GET /" = request => page("<h1>Hello {request.query.get("name", "")}</h1>")
 })
 ```
 
-- A route takes the `request`, the JSON that was sent with its type, or both: `(request, change: Change)`. It gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`.
-- `request` has `.method .path .text .id` (from `:id`) and the text maps `.values` (each `:name`) `.query .headers` (lowercase names).
-- Wrong JSON gives 400, a missing table item 404, other problems 500. `serve(8000, routes, "0.0.0.0")` lets other computers in.
-- `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status .text .headers`; a map of headers can come last.
+A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back text, a value (as JSON), `page(html)` or `Response(status, text)`. `request` has `.id .values .query .headers .text`. `fetch(url)` and `send("POST", url, text)` give `.status .text`.
 
-## C code
+## Not in Kurz
 
-```kurz
-use "tools.c":
-    cube(x: int): int
-```
-
-int is `int64_t`, float `double`, bool `bool`, text `const char *`.
-
-## What Kurz does not have
-
-- No time zones, HTTPS servers or running several things at once.
-- No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
-- No functions inside functions. Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.
+`def class import let var null None True len() str() except '...' f"..."`, `+` on text, functions inside functions, time zones and threads. The compiler says what to write instead.

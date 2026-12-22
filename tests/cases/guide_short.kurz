@@ -1,0 +1,19 @@
+# The example in llms.txt, the short guide for AI. If it changes, change the guide too.
+model Item:
+    name: text
+    price: float
+    count: int = 1
+    total() = price * count
+
+items := [Item("tea", 2.5, 4), Item("cake", 6)]
+items.add(Item("milk", 1.2))
+for i, item in items: print("{i + 1}. {item.name}: {item.total():.2f}")
+best := items.max(.total())                      # .total() means x => x.total()
+if best.total() > 20: print("Most: {best.name}")
+elif items: print("All cheap")
+print(items.where(.count == 1).map(.name))       # ["cake", "milk"]
+counts := {}
+for word in "a b a".split(): counts[word] += 1   # a new key starts at 0
+print(counts, counts.a)                          # {a = 2, b = 1} 2
+p := (name = "Ana", age = 30)                    # a record: a model with no name
+print(p.name)
