@@ -23,7 +23,7 @@ log_in(request) =
 home(request) =
     found := accounts.where("session = ? and session != ''", request.cookies.get("session", ""))
     if found.length == 0: return page("<a href=/login>Log in</a>")
-    page("<h1>Hello {found[0].name}</h1>")
+    page("<h1>Hello {escape_html(found[0].name)}</h1>")
 
 serve(8000, {
     "GET /" = home

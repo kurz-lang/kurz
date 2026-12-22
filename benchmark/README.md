@@ -59,7 +59,7 @@ Python takes 14.03 s as written, and 9.13 s with its main code in a function. Ku
 |---|---|---|---|
 | Server | 875 | 1269 | 31% |
 | With the web page | 1327 | 1721 | 23% |
-| With the page and the short Kurz guide | 2903 | 1721 | -69% |
+| With the page and the short Kurz guide | 2920 | 1721 | -70% |
 
 ## The web app
 

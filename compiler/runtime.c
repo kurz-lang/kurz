@@ -3209,6 +3209,7 @@ static Text reason(int64_t status) {
 }
 
 static bool through_https; /* the request came through a proxy that speaks HTTPS, so cookies can be Secure */
+static char wished_tag[128]; /* If-None-Match: the browser has the file with this ETag already */
 
 /* Puts an answer in line to be sent. */
 static void answer_data(Connection *to, int64_t status, Text text, size_t length, Map *headers) {
@@ -3552,6 +3553,7 @@ static Request *take_request(Connection *from) {
     forget_uploads();
     read_cookies((Text)rt_map_get_or(request->headers, (int64_t)"cookie", (int64_t)""), request->cookies);
     through_https = !strcmp(rt_lower((Text)rt_map_get_or(request->headers, (int64_t)"x-forwarded-proto", (int64_t)"")), "https");
+    write_text(wished_tag, sizeof wished_tag, "%s", (Text)rt_map_get_or(request->headers, (int64_t)"if-none-match", (int64_t)""));
     Text type = (Text)rt_map_get_or(request->headers, (int64_t)"content-type", (int64_t)""), lower_type = rt_lower(type);
     request->text = "";
     if (!strncmp(lower_type, "multipart/form-data", 19)) {
@@ -3778,6 +3780,23 @@ static Text type_of_file(Text path) {
     return "application/octet-stream";
 }
 
+/* A tag that changes when the file changes, from its size and the time it was written */
+static Text file_tag(Text path) {
+#ifdef _WIN32
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (!GetFileAttributesExW(wide(path), GetFileExInfoStandard, &data)) return "";
+    uint64_t size = (uint64_t)data.nFileSizeHigh << 32 | data.nFileSizeLow;
+    uint64_t written = (uint64_t)data.ftLastWriteTime.dwHighDateTime << 32 | data.ftLastWriteTime.dwLowDateTime;
+#else
+    struct stat details;
+    if (stat(path, &details)) return "";
+    uint64_t size = (uint64_t)details.st_size, written = (uint64_t)details.st_mtime;
+#endif
+    char tag[64];
+    write_text(tag, sizeof tag, "\"%llx-%llx\"", (unsigned long long)size, (unsigned long long)written);
+    return rt_copy(tag);
+}
+
 /* file("public/logo.png") as the answer. A path with .. in it is never sent, so that an address cannot reach
    other folders. */
 static void send_file(Response *response, int line) {
@@ -3794,13 +3813,25 @@ static void send_file(Response *response, int line) {
         next_status = 404;
         rt_fail("there is no such file", line);
     }
+    Map *headers = rt_map_copy(response->headers);
+    if (!has_header(headers, "content-type")) rt_map_set(headers, (int64_t)"Content-Type", (int64_t)type_of_file(path));
+    /* the browser asks each time whether the file changed, and gets 304 without the file if it did not */
+    Text tag = file_tag(path);
+    if (*tag && response->status == 200) {
+        rt_map_set(headers, (int64_t)"ETag", (int64_t)tag);
+        if (!has_header(headers, "cache-control")) rt_map_set(headers, (int64_t)"Cache-Control", (int64_t)"no-cache");
+        if (!strcmp(tag, wished_tag)) {
+            fclose(file);
+            answer_data(asking, 304, "", 0, headers);
+            send_out(asking);
+            return;
+        }
+    }
     Buffer data = {0};
     char part[16384];
     size_t count;
     while ((count = fread(part, 1, sizeof part, file)) > 0) put(&data, part, count);
     fclose(file);
-    Map *headers = rt_map_copy(response->headers);
-    if (!has_header(headers, "content-type")) rt_map_set(headers, (int64_t)"Content-Type", (int64_t)type_of_file(path));
     answer_data(asking, response->status, data.length ? data.data : "", data.length, headers);
     free(data.data);
     send_out(asking);

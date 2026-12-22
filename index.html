@@ -899,10 +899,10 @@ serve(8000, {
 <tr><td><code>request.files</code></td><td>The files that a form sent. Each has <code>field</code>, <code>name</code>, <code>type</code>, <code>size</code> and <code>save(path)</code></td></tr>
 <tr><td><code>request.method</code> <code>request.path</code></td><td>Such as <code>GET</code> and <code>/users/1</code></td></tr>
 <tr><td><code>Response(404, "not here")</code></td><td>An answer with its own status. A map of headers can come after the text</td></tr>
-<tr><td><code>page("&lt;h1&gt;Hi&lt;/h1&gt;")</code></td><td>An answer that is a web page. Text from users must not go into it as it is: replace <code>&lt;</code> by <code>&amp;lt;</code> first</td></tr>
+<tr><td><code>page("&lt;h1&gt;Hi&lt;/h1&gt;")</code></td><td>An answer that is a web page. Text from users must not go into it as it is: <code>escape_html(text)</code> makes it safe</td></tr>
 <tr><td><code>file("public/logo.png")</code></td><td>A file as the answer, with the type its name ends in. A path with <code>..</code> is never sent, and a missing file gives 404</td></tr>
 <tr><td><code>redirect("/")</code></td><td>Sends the browser to another address</td></tr>
-<tr><td><code>answer.cookie("session", key)</code></td><td>Asks the browser to keep a cookie for 30 days, or <code>days = 1</code>; <code>days = 0</code> removes it. Scripts on the page cannot read it</td></tr>
+<tr><td><code>answer.cookie("session", key)</code></td><td>Asks the browser to keep a cookie for 30 days. <code>.cookie("session", key, 1)</code> keeps it for 1 day, and 0 days removes it. Scripts on the page cannot read it</td></tr>
 </table></div>
 <ul>
 <li>If a function fails, the server goes on. It shows the problem in the terminal, and the visitor only gets "Internal Server Error". <code>fail(422, "the age is too low")</code> answers with that status and message instead, also from deep inside other functions or <code>all_or_nothing</code>. Wrong JSON gets 400 with the reason, and a missing item of a table gets 404.</li>
@@ -934,7 +934,7 @@ log_in(request) =
 home(request) =
     found := accounts.where("session = ? and session != ''", request.cookies.get("session", ""))
     if found.length == 0: return page("&lt;a href=/login&gt;Log in&lt;/a&gt;")
-    page("&lt;h1&gt;Hello {found[0].name}&lt;/h1&gt;")
+    page("&lt;h1&gt;Hello {escape_html(found[0].name)}&lt;/h1&gt;")
 
 serve(8000, {
     "GET /" = home
@@ -946,7 +946,7 @@ serve(8000, {
 <ul>
 <li><code>hash_password</code> makes a password safe to keep, and <code>check_password</code> checks one against it. Never keep passwords themselves. The hashes are the same kind as Django's, and making one takes most of a second, on purpose, so that guessing is slow.</li>
 <li><code>secret()</code> gives 43 random letters that nobody can guess, for session keys and links in emails. <code>random</code> is for games, not for this.</li>
-<li><code>"GET /public/*path"</code> takes the rest of the address, slashes and all, so one route serves a whole folder.</li>
+<li><code>"GET /public/*path"</code> takes the rest of the address, slashes and all, so one route serves a whole folder. Browsers keep the files and ask each time whether one changed; if not, the answer is a short 304 without the file.</li>
 <li><code>"EVERY 10 minutes"</code> runs a function between requests, from the start of the server on: seconds, minutes, hours or days.</li>
 <li><code>environment("API_KEY")</code> reads a setting from outside the program, so that keys stay out of the code; <code>environment("PORT", "8000")</code> gives another value if it is not set. <code>sha256(text)</code> and <code>hmac(key, text)</code> make fingerprints, such as to check messages from payment services.</li>
 <li>Uploads can be up to 10 MB, and are kept only while their request is answered: call <code>save</code> before then.</li>
@@ -1863,7 +1863,7 @@ int main(void) {
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
 <tr><td>The server</td><td><strong>875</strong></td><td>1269</td><td>31%</td></tr>
 <tr><td>The server and its web page, which is the same in both</td><td><strong>1327</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2903</td><td><strong>1721</strong></td><td>−69%</td></tr>
+<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>2920</td><td><strong>1721</strong></td><td>−70%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it pays off from about the fourth program of this size in the same conversation. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
 <h3>Tokens in many small tasks</h3>

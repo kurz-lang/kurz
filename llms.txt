@@ -71,11 +71,11 @@ add_user(user: User) =                    # the JSON that was sent
 serve(8000, {
     "GET /users/:id" = request => users.get(request.id)
     "POST /users" = add_user
-    "GET /" = request => page("<h1>Hello {request.query.get("name", "")}</h1>")
+    "GET /" = request => page("<h1>Hello {escape_html(request.query.get("name", ""))}</h1>")
 })
 ```
 
-A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back text, a value (as JSON), `page(html)` or `Response(status, text)`. `request` has `.id .values .query .headers .text .cookies .form .files` (`.save(path)`). Also `file(path)`, `redirect(url).cookie(name, value)`, `"GET /files/*path"` and `"EVERY 1 hour" = request => ...`. `fetch(url)` and `send("POST", url, text)` give `.status .text`. Passwords: `hash_password(p)`, `check_password(p, saved)`, `secret()`; settings: `environment("KEY", "other")`.
+A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back text, a value (as JSON), `page(html)` or `Response(status, text)`; `escape_html(text)` makes text from users safe in a page. `request` has `.id .values .query .headers .text .cookies .form .files` (`.save(path)`). Also `file(path)`, `redirect(url).cookie(name, value)`, `"GET /files/*path"` and `"EVERY 1 hour" = request => ...`. `fetch(url)` and `send("POST", url, text)` give `.status .text`. Passwords: `hash_password(p)`, `check_password(p, saved)`, `secret()`; settings: `environment("KEY", "other")`.
 
 ## Not in Kurz
 

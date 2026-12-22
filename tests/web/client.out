@@ -29,6 +29,7 @@ this header is not allowed: A
 400 text/plain; charset=utf-8 Bad Request
 200 text/plain; charset=utf-8 hello
 
+true 304 200
 404 text/plain; charset=utf-8 there is no such file
 404 text/plain; charset=utf-8 there is no such file
 200 application/json true

@@ -100,9 +100,9 @@ serve(8000, {
 })
 ```
 
-- A route takes the `request`, the JSON that was sent with its type, or both: `(request, change: Change)`. It gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`.
+- A route takes the `request`, the JSON that was sent with its type, or both: `(request, change: Change)`. It gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`. Put text from users into a page as `escape_html(text)`.
 - `request` has `.method .path .text .id` (from `:id`) and the text maps `.values` (each `:name`) `.query .headers` (lowercase names) `.cookies .form` (what a form sent), and `.files`: uploads with `.field .name .type .size` and `.save(path)`.
-- `"GET /files/*path"` takes the rest of the address. `file("public/{request.values.path}")` sends a file with its type and never one with `..` in its path. `redirect("/")` gives 303. `redirect("/").cookie("session", key)` sets a cookie (30 days, `days = 0` removes it; only the server can read it).
+- `"GET /files/*path"` takes the rest of the address. `file("public/{request.values.path}")` sends a file with its type and never one with `..` in its path. `redirect("/")` gives 303. `redirect("/").cookie("session", key)` sets a cookie for 30 days, or `.cookie("session", key, 1)` for 1 day; 0 days removes it. Only the server can read it.
 - `"EVERY 10 minutes" = request => clean()` runs between requests (seconds, minutes, hours, days).
 - Wrong JSON gives 400, a missing table item 404, other problems 500. `serve(8000, routes, "0.0.0.0")` lets other computers in.
 - `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status .text .headers`; a map of headers can come last.

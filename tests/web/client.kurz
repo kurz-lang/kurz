@@ -37,6 +37,8 @@ form := "--b1\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nhi\r\n--b1
 show(send("POST", "{base}/files", form, {"Content-Type" = "multipart/form-data; boundary=b1"}))
 show(send("POST", "{base}/files", "--b1\r\nbroken", {"Content-Type" = "multipart/form-data; boundary=b1"}))
 show(fetch("{base}/files/hello.txt"))
+tag := fetch("{base}/files/hello.txt").headers.get("etag", "")
+print(tag != "", fetch("{base}/files/hello.txt", {"If-None-Match" = tag}).status, fetch("{base}/files/hello.txt", {"If-None-Match" = "\"old\""}).status)
 show(fetch("{base}/files/..%2Fserver.kurz"))
 show(fetch("{base}/files/missing.txt"))
 wait(1.5)
