@@ -28,10 +28,10 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** 15% fewer than Python on average in small tasks, and 29–42% fewer in web apps with a database, such as the [online store](examples/store/store.kurz). An AI that does not know Kurz also needs to read its 1,500-token guide first.
+- **Few tokens:** 15% fewer than Python on average in small tasks, and 29–42% fewer in web apps with a database, such as the [online store](examples/store/store.kurz). An AI that does not know Kurz also needs to read its 1,600-token guide first.
 - **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run as fast as C (3% slower), from 2.6 times faster to 2.3 times slower, and 14 times as fast as Python.
 - **Finds mistakes early:** wrong types, missing values and unknown names are found before the program runs.
-- **Everything included:** JSON, database tables, dates and times, web servers, requests and tests need no extra packages.
+- **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 
 Kurz is at an early stage, so names and rules can still change.
 
@@ -80,7 +80,7 @@ cd kurz
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,500 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,600 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
 ## What is in this folder
 

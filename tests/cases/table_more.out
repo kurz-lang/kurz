@@ -1,0 +1,9 @@
+["Cy", "Ana"]
+["Cy", "Bo", "Ana"]
+["Bo"]
+["Bo 2025-12-24 08:30:00", "Cy 2026-01-01 00:00:00"]
+Thursday
+another User already has this email
+another User already has this email
+error on line 26: User has no field "nope"
+exit 1

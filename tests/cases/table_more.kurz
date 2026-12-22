@@ -1,0 +1,26 @@
+# Dates in tables, order by and limit, unique fields and indexes
+model User:
+    name: text
+    email: text
+    age: int = 0
+    joined: Time = parse_time("2026-01-01")
+    id: int = 0
+
+users := table(":memory:", User)
+users.unique("email")
+users.index("age")
+users.add(User("Ana", "ana@x.org", 30, parse_time("2026-03-05 10:00")))
+users.add(User("Bo", "bo@x.org", 25, parse_time("2025-12-24 08:30")))
+users.add(User("Cy", "cy@x.org", 41))
+print(users.where("order by age desc limit 2").map(.name))
+print(users.where("age > ? order by name desc", 20).map(.name))
+print(users.where("limit 1 offset 1").map(.name))
+print(users.where("joined < ?", parse_time("2026-02-01")).map(x => "{x.name} {x.joined.text()}"))
+print(users.get(1).joined.weekday())
+r := try: "{users.add(User("Ana 2", "ana@x.org"))}" catch problem: problem
+print(r)
+ana := users.get(1)
+ana.email = "bo@x.org"
+try: users.save(ana)
+catch problem: print(problem)
+users.unique("nope")

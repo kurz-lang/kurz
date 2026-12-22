@@ -141,3 +141,5 @@ hint_console
 hint_triple_equals
 hint_braces
 guide_short
+security
+table_more

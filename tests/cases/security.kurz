@@ -1,0 +1,15 @@
+# Passwords, keys and fingerprints, and settings from outside the program
+print(sha256("abc"))
+print(hmac("key", "The quick brown fox jumps over the lazy dog"))
+key := secret()
+print(key.length, key != secret())
+saved := hash_password("hunter2")
+print(saved.starts_with("pbkdf2_sha256$600000$"), saved != hash_password("hunter2"))
+print(check_password("hunter2", saved), check_password("hunter3", saved))
+# made by Python's hashlib.pbkdf2_hmac, as Django does
+print(check_password("password", "pbkdf2_sha256$1000$salt$YywoEuRtRgQQK6dhjp1tfS+BKPYma0oDJk0qBGC33LM="))
+print(check_password("password", "not a saved password"))
+print(environment("KURZ_SURELY_NOT_SET"), environment("KURZ_SURELY_NOT_SET", "none"))
+wait(0.01)
+wait(1 / 100)
+wait(-1)

@@ -22,3 +22,13 @@
 x" is not a web address; it must start with https:// or http://
 nobody answers there
 this header is not allowed: A
+303 /me user=Ana%20K; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax
+200 text/plain; charset=utf-8 user Ana K
+200 text/plain; charset=utf-8 user nobody
+200 text/plain; charset=utf-8 hi: doc a.txt text/plain 8 line one
+400 text/plain; charset=utf-8 Bad Request
+200 text/plain; charset=utf-8 hello
+
+404 text/plain; charset=utf-8 there is no such file
+404 text/plain; charset=utf-8 there is no such file
+200 application/json true

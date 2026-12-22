@@ -4,6 +4,11 @@ model User:
 
 users := table(":memory:", User)
 
+model Tick:
+    id: int = 0
+
+ticks := table(":memory:", Tick)
+
 # Takes what was sent, as a User
 add_user(user: User) =
     if not user.name: fail(422, "a user needs a name")
@@ -24,6 +29,16 @@ rename(request, change: User) =
 
 home() = page("<h1>Hello</h1>")
 
+# A form that was sent, and a cookie in the answer
+login(request) = redirect("/me").cookie("user", request.form.get("name", "nobody"))
+
+# A form with a file
+keep(request) =
+    for each in request.files:
+        each.save("cache/upload.txt")
+    shown := request.files.map(x => "{x.field} {x.name} {x.type} {x.size} {read("cache/upload.txt")}")
+    "{request.form.get("note", "")}: {shown.join(", ")}"
+
 serve(8123, {
     "GET /" = home
     "GET /users" = request => users.all()
@@ -36,4 +51,10 @@ serve(8123, {
     "POST /two" = request => users.all_or_nothing(add_two)
     "GET /count" = request => users.count()
     "GET /number/:id" = request => request.id
+    "POST /login" = login
+    "GET /me" = request => "user {request.cookies.get("user", "nobody")}"
+    "POST /files" = keep
+    "GET /files/*path" = request => file("tests/web/files/{request.values.path}")
+    "EVERY 1 second" = request => ticks.add(Tick())
+    "GET /ticks" = request => ticks.count() > 0
 })

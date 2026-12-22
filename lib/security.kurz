@@ -1,0 +1,17 @@
+# Passwords, keys and checks. Part of Kurz's standard library: a program gets the functions it uses, without a use line.
+
+# A password made safe to keep, such as in a table: never keep the password itself. Each call gives other text,
+# because each has its own random salt. It takes most of a second, on purpose, so that guessing passwords is slow.
+hash_password(password: text) = kurz_hash_password(password)
+
+# Whether a password is the one that hash_password was given. Also takes Django's pbkdf2_sha256 passwords.
+check_password(password: text, saved: text) = kurz_check_password(password, saved)
+
+# 43 random letters that nobody can guess, for session keys, links in emails and the like
+secret() = kurz_secret()
+
+# A fingerprint of text, 64 letters from 0 to f
+sha256(text: text) = kurz_sha256(text)
+
+# A fingerprint that also needs the key, to check that text comes from someone who knows it (HMAC-SHA256)
+hmac(key: text, text: text) = kurz_hmac(key, text)

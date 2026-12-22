@@ -60,7 +60,7 @@ id := users.add(User("Ana", 30))
 ana := users.get(id)
 ana.age += 1
 users.save(ana)
-adults := users.where("age > ?", 18)      # also .all() .has(id) .remove(id) .count()
+adults := users.where("age > ? order by name limit 10", 18)   # also .all() .has(id) .remove(id) .count() .unique("email")
 users.all_or_nothing(() => users.remove(id))    # undoes everything if it fails
 
 add_user(user: User) =                    # the JSON that was sent
@@ -75,7 +75,7 @@ serve(8000, {
 })
 ```
 
-A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back text, a value (as JSON), `page(html)` or `Response(status, text)`. `request` has `.id .values .query .headers .text`. `fetch(url)` and `send("POST", url, text)` give `.status .text`.
+A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back text, a value (as JSON), `page(html)` or `Response(status, text)`. `request` has `.id .values .query .headers .text .cookies .form .files` (`.save(path)`). Also `file(path)`, `redirect(url).cookie(name, value)`, `"GET /files/*path"` and `"EVERY 1 hour" = request => ...`. `fetch(url)` and `send("POST", url, text)` give `.status .text`. Passwords: `hash_password(p)`, `check_password(p, saved)`, `secret()`; settings: `environment("KEY", "other")`.
 
 ## Not in Kurz
 

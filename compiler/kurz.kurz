@@ -103,7 +103,9 @@ TABLE_METHODS := {
     "get" = Standard(["int"], "item", "rt_table_get"),
     "has" = Standard(["int"], "bool", "rt_table_has"),
     "remove" = Standard(["int"], "bool", "rt_table_remove"),
-    "count" = Standard([], "int", "rt_table_count")
+    "count" = Standard([], "int", "rt_table_count"),
+    "unique" = Standard(["text"], "Nothing", "rt_table_unique"),
+    "index" = Standard(["text"], "Nothing", "rt_table_index")
 }
 MAP_METHODS := {"get" = 2, "remove" = 1, "keys" = 0, "values" = 0, "copy" = 0, "map" = 1, "sort" = 0, "top" = 0}
 # What the standard library in lib/ can ask of the system, through runtime.c
@@ -118,7 +120,16 @@ SYSTEM := {
     "kurz_tan" = Standard(["float"], "float", "rt_tan"),
     "kurz_round" = Standard(["float"], "int", "rt_round", true),
     "kurz_floor" = Standard(["float"], "int", "rt_floor", true),
-    "kurz_ceil" = Standard(["float"], "int", "rt_ceil", true)
+    "kurz_ceil" = Standard(["float"], "int", "rt_ceil", true),
+    "kurz_environment" = Standard(["text"], "text", "rt_environment"),
+    "kurz_wait" = Standard(["float"], "Nothing", "rt_wait", true),
+    "kurz_hash_password" = Standard(["text"], "text", "rt_hash_password", true),
+    "kurz_check_password" = Standard(["text", "text"], "bool", "rt_check_password"),
+    "kurz_secret" = Standard([], "text", "rt_secret", true),
+    "kurz_sha256" = Standard(["text"], "text", "rt_sha256"),
+    "kurz_hmac" = Standard(["text", "text"], "text", "rt_hmac"),
+    "kurz_save_upload" = Standard(["text", "text"], "Nothing", "rt_save_upload", true),
+    "kurz_cookie_value" = Standard(["text"], "text", "rt_cookie_value")
 }
 
 ROUTES := "the routes must be a map, such as \{\"GET /\" = home}"
@@ -2250,12 +2261,17 @@ model Compiler:
         if given.length != 1: mistake(at, "to_json needs 1 input, but got {given.length}")
         json_text(expression(given[0], UNKNOWN), at)
 
+    # The Time of lib/time.kurz, which tables keep as text such as 2026-12-21 14:30:00
+    is_clock(type) =
+        if type != "Time" or not ("Time" in models): return false
+        models.Time.fields.map(.name).join(" ") == "year month day hour minute second"
+
     check_table(type, at) =
         if not (type in models): mistake(at, "a table holds one kind of model, such as: table(\"shop.db\", Product)")
         fields := models[type].fields
         for field in fields:
-            if not (field.type in TYPES):
-                mistake(at, "a table can hold int, float, bool and text, but \"{field.name}\" is {a(field.type)}")
+            if not (field.type in TYPES or is_clock(field.type)):
+                mistake(at, "a table can hold int, float, bool, text and Time, but \"{field.name}\" is {a(field.type)}")
         if not fields.any(x => x.name == "id" and x.type == "int"):
             mistake(at, "\"{type}\" needs a field for its number in the table: id: int = 0")
 
@@ -2321,7 +2337,7 @@ model Compiler:
         kinds := ""
         items := call("[int]", "rt_list", [whole(values.length), whole(1)])
         for value in values:
-            if not (value.type in TYPES or value.type in [UNKNOWN, NEVER]): mistake(at, "where cannot compare with {a(value.type)}")
+            if not (value.type in TYPES or value.type in [UNKNOWN, NEVER] or is_clock(value.type)): mistake(at, "where cannot compare with {a(value.type)}")
             kinds = "{kinds}{value.type}:"
             call("Nothing", "rt_list_add", [items, to_item(value)])
         call_at("[{type}]", "rt_table_where", [owner, constant(condition), items, constant(kinds)], at)
@@ -3677,7 +3693,7 @@ shared_constants := add_files(parser, "")
 # The standard library: Kurz files in lib/, which come with Kurz. A program gets the parts of them that it uses, and the
 # parts that those use in turn, without a use line. Nothing else is added, so the library takes no names away from the
 # program, and the program's own functions and models come first.
-LIBRARY := ["time.kurz", "math.kurz", "web.kurz", "tables.kurz"]
+LIBRARY := ["time.kurz", "math.kurz", "web.kurz", "tables.kurz", "system.kurz", "security.kurz"]
 # Functions of the library that the compiler calls for a program, such as when it uses shop.all_or_nothing(...)
 LIBRARY_HOOKS := {"all_or_nothing" = "kurz_together"}
 
@@ -3784,6 +3800,7 @@ is_route(node: Node) =
     if node.kind != "text" or node.parts.length != 1: return false
     if node.parts[0].kind != "plain": return false
     words := node.parts[0].name.split(" ")
+    if words[0] == "EVERY": return true                          # a job, such as "EVERY 10 minutes"
     words.length == 2 and words[0] in ["GET", "POST", "PUT", "PATCH", "DELETE"] and words[1].starts_with("/")
 
 type_node(type, line) =

@@ -42,7 +42,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - Maths: `sqrt power abs round floor ceil` (the last three give int) `sin cos tan log exp PI`
 - Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ")`; new lists: `.sort() .reverse() .copy()`. `.map(f) .where(f) .any(f) .all(f)`; `.sum .sort .min .max .average`, with or without a function (`.min(f)` and `.max(f)` give the item). `.top(3)` (largest first), `.count()` (a map of how often each is there), `.count(.city)`, `.count(x => x > 5)` (how many pass), `.group(.city)` (a map of lists)
 - Maps: `{name = "Ana", "full name" = "Ana K", (who) = "Bo"}`: a word is the key, `(who)` uses a value; `{1 = "one"}`. `ages.Ana` (stops if missing), `ages.Ana = 30`; brackets only for variables and keys that are not words: `ages[name]`, `ages["full name"]`, never `ages["Ana"]`. `counts[word] += 1` starts at 0, `groups[key].add(x)` with an empty list. `"Ana" in ages`, `.get(key, other) .remove .keys() .values() .length .copy() .map(f)` (of the values) `.sort()` (by key) `.top(3)`. Keys are all text or all int, in the order added.
-- `print(a, b) ask("Name? ") ask_number("Age? ") random(1, 6)` (both included) `min max arguments() warn(text)` (to the error output). `check(test, "message")` and `fail("message")` stop with an error, `fail(404, "message")` also answers a web request. `exit("message")`, `exit(0)`
+- `print(a, b) ask("Name? ") ask_number("Age? ") random(1, 6)` (both included, not for keys) `min max arguments() warn(text)` (to the error output) `environment("API_KEY", "other")` (a setting from outside, or other) `wait(0.5)` (seconds). `check(test, "message")` and `fail("message")` stop with an error, `fail(404, "message")` also answers a web request. `exit("message")`, `exit(0)`
 - Files: `read(path) write(path, text) read_csv(path)` (a list of maps of text) `read_bytes write_bytes` (numbers 0 to 255) `file_exists delete_file move_file(from, to) make_folder run_program(["git", "status"])`
 
 ## Errors
@@ -83,7 +83,7 @@ users.save(ana)
 adults := users.where("age > ? and name != ?", 18, "Bo")
 ```
 
-Also `.all() .has(id) .remove(id) .count()`, and `users.all_or_nothing(() => transfer(1, 2, 50))`, which undoes everything if it fails. Fields: int, float, bool, text.
+Also `.all() .has(id) .remove(id) .count()`, and `users.all_or_nothing(() => transfer(1, 2, 50))`, which undoes everything if it fails. Fields: int, float, bool, text and Time. A condition can end like SQL: `users.where("age > ? order by name limit 10 offset 20", 18)`, `users.where("order by age desc limit 1")`. `users.unique("email")` (adding a second gives the error 409, "another User already has this email"), `users.index("age")` (faster searches); several fields: `"name, city"`.
 
 ## The web
 
@@ -101,9 +101,16 @@ serve(8000, {
 ```
 
 - A route takes the `request`, the JSON that was sent with its type, or both: `(request, change: Change)`. It gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`.
-- `request` has `.method .path .text .id` (from `:id`) and the text maps `.values` (each `:name`) `.query .headers` (lowercase names).
+- `request` has `.method .path .text .id` (from `:id`) and the text maps `.values` (each `:name`) `.query .headers` (lowercase names) `.cookies .form` (what a form sent), and `.files`: uploads with `.field .name .type .size` and `.save(path)`.
+- `"GET /files/*path"` takes the rest of the address. `file("public/{request.values.path}")` sends a file with its type and never one with `..` in its path. `redirect("/")` gives 303. `redirect("/").cookie("session", key)` sets a cookie (30 days, `days = 0` removes it; only the server can read it).
+- `"EVERY 10 minutes" = request => clean()` runs between requests (seconds, minutes, hours, days).
 - Wrong JSON gives 400, a missing table item 404, other problems 500. `serve(8000, routes, "0.0.0.0")` lets other computers in.
 - `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status .text .headers`; a map of headers can come last.
+- Requests are answered one at a time, so two can never change the same thing at once; a route should not take long.
+
+## Passwords and keys
+
+`hash_password(text)` gives text that is safe to keep (PBKDF2, as in Django; it takes most of a second on purpose), `check_password(given, saved)` tells whether they match. `secret()` gives 43 random letters for session keys. `sha256(text)`, `hmac(key, text)`.
 
 ## C code
 

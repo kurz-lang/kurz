@@ -1832,6 +1832,256 @@ int64_t rt_round(double x, int line) { return whole_number(round(x), line); }
 int64_t rt_floor(double x, int line) { return whole_number(floor(x), line); }
 int64_t rt_ceil(double x, int line) { return whole_number(ceil(x), line); }
 
+/* Settings from outside the program, such as keys for other services: "" if it is not set. For lib/system.kurz */
+Text rt_environment(Text name) {
+#ifdef _WIN32
+    wchar_t *value = _wgetenv(wide(name));
+    if (!value) return "";
+    int size = WideCharToMultiByte(CP_UTF8, 0, value, -1, NULL, 0, NULL, NULL);
+    char *result = rt_alloc((size_t)size, false);
+    WideCharToMultiByte(CP_UTF8, 0, value, -1, result, size, NULL, NULL);
+    return result;
+#else
+    Text value = getenv(name);
+    return value ? rt_copy(value) : "";
+#endif
+}
+
+void rt_wait(double seconds, int line) {
+    if (!(seconds >= 0 && seconds < 1e9)) rt_fail(rt_join("wait needs a number of seconds that is not below zero, not ", rt_dec_text(seconds)), line);
+#ifdef _WIN32
+    Sleep((DWORD)(seconds * 1000));
+#else
+    struct timespec left = {(time_t)seconds, (long)((seconds - (double)(time_t)seconds) * 1e9)};
+    while (nanosleep(&left, &left) && errno == EINTR) {}
+#endif
+}
+
+/* Security, for lib/security.kurz. Random bytes from the system, which are safe for keys, unlike random(). */
+static void secure_bytes(unsigned char *data, size_t count, int line) {
+    bool worked;
+#ifdef _WIN32
+    static LONG(WINAPI * generate)(void *, unsigned char *, ULONG, ULONG);
+    if (!generate) {
+        HMODULE library = LoadLibraryExW(L"bcrypt.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (library) generate = (LONG(WINAPI *)(void *, unsigned char *, ULONG, ULONG))(void *)GetProcAddress(library, "BCryptGenRandom");
+    }
+    worked = generate && generate(NULL, data, (ULONG)count, 2 /* the system's own generator */) == 0;
+#else
+    FILE *file = fopen("/dev/urandom", "rb");
+    worked = file && fread(data, 1, count, file) == count;
+    if (file) fclose(file);
+#endif
+    if (!worked) rt_fail("cannot get random bytes from the system", line);
+}
+
+/* SHA-256 */
+typedef struct Sha {
+    uint32_t state[8];
+    unsigned char block[64];
+    size_t used;
+    uint64_t length;
+} Sha;
+
+static const uint32_t SHA_ROUNDS[64] = {
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+    0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+    0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+    0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08,
+    0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+
+#define ROTATE(x, n) ((x) >> (n) | (x) << (32 - (n)))
+
+static void sha_compress(uint32_t state[8], const unsigned char block[64]) {
+    uint32_t w[64];
+    for (int i = 0; i < 16; i++) {
+        w[i] = (uint32_t)block[i * 4] << 24 | (uint32_t)block[i * 4 + 1] << 16 | (uint32_t)block[i * 4 + 2] << 8 | block[i * 4 + 3];
+    }
+    for (int i = 16; i < 64; i++) {
+        uint32_t a = ROTATE(w[i - 15], 7) ^ ROTATE(w[i - 15], 18) ^ (w[i - 15] >> 3);
+        uint32_t b = ROTATE(w[i - 2], 17) ^ ROTATE(w[i - 2], 19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16] + a + w[i - 7] + b;
+    }
+    uint32_t a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
+    for (int i = 0; i < 64; i++) {
+        uint32_t t1 = h + (ROTATE(e, 6) ^ ROTATE(e, 11) ^ ROTATE(e, 25)) + ((e & f) ^ (~e & g)) + SHA_ROUNDS[i] + w[i];
+        uint32_t t2 = (ROTATE(a, 2) ^ ROTATE(a, 13) ^ ROTATE(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+        h = g, g = f, f = e, e = d + t1, d = c, c = b, b = a, a = t1 + t2;
+    }
+    state[0] += a, state[1] += b, state[2] += c, state[3] += d, state[4] += e, state[5] += f, state[6] += g, state[7] += h;
+}
+
+static void sha_start(Sha *sha) {
+    static const uint32_t first[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    memcpy(sha->state, first, sizeof first);
+    sha->used = 0;
+    sha->length = 0;
+}
+
+static void sha_add(Sha *sha, const unsigned char *data, size_t count) {
+    sha->length += count;
+    while (count) {
+        size_t part = 64 - sha->used < count ? 64 - sha->used : count;
+        memcpy(sha->block + sha->used, data, part);
+        sha->used += part, data += part, count -= part;
+        if (sha->used == 64) {
+            sha_compress(sha->state, sha->block);
+            sha->used = 0;
+        }
+    }
+}
+
+static void sha_end(Sha *sha, unsigned char result[32]) {
+    uint64_t bits = sha->length * 8;
+    unsigned char end[72] = {0x80};
+    size_t pad = (sha->used < 56 ? 56 : 120) - sha->used;
+    for (int i = 0; i < 8; i++) end[pad + i] = (unsigned char)(bits >> (56 - 8 * i));
+    sha_add(sha, end, pad + 8);
+    for (int i = 0; i < 32; i++) result[i] = (unsigned char)(sha->state[i / 4] >> (24 - 8 * (i % 4)));
+}
+
+/* HMAC-SHA256 begins with the key mixed into two starting states */
+static void hmac_start(Sha *inner, Sha *outer, const unsigned char *key, size_t key_length) {
+    unsigned char block[64] = {0}, pad[64];
+    if (key_length > 64) {
+        Sha short_key;
+        sha_start(&short_key);
+        sha_add(&short_key, key, key_length);
+        sha_end(&short_key, block);
+    } else {
+        memcpy(block, key, key_length);
+    }
+    for (int i = 0; i < 64; i++) pad[i] = block[i] ^ 0x36;
+    sha_start(inner);
+    sha_add(inner, pad, 64);
+    for (int i = 0; i < 64; i++) pad[i] = block[i] ^ 0x5c;
+    sha_start(outer);
+    sha_add(outer, pad, 64);
+}
+
+static void hmac(const unsigned char *key, size_t key_length, const unsigned char *data, size_t length, unsigned char result[32]) {
+    Sha inner, outer;
+    hmac_start(&inner, &outer, key, key_length);
+    sha_add(&inner, data, length);
+    sha_end(&inner, result);
+    sha_add(&outer, result, 32);
+    sha_end(&outer, result);
+}
+
+static Text hex_text(const unsigned char *data, size_t count) {
+    char *text = rt_alloc(count * 2 + 1, false);
+    for (size_t i = 0; i < count; i++) {
+        text[i * 2] = "0123456789abcdef"[data[i] >> 4];
+        text[i * 2 + 1] = "0123456789abcdef"[data[i] & 15];
+    }
+    text[count * 2] = '\0';
+    return text;
+}
+
+static Text base64_text(const unsigned char *data, size_t count, bool for_web) {
+    Text letters = for_web ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+                           : "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char *text = rt_alloc(count / 3 * 4 + 5, false), *to = text;
+    for (size_t i = 0; i < count; i += 3) {
+        uint32_t bits = (uint32_t)data[i] << 16 | (i + 1 < count ? (uint32_t)data[i + 1] << 8 : 0) | (i + 2 < count ? data[i + 2] : 0);
+        size_t letters_here = i + 2 < count ? 4 : i + 1 < count ? 3 : 2;
+        for (size_t j = 0; j < 4; j++) {
+            if (j < letters_here) *to++ = letters[bits >> (18 - 6 * j) & 63];
+            else if (!for_web) *to++ = '=';
+        }
+    }
+    *to = '\0';
+    return text;
+}
+
+Text rt_sha256(Text text) {
+    Sha sha;
+    unsigned char result[32];
+    sha_start(&sha);
+    sha_add(&sha, (const unsigned char *)text, strlen(text));
+    sha_end(&sha, result);
+    return hex_text(result, 32);
+}
+
+Text rt_hmac(Text key, Text text) {
+    unsigned char result[32];
+    hmac((const unsigned char *)key, strlen(key), (const unsigned char *)text, strlen(text), result);
+    return hex_text(result, 32);
+}
+
+/* 32 random bytes as 43 letters, for session keys and the like */
+Text rt_secret(int line) {
+    unsigned char data[32];
+    secure_bytes(data, sizeof data, line);
+    return base64_text(data, sizeof data, true);
+}
+
+/* PBKDF2 with HMAC-SHA256 and one block of 32 bytes. Each round is two compressions, from the two starting states. */
+static void pbkdf2(Text password, Text salt, int64_t rounds, unsigned char result[32]) {
+    Sha inner, outer;
+    hmac_start(&inner, &outer, (const unsigned char *)password, strlen(password));
+    Sha first = inner;
+    sha_add(&first, (const unsigned char *)salt, strlen(salt));
+    sha_add(&first, (const unsigned char *)"\0\0\0\1", 4);
+    unsigned char u[32];
+    sha_end(&first, u);
+    Sha last = outer;
+    sha_add(&last, u, 32);
+    sha_end(&last, u);
+    memcpy(result, u, 32);
+    unsigned char block[64] = {0};
+    block[32] = 0x80;
+    block[62] = (64 + 32) * 8 >> 8; /* the length in bits of a key block and 32 bytes */
+    block[63] = (unsigned char)((64 + 32) * 8);
+    for (int64_t round = 1; round < rounds; round++) {
+        uint32_t state[8];
+        memcpy(block, u, 32);
+        memcpy(state, inner.state, sizeof state);
+        sha_compress(state, block);
+        for (int i = 0; i < 32; i++) block[i] = (unsigned char)(state[i / 4] >> (24 - 8 * (i % 4)));
+        memcpy(state, outer.state, sizeof state);
+        sha_compress(state, block);
+        for (int i = 0; i < 32; i++) {
+            u[i] = (unsigned char)(state[i / 4] >> (24 - 8 * (i % 4)));
+            result[i] ^= u[i];
+        }
+    }
+}
+
+enum { PASSWORD_ROUNDS = 600000 };
+
+/* In the form that Django uses too: pbkdf2_sha256$600000$salt$hash */
+Text rt_hash_password(Text password, int line) {
+    unsigned char data[22], result[32];
+    char salt[23];
+    secure_bytes(data, sizeof data, line);
+    for (int i = 0; i < 22; i++) salt[i] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[data[i] % 62];
+    salt[22] = '\0';
+    pbkdf2(password, salt, PASSWORD_ROUNDS, result);
+    char start[64];
+    write_text(start, sizeof start, "pbkdf2_sha256$%d$%s$", PASSWORD_ROUNDS, salt);
+    return rt_join(start, base64_text(result, 32, false));
+}
+
+int64_t rt_check_password(Text password, Text saved) {
+    if (strncmp(saved, "pbkdf2_sha256$", 14)) return false;
+    Text at = saved + 14;
+    char *end;
+    long long rounds = strtoll(at, &end, 10);
+    if (end == at || *end != '$' || rounds < 1 || rounds > 100000000) return false;
+    Text salt_start = end + 1, salt_end = strchr(salt_start, '$');
+    if (!salt_end) return false;
+    unsigned char result[32];
+    pbkdf2(password, copy_part(salt_start, (size_t)(salt_end - salt_start)), rounds, result);
+    Text wanted = base64_text(result, 32, false), given = salt_end + 1;
+    if (strlen(given) != strlen(wanted)) return false;
+    unsigned char difference = 0; /* every letter is compared, so the time does not tell where they differ */
+    for (size_t i = 0; wanted[i]; i++) difference |= (unsigned char)(wanted[i] ^ given[i]);
+    return difference == 0;
+}
+
 #ifdef EXTRAS
 
 /* Small code, because it is turned into machine code each time a program runs. */
@@ -2355,6 +2605,20 @@ static bool step(Table *table, Statement statement, int line) {
     if (result != SQL_DONE) {
         Text message = rt_copy(sql_errmsg(table->database));
         sql_finalize(statement);
+        if (!strncmp(message, "UNIQUE constraint failed: ", 26)) { /* "User.email" or "User.name, User.city" */
+            Buffer fields = {0};
+            for (Text at = message + 26; *at;) {
+                at += strspn(at, " ,");
+                size_t length = strcspn(at, ",");
+                Text dot = memchr(at, '.', length);
+                Text field = dot ? dot + 1 : at;
+                put_text(&fields, fields.length ? " and " : "");
+                put(&fields, field, length - (size_t)(field - at));
+                at += length;
+            }
+            next_status = 409;
+            rt_fail(rt_join(rt_join(rt_join("another ", table->shape->name), " already has this "), take_text(&fields)), line);
+        }
         rt_fail(rt_join("the database cannot do this: ", message), line);
     }
     sql_finalize(statement);
@@ -2366,7 +2630,23 @@ static Text quoted(Text name) {
 }
 
 static Text column_type(Text type) {
-    return is_type(type, "text") ? " TEXT" : is_type(type, "float") ? " REAL" : " INTEGER";
+    return is_type(type, "text") || is_type(type, "Time") ? " TEXT" : is_type(type, "float") ? " REAL" : " INTEGER";
+}
+
+/* A Time is kept as text such as 2026-12-21 14:30:00, which sorts in time order */
+static Text time_text(int64_t *time) {
+    char text[64];
+    write_text(text, sizeof text, "%04lld-%02lld-%02lld %02lld:%02lld:%02lld", (long long)time[0], (long long)time[1],
+               (long long)time[2], (long long)time[3], (long long)time[4], (long long)time[5]);
+    return rt_copy(text);
+}
+
+static int64_t *text_time(Text text) {
+    int64_t *time = rt_alloc(6 * 8, false);
+    long long parts[6] = {1970, 1, 1, 0, 0, 0};
+    sscanf(text, "%lld-%lld-%lld %lld:%lld:%lld", &parts[0], &parts[1], &parts[2], &parts[3], &parts[4], &parts[5]);
+    for (int i = 0; i < 6; i++) time[i] = parts[i];
+    return time;
 }
 
 Table *rt_table(Text path, Text model, int line) {
@@ -2420,7 +2700,8 @@ Table *rt_table(Text path, Text model, int line) {
 }
 
 static void bind_value(Statement statement, int place, int64_t item, Text type) {
-    if (is_type(type, "text")) sql_bind_text(statement, place, (Text)item, -1, (void *)-1 /* SQLite makes a copy */);
+    if (is_type(type, "Time")) sql_bind_text(statement, place, time_text((int64_t *)item), -1, (void *)-1);
+    else if (is_type(type, "text")) sql_bind_text(statement, place, (Text)item, -1, (void *)-1 /* SQLite makes a copy */);
     else if (is_type(type, "float")) sql_bind_double(statement, place, as_decimal(item));
     else sql_bind_int64(statement, place, is_type(type, "bool") ? item & 1 : item);
 }
@@ -2433,6 +2714,9 @@ static int64_t *read_row(Table *table, Statement statement) {
         if (sql_column_type(statement, i) == SQL_NULL) {
             if (shape->fields[i].has_default) set_default(shape - shapes, i, &item[i]);
             else if (is_type(type, "text")) item[i] = (int64_t)"";
+            else if (is_type(type, "Time")) item[i] = (int64_t)text_time("");
+        } else if (is_type(type, "Time")) {
+            item[i] = (int64_t)text_time((Text)sql_column_text(statement, i));
         } else if (is_type(type, "text")) {
             item[i] = (int64_t)rt_copy((Text)sql_column_text(statement, i));
         } else if (is_type(type, "float")) {
@@ -2452,12 +2736,25 @@ List *rt_table_where(Table *table, Text condition, List *values, Text types, int
     put_text(&sql, table->columns);
     put_text(&sql, " FROM ");
     put_text(&sql, quoted(table->shape->name));
-    if (*condition) {
+    /* the condition can end with order by and limit, as in SQL */
+    Text lower = rt_lower(condition);
+    size_t end = 0;
+    for (bool is_quoted = false; lower[end]; end++) {
+        if (lower[end] == '\'') is_quoted = !is_quoted;
+        bool starts = !end || lower[end - 1] == ' ';
+        if (!is_quoted && starts && (!strncmp(lower + end, "order by ", 9) || !strncmp(lower + end, "limit ", 6))) break;
+    }
+    Text test = rt_trim(copy_part(condition, end)), rest = condition + end;
+    if (*test) {
         put_text(&sql, " WHERE (");
-        put_text(&sql, condition);
+        put_text(&sql, test);
         put_text(&sql, ")");
     }
-    put_text(&sql, " ORDER BY id");
+    if (strncmp(lower + end, "order by ", 9)) put_text(&sql, " ORDER BY id");
+    if (*rest) {
+        put_text(&sql, " ");
+        put_text(&sql, rest);
+    }
     Statement statement = prepare(table, take_text(&sql), "this condition is not correct: ", line);
     int count = sql_bind_parameter_count(statement);
     if (count != values->length) {
@@ -2558,6 +2855,50 @@ int64_t rt_table_remove(Table *table, int64_t id, int line) {
     return sql_changes(table->database) > 0;
 }
 
+/* users.unique("email"), users.index("age"), and with several fields: "name, city" */
+static void make_index(Table *table, Text fields, bool is_unique, int line) {
+    Buffer sql = {0}, name = {0};
+    put_text(&name, table->shape->name);
+    put_text(&sql, is_unique ? "CREATE UNIQUE INDEX IF NOT EXISTS " : "CREATE INDEX IF NOT EXISTS ");
+    Buffer columns = {0};
+    for (Text at = fields; *at;) {
+        at += strspn(at, " ,");
+        size_t length = strcspn(at, " ,");
+        if (!length) break;
+        Text field = copy_part(at, length);
+        bool found = false;
+        for (int64_t i = 0; i < table->shape->count; i++) found |= !strcmp(table->shape->fields[i].name, field);
+        if (!found) rt_fail(rt_join(rt_join(rt_join(table->shape->name, " has no field \""), field), "\""), line);
+        put_text(&columns, columns.length ? ", " : "");
+        put_text(&columns, quoted(field));
+        put_text(&name, "_");
+        put_text(&name, field);
+        at += length;
+    }
+    if (!columns.length) rt_fail("this needs the names of fields, such as \"email\"", line);
+    put_text(&name, is_unique ? "_unique" : "_index");
+    put_text(&sql, quoted(take_text(&name)));
+    put_text(&sql, " ON ");
+    put_text(&sql, quoted(table->shape->name));
+    put_text(&sql, " (");
+    put_text(&sql, take_text(&columns));
+    put_text(&sql, ")");
+    if (sql_exec(table->database, take_text(&sql), NULL, NULL, NULL)) {
+        if (is_unique) {
+            rt_fail(rt_join(rt_join(rt_join("cannot make ", fields), " unique, because some of the "), rt_join(table->shape->name, " items already share it")), line);
+        }
+        database_problem(table->database, "the database cannot do this: ", line);
+    }
+}
+
+void rt_table_unique(Table *table, Text fields, int line) {
+    make_index(table, fields, true, line);
+}
+
+void rt_table_index(Table *table, Text fields, int line) {
+    make_index(table, fields, false, line);
+}
+
 int64_t rt_table_count(Table *table, int line) {
     Statement statement = prepare(table, rt_join("SELECT COUNT(*) FROM ", quoted(table->shape->name)), "cannot read the table: ", line);
     step(table, statement, line);
@@ -2591,13 +2932,23 @@ typedef struct Request {
     Text method, path, text;
     Map *values, *query, *headers;
     int64_t id; /* the :id of the route, if it is a whole number, or 0 */
+    Map *cookies, *form;
+    List *files; /* of Upload */
 } Request;
 
 typedef struct Response {
     int64_t status;
     Text text;
     Map *headers;
+    Text file; /* a file to send in place of the text */
 } Response;
+
+/* A file that came with a request. It waits in a temporary file until the next request. */
+typedef struct Upload {
+    Text field, name, type;
+    int64_t size;
+    Text place;
+} Upload;
 
 static bool is_token(Text text) {
     return *text && !text[strspn(text, "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")];
@@ -2605,7 +2956,8 @@ static bool is_token(Text text) {
 
 static void check_headers(Map *headers, int line) {
     for (int64_t i = -1; (i = rt_map_next(headers, i + 1)) >= 0;) {
-        if (!is_token((Text)headers->entries[i].key) || strpbrk((Text)headers->entries[i].value, "\r\n")) {
+        Text key = (Text)headers->entries[i].key;
+        if (!is_token(key) || strpbrk((Text)headers->entries[i].value, strcmp(rt_lower(key), "set-cookie") ? "\r\n" : "\r")) {
             rt_fail(rt_join("this header is not allowed: ", (Text)headers->entries[i].key), line);
         }
     }
@@ -2719,6 +3071,7 @@ Response *rt_send(Text method, Text url, Text text, Map *headers, int line) {
     if (!body) rt_fail(rt_join(url, " did not answer with text"), line);
     Response *result = rt_alloc(sizeof *result, true);
     result->text = body;
+    result->file = "";
     result->headers = rt_map(true, true);
     /* after a redirect there are several groups of headers; only the last one counts */
     for (Text at = received ? received : ""; *at;) {
@@ -2849,8 +3202,10 @@ static Text reason(int64_t status) {
     }
 }
 
+static bool through_https; /* the request came through a proxy that speaks HTTPS, so cookies can be Secure */
+
 /* Puts an answer in line to be sent. */
-static void answer(Connection *to, int64_t status, Text text, Map *headers) {
+static void answer_data(Connection *to, int64_t status, Text text, size_t length, Map *headers) {
     char line[128];
     Buffer *out = &to->out;
     write_text(line, sizeof line, "HTTP/1.1 %d ", (int)status);
@@ -2860,10 +3215,17 @@ static void answer(Connection *to, int64_t status, Text text, Map *headers) {
     for (int64_t i = -1; headers && (i = rt_map_next(headers, i + 1)) >= 0;) {
         Text name = rt_lower((Text)headers->entries[i].key);
         if (!strcmp(name, "content-length") || !strcmp(name, "connection") || !strcmp(name, "transfer-encoding")) continue;
-        put_text(out, (Text)headers->entries[i].key);
-        put_text(out, ": ");
-        put_text(out, (Text)headers->entries[i].value);
-        put_text(out, "\r\n");
+        bool is_cookie = !strcmp(name, "set-cookie");
+        for (Text value = (Text)headers->entries[i].value;;) { /* cookies are one to a line */
+            size_t part = is_cookie ? strcspn(value, "\n") : strlen(value);
+            put_text(out, (Text)headers->entries[i].key);
+            put_text(out, ": ");
+            put(out, value, part);
+            if (is_cookie && through_https) put_text(out, "; Secure");
+            put_text(out, "\r\n");
+            if (!value[part]) break;
+            value += part + 1;
+        }
     }
     bool has_body = status != 204 && status != 304;
     if (has_body && !(headers && has_header(headers, "content-type"))) {
@@ -2871,11 +3233,15 @@ static void answer(Connection *to, int64_t status, Text text, Map *headers) {
     }
     put_text(out, "X-Content-Type-Options: nosniff\r\n");
     if (has_body) {
-        write_text(line, sizeof line, "Content-Length: %llu\r\n", (unsigned long long)strlen(text));
+        write_text(line, sizeof line, "Content-Length: %llu\r\n", (unsigned long long)length);
         put_text(out, line);
     }
     put_text(out, to->closes ? "Connection: close\r\n\r\n" : "\r\n");
-    if (has_body && !(to == asking && asking_head)) put_text(out, text);
+    if (has_body && !(to == asking && asking_head)) put(out, text, length);
+}
+
+static void answer(Connection *to, int64_t status, Text text, Map *headers) {
+    answer_data(to, status, text, strlen(text), headers);
 }
 
 static void refuse(Connection *to, int status) {
@@ -2912,6 +3278,12 @@ static bool path_fits(Text pattern, Text path, Map *values) {
         size_t wanted = strcspn(pattern, "/"), length = strcspn(path, "/");
         Text part = decoded(path, length, false);
         if (!part) return false;
+        if (wanted > 1 && pattern[0] == '*' && !pattern[wanted]) { /* the rest of the path, with its slashes */
+            Text rest = decoded(path, strlen(path), false);
+            if (!rest || !*rest) return false;
+            rt_map_set(values, (int64_t)copy_part(pattern + 1, wanted - 1), (int64_t)rest);
+            return true;
+        }
         if (wanted > 1 && pattern[0] == ':') {
             if (!length) return false;
             rt_map_set(values, (int64_t)copy_part(pattern + 1, wanted - 1), (int64_t)part);
@@ -2929,12 +3301,13 @@ static bool path_fits(Text pattern, Text path, Map *values) {
 /* Looks for the route that fits. Gives back 200, 404, or 405 if only the method is wrong. */
 static int find_route(List *routes, Request *request) {
     int status = 404;
-    /* a pattern without names goes first, so that /users/new is not taken for /users/:id */
-    for (int is_open = 0; is_open < 2; is_open++) {
+    /* a pattern without names goes first, so that /users/new is not taken for /users/:id, and one with * last */
+    for (int is_open = 0; is_open < 3; is_open++) {
         for (int64_t i = 0; i < routes->length; i++) {
             Text pattern = (Text)routes->items[i];
             size_t method = strcspn(pattern, " ");
-            if ((strstr(pattern, "/:") != NULL) != is_open || !pattern[method]) continue;
+            int openness = strstr(pattern, "/*") ? 2 : strstr(pattern, "/:") ? 1 : 0;
+            if (openness != is_open || !pattern[method] || !strncmp(pattern, "EVERY ", 6)) continue;
             Map *values = rt_map(true, true);
             if (!path_fits(pattern + method + 1, request->path, values)) continue;
             status = 405;
@@ -2958,6 +3331,159 @@ static int find_route(List *routes, Request *request) {
 static Request *refused(Connection *from, int status) {
     refuse(from, status);
     return NULL;
+}
+
+/* name=value&name=value, as in addresses and forms. false if that does not give text. */
+static bool read_pairs(Text text, size_t length, Map *into) {
+    for (size_t at = 0; at < length;) {
+        size_t part = 0, name = 0;
+        while (at + part < length && text[at + part] != '&') part++;
+        while (name < part && text[at + name] != '=') name++;
+        Text key = decoded(text + at, name, true);
+        Text value = name < part ? decoded(text + at + name + 1, part - name - 1, true) : "";
+        if (!key || !value) return false;
+        if (part) rt_map_set(into, (int64_t)key, (int64_t)value);
+        at += part + 1;
+    }
+    return true;
+}
+
+/* The header Cookie: a=1; b="2" */
+static void read_cookies(Text header, Map *into) {
+    for (Text at = header; *at;) {
+        at += strspn(at, " ;");
+        size_t part = strcspn(at, ";"), name = 0;
+        while (name < part && at[name] != '=') name++;
+        if (name && name < part) {
+            Text value = rt_trim(copy_part(at + name + 1, part - name - 1));
+            size_t length = strlen(value);
+            if (length >= 2 && value[0] == '"' && value[length - 1] == '"') value = copy_part(value + 1, length - 2);
+            Text plain = decoded(value, strlen(value), false); /* cookie(...) writes other letters as %20 and the like */
+            if (plain) value = plain;
+            rt_map_set(into, (int64_t)rt_trim(copy_part(at, name)), (int64_t)value);
+        }
+        at += part;
+    }
+}
+
+/* One value in a header such as: form-data; name="photo"; filename="a.png". NULL if it is not there. */
+static Text header_part(Text header, Text name) {
+    Text lower = rt_lower(header);
+    size_t length = strlen(name);
+    for (Text at = lower; (at = strchr(at, ';')) != NULL;) {
+        at++;
+        at += strspn(at, " \t");
+        if (strncmp(at, name, length) || at[length] != '=') continue;
+        Text value = header + (at - lower) + length + 1;
+        if (*value == '"') return copy_part(value + 1, strcspn(value + 1, "\""));
+        return rt_trim(copy_part(value, strcspn(value, ";")));
+    }
+    return NULL;
+}
+
+static const char *find_bytes(const char *data, size_t length, Text wanted) {
+    size_t size = strlen(wanted);
+    for (size_t i = 0; i + size <= length; i++) {
+        if (data[i] == wanted[0] && !memcmp(data + i, wanted, size)) return data + i;
+    }
+    return NULL;
+}
+
+/* Uploaded files wait in a folder of their own until the next request comes. */
+static char upload_folder[4 * 260 + 64];
+static char **upload_files;
+static int upload_count, upload_room;
+
+static void forget_uploads(void) {
+    for (int i = 0; i < upload_count; i++) {
+        rt_delete_file(upload_files[i]);
+        free(upload_files[i]);
+    }
+    upload_count = 0;
+}
+
+static Upload *keep_upload(Text field, Text name, Text type, const char *data, size_t size) {
+    if (!*upload_folder) {
+#ifdef _WIN32
+        wchar_t folder[MAX_PATH + 1];
+        GetTempPathW(MAX_PATH + 1, folder);
+        size_t length = (size_t)WideCharToMultiByte(CP_UTF8, 0, folder, -1, upload_folder, sizeof upload_folder - 40, NULL, NULL) - 1;
+        write_text(upload_folder + length, sizeof upload_folder - length, "kurz%016llx", (unsigned long long)rt_random_bits());
+        if (!CreateDirectoryW(wide(upload_folder), NULL)) *upload_folder = '\0';
+#else
+        strcpy(upload_folder, "/tmp/kurzXXXXXX");
+        if (!mkdtemp(upload_folder)) *upload_folder = '\0';
+#endif
+        if (!*upload_folder) return NULL;
+    }
+    static uint64_t count;
+    char path[sizeof upload_folder + 32];
+    write_text(path, sizeof path, "%s/upload%llu", upload_folder, (unsigned long long)++count);
+    FILE *file = open_file(path, "wb");
+    bool written = file && fwrite(data, 1, size, file) == size;
+    if (file && fclose(file)) written = false;
+    if (upload_count == upload_room) {
+        upload_room = upload_room * 2 + 8;
+        upload_files = realloc(upload_files, (size_t)upload_room * sizeof *upload_files);
+        if (!upload_files) out_of_memory();
+    }
+    upload_files[upload_count] = malloc(strlen(path) + 1);
+    if (!upload_files[upload_count]) out_of_memory();
+    strcpy(upload_files[upload_count++], path);
+    if (!written) return NULL;
+    Upload *upload = rt_alloc(sizeof *upload, true);
+    *upload = (Upload){field, name, type, (int64_t)size, rt_copy(path)};
+    return upload;
+}
+
+/* A form with files: parts between lines of --boundary. false if it is broken. */
+static bool read_multipart(Request *request, const char *data, size_t size, Text boundary) {
+    Text first = rt_join("--", boundary), between = rt_join("\r\n--", boundary);
+    const char *end = data + size, *at = find_bytes(data, size, first);
+    if (!at) return false;
+    at += strlen(first);
+    while (true) {
+        if (end - at >= 2 && !memcmp(at, "--", 2)) return true;
+        if (end - at < 2 || memcmp(at, "\r\n", 2)) return false;
+        at += 2;
+        const char *head_end = find_bytes(at, (size_t)(end - at), "\r\n\r\n");
+        if (!head_end) return false;
+        Text head = copy_part(at, (size_t)(head_end - at));
+        if (strlen(head) != (size_t)(head_end - at)) return false;
+        const char *body = head_end + 4, *next = find_bytes(body, (size_t)(end - body), between);
+        if (!next) return false;
+        Text disposition = "", type = "application/octet-stream";
+        for (Text line = head; *line;) {
+            size_t length = strcspn(line, "\r\n"), colon = 0;
+            while (colon < length && line[colon] != ':') colon++;
+            if (colon < length) {
+                Text key = rt_lower(copy_part(line, colon)), value = rt_trim(copy_part(line + colon + 1, length - colon - 1));
+                if (!strcmp(key, "content-disposition")) disposition = value;
+                else if (!strcmp(key, "content-type")) type = value;
+            }
+            line += length;
+            line += strspn(line, "\r\n");
+        }
+        Text field = header_part(disposition, "name"), name = header_part(disposition, "filename");
+        size_t length = (size_t)(next - body);
+        if (!field) return false;
+        if (name) {
+            for (Text c = name; *c; c++) { /* some browsers send the folders too */
+                if (*c == '/' || *c == '\\') name = c + 1;
+            }
+            if (!strcmp(name, ".") || !strcmp(name, "..")) name = "";
+            if (*name || length) {
+                Upload *upload = keep_upload(field, name, type, body, length);
+                if (!upload) return false;
+                rt_list_add(request->files, (int64_t)upload);
+            }
+        } else {
+            Text value = copy_part(body, length);
+            if (strlen(value) != length) return false;
+            rt_map_set(request->form, (int64_t)field, (int64_t)value);
+        }
+        at = next + strlen(between);
+    }
 }
 
 /* Takes one whole request out of what a connection has received. NULL if there is none yet, or if it was refused. */
@@ -2985,19 +3511,13 @@ static Request *take_request(Connection *from) {
     request->values = rt_map(true, true);
     request->query = rt_map(true, true);
     request->headers = rt_map(true, true);
+    request->cookies = rt_map(true, true);
+    request->form = rt_map(true, true);
+    request->files = rt_list(0, true);
     size_t path = 0;
     while (path < length && target[path] != '?') path++;
     request->path = copy_part(target, path);
-    for (size_t at = path + 1; at < length;) {
-        size_t part = 0, name = 0;
-        while (at + part < length && target[at + part] != '&') part++;
-        while (name < part && target[at + name] != '=') name++;
-        Text key = decoded(target + at, name, true);
-        Text value = name < part ? decoded(target + at + name + 1, part - name - 1, true) : "";
-        if (!key || !value) return refused(from, 400);
-        if (part) rt_map_set(request->query, (int64_t)key, (int64_t)value);
-        at += part + 1;
-    }
+    if (path < length && !read_pairs(target + path + 1, length - path - 1, request->query)) return refused(from, 400);
     bool has_length = false;
     size_t size = 0;
     for (Text at = version + 10; *at;) {
@@ -3023,8 +3543,27 @@ static Request *take_request(Connection *from) {
         }
         return NULL;
     }
-    request->text = copy_part(data + head, size);
-    if (strlen(request->text) != size) return refused(from, 400);
+    forget_uploads();
+    read_cookies((Text)rt_map_get_or(request->headers, (int64_t)"cookie", (int64_t)""), request->cookies);
+    through_https = !strcmp(rt_lower((Text)rt_map_get_or(request->headers, (int64_t)"x-forwarded-proto", (int64_t)"")), "https");
+    Text type = (Text)rt_map_get_or(request->headers, (int64_t)"content-type", (int64_t)""), lower_type = rt_lower(type);
+    request->text = "";
+    if (!strncmp(lower_type, "multipart/form-data", 19)) {
+        Text boundary = header_part(type, "boundary");
+        if (!boundary || !*boundary || !read_multipart(request, data + head, size, boundary)) return refused(from, 400);
+    } else {
+        Text text = copy_part(data + head, size);
+        if (strlen(text) == size) {
+            request->text = text;
+            if (!strncmp(lower_type, "application/x-www-form-urlencoded", 33) && !read_pairs(text, size, request->form)) {
+                return refused(from, 400);
+            }
+        } else { /* not text, such as a picture that was sent by itself */
+            Upload *upload = keep_upload("", "", *type ? type : "application/octet-stream", data + head, size);
+            if (!upload) return refused(from, 500);
+            rt_list_add(request->files, (int64_t)upload);
+        }
+    }
     Text connection = rt_lower((Text)rt_map_get_or(request->headers, (int64_t)"connection", (int64_t)""));
     from->closes = is_old || strstr(connection, "close");
     memmove(data, data + head + size, from->in.length - head - size + 1);
@@ -3084,9 +3623,78 @@ static void accept_all(void) {
     }
 }
 
+/* Jobs from routes such as "EVERY 10 minutes", which run between requests */
+typedef struct Job {
+    Text pattern;
+    int64_t every;
+    time_t next;
+} Job;
+
+static Job *jobs;
+static int job_count = -1;
+
+static void find_jobs(List *routes) {
+    if (job_count >= 0) return;
+    job_count = 0;
+    jobs = calloc((size_t)routes->length + 1, sizeof *jobs);
+    if (!jobs) out_of_memory();
+    for (int64_t i = 0; i < routes->length; i++) {
+        Text pattern = (Text)routes->items[i];
+        if (strncmp(pattern, "EVERY ", 6)) continue;
+        char *end;
+        long long count = strtoll(pattern + 6, &end, 10);
+        if (end == pattern + 6) count = 1;
+        Text unit = end + strspn(end, " ");
+        Text units[] = {"second", "seconds", "minute", "minutes", "hour", "hours", "day", "days"};
+        int64_t sizes[] = {1, 1, 60, 60, 3600, 3600, 86400, 86400}, size = 0;
+        for (int u = 0; u < 8; u++) {
+            if (!strcmp(unit, units[u])) size = sizes[u];
+        }
+        if (!size || count < 1 || count > 100000) {
+            fflush(stdout);
+            fputs("error: \"", stderr);
+            fputs(pattern, stderr);
+            fputs("\" must be like \"EVERY 10 minutes\", with seconds, minutes, hours or days\n", stderr);
+            _Exit(1);
+        }
+        jobs[job_count++] = (Job){pattern, (int64_t)count * size, time(NULL) + (time_t)(count * size)};
+    }
+}
+
+static Request *due_job(void) {
+    time_t now = time(NULL);
+    for (int i = 0; i < job_count; i++) {
+        if (now < jobs[i].next) continue;
+        jobs[i].next = now + (time_t)jobs[i].every;
+        Request *request = rt_alloc(sizeof *request, true);
+        *request = (Request){"EVERY", "", "", rt_map(true, true), rt_map(true, true), rt_map(true, true), 0,
+                             rt_map(true, true), rt_map(true, true), rt_list(0, true)};
+        route = jobs[i].pattern;
+        asking = NULL;
+        return request;
+    }
+    return NULL;
+}
+
+/* The value of a cookie, with the letters that a cookie cannot hold written as %20 and the like */
+Text rt_cookie_value(Text value) {
+    Buffer out = {0};
+    for (Text c = value; *c; c++) {
+        if (strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+/:<=>?@[]^`{|}", *c)) {
+            put(&out, c, 1);
+        } else {
+            char code[4];
+            write_text(code, sizeof code, "%%%02X", (unsigned char)*c);
+            put_text(&out, code);
+        }
+    }
+    return out.length ? take_text(&out) : "";
+}
+
 /* Waits for the next request that has a route. */
 Request *rt_next_request(List *routes) {
     static struct pollfd waiting[MOST_CONNECTIONS + 1];
+    find_jobs(routes);
     while (true) {
         asking = NULL;
         for (int i = 0; i < connection_count; i++) {
@@ -3108,6 +3716,8 @@ Request *rt_next_request(List *routes) {
                 send_out(from);
             }
         }
+        Request *job = due_job();
+        if (job) return job;
         time_t now = time(NULL);
         for (int i = connection_count - 1; i >= 0; i--) {
             if ((connections[i].closes && !connections[i].out.length) || now - connections[i].last > PATIENCE) drop(i);
@@ -3139,8 +3749,55 @@ Response *rt_reply(int64_t status, Text text, int64_t is_json) {
     result->status = status;
     result->text = text;
     result->headers = rt_map(true, true);
+    result->file = "";
     if (is_json) rt_map_set(result->headers, (int64_t)"Content-Type", (int64_t)"application/json");
     return result;
+}
+
+static Text type_of_file(Text path) {
+    Text dot = strrchr(path, '.'), slash = strrchr(path, '/');
+    Text ending = dot && (!slash || dot > slash) ? rt_lower(dot + 1) : "";
+    static const char *types[][2] = {
+        {"html", "text/html; charset=utf-8"}, {"htm", "text/html; charset=utf-8"}, {"css", "text/css; charset=utf-8"},
+        {"js", "text/javascript; charset=utf-8"}, {"mjs", "text/javascript; charset=utf-8"},
+        {"json", "application/json"}, {"txt", "text/plain; charset=utf-8"}, {"csv", "text/csv; charset=utf-8"},
+        {"xml", "application/xml"}, {"svg", "image/svg+xml"}, {"png", "image/png"}, {"jpg", "image/jpeg"},
+        {"jpeg", "image/jpeg"}, {"gif", "image/gif"}, {"webp", "image/webp"}, {"avif", "image/avif"}, {"ico", "image/x-icon"},
+        {"pdf", "application/pdf"}, {"zip", "application/zip"}, {"wasm", "application/wasm"}, {"mp3", "audio/mpeg"},
+        {"wav", "audio/wav"}, {"ogg", "audio/ogg"}, {"mp4", "video/mp4"}, {"webm", "video/webm"}, {"woff", "font/woff"},
+        {"woff2", "font/woff2"}, {"ttf", "font/ttf"}, {"otf", "font/otf"}};
+    for (size_t i = 0; i < sizeof types / sizeof *types; i++) {
+        if (!strcmp(ending, types[i][0])) return types[i][1];
+    }
+    return "application/octet-stream";
+}
+
+/* file("public/logo.png") as the answer. A path with .. in it is never sent, so that an address cannot reach
+   other folders. */
+static void send_file(Response *response, int line) {
+    Text path = response->file;
+    bool allowed = true;
+    for (Text part = path; *part;) {
+        size_t length = strcspn(part, "/\\");
+        if (length == 2 && !strncmp(part, "..", 2)) allowed = false;
+        part += length;
+        part += strspn(part, "/\\");
+    }
+    FILE *file = allowed && rt_file_exists(path) ? open_file(path, "rb") : NULL;
+    if (!file) {
+        next_status = 404;
+        rt_fail("there is no such file", line);
+    }
+    Buffer data = {0};
+    char part[16384];
+    size_t count;
+    while ((count = fread(part, 1, sizeof part, file)) > 0) put(&data, part, count);
+    fclose(file);
+    Map *headers = rt_map_copy(response->headers);
+    if (!has_header(headers, "content-type")) rt_map_set(headers, (int64_t)"Content-Type", (int64_t)type_of_file(path));
+    answer_data(asking, response->status, data.length ? data.data : "", data.length, headers);
+    free(data.data);
+    send_out(asking);
 }
 
 void rt_answer(Response *response, int line) {
@@ -3148,18 +3805,37 @@ void rt_answer(Response *response, int line) {
     if (response->status < 200 || response->status > 599) {
         rt_fail("the status of a response is a number from 200 to 599", line);
     }
+    if (!asking) return; /* a job, which answers nobody */
+    if (*response->file) {
+        send_file(response, line);
+        return;
+    }
     answer(asking, response->status, response->text, response->headers);
     send_out(asking);
+}
+
+/* upload.save(path): a copy, so that it can be saved in more than one place */
+void rt_save_upload(Text from, Text to, int line) {
+    FILE *in = open_file(from, "rb"), *out = in ? open_file(to, "wb") : NULL;
+    bool worked = in && out;
+    char part[16384];
+    size_t count;
+    while (worked && (count = fread(part, 1, sizeof part, in)) > 0) worked = fwrite(part, 1, count, out) == count;
+    if (in) fclose(in);
+    if (out && fclose(out)) worked = false;
+    if (!in) rt_fail("this upload is gone: uploads can only be saved while their request is answered", line);
+    if (!worked) rt_fail(rt_join("cannot write ", to), line);
 }
 
 /* Something failed while a request was being answered. Only a wrong request is explained to the one who sent it. */
 void rt_answer_problem(void) {
     int status = problem_status;
-    if (status == 500) {
+    if (status == 500 || !asking) {
         char place[300];
         write_place(place, sizeof place, problem_line);
         rt_warn(rt_join(rt_join(rt_join(rt_join("error in ", route), place), ": "), problem));
     }
+    if (!asking) return;
     answer(asking, status, status == 500 ? reason(status) : problem, NULL);
     send_out(asking);
 }

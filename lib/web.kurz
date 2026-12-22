@@ -1,7 +1,9 @@
 # Web servers and asking other servers. Part of Kurz's standard library: a program that uses serve(...), page(...),
-# fetch(...), send(...), Request or Response gets the parts of this file that it needs, without a use line.
+# fetch(...), send(...), file(...), redirect(...), Request, Response or Upload gets the parts of this file that it needs,
+# without a use line.
 
-# What a visitor asks for. values holds the parts of the address for each :name in the route.
+# What a visitor asks for. values holds the parts of the address for each :name in the route. form holds what a form
+# sent, and files the files that came with it.
 model Request:
     method: text
     path: text
@@ -10,15 +12,41 @@ model Request:
     query: {text: text}
     headers: {text: text}
     id: int = 0
+    cookies: {text: text} = {}
+    form: {text: text} = {}
+    files: [Upload] = []
+
+# A file that came with a request: field is the name of the form field, name the name of the file
+model Upload:
+    field: text
+    name: text
+    type: text
+    size: int
+    place: text
+
+    # Keeps the file: upload.save("photos/{secret()}.png"). Only while the request is answered.
+    save(path: text) = kurz_save_upload(place, path)
 
 # The answer to a request, or what another server answers
 model Response:
     status: int
     text: text = ""
     headers: {text: text} = {}
+    file: text = ""
+
+    # Asks the browser to keep a cookie and send it with each request: redirect("/").cookie("session", key).
+    # Only this site can read it, scripts on the page cannot. days = 0 takes it away. The value can be any text.
+    cookie(name: text, value: text, days = 30) =
+        if not name or ["=", ";", ",", " ", "\"", "\\", "%"].any(x => name.has(x)):
+            fail("the name of a cookie cannot be empty or hold = ; , % spaces or quotes")
+        line := "{name}={kurz_cookie_value(value)}; Path=/; Max-Age={days * 86400}; HttpOnly; SameSite=Lax"
+        old := self.headers.get("Set-Cookie", "")
+        self.headers["Set-Cookie"] = if old: "{old}\n{line}" else: line
+        self
 
 # Answers visitors on this port, for ever. routes: a map from "GET /path" to a function that is given the Request.
-# The address "0.0.0.0" lets other computers in.
+# "GET /files/*path" takes the rest of the address. "EVERY 10 minutes" runs a job between requests. The address
+# "0.0.0.0" lets other computers in.
 serve(port: int, routes, address = "127.0.0.1") =
     kurz_routes(routes)
     kurz_open(port, address)
@@ -33,6 +61,13 @@ serve(port: int, routes, address = "127.0.0.1") =
 
 # A web page as the answer to a request
 page(html) = Response(200, html, {"Content-Type" = "text/html; charset=utf-8"})
+
+# A file as the answer, such as a picture: file("public/logo.png"). Its type comes from the end of its name. A path
+# with .. in it is never sent, and a missing file gives 404.
+file(path: text) = Response(200, "", {}, path)
+
+# Sends the browser to another address, such as after a form: redirect("/")
+redirect(address: text) = Response(303, "", {"Location" = address})
 
 # Asks another server for a page: fetch("https://example.com").text
 fetch(url, headers: {text: text} = {}) = send("GET", url, "", headers)
