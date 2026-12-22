@@ -2643,9 +2643,15 @@ static Text time_text(int64_t *time) {
 
 static int64_t *text_time(Text text) {
     int64_t *time = rt_alloc(6 * 8, false);
-    long long parts[6] = {1970, 1, 1, 0, 0, 0};
-    sscanf(text, "%lld-%lld-%lld %lld:%lld:%lld", &parts[0], &parts[1], &parts[2], &parts[3], &parts[4], &parts[5]);
-    for (int i = 0; i < 6; i++) time[i] = parts[i];
+    int64_t parts[6] = {1970, 1, 1, 0, 0, 0};
+    for (int i = 0; i < 6 && *text; i++) { /* 2026-12-21 14:30:00 */
+        char *end;
+        long long number = strtoll(text, &end, 10);
+        if (end == text) break;
+        parts[i] = i ? (number < 0 ? -number : number) : number;
+        text = end + (*end ? 1 : 0);
+    }
+    memcpy(time, parts, sizeof parts);
     return time;
 }
 

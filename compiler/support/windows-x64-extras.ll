@@ -1,4 +1,4 @@
-; translated from runtime.c 877189618
+; translated from runtime.c 917076109
 target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-unknown-windows-gnu"
 
@@ -317,161 +317,160 @@ target triple = "x86_64-unknown-windows-gnu"
 @.str.226 = private unnamed_addr constant [9 x i8] c"another \00", align 1
 @.str.227 = private unnamed_addr constant [19 x i8] c" already has this \00", align 1
 @.str.228 = private unnamed_addr constant [42 x i8] c"%04lld-%02lld-%02lld %02lld:%02lld:%02lld\00", align 1
-@.str.229 = private unnamed_addr constant [30 x i8] c"%lld-%lld-%lld %lld:%lld:%lld\00", align 1
-@.str.230 = private unnamed_addr constant [13 x i8] c"there is no \00", align 1
-@.str.231 = private unnamed_addr constant [14 x i8] c" with the id \00", align 1
-@.str.232 = private unnamed_addr constant [35 x i8] c"CREATE UNIQUE INDEX IF NOT EXISTS \00", align 1
-@.str.233 = private unnamed_addr constant [28 x i8] c"CREATE INDEX IF NOT EXISTS \00", align 1
-@.str.234 = private unnamed_addr constant [16 x i8] c" has no field \22\00", align 1
-@.str.235 = private unnamed_addr constant [2 x i8] c"_\00", align 1
-@.str.236 = private unnamed_addr constant [48 x i8] c"this needs the names of fields, such as \22email\22\00", align 1
-@.str.237 = private unnamed_addr constant [8 x i8] c"_unique\00", align 1
-@.str.238 = private unnamed_addr constant [7 x i8] c"_index\00", align 1
-@.str.239 = private unnamed_addr constant [5 x i8] c" ON \00", align 1
-@.str.240 = private unnamed_addr constant [13 x i8] c"cannot make \00", align 1
-@.str.241 = private unnamed_addr constant [30 x i8] c" unique, because some of the \00", align 1
-@.str.242 = private unnamed_addr constant [24 x i8] c" items already share it\00", align 1
-@.str.243 = private unnamed_addr constant [78 x i8] c"!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\00", align 1
-@.str.244 = private unnamed_addr constant [11 x i8] c"set-cookie\00", align 1
-@.str.245 = private unnamed_addr constant [2 x i8] c"\0D\00", align 1
-@.str.246 = private unnamed_addr constant [29 x i8] c"this header is not allowed: \00", align 1
-@.str.247 = private unnamed_addr constant [12 x i8] c"kurz%016llx\00", align 1
-@.str.248 = private unnamed_addr constant [31 x i8] c"cannot make a temporary folder\00", align 1
+@.str.229 = private unnamed_addr constant [13 x i8] c"there is no \00", align 1
+@.str.230 = private unnamed_addr constant [14 x i8] c" with the id \00", align 1
+@.str.231 = private unnamed_addr constant [35 x i8] c"CREATE UNIQUE INDEX IF NOT EXISTS \00", align 1
+@.str.232 = private unnamed_addr constant [28 x i8] c"CREATE INDEX IF NOT EXISTS \00", align 1
+@.str.233 = private unnamed_addr constant [16 x i8] c" has no field \22\00", align 1
+@.str.234 = private unnamed_addr constant [2 x i8] c"_\00", align 1
+@.str.235 = private unnamed_addr constant [48 x i8] c"this needs the names of fields, such as \22email\22\00", align 1
+@.str.236 = private unnamed_addr constant [8 x i8] c"_unique\00", align 1
+@.str.237 = private unnamed_addr constant [7 x i8] c"_index\00", align 1
+@.str.238 = private unnamed_addr constant [5 x i8] c" ON \00", align 1
+@.str.239 = private unnamed_addr constant [13 x i8] c"cannot make \00", align 1
+@.str.240 = private unnamed_addr constant [30 x i8] c" unique, because some of the \00", align 1
+@.str.241 = private unnamed_addr constant [24 x i8] c" items already share it\00", align 1
+@.str.242 = private unnamed_addr constant [78 x i8] c"!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\00", align 1
+@.str.243 = private unnamed_addr constant [11 x i8] c"set-cookie\00", align 1
+@.str.244 = private unnamed_addr constant [2 x i8] c"\0D\00", align 1
+@.str.245 = private unnamed_addr constant [29 x i8] c"this header is not allowed: \00", align 1
+@.str.246 = private unnamed_addr constant [12 x i8] c"kurz%016llx\00", align 1
+@.str.247 = private unnamed_addr constant [31 x i8] c"cannot make a temporary folder\00", align 1
 @job_count = internal unnamed_addr global i32 -1, align 4
 @jobs = internal unnamed_addr global ptr null, align 8
-@.str.249 = private unnamed_addr constant [7 x i8] c"EVERY \00", align 1
-@.str.250 = private unnamed_addr constant [7 x i8] c"second\00", align 1
-@.str.251 = private unnamed_addr constant [8 x i8] c"seconds\00", align 1
-@.str.252 = private unnamed_addr constant [7 x i8] c"minute\00", align 1
-@.str.253 = private unnamed_addr constant [8 x i8] c"minutes\00", align 1
-@.str.254 = private unnamed_addr constant [5 x i8] c"hour\00", align 1
-@.str.255 = private unnamed_addr constant [6 x i8] c"hours\00", align 1
-@.str.256 = private unnamed_addr constant [4 x i8] c"day\00", align 1
-@.str.257 = private unnamed_addr constant [5 x i8] c"days\00", align 1
-@__const.find_jobs.units.rel = private unnamed_addr constant [8 x i32] [i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.250 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.251 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.252 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.253 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.254 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.255 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.256 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.257 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32)], align 4
+@.str.248 = private unnamed_addr constant [7 x i8] c"EVERY \00", align 1
+@.str.249 = private unnamed_addr constant [7 x i8] c"second\00", align 1
+@.str.250 = private unnamed_addr constant [8 x i8] c"seconds\00", align 1
+@.str.251 = private unnamed_addr constant [7 x i8] c"minute\00", align 1
+@.str.252 = private unnamed_addr constant [8 x i8] c"minutes\00", align 1
+@.str.253 = private unnamed_addr constant [5 x i8] c"hour\00", align 1
+@.str.254 = private unnamed_addr constant [6 x i8] c"hours\00", align 1
+@.str.255 = private unnamed_addr constant [4 x i8] c"day\00", align 1
+@.str.256 = private unnamed_addr constant [5 x i8] c"days\00", align 1
+@__const.find_jobs.units.rel = private unnamed_addr constant [8 x i32] [i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.249 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.250 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.251 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.252 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.253 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.254 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.255 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32), i32 trunc (i64 sub (i64 ptrtoint (ptr @.str.256 to i64), i64 ptrtoint (ptr @__const.find_jobs.units.rel to i64)) to i32)], align 4
 @__const.find_jobs.sizes = private unnamed_addr constant [8 x i64] [i64 1, i64 1, i64 60, i64 60, i64 3600, i64 3600, i64 86400, i64 86400], align 16
-@.str.258 = private unnamed_addr constant [9 x i8] c"error: \22\00", align 1
-@.str.259 = private unnamed_addr constant [73 x i8] c"\22 must be like \22EVERY 10 minutes\22, with seconds, minutes, hours or days\0A\00", align 1
-@.str.260 = private unnamed_addr constant [5 x i8] c"\0D\0A\0D\0A\00", align 1
-@.str.261 = private unnamed_addr constant [4 x i8] c" \0D\0A\00", align 1
-@.str.262 = private unnamed_addr constant [11 x i8] c"HTTP/1.0\0D\0A\00", align 1
-@.str.263 = private unnamed_addr constant [11 x i8] c"HTTP/1.1\0D\0A\00", align 1
-@.str.264 = private unnamed_addr constant [18 x i8] c"transfer-encoding\00", align 1
-@.str.265 = private unnamed_addr constant [15 x i8] c"content-length\00", align 1
-@.str.266 = private unnamed_addr constant [7 x i8] c"expect\00", align 1
-@.str.267 = private unnamed_addr constant [13 x i8] c"100-continue\00", align 1
-@.str.268 = private unnamed_addr constant [26 x i8] c"HTTP/1.1 100 Continue\0D\0A\0D\0A\00", align 1
-@.str.269 = private unnamed_addr constant [7 x i8] c"cookie\00", align 1
-@.str.270 = private unnamed_addr constant [18 x i8] c"x-forwarded-proto\00", align 1
-@.str.271 = private unnamed_addr constant [6 x i8] c"https\00", align 1
+@.str.257 = private unnamed_addr constant [9 x i8] c"error: \22\00", align 1
+@.str.258 = private unnamed_addr constant [73 x i8] c"\22 must be like \22EVERY 10 minutes\22, with seconds, minutes, hours or days\0A\00", align 1
+@.str.259 = private unnamed_addr constant [5 x i8] c"\0D\0A\0D\0A\00", align 1
+@.str.260 = private unnamed_addr constant [4 x i8] c" \0D\0A\00", align 1
+@.str.261 = private unnamed_addr constant [11 x i8] c"HTTP/1.0\0D\0A\00", align 1
+@.str.262 = private unnamed_addr constant [11 x i8] c"HTTP/1.1\0D\0A\00", align 1
+@.str.263 = private unnamed_addr constant [18 x i8] c"transfer-encoding\00", align 1
+@.str.264 = private unnamed_addr constant [15 x i8] c"content-length\00", align 1
+@.str.265 = private unnamed_addr constant [7 x i8] c"expect\00", align 1
+@.str.266 = private unnamed_addr constant [13 x i8] c"100-continue\00", align 1
+@.str.267 = private unnamed_addr constant [26 x i8] c"HTTP/1.1 100 Continue\0D\0A\0D\0A\00", align 1
+@.str.268 = private unnamed_addr constant [7 x i8] c"cookie\00", align 1
+@.str.269 = private unnamed_addr constant [18 x i8] c"x-forwarded-proto\00", align 1
+@.str.270 = private unnamed_addr constant [6 x i8] c"https\00", align 1
 @through_https = internal unnamed_addr global i8 0, align 1
-@.str.272 = private unnamed_addr constant [20 x i8] c"multipart/form-data\00", align 1
-@.str.273 = private unnamed_addr constant [9 x i8] c"boundary\00", align 1
-@.str.274 = private unnamed_addr constant [34 x i8] c"application/x-www-form-urlencoded\00", align 1
-@.str.275 = private unnamed_addr constant [25 x i8] c"application/octet-stream\00", align 1
-@.str.276 = private unnamed_addr constant [11 x i8] c"connection\00", align 1
-@.str.277 = private unnamed_addr constant [6 x i8] c"close\00", align 1
+@.str.271 = private unnamed_addr constant [20 x i8] c"multipart/form-data\00", align 1
+@.str.272 = private unnamed_addr constant [9 x i8] c"boundary\00", align 1
+@.str.273 = private unnamed_addr constant [34 x i8] c"application/x-www-form-urlencoded\00", align 1
+@.str.274 = private unnamed_addr constant [25 x i8] c"application/octet-stream\00", align 1
+@.str.275 = private unnamed_addr constant [11 x i8] c"connection\00", align 1
+@.str.276 = private unnamed_addr constant [6 x i8] c"close\00", align 1
 @upload_count = internal unnamed_addr global i32 0, align 4
 @upload_files = internal unnamed_addr global ptr null, align 8
-@.str.278 = private unnamed_addr constant [3 x i8] c" ;\00", align 1
-@.str.279 = private unnamed_addr constant [2 x i8] c";\00", align 1
-@.str.280 = private unnamed_addr constant [3 x i8] c"--\00", align 1
-@.str.281 = private unnamed_addr constant [5 x i8] c"\0D\0A--\00", align 1
-@.str.282 = private unnamed_addr constant [20 x i8] c"content-disposition\00", align 1
-@.str.283 = private unnamed_addr constant [5 x i8] c"name\00", align 1
-@.str.284 = private unnamed_addr constant [9 x i8] c"filename\00", align 1
+@.str.277 = private unnamed_addr constant [3 x i8] c" ;\00", align 1
+@.str.278 = private unnamed_addr constant [2 x i8] c";\00", align 1
+@.str.279 = private unnamed_addr constant [3 x i8] c"--\00", align 1
+@.str.280 = private unnamed_addr constant [5 x i8] c"\0D\0A--\00", align 1
+@.str.281 = private unnamed_addr constant [20 x i8] c"content-disposition\00", align 1
+@.str.282 = private unnamed_addr constant [5 x i8] c"name\00", align 1
+@.str.283 = private unnamed_addr constant [9 x i8] c"filename\00", align 1
 @upload_folder = internal global [1104 x i8] zeroinitializer, align 16
 @keep_upload.count = internal unnamed_addr global i64 0, align 8
-@.str.287 = private unnamed_addr constant [14 x i8] c"%s/upload%llu\00", align 1
+@.str.286 = private unnamed_addr constant [14 x i8] c"%s/upload%llu\00", align 1
 @upload_room = internal unnamed_addr global i32 0, align 4
-@.str.288 = private unnamed_addr constant [3 x i8] c"/*\00", align 1
-@.str.289 = private unnamed_addr constant [3 x i8] c"/:\00", align 1
-@.str.290 = private unnamed_addr constant [2 x i8] c"/\00", align 1
-@.str.291 = private unnamed_addr constant [13 x i8] c"HTTP/1.1 %d \00", align 1
-@.str.292 = private unnamed_addr constant [9 x i8] c"; Secure\00", align 1
-@.str.293 = private unnamed_addr constant [42 x i8] c"Content-Type: text/plain; charset=utf-8\0D\0A\00", align 1
-@.str.294 = private unnamed_addr constant [34 x i8] c"X-Content-Type-Options: nosniff\0D\0A\00", align 1
-@.str.295 = private unnamed_addr constant [23 x i8] c"Content-Length: %llu\0D\0A\00", align 1
-@.str.296 = private unnamed_addr constant [22 x i8] c"Connection: close\0D\0A\0D\0A\00", align 1
-@.str.297 = private unnamed_addr constant [3 x i8] c"OK\00", align 1
-@.str.298 = private unnamed_addr constant [8 x i8] c"Created\00", align 1
-@.str.299 = private unnamed_addr constant [11 x i8] c"No Content\00", align 1
-@.str.300 = private unnamed_addr constant [18 x i8] c"Moved Permanently\00", align 1
-@.str.301 = private unnamed_addr constant [6 x i8] c"Found\00", align 1
-@.str.302 = private unnamed_addr constant [10 x i8] c"See Other\00", align 1
-@.str.303 = private unnamed_addr constant [13 x i8] c"Not Modified\00", align 1
-@.str.304 = private unnamed_addr constant [12 x i8] c"Bad Request\00", align 1
-@.str.305 = private unnamed_addr constant [13 x i8] c"Unauthorized\00", align 1
-@.str.306 = private unnamed_addr constant [10 x i8] c"Forbidden\00", align 1
-@.str.307 = private unnamed_addr constant [10 x i8] c"Not Found\00", align 1
-@.str.308 = private unnamed_addr constant [19 x i8] c"Method Not Allowed\00", align 1
-@.str.309 = private unnamed_addr constant [9 x i8] c"Conflict\00", align 1
-@.str.310 = private unnamed_addr constant [18 x i8] c"Content Too Large\00", align 1
-@.str.311 = private unnamed_addr constant [22 x i8] c"Unprocessable Content\00", align 1
-@.str.312 = private unnamed_addr constant [18 x i8] c"Too Many Requests\00", align 1
-@.str.313 = private unnamed_addr constant [32 x i8] c"Request Header Fields Too Large\00", align 1
-@.str.314 = private unnamed_addr constant [22 x i8] c"Internal Server Error\00", align 1
-@.str.315 = private unnamed_addr constant [16 x i8] c"Not Implemented\00", align 1
-@.str.316 = private unnamed_addr constant [20 x i8] c"Service Unavailable\00", align 1
-@.str.317 = private unnamed_addr constant [7 x i8] c"Status\00", align 1
-@.str.318 = private unnamed_addr constant [6 x i8] c"EVERY\00", align 1
-@.str.319 = private unnamed_addr constant [3 x i8] c"/\\\00", align 1
-@.str.320 = private unnamed_addr constant [22 x i8] c"there is no such file\00", align 1
-@type_of_file.types = internal unnamed_addr constant [29 x [2 x ptr]] [[2 x ptr] [ptr @.str.321, ptr @.str.322], [2 x ptr] [ptr @.str.323, ptr @.str.322], [2 x ptr] [ptr @.str.324, ptr @.str.325], [2 x ptr] [ptr @.str.326, ptr @.str.327], [2 x ptr] [ptr @.str.328, ptr @.str.327], [2 x ptr] [ptr @.str.329, ptr @.str.129], [2 x ptr] [ptr @.str.330, ptr @.str.331], [2 x ptr] [ptr @.str.332, ptr @.str.333], [2 x ptr] [ptr @.str.334, ptr @.str.335], [2 x ptr] [ptr @.str.336, ptr @.str.337], [2 x ptr] [ptr @.str.338, ptr @.str.339], [2 x ptr] [ptr @.str.340, ptr @.str.341], [2 x ptr] [ptr @.str.342, ptr @.str.341], [2 x ptr] [ptr @.str.343, ptr @.str.344], [2 x ptr] [ptr @.str.345, ptr @.str.346], [2 x ptr] [ptr @.str.347, ptr @.str.348], [2 x ptr] [ptr @.str.349, ptr @.str.350], [2 x ptr] [ptr @.str.351, ptr @.str.352], [2 x ptr] [ptr @.str.353, ptr @.str.354], [2 x ptr] [ptr @.str.355, ptr @.str.356], [2 x ptr] [ptr @.str.357, ptr @.str.358], [2 x ptr] [ptr @.str.359, ptr @.str.360], [2 x ptr] [ptr @.str.361, ptr @.str.362], [2 x ptr] [ptr @.str.363, ptr @.str.364], [2 x ptr] [ptr @.str.365, ptr @.str.366], [2 x ptr] [ptr @.str.367, ptr @.str.368], [2 x ptr] [ptr @.str.369, ptr @.str.370], [2 x ptr] [ptr @.str.371, ptr @.str.372], [2 x ptr] [ptr @.str.373, ptr @.str.374]], align 16
-@.str.321 = private unnamed_addr constant [5 x i8] c"html\00", align 1
-@.str.322 = private unnamed_addr constant [25 x i8] c"text/html; charset=utf-8\00", align 1
-@.str.323 = private unnamed_addr constant [4 x i8] c"htm\00", align 1
-@.str.324 = private unnamed_addr constant [4 x i8] c"css\00", align 1
-@.str.325 = private unnamed_addr constant [24 x i8] c"text/css; charset=utf-8\00", align 1
-@.str.326 = private unnamed_addr constant [3 x i8] c"js\00", align 1
-@.str.327 = private unnamed_addr constant [31 x i8] c"text/javascript; charset=utf-8\00", align 1
-@.str.328 = private unnamed_addr constant [4 x i8] c"mjs\00", align 1
-@.str.329 = private unnamed_addr constant [5 x i8] c"json\00", align 1
-@.str.330 = private unnamed_addr constant [4 x i8] c"txt\00", align 1
-@.str.331 = private unnamed_addr constant [26 x i8] c"text/plain; charset=utf-8\00", align 1
-@.str.332 = private unnamed_addr constant [4 x i8] c"csv\00", align 1
-@.str.333 = private unnamed_addr constant [24 x i8] c"text/csv; charset=utf-8\00", align 1
-@.str.334 = private unnamed_addr constant [4 x i8] c"xml\00", align 1
-@.str.335 = private unnamed_addr constant [16 x i8] c"application/xml\00", align 1
-@.str.336 = private unnamed_addr constant [4 x i8] c"svg\00", align 1
-@.str.337 = private unnamed_addr constant [14 x i8] c"image/svg+xml\00", align 1
-@.str.338 = private unnamed_addr constant [4 x i8] c"png\00", align 1
-@.str.339 = private unnamed_addr constant [10 x i8] c"image/png\00", align 1
-@.str.340 = private unnamed_addr constant [4 x i8] c"jpg\00", align 1
-@.str.341 = private unnamed_addr constant [11 x i8] c"image/jpeg\00", align 1
-@.str.342 = private unnamed_addr constant [5 x i8] c"jpeg\00", align 1
-@.str.343 = private unnamed_addr constant [4 x i8] c"gif\00", align 1
-@.str.344 = private unnamed_addr constant [10 x i8] c"image/gif\00", align 1
-@.str.345 = private unnamed_addr constant [5 x i8] c"webp\00", align 1
-@.str.346 = private unnamed_addr constant [11 x i8] c"image/webp\00", align 1
-@.str.347 = private unnamed_addr constant [5 x i8] c"avif\00", align 1
-@.str.348 = private unnamed_addr constant [11 x i8] c"image/avif\00", align 1
-@.str.349 = private unnamed_addr constant [4 x i8] c"ico\00", align 1
-@.str.350 = private unnamed_addr constant [13 x i8] c"image/x-icon\00", align 1
-@.str.351 = private unnamed_addr constant [4 x i8] c"pdf\00", align 1
-@.str.352 = private unnamed_addr constant [16 x i8] c"application/pdf\00", align 1
-@.str.353 = private unnamed_addr constant [4 x i8] c"zip\00", align 1
-@.str.354 = private unnamed_addr constant [16 x i8] c"application/zip\00", align 1
-@.str.355 = private unnamed_addr constant [5 x i8] c"wasm\00", align 1
-@.str.356 = private unnamed_addr constant [17 x i8] c"application/wasm\00", align 1
-@.str.357 = private unnamed_addr constant [4 x i8] c"mp3\00", align 1
-@.str.358 = private unnamed_addr constant [11 x i8] c"audio/mpeg\00", align 1
-@.str.359 = private unnamed_addr constant [4 x i8] c"wav\00", align 1
-@.str.360 = private unnamed_addr constant [10 x i8] c"audio/wav\00", align 1
-@.str.361 = private unnamed_addr constant [4 x i8] c"ogg\00", align 1
-@.str.362 = private unnamed_addr constant [10 x i8] c"audio/ogg\00", align 1
-@.str.363 = private unnamed_addr constant [4 x i8] c"mp4\00", align 1
-@.str.364 = private unnamed_addr constant [10 x i8] c"video/mp4\00", align 1
-@.str.365 = private unnamed_addr constant [5 x i8] c"webm\00", align 1
-@.str.366 = private unnamed_addr constant [11 x i8] c"video/webm\00", align 1
-@.str.367 = private unnamed_addr constant [5 x i8] c"woff\00", align 1
-@.str.368 = private unnamed_addr constant [10 x i8] c"font/woff\00", align 1
-@.str.369 = private unnamed_addr constant [6 x i8] c"woff2\00", align 1
-@.str.370 = private unnamed_addr constant [11 x i8] c"font/woff2\00", align 1
-@.str.371 = private unnamed_addr constant [4 x i8] c"ttf\00", align 1
-@.str.372 = private unnamed_addr constant [9 x i8] c"font/ttf\00", align 1
-@.str.373 = private unnamed_addr constant [4 x i8] c"otf\00", align 1
-@.str.374 = private unnamed_addr constant [9 x i8] c"font/otf\00", align 1
+@.str.287 = private unnamed_addr constant [3 x i8] c"/*\00", align 1
+@.str.288 = private unnamed_addr constant [3 x i8] c"/:\00", align 1
+@.str.289 = private unnamed_addr constant [2 x i8] c"/\00", align 1
+@.str.290 = private unnamed_addr constant [13 x i8] c"HTTP/1.1 %d \00", align 1
+@.str.291 = private unnamed_addr constant [9 x i8] c"; Secure\00", align 1
+@.str.292 = private unnamed_addr constant [42 x i8] c"Content-Type: text/plain; charset=utf-8\0D\0A\00", align 1
+@.str.293 = private unnamed_addr constant [34 x i8] c"X-Content-Type-Options: nosniff\0D\0A\00", align 1
+@.str.294 = private unnamed_addr constant [23 x i8] c"Content-Length: %llu\0D\0A\00", align 1
+@.str.295 = private unnamed_addr constant [22 x i8] c"Connection: close\0D\0A\0D\0A\00", align 1
+@.str.296 = private unnamed_addr constant [3 x i8] c"OK\00", align 1
+@.str.297 = private unnamed_addr constant [8 x i8] c"Created\00", align 1
+@.str.298 = private unnamed_addr constant [11 x i8] c"No Content\00", align 1
+@.str.299 = private unnamed_addr constant [18 x i8] c"Moved Permanently\00", align 1
+@.str.300 = private unnamed_addr constant [6 x i8] c"Found\00", align 1
+@.str.301 = private unnamed_addr constant [10 x i8] c"See Other\00", align 1
+@.str.302 = private unnamed_addr constant [13 x i8] c"Not Modified\00", align 1
+@.str.303 = private unnamed_addr constant [12 x i8] c"Bad Request\00", align 1
+@.str.304 = private unnamed_addr constant [13 x i8] c"Unauthorized\00", align 1
+@.str.305 = private unnamed_addr constant [10 x i8] c"Forbidden\00", align 1
+@.str.306 = private unnamed_addr constant [10 x i8] c"Not Found\00", align 1
+@.str.307 = private unnamed_addr constant [19 x i8] c"Method Not Allowed\00", align 1
+@.str.308 = private unnamed_addr constant [9 x i8] c"Conflict\00", align 1
+@.str.309 = private unnamed_addr constant [18 x i8] c"Content Too Large\00", align 1
+@.str.310 = private unnamed_addr constant [22 x i8] c"Unprocessable Content\00", align 1
+@.str.311 = private unnamed_addr constant [18 x i8] c"Too Many Requests\00", align 1
+@.str.312 = private unnamed_addr constant [32 x i8] c"Request Header Fields Too Large\00", align 1
+@.str.313 = private unnamed_addr constant [22 x i8] c"Internal Server Error\00", align 1
+@.str.314 = private unnamed_addr constant [16 x i8] c"Not Implemented\00", align 1
+@.str.315 = private unnamed_addr constant [20 x i8] c"Service Unavailable\00", align 1
+@.str.316 = private unnamed_addr constant [7 x i8] c"Status\00", align 1
+@.str.317 = private unnamed_addr constant [6 x i8] c"EVERY\00", align 1
+@.str.318 = private unnamed_addr constant [3 x i8] c"/\\\00", align 1
+@.str.319 = private unnamed_addr constant [22 x i8] c"there is no such file\00", align 1
+@type_of_file.types = internal unnamed_addr constant [29 x [2 x ptr]] [[2 x ptr] [ptr @.str.320, ptr @.str.321], [2 x ptr] [ptr @.str.322, ptr @.str.321], [2 x ptr] [ptr @.str.323, ptr @.str.324], [2 x ptr] [ptr @.str.325, ptr @.str.326], [2 x ptr] [ptr @.str.327, ptr @.str.326], [2 x ptr] [ptr @.str.328, ptr @.str.129], [2 x ptr] [ptr @.str.329, ptr @.str.330], [2 x ptr] [ptr @.str.331, ptr @.str.332], [2 x ptr] [ptr @.str.333, ptr @.str.334], [2 x ptr] [ptr @.str.335, ptr @.str.336], [2 x ptr] [ptr @.str.337, ptr @.str.338], [2 x ptr] [ptr @.str.339, ptr @.str.340], [2 x ptr] [ptr @.str.341, ptr @.str.340], [2 x ptr] [ptr @.str.342, ptr @.str.343], [2 x ptr] [ptr @.str.344, ptr @.str.345], [2 x ptr] [ptr @.str.346, ptr @.str.347], [2 x ptr] [ptr @.str.348, ptr @.str.349], [2 x ptr] [ptr @.str.350, ptr @.str.351], [2 x ptr] [ptr @.str.352, ptr @.str.353], [2 x ptr] [ptr @.str.354, ptr @.str.355], [2 x ptr] [ptr @.str.356, ptr @.str.357], [2 x ptr] [ptr @.str.358, ptr @.str.359], [2 x ptr] [ptr @.str.360, ptr @.str.361], [2 x ptr] [ptr @.str.362, ptr @.str.363], [2 x ptr] [ptr @.str.364, ptr @.str.365], [2 x ptr] [ptr @.str.366, ptr @.str.367], [2 x ptr] [ptr @.str.368, ptr @.str.369], [2 x ptr] [ptr @.str.370, ptr @.str.371], [2 x ptr] [ptr @.str.372, ptr @.str.373]], align 16
+@.str.320 = private unnamed_addr constant [5 x i8] c"html\00", align 1
+@.str.321 = private unnamed_addr constant [25 x i8] c"text/html; charset=utf-8\00", align 1
+@.str.322 = private unnamed_addr constant [4 x i8] c"htm\00", align 1
+@.str.323 = private unnamed_addr constant [4 x i8] c"css\00", align 1
+@.str.324 = private unnamed_addr constant [24 x i8] c"text/css; charset=utf-8\00", align 1
+@.str.325 = private unnamed_addr constant [3 x i8] c"js\00", align 1
+@.str.326 = private unnamed_addr constant [31 x i8] c"text/javascript; charset=utf-8\00", align 1
+@.str.327 = private unnamed_addr constant [4 x i8] c"mjs\00", align 1
+@.str.328 = private unnamed_addr constant [5 x i8] c"json\00", align 1
+@.str.329 = private unnamed_addr constant [4 x i8] c"txt\00", align 1
+@.str.330 = private unnamed_addr constant [26 x i8] c"text/plain; charset=utf-8\00", align 1
+@.str.331 = private unnamed_addr constant [4 x i8] c"csv\00", align 1
+@.str.332 = private unnamed_addr constant [24 x i8] c"text/csv; charset=utf-8\00", align 1
+@.str.333 = private unnamed_addr constant [4 x i8] c"xml\00", align 1
+@.str.334 = private unnamed_addr constant [16 x i8] c"application/xml\00", align 1
+@.str.335 = private unnamed_addr constant [4 x i8] c"svg\00", align 1
+@.str.336 = private unnamed_addr constant [14 x i8] c"image/svg+xml\00", align 1
+@.str.337 = private unnamed_addr constant [4 x i8] c"png\00", align 1
+@.str.338 = private unnamed_addr constant [10 x i8] c"image/png\00", align 1
+@.str.339 = private unnamed_addr constant [4 x i8] c"jpg\00", align 1
+@.str.340 = private unnamed_addr constant [11 x i8] c"image/jpeg\00", align 1
+@.str.341 = private unnamed_addr constant [5 x i8] c"jpeg\00", align 1
+@.str.342 = private unnamed_addr constant [4 x i8] c"gif\00", align 1
+@.str.343 = private unnamed_addr constant [10 x i8] c"image/gif\00", align 1
+@.str.344 = private unnamed_addr constant [5 x i8] c"webp\00", align 1
+@.str.345 = private unnamed_addr constant [11 x i8] c"image/webp\00", align 1
+@.str.346 = private unnamed_addr constant [5 x i8] c"avif\00", align 1
+@.str.347 = private unnamed_addr constant [11 x i8] c"image/avif\00", align 1
+@.str.348 = private unnamed_addr constant [4 x i8] c"ico\00", align 1
+@.str.349 = private unnamed_addr constant [13 x i8] c"image/x-icon\00", align 1
+@.str.350 = private unnamed_addr constant [4 x i8] c"pdf\00", align 1
+@.str.351 = private unnamed_addr constant [16 x i8] c"application/pdf\00", align 1
+@.str.352 = private unnamed_addr constant [4 x i8] c"zip\00", align 1
+@.str.353 = private unnamed_addr constant [16 x i8] c"application/zip\00", align 1
+@.str.354 = private unnamed_addr constant [5 x i8] c"wasm\00", align 1
+@.str.355 = private unnamed_addr constant [17 x i8] c"application/wasm\00", align 1
+@.str.356 = private unnamed_addr constant [4 x i8] c"mp3\00", align 1
+@.str.357 = private unnamed_addr constant [11 x i8] c"audio/mpeg\00", align 1
+@.str.358 = private unnamed_addr constant [4 x i8] c"wav\00", align 1
+@.str.359 = private unnamed_addr constant [10 x i8] c"audio/wav\00", align 1
+@.str.360 = private unnamed_addr constant [4 x i8] c"ogg\00", align 1
+@.str.361 = private unnamed_addr constant [10 x i8] c"audio/ogg\00", align 1
+@.str.362 = private unnamed_addr constant [4 x i8] c"mp4\00", align 1
+@.str.363 = private unnamed_addr constant [10 x i8] c"video/mp4\00", align 1
+@.str.364 = private unnamed_addr constant [5 x i8] c"webm\00", align 1
+@.str.365 = private unnamed_addr constant [11 x i8] c"video/webm\00", align 1
+@.str.366 = private unnamed_addr constant [5 x i8] c"woff\00", align 1
+@.str.367 = private unnamed_addr constant [10 x i8] c"font/woff\00", align 1
+@.str.368 = private unnamed_addr constant [6 x i8] c"woff2\00", align 1
+@.str.369 = private unnamed_addr constant [11 x i8] c"font/woff2\00", align 1
+@.str.370 = private unnamed_addr constant [4 x i8] c"ttf\00", align 1
+@.str.371 = private unnamed_addr constant [9 x i8] c"font/ttf\00", align 1
+@.str.372 = private unnamed_addr constant [4 x i8] c"otf\00", align 1
+@.str.373 = private unnamed_addr constant [9 x i8] c"font/otf\00", align 1
 
 ; Function Attrs: noinline nounwind uwtable
 define internal i64 @rt_try(ptr noundef readonly captures(none) %0, ptr noundef %1) local_unnamed_addr #0 {
@@ -11087,9 +11086,9 @@ define internal fastcc void @no_row(ptr noundef readonly captures(none) %0, i64 
   %4 = getelementptr inbounds nuw i8, ptr %0, i64 24
   %5 = load ptr, ptr %4, align 8, !tbaa !230
   %6 = load ptr, ptr %5, align 8, !tbaa !217
-  %7 = tail call ptr @rt_join(ptr noundef nonnull @.str.230, ptr noundef %6)
+  %7 = tail call ptr @rt_join(ptr noundef nonnull @.str.229, ptr noundef %6)
   %8 = tail call ptr @rt_int_text(i64 noundef %1)
-  %9 = tail call ptr @rt_join(ptr noundef nonnull @.str.231, ptr noundef %8)
+  %9 = tail call ptr @rt_join(ptr noundef nonnull @.str.230, ptr noundef %8)
   %10 = tail call ptr @rt_join(ptr noundef %7, ptr noundef %9)
   tail call void @rt_fail(ptr noundef %10, i32 noundef %2) #55
   unreachable
@@ -11360,7 +11359,7 @@ define internal fastcc void @make_index(ptr noundef readonly captures(none) %0, 
   %9 = load ptr, ptr %8, align 8, !tbaa !230
   %10 = load ptr, ptr %9, align 8, !tbaa !217
   call fastcc void @put_text(ptr noundef nonnull %6, ptr noundef %10)
-  %11 = select i1 %2, ptr @.str.232, ptr @.str.233
+  %11 = select i1 %2, ptr @.str.231, ptr @.str.232
   call fastcc void @put_text(ptr noundef nonnull %5, ptr noundef nonnull %11)
   call void @llvm.lifetime.start.p0(ptr nonnull %7) #43
   call void @llvm.memset.p0.i64(ptr noundef nonnull align 8 dereferenceable(24) %7, i8 0, i64 24, i1 false)
@@ -11410,7 +11409,7 @@ define internal fastcc void @make_index(ptr noundef readonly captures(none) %0, 
 
 42:                                               ; preds = %33
   %43 = load ptr, ptr %24, align 8, !tbaa !217
-  %44 = tail call ptr @rt_join(ptr noundef %43, ptr noundef nonnull @.str.234)
+  %44 = tail call ptr @rt_join(ptr noundef %43, ptr noundef nonnull @.str.233)
   %45 = tail call ptr @rt_join(ptr noundef %44, ptr noundef %23)
   %46 = tail call ptr @rt_join(ptr noundef %45, ptr noundef nonnull @.str.2)
   tail call void @rt_fail(ptr noundef %46, i32 noundef %3) #55
@@ -11423,7 +11422,7 @@ define internal fastcc void @make_index(ptr noundef readonly captures(none) %0, 
   call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull %50)
   %51 = tail call fastcc ptr @quoted(ptr noundef %23)
   call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef %51)
-  call fastcc void @put_text(ptr noundef nonnull %6, ptr noundef nonnull @.str.235)
+  call fastcc void @put_text(ptr noundef nonnull %6, ptr noundef nonnull @.str.234)
   call fastcc void @put_text(ptr noundef nonnull %6, ptr noundef %23)
   %52 = getelementptr inbounds nuw i8, ptr %19, i64 %20
   br label %13, !llvm.loop !247
@@ -11434,16 +11433,16 @@ define internal fastcc void @make_index(ptr noundef readonly captures(none) %0, 
   br i1 %55, label %56, label %57
 
 56:                                               ; preds = %53
-  tail call void @rt_fail(ptr noundef nonnull @.str.236, i32 noundef %3) #55
+  tail call void @rt_fail(ptr noundef nonnull @.str.235, i32 noundef %3) #55
   unreachable
 
 57:                                               ; preds = %53
-  %58 = select i1 %2, ptr @.str.237, ptr @.str.238
+  %58 = select i1 %2, ptr @.str.236, ptr @.str.237
   call fastcc void @put_text(ptr noundef nonnull %6, ptr noundef nonnull %58)
   %59 = call fastcc ptr @take_text(ptr noundef %6)
   %60 = tail call fastcc ptr @quoted(ptr noundef %59)
   call fastcc void @put_text(ptr noundef nonnull %5, ptr noundef %60)
-  call fastcc void @put_text(ptr noundef nonnull %5, ptr noundef nonnull @.str.239)
+  call fastcc void @put_text(ptr noundef nonnull %5, ptr noundef nonnull @.str.238)
   %61 = load ptr, ptr %8, align 8, !tbaa !230
   %62 = load ptr, ptr %61, align 8, !tbaa !217
   %63 = tail call fastcc ptr @quoted(ptr noundef %62)
@@ -11464,11 +11463,11 @@ define internal fastcc void @make_index(ptr noundef readonly captures(none) %0, 
   br i1 %2, label %72, label %79
 
 72:                                               ; preds = %71
-  %73 = tail call ptr @rt_join(ptr noundef nonnull @.str.240, ptr noundef %1)
-  %74 = tail call ptr @rt_join(ptr noundef %73, ptr noundef nonnull @.str.241)
+  %73 = tail call ptr @rt_join(ptr noundef nonnull @.str.239, ptr noundef %1)
+  %74 = tail call ptr @rt_join(ptr noundef %73, ptr noundef nonnull @.str.240)
   %75 = load ptr, ptr %8, align 8, !tbaa !230
   %76 = load ptr, ptr %75, align 8, !tbaa !217
-  %77 = tail call ptr @rt_join(ptr noundef %76, ptr noundef nonnull @.str.242)
+  %77 = tail call ptr @rt_join(ptr noundef %76, ptr noundef nonnull @.str.241)
   %78 = tail call ptr @rt_join(ptr noundef %74, ptr noundef %77)
   tail call void @rt_fail(ptr noundef %78, i32 noundef %3) #55
   unreachable
@@ -11639,14 +11638,14 @@ define internal ptr @rt_send(ptr noundef %0, ptr noundef %1, ptr noundef readonl
   %61 = getelementptr i8, ptr %60, i64 -1
   %62 = sub nsw i64 1105, %59
   %63 = call i64 @rt_random_bits()
-  %64 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef %61, i64 noundef %62, ptr noundef nonnull @.str.247, i64 noundef %63)
+  %64 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef %61, i64 noundef %62, ptr noundef nonnull @.str.246, i64 noundef %63)
   %65 = call fastcc ptr @wide(ptr noundef nonnull %7)
   %66 = call i32 @CreateDirectoryW(ptr noundef %65, ptr noundef null) #43
   %67 = icmp eq i32 %66, 0
   br i1 %67, label %68, label %69
 
 68:                                               ; preds = %56
-  call void @rt_fail(ptr noundef nonnull @.str.248, i32 noundef %4) #55
+  call void @rt_fail(ptr noundef nonnull @.str.247, i32 noundef %4) #55
   unreachable
 
 69:                                               ; preds = %56
@@ -11934,7 +11933,7 @@ define internal fastcc zeroext i1 @is_token(ptr noundef readonly captures(none) 
   br i1 %3, label %9, label %4
 
 4:                                                ; preds = %1
-  %5 = tail call i64 @strspn(ptr noundef nonnull %0, ptr noundef nonnull @.str.243) #43
+  %5 = tail call i64 @strspn(ptr noundef nonnull %0, ptr noundef nonnull @.str.242) #43
   %6 = getelementptr inbounds nuw i8, ptr %0, i64 %5
   %7 = load i8, ptr %6, align 1, !tbaa !21
   %8 = icmp eq i8 %7, 0
@@ -11973,9 +11972,9 @@ define internal fastcc void @check_headers(ptr noundef readonly captures(none) %
   %18 = load i64, ptr %17, align 8, !tbaa !121
   %19 = inttoptr i64 %18 to ptr
   %20 = tail call ptr @rt_lower(ptr noundef %14)
-  %21 = tail call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %20, ptr noundef nonnull dereferenceable(11) @.str.244) #43
+  %21 = tail call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %20, ptr noundef nonnull dereferenceable(11) @.str.243) #43
   %22 = icmp eq i32 %21, 0
-  %23 = select i1 %22, ptr @.str.245, ptr @.str.116
+  %23 = select i1 %22, ptr @.str.244, ptr @.str.116
   %24 = tail call ptr @strpbrk(ptr noundef %19, ptr noundef nonnull %23) #43
   %25 = icmp eq ptr %24, null
   br i1 %25, label %4, label %26, !llvm.loop !258
@@ -11989,7 +11988,7 @@ define internal fastcc void @check_headers(ptr noundef readonly captures(none) %
 
 31:                                               ; preds = %10, %26
   %32 = phi ptr [ %30, %26 ], [ %14, %10 ]
-  %33 = tail call ptr @rt_join(ptr noundef nonnull @.str.246, ptr noundef %32)
+  %33 = tail call ptr @rt_join(ptr noundef nonnull @.str.245, ptr noundef %32)
   tail call void @rt_fail(ptr noundef %33, i32 noundef %1) #55
   unreachable
 }
@@ -12327,7 +12326,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %22 = getelementptr inbounds nuw i64, ptr %21, i64 %18
   %23 = load i64, ptr %22, align 8, !tbaa !22
   %24 = inttoptr i64 %23 to ptr
-  %25 = tail call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(7) @.str.249, i64 noundef 6) #43
+  %25 = tail call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(7) @.str.248, i64 noundef 6) #43
   %26 = icmp eq i32 %25, 0
   br i1 %26, label %27, label %76
 
@@ -12376,11 +12375,11 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %56 = tail call ptr @__acrt_iob_func(i32 noundef 1) #43
   %57 = tail call i32 @fflush(ptr noundef %56)
   %58 = tail call ptr @__acrt_iob_func(i32 noundef 2) #43
-  %59 = tail call i32 @fputs(ptr noundef nonnull @.str.258, ptr noundef %58)
+  %59 = tail call i32 @fputs(ptr noundef nonnull @.str.257, ptr noundef %58)
   %60 = tail call ptr @__acrt_iob_func(i32 noundef 2) #43
   %61 = tail call i32 @fputs(ptr noundef nonnull %24, ptr noundef %60)
   %62 = tail call ptr @__acrt_iob_func(i32 noundef 2) #43
-  %63 = tail call i32 @fputs(ptr noundef nonnull @.str.259, ptr noundef %62)
+  %63 = tail call i32 @fputs(ptr noundef nonnull @.str.258, ptr noundef %62)
   tail call void @_Exit(i32 noundef 1) #57
   unreachable
 
@@ -12452,7 +12451,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 106:                                              ; preds = %103
   %107 = load ptr, ptr %93, align 8, !tbaa !277
-  %108 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %107, ptr noundef nonnull dereferenceable(1) @.str.260) #43
+  %108 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %107, ptr noundef nonnull dereferenceable(1) @.str.259) #43
   %109 = icmp eq ptr %108, null
   br i1 %109, label %110, label %117
 
@@ -12488,7 +12487,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 124:                                              ; preds = %117
   %125 = add nsw i64 %121, -2
   %126 = call fastcc ptr @copy_part(ptr noundef nonnull %107, i64 noundef %125)
-  %127 = call i64 @strcspn(ptr noundef %126, ptr noundef nonnull @.str.261)
+  %127 = call i64 @strcspn(ptr noundef %126, ptr noundef nonnull @.str.260)
   %128 = icmp eq i64 %127, 0
   br i1 %128, label %133, label %129
 
@@ -12504,7 +12503,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 134:                                              ; preds = %129
   %135 = getelementptr inbounds nuw i8, ptr %130, i64 1
-  %136 = call i64 @strcspn(ptr noundef nonnull %135, ptr noundef nonnull @.str.261)
+  %136 = call i64 @strcspn(ptr noundef nonnull %135, ptr noundef nonnull @.str.260)
   %137 = load i8, ptr %135, align 1, !tbaa !21
   %138 = icmp eq i8 %137, 47
   br i1 %138, label %139, label %143
@@ -12521,12 +12520,12 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 144:                                              ; preds = %139
   %145 = getelementptr inbounds nuw i8, ptr %140, i64 1
-  %146 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %145, ptr noundef nonnull dereferenceable(11) @.str.262, i64 noundef 10) #43
+  %146 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %145, ptr noundef nonnull dereferenceable(11) @.str.261, i64 noundef 10) #43
   %147 = icmp eq i32 %146, 0
   br i1 %147, label %152, label %148
 
 148:                                              ; preds = %144
-  %149 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %145, ptr noundef nonnull dereferenceable(11) @.str.263, i64 noundef 10) #43
+  %149 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %145, ptr noundef nonnull dereferenceable(11) @.str.262, i64 noundef 10) #43
   %150 = icmp eq i32 %149, 0
   br i1 %150, label %152, label %151
 
@@ -12661,7 +12660,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   br label %533
 
 229:                                              ; preds = %219
-  %230 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %221, ptr noundef nonnull dereferenceable(18) @.str.264) #43
+  %230 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %221, ptr noundef nonnull dereferenceable(18) @.str.263) #43
   %231 = icmp eq i32 %230, 0
   br i1 %231, label %232, label %233
 
@@ -12670,7 +12669,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   br label %533
 
 233:                                              ; preds = %229
-  %234 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %221, ptr noundef nonnull dereferenceable(15) @.str.265) #43
+  %234 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %221, ptr noundef nonnull dereferenceable(15) @.str.264) #43
   %235 = icmp eq i32 %234, 0
   br i1 %235, label %236, label %251
 
@@ -12729,9 +12728,9 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 266:                                              ; preds = %262
   %267 = load ptr, ptr %161, align 8, !tbaa !284
-  %268 = call i64 @rt_map_get_or(ptr noundef %267, i64 noundef ptrtoint (ptr @.str.266 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
+  %268 = call i64 @rt_map_get_or(ptr noundef %267, i64 noundef ptrtoint (ptr @.str.265 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
   %269 = inttoptr i64 %268 to ptr
-  %270 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %269, ptr noundef nonnull dereferenceable(13) @.str.267) #43
+  %270 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %269, ptr noundef nonnull dereferenceable(13) @.str.266) #43
   %271 = icmp eq i32 %270, 0
   %272 = icmp eq i64 %263, %121
   %273 = and i1 %272, %271
@@ -12744,7 +12743,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 277:                                              ; preds = %274
   %278 = getelementptr inbounds nuw i8, ptr %91, i64 32
-  call fastcc void @put_text(ptr noundef nonnull %278, ptr noundef nonnull @.str.268)
+  call fastcc void @put_text(ptr noundef nonnull %278, ptr noundef nonnull @.str.267)
   br label %533
 
 279:                                              ; preds = %262, %284
@@ -12769,7 +12768,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 293:                                              ; preds = %279
   store i32 0, ptr @upload_count, align 4, !tbaa !10
   %294 = load ptr, ptr %161, align 8, !tbaa !284
-  %295 = call i64 @rt_map_get_or(ptr noundef %294, i64 noundef ptrtoint (ptr @.str.269 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
+  %295 = call i64 @rt_map_get_or(ptr noundef %294, i64 noundef ptrtoint (ptr @.str.268 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
   %296 = inttoptr i64 %295 to ptr
   %297 = load ptr, ptr %163, align 8, !tbaa !285
   br label %298
@@ -12781,9 +12780,9 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   br i1 %301, label %351, label %302
 
 302:                                              ; preds = %298
-  %303 = call i64 @strspn(ptr noundef nonnull %299, ptr noundef nonnull @.str.278) #43
+  %303 = call i64 @strspn(ptr noundef nonnull %299, ptr noundef nonnull @.str.277) #43
   %304 = getelementptr inbounds nuw i8, ptr %299, i64 %303
-  %305 = call i64 @strcspn(ptr noundef nonnull %304, ptr noundef nonnull @.str.279)
+  %305 = call i64 @strcspn(ptr noundef nonnull %304, ptr noundef nonnull @.str.278)
   br label %306
 
 306:                                              ; preds = %313, %302
@@ -12854,10 +12853,10 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 351:                                              ; preds = %298
   %352 = load ptr, ptr %161, align 8, !tbaa !284
-  %353 = call i64 @rt_map_get_or(ptr noundef %352, i64 noundef ptrtoint (ptr @.str.270 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
+  %353 = call i64 @rt_map_get_or(ptr noundef %352, i64 noundef ptrtoint (ptr @.str.269 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
   %354 = inttoptr i64 %353 to ptr
   %355 = call ptr @rt_lower(ptr noundef %354)
-  %356 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %355, ptr noundef nonnull dereferenceable(6) @.str.271) #43
+  %356 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %355, ptr noundef nonnull dereferenceable(6) @.str.270) #43
   %357 = icmp eq i32 %356, 0
   %358 = zext i1 %357 to i8
   store i8 %358, ptr @through_https, align 1, !tbaa !32
@@ -12866,12 +12865,12 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %361 = inttoptr i64 %360 to ptr
   %362 = call ptr @rt_lower(ptr noundef %361)
   store ptr @.str.8, ptr %155, align 8, !tbaa !281
-  %363 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %362, ptr noundef nonnull dereferenceable(20) @.str.272, i64 noundef 19) #43
+  %363 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %362, ptr noundef nonnull dereferenceable(20) @.str.271, i64 noundef 19) #43
   %364 = icmp eq i32 %363, 0
   br i1 %364, label %365, label %502
 
 365:                                              ; preds = %351
-  %366 = call fastcc ptr @header_part(ptr noundef %361, ptr noundef nonnull @.str.273)
+  %366 = call fastcc ptr @header_part(ptr noundef %361, ptr noundef nonnull @.str.272)
   %367 = icmp eq ptr %366, null
   br i1 %367, label %501, label %368
 
@@ -12882,8 +12881,8 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 371:                                              ; preds = %368
   %372 = getelementptr inbounds nuw i8, ptr %107, i64 %121
-  %373 = call ptr @rt_join(ptr noundef nonnull @.str.280, ptr noundef nonnull readonly %366)
-  %374 = call ptr @rt_join(ptr noundef nonnull @.str.281, ptr noundef nonnull readonly %366)
+  %373 = call ptr @rt_join(ptr noundef nonnull @.str.279, ptr noundef nonnull readonly %366)
+  %374 = call ptr @rt_join(ptr noundef nonnull @.str.280, ptr noundef nonnull readonly %366)
   %375 = call fastcc ptr @find_bytes(ptr noundef nonnull %372, i64 noundef range(i64 0, 10485761) %194, ptr noundef %373)
   %376 = icmp eq ptr %375, null
   br i1 %376, label %501, label %377
@@ -12903,7 +12902,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   br i1 %386, label %387, label %501
 
 387:                                              ; preds = %382
-  %388 = call i32 @memcmp(ptr noundef nonnull dereferenceable(2) %383, ptr noundef nonnull dereferenceable(2) @.str.280, i64 noundef 2)
+  %388 = call i32 @memcmp(ptr noundef nonnull dereferenceable(2) %383, ptr noundef nonnull dereferenceable(2) @.str.279, i64 noundef 2)
   %389 = icmp eq i32 %388, 0
   br i1 %389, label %524, label %390
 
@@ -12916,7 +12915,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %394 = getelementptr inbounds nuw i8, ptr %383, i64 2
   %395 = ptrtoint ptr %394 to i64
   %396 = sub i64 %381, %395
-  %397 = call fastcc ptr @find_bytes(ptr noundef nonnull %394, i64 noundef %396, ptr noundef nonnull @.str.260)
+  %397 = call fastcc ptr @find_bytes(ptr noundef nonnull %394, i64 noundef %396, ptr noundef nonnull @.str.259)
   %398 = icmp eq ptr %397, null
   br i1 %398, label %501, label %399
 
@@ -12938,15 +12937,15 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 411:                                              ; preds = %405, %449
   %412 = phi ptr [ %454, %449 ], [ %402, %405 ]
-  %413 = phi ptr [ %450, %449 ], [ @.str.275, %405 ]
+  %413 = phi ptr [ %450, %449 ], [ @.str.274, %405 ]
   %414 = phi ptr [ %451, %449 ], [ @.str.8, %405 ]
   %415 = load i8, ptr %412, align 1, !tbaa !21
   %416 = icmp eq i8 %415, 0
   br i1 %416, label %417, label %423
 
 417:                                              ; preds = %411
-  %418 = call fastcc ptr @header_part(ptr noundef %414, ptr noundef nonnull @.str.283)
-  %419 = call fastcc ptr @header_part(ptr noundef %414, ptr noundef nonnull @.str.284)
+  %418 = call fastcc ptr @header_part(ptr noundef %414, ptr noundef nonnull @.str.282)
+  %419 = call fastcc ptr @header_part(ptr noundef %414, ptr noundef nonnull @.str.283)
   %420 = ptrtoint ptr %409 to i64
   %421 = sub i64 %420, %407
   %422 = icmp eq ptr %418, null
@@ -12980,7 +12979,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %440 = add i64 %424, %439
   %441 = call fastcc ptr @copy_part(ptr noundef nonnull %438, i64 noundef %440)
   %442 = call ptr @rt_trim(ptr noundef %441)
-  %443 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %437, ptr noundef nonnull dereferenceable(20) @.str.282) #43
+  %443 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %437, ptr noundef nonnull dereferenceable(20) @.str.281) #43
   %444 = icmp eq i32 %443, 0
   br i1 %444, label %449, label %445
 
@@ -13092,7 +13091,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 507:                                              ; preds = %502
   store ptr %504, ptr %155, align 8, !tbaa !281
-  %508 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %362, ptr noundef nonnull dereferenceable(34) @.str.274, i64 noundef 33) #43
+  %508 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %362, ptr noundef nonnull dereferenceable(34) @.str.273, i64 noundef 33) #43
   %509 = icmp eq i32 %508, 0
   br i1 %509, label %510, label %524
 
@@ -13108,7 +13107,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 514:                                              ; preds = %502
   %515 = load i8, ptr %361, align 1, !tbaa !21
   %516 = icmp eq i8 %515, 0
-  %517 = select i1 %516, ptr @.str.275, ptr %361
+  %517 = select i1 %516, ptr @.str.274, ptr %361
   %518 = call fastcc ptr @keep_upload(ptr noundef nonnull @.str.8, ptr noundef nonnull @.str.8, ptr noundef nonnull %517, ptr noundef nonnull %503, i64 noundef %194)
   %519 = icmp eq ptr %518, null
   br i1 %519, label %520, label %521
@@ -13125,13 +13124,13 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
 
 524:                                              ; preds = %387, %521, %510, %507
   %525 = load ptr, ptr %161, align 8, !tbaa !284
-  %526 = call i64 @rt_map_get_or(ptr noundef %525, i64 noundef ptrtoint (ptr @.str.276 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
+  %526 = call i64 @rt_map_get_or(ptr noundef %525, i64 noundef ptrtoint (ptr @.str.275 to i64), i64 noundef ptrtoint (ptr @.str.8 to i64))
   %527 = inttoptr i64 %526 to ptr
   %528 = call ptr @rt_lower(ptr noundef %527)
   br i1 %147, label %537, label %529
 
 529:                                              ; preds = %524
-  %530 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %528, ptr noundef nonnull dereferenceable(1) @.str.277) #43
+  %530 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %528, ptr noundef nonnull dereferenceable(1) @.str.276) #43
   %531 = icmp ne ptr %530, null
   %532 = zext i1 %531 to i8
   br label %537
@@ -13186,12 +13185,12 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %563 = load i64, ptr %562, align 8, !tbaa !22
   %564 = inttoptr i64 %563 to ptr
   %565 = call i64 @strcspn(ptr noundef %564, ptr noundef nonnull @.str.17)
-  %566 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %564, ptr noundef nonnull dereferenceable(1) @.str.288) #43
+  %566 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %564, ptr noundef nonnull dereferenceable(1) @.str.287) #43
   %567 = icmp eq ptr %566, null
   br i1 %567, label %568, label %572
 
 568:                                              ; preds = %560
-  %569 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %564, ptr noundef nonnull dereferenceable(1) @.str.289) #43
+  %569 = call ptr @strstr(ptr noundef nonnull dereferenceable(1) %564, ptr noundef nonnull dereferenceable(1) @.str.288) #43
   %570 = icmp ne ptr %569, null
   %571 = zext i1 %570 to i32
   br label %572
@@ -13208,7 +13207,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   br i1 %578, label %676, label %579
 
 579:                                              ; preds = %575
-  %580 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %564, ptr noundef nonnull dereferenceable(7) @.str.249, i64 noundef 6) #43
+  %580 = call i32 @strncmp(ptr noundef nonnull dereferenceable(1) %564, ptr noundef nonnull dereferenceable(7) @.str.248, i64 noundef 6) #43
   %581 = icmp eq i32 %580, 0
   br i1 %581, label %676, label %582
 
@@ -13221,8 +13220,8 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %586 = phi ptr [ %584, %582 ], [ %638, %630 ]
   %587 = phi ptr [ %576, %582 ], [ %631, %630 ]
   %588 = getelementptr inbounds nuw i8, ptr %587, i64 1
-  %589 = call i64 @strcspn(ptr noundef nonnull %588, ptr noundef nonnull @.str.290)
-  %590 = call i64 @strcspn(ptr noundef %586, ptr noundef nonnull @.str.290)
+  %589 = call i64 @strcspn(ptr noundef nonnull %588, ptr noundef nonnull @.str.289)
+  %590 = call i64 @strcspn(ptr noundef %586, ptr noundef nonnull @.str.289)
   %591 = call fastcc ptr @decoded(ptr noundef %586, i64 noundef %590, i1 noundef zeroext false)
   %592 = icmp eq ptr %591, null
   br i1 %592, label %676, label %593
@@ -13418,7 +13417,7 @@ define internal ptr @rt_next_request(ptr noundef readonly captures(none) %0) loc
   %711 = call ptr @rt_map(i64 noundef 1, i64 noundef 1)
   %712 = call ptr @rt_map(i64 noundef 1, i64 noundef 1)
   %713 = call ptr @rt_list(i64 noundef 0, i64 noundef 1)
-  store ptr @.str.318, ptr %707, align 8, !tbaa !19
+  store ptr @.str.317, ptr %707, align 8, !tbaa !19
   %714 = getelementptr inbounds nuw i8, ptr %707, i64 8
   store ptr @.str.8, ptr %714, align 8, !tbaa !19
   %715 = getelementptr inbounds nuw i8, ptr %707, i64 16
@@ -13795,7 +13794,7 @@ define internal fastcc noundef nonnull ptr @reason(i64 noundef %0) unnamed_addr 
   br label %22
 
 22:                                               ; preds = %1, %21, %20, %19, %18, %17, %16, %15, %14, %13, %12, %11, %10, %9, %8, %7, %6, %5, %4, %3, %2
-  %23 = phi ptr [ @.str.317, %21 ], [ @.str.316, %20 ], [ @.str.298, %2 ], [ @.str.299, %3 ], [ @.str.300, %4 ], [ @.str.301, %5 ], [ @.str.302, %6 ], [ @.str.303, %7 ], [ @.str.304, %8 ], [ @.str.305, %9 ], [ @.str.306, %10 ], [ @.str.307, %11 ], [ @.str.308, %12 ], [ @.str.309, %13 ], [ @.str.310, %14 ], [ @.str.311, %15 ], [ @.str.312, %16 ], [ @.str.313, %17 ], [ @.str.314, %18 ], [ @.str.315, %19 ], [ @.str.297, %1 ]
+  %23 = phi ptr [ @.str.316, %21 ], [ @.str.315, %20 ], [ @.str.297, %2 ], [ @.str.298, %3 ], [ @.str.299, %4 ], [ @.str.300, %5 ], [ @.str.301, %6 ], [ @.str.302, %7 ], [ @.str.303, %8 ], [ @.str.304, %9 ], [ @.str.305, %10 ], [ @.str.306, %11 ], [ @.str.307, %12 ], [ @.str.308, %13 ], [ @.str.309, %14 ], [ @.str.310, %15 ], [ @.str.311, %16 ], [ @.str.312, %17 ], [ @.str.313, %18 ], [ @.str.314, %19 ], [ @.str.296, %1 ]
   ret ptr %23
 }
 
@@ -13871,7 +13870,7 @@ define internal void @rt_answer(ptr noundef readonly captures(none) %0, i32 noun
   br i1 %22, label %41, label %47
 
 25:                                               ; preds = %19
-  %26 = tail call i64 @strcspn(ptr noundef nonnull %21, ptr noundef nonnull @.str.319)
+  %26 = tail call i64 @strcspn(ptr noundef nonnull %21, ptr noundef nonnull @.str.318)
   %27 = icmp eq i64 %26, 2
   %28 = icmp eq i8 %20, 46
   %29 = and i1 %28, %27
@@ -13887,7 +13886,7 @@ define internal void @rt_answer(ptr noundef readonly captures(none) %0, i32 noun
 35:                                               ; preds = %30, %25
   %36 = phi i1 [ %22, %25 ], [ %34, %30 ]
   %37 = getelementptr inbounds nuw i8, ptr %21, i64 %26
-  %38 = tail call i64 @strspn(ptr noundef nonnull %37, ptr noundef nonnull @.str.319) #43
+  %38 = tail call i64 @strspn(ptr noundef nonnull %37, ptr noundef nonnull @.str.318) #43
   %39 = getelementptr inbounds nuw i8, ptr %37, i64 %38
   %40 = load i8, ptr %39, align 1, !tbaa !21
   br label %19, !llvm.loop !322
@@ -13904,7 +13903,7 @@ define internal void @rt_answer(ptr noundef readonly captures(none) %0, i32 noun
 
 47:                                               ; preds = %44, %41, %24
   store i32 404, ptr @next_status, align 4, !tbaa !10
-  tail call void @rt_fail(ptr noundef nonnull @.str.320, i32 noundef %1) #55
+  tail call void @rt_fail(ptr noundef nonnull @.str.319, i32 noundef %1) #55
   unreachable
 
 48:                                               ; preds = %44
@@ -13965,7 +13964,7 @@ define internal void @rt_answer(ptr noundef readonly captures(none) %0, i32 noun
   br label %81
 
 81:                                               ; preds = %69, %78
-  %82 = phi ptr [ %80, %78 ], [ @.str.275, %69 ]
+  %82 = phi ptr [ %80, %78 ], [ @.str.274, %69 ]
   %83 = ptrtoint ptr %82 to i64
   %84 = tail call ptr @rt_map_place(ptr noundef %56, i64 noundef ptrtoint (ptr @.str.128 to i64))
   store i64 %83, ptr %84, align 8, !tbaa !22
@@ -15747,43 +15746,61 @@ define internal fastcc void @database_problem(ptr noundef %0, ptr noundef readon
 }
 
 ; Function Attrs: minsize nounwind uwtable
-define internal fastcc ptr @text_time(ptr noundef readonly captures(none) %0) unnamed_addr #34 {
+define internal fastcc ptr @text_time(ptr noundef %0) unnamed_addr #34 {
   %2 = alloca [6 x i64], align 16
-  %3 = tail call fastcc ptr @rt_alloc(i64 noundef 48, i1 noundef zeroext false)
+  %3 = alloca ptr, align 8
+  %4 = tail call fastcc ptr @rt_alloc(i64 noundef 48, i1 noundef zeroext false)
   call void @llvm.lifetime.start.p0(ptr nonnull %2) #43
-  %4 = getelementptr inbounds nuw i8, ptr %2, i64 16
-  call void @llvm.memset.p0.i64(ptr noundef nonnull align 16 dereferenceable(32) %4, i8 0, i64 32, i1 false)
+  %5 = getelementptr inbounds nuw i8, ptr %2, i64 16
+  call void @llvm.memset.p0.i64(ptr noundef nonnull align 16 dereferenceable(32) %5, i8 0, i64 32, i1 false)
   store i64 1970, ptr %2, align 16
-  %5 = getelementptr inbounds nuw i8, ptr %2, i64 8
-  store i64 1, ptr %5, align 8
-  %6 = getelementptr inbounds nuw i8, ptr %2, i64 16
-  store i64 1, ptr %6, align 16
-  %7 = getelementptr inbounds nuw i8, ptr %2, i64 24
-  %8 = getelementptr inbounds nuw i8, ptr %2, i64 32
-  %9 = getelementptr inbounds nuw i8, ptr %2, i64 40
-  %10 = call i32 (ptr, ptr, ...) @sscanf(ptr noundef %0, ptr noundef nonnull @.str.229, ptr noundef nonnull %2, ptr noundef nonnull %5, ptr noundef nonnull %6, ptr noundef nonnull %7, ptr noundef nonnull %8, ptr noundef nonnull %9)
-  br label %11
+  %6 = getelementptr inbounds nuw i8, ptr %2, i64 8
+  store i64 1, ptr %6, align 8
+  %7 = getelementptr inbounds nuw i8, ptr %2, i64 16
+  store i64 1, ptr %7, align 16
+  br label %8
 
-11:                                               ; preds = %15, %1
-  %12 = phi i64 [ %19, %15 ], [ 0, %1 ]
-  %13 = icmp eq i64 %12, 6
-  br i1 %13, label %14, label %15
+8:                                                ; preds = %19, %1
+  %9 = phi i64 [ %28, %19 ], [ 0, %1 ]
+  %10 = phi ptr [ %27, %19 ], [ %0, %1 ]
+  %11 = icmp eq i64 %9, 6
+  br i1 %11, label %30, label %12
 
-14:                                               ; preds = %11
+12:                                               ; preds = %8
+  %13 = load i8, ptr %10, align 1, !tbaa !21
+  %14 = icmp eq i8 %13, 0
+  br i1 %14, label %30, label %15
+
+15:                                               ; preds = %12
+  call void @llvm.lifetime.start.p0(ptr nonnull %3) #43
+  %16 = call i64 @strtoll(ptr noundef nonnull %10, ptr noundef nonnull %3, i32 noundef 10)
+  %17 = load ptr, ptr %3, align 8, !tbaa !19
+  %18 = icmp eq ptr %17, %10
+  br i1 %18, label %29, label %19
+
+19:                                               ; preds = %15
+  %20 = icmp eq i64 %9, 0
+  %21 = tail call i64 @llvm.abs.i64(i64 %16, i1 true)
+  %22 = select i1 %20, i64 %16, i64 %21
+  %23 = getelementptr inbounds nuw i64, ptr %2, i64 %9
+  store i64 %22, ptr %23, align 8, !tbaa !22
+  %24 = load i8, ptr %17, align 1, !tbaa !21
+  %25 = icmp ne i8 %24, 0
+  %26 = zext i1 %25 to i64
+  %27 = getelementptr inbounds nuw i8, ptr %17, i64 %26
+  call void @llvm.lifetime.end.p0(ptr nonnull %3) #43
+  %28 = add nuw nsw i64 %9, 1
+  br label %8, !llvm.loop !352
+
+29:                                               ; preds = %15
+  call void @llvm.lifetime.end.p0(ptr nonnull %3) #43
+  br label %30
+
+30:                                               ; preds = %12, %8, %29
+  call void @llvm.memcpy.p0.p0.i64(ptr noundef nonnull align 8 dereferenceable(48) %4, ptr noundef nonnull align 16 dereferenceable(48) %2, i64 48, i1 false)
   call void @llvm.lifetime.end.p0(ptr nonnull %2) #43
-  ret ptr %3
-
-15:                                               ; preds = %11
-  %16 = getelementptr inbounds nuw i64, ptr %2, i64 %12
-  %17 = load i64, ptr %16, align 8, !tbaa !22
-  %18 = getelementptr inbounds nuw i64, ptr %3, i64 %12
-  store i64 %17, ptr %18, align 8, !tbaa !22
-  %19 = add nuw nsw i64 %12, 1
-  br label %11, !llvm.loop !352
+  ret ptr %4
 }
-
-; Function Attrs: nofree nounwind
-declare dso_local noundef i32 @sscanf(ptr noundef readonly captures(none), ptr noundef readonly captures(none), ...) local_unnamed_addr #8
 
 declare dllimport i32 @GetTempPathW(i32 noundef, ptr noundef) local_unnamed_addr #9
 
@@ -15934,7 +15951,7 @@ define internal fastcc ptr @header_part(ptr noundef readonly captures(none) %0, 
   br label %37
 
 33:                                               ; preds = %20
-  %34 = tail call i64 @strcspn(ptr noundef nonnull %26, ptr noundef nonnull @.str.279)
+  %34 = tail call i64 @strcspn(ptr noundef nonnull %26, ptr noundef nonnull @.str.278)
   %35 = tail call fastcc ptr @copy_part(ptr noundef nonnull %26, i64 noundef %34)
   %36 = tail call ptr @rt_trim(ptr noundef %35)
   br label %37
@@ -15961,7 +15978,7 @@ define internal fastcc ptr @keep_upload(ptr noundef %0, ptr noundef %1, ptr noun
   %15 = getelementptr i8, ptr %14, i64 -1
   %16 = sub nsw i64 1105, %13
   %17 = call i64 @rt_random_bits()
-  %18 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef %15, i64 noundef %16, ptr noundef nonnull @.str.247, i64 noundef %17)
+  %18 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef %15, i64 noundef %16, ptr noundef nonnull @.str.246, i64 noundef %17)
   %19 = call fastcc ptr @wide(ptr noundef nonnull @upload_folder)
   %20 = call i32 @CreateDirectoryW(ptr noundef %19, ptr noundef null) #43
   %21 = icmp eq i32 %20, 0
@@ -15983,7 +16000,7 @@ define internal fastcc ptr @keep_upload(ptr noundef %0, ptr noundef %1, ptr noun
   %27 = load i64, ptr @keep_upload.count, align 8, !tbaa !22
   %28 = add i64 %27, 1
   store i64 %28, ptr @keep_upload.count, align 8, !tbaa !22
-  %29 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef nonnull %7, i64 noundef 1136, ptr noundef nonnull @.str.287, ptr noundef nonnull @upload_folder, i64 noundef %28)
+  %29 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef nonnull %7, i64 noundef 1136, ptr noundef nonnull @.str.286, ptr noundef nonnull @upload_folder, i64 noundef %28)
   %30 = call fastcc ptr @open_file(ptr noundef nonnull %7, ptr noundef nonnull @.str.28)
   %31 = icmp eq ptr %30, null
   br i1 %31, label %38, label %32
@@ -16205,7 +16222,7 @@ define internal fastcc void @answer_data(ptr noundef captures(address) %0, i64 n
   call void @llvm.lifetime.start.p0(ptr nonnull %6) #43
   %7 = getelementptr inbounds nuw i8, ptr %0, i64 32
   %8 = trunc i64 %1 to i32
-  %9 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef nonnull %6, i64 noundef 128, ptr noundef nonnull @.str.291, i32 noundef %8)
+  %9 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef nonnull %6, i64 noundef 128, ptr noundef nonnull @.str.290, i32 noundef %8)
   call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull %6)
   %10 = call fastcc ptr @reason(i64 noundef %1)
   call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull %10)
@@ -16233,7 +16250,7 @@ define internal fastcc void @answer_data(ptr noundef captures(address) %0, i64 n
   %22 = load i64, ptr %21, align 8, !tbaa !113
   %23 = inttoptr i64 %22 to ptr
   %24 = call ptr @rt_lower(ptr noundef %23)
-  %25 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(15) @.str.265) #43
+  %25 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(15) @.str.264) #43
   %26 = icmp eq i32 %25, 0
   br i1 %26, label %27, label %28
 
@@ -16241,17 +16258,17 @@ define internal fastcc void @answer_data(ptr noundef captures(address) %0, i64 n
   br label %13, !llvm.loop !360
 
 28:                                               ; preds = %19
-  %29 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(11) @.str.276) #43
+  %29 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(11) @.str.275) #43
   %30 = icmp eq i32 %29, 0
   br i1 %30, label %27, label %31
 
 31:                                               ; preds = %28
-  %32 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(18) @.str.264) #43
+  %32 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(18) @.str.263) #43
   %33 = icmp eq i32 %32, 0
   br i1 %33, label %27, label %34
 
 34:                                               ; preds = %31
-  %35 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(11) @.str.244) #43
+  %35 = call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %24, ptr noundef nonnull dereferenceable(11) @.str.243) #43
   %36 = icmp eq i32 %35, 0
   %37 = load ptr, ptr %12, align 8, !tbaa !110
   %38 = getelementptr inbounds nuw %struct.Entry, ptr %37, i64 %16
@@ -16287,7 +16304,7 @@ define internal fastcc void @answer_data(ptr noundef captures(address) %0, i64 n
   br i1 %56, label %57, label %58
 
 57:                                               ; preds = %48
-  call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull @.str.292)
+  call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull @.str.291)
   br label %58
 
 58:                                               ; preds = %57, %48
@@ -16306,18 +16323,18 @@ define internal fastcc void @answer_data(ptr noundef captures(address) %0, i64 n
   br i1 %65, label %67, label %66
 
 66:                                               ; preds = %64, %63
-  call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull @.str.293)
+  call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull @.str.292)
   br label %67
 
 67:                                               ; preds = %18, %18, %66, %64
-  call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull @.str.294)
+  call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull @.str.293)
   switch i64 %1, label %68 [
     i64 304, label %70
     i64 204, label %70
   ]
 
 68:                                               ; preds = %67
-  %69 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef nonnull %6, i64 noundef 128, ptr noundef nonnull @.str.295, i64 noundef %3)
+  %69 = call i32 (ptr, i64, ptr, ...) @write_text(ptr noundef nonnull %6, i64 noundef 128, ptr noundef nonnull @.str.294, i64 noundef %3)
   call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull %6)
   br label %70
 
@@ -16325,7 +16342,7 @@ define internal fastcc void @answer_data(ptr noundef captures(address) %0, i64 n
   %71 = getelementptr inbounds nuw i8, ptr %0, i64 72
   %72 = load i8, ptr %71, align 8, !tbaa !276, !range !220, !noundef !221
   %73 = trunc nuw i8 %72 to i1
-  %74 = select i1 %73, ptr @.str.296, ptr @.str.116
+  %74 = select i1 %73, ptr @.str.295, ptr @.str.116
   call fastcc void @put_text(ptr noundef nonnull %7, ptr noundef nonnull %74)
   switch i64 %1, label %75 [
     i64 304, label %82
