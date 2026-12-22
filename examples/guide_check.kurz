@@ -1,0 +1,48 @@
+TAX :: 0.2
+type Phonebook = {text: text}
+scores: [float] = []
+half(x: float) = x / 2
+greet(name, b = 2) = "{name}{b}"
+counter() =
+    keep count := 0
+    count += 1
+    count
+model Node:
+    value: int
+    next: Node or nothing
+n := Node(1)
+if not n.next: print("no next")
+x := 5
+x = 6
+x++
+print(half(3), 7 // 2, 7 / 2, greet("a"), counter(), counter(), x, "\{")
+for i in 10..0 by -2: print(i)
+print((1..5).map(x => x * x), (1..<4))
+size := if x > 9: "big" else: "small"
+print(size, "{"{[1, 2]}" == "[1, 2]"}")
+t := " Hello World, ok "
+print(t.length, t.has("World"), t.find("zz"), t.trim().title(), "ab".repeat(3), t.split(","), t.split(), t.words(), "a\nb".lines(), "ab".characters(), "A".bytes(), "one two three".wrap(7))
+print(int("42"), float("2.5"), text(42), int(true), sqrt(16.0), power(2, 10), abs(-3), round(2.6), floor(2.6), ceil(2.1), PI)
+p := [3, 1, 2]
+p.add(4)
+p.add_all([5])
+p.insert(0, 9)
+p.remove_last()
+p.remove_at(0)
+print(p, p.find(2), p.join(", "), p.top(2), p.count(), p.count(x => x > 1), p.group(x => x % 2), p.sum(), p.average())
+who := "Bo"
+m := {name = "Ana", "full name" = "Ana K", (who) = "Bo"}
+nums := {1 = "one"}
+print(nums[1])
+ages := {Ana = 1, Bo = 2}
+ages.Ana = 30
+counts: {text: int} = {}
+word := "w"
+counts[word] += 1
+print(m, ages.Ana, ages[who], counts, "Ana" in ages, ages.get("Zed", 0), ages.keys(), ages.values(), ages.map(x => x + 1), ages.sort(), ages.top(1))
+d := parse_time("2026-12-21 14:30")
+e := parse_time("2026-12-21")
+print(d.year, d.second, d.text(), d.date(), d.clock(), d.weekday(), d.month_name(), d.add_days(30).date(), d.days_until(d.add_days(3)), d.seconds_until(d.add_minutes(1)), d.before(d.add_years(1)), d.after(e), d.stamp(), now().year > 2000, today().hour)
+print(min(1, 2), max(1, 2), arguments(), random(1, 1), file_exists("nope"))
+warn("to the error output")
+test "adds": check(half(2) == 1.0)
