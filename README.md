@@ -22,13 +22,13 @@ cake: 6.00
 Sum: 16.00
 ```
 
-**[Read the documentation](https://theabdullahsaleem.github.io/KURZ/)**
+**[Read the documentation](https://theabdullahsaleem.github.io/kurz/)**
 
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
 - **Few tokens:** 14–15% fewer than Python on average in small tasks, and 29–42% fewer in web apps with a database, such as the [online store](examples/store/store.kurz). An AI that does not know Kurz also needs to read its 3,000-token guide first.
-- **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/KURZ/#results) run as fast as C (3% slower), from 2.6 times faster to 2.3 times slower, and 14 times as fast as Python.
+- **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run as fast as C (3% slower), from 2.6 times faster to 2.3 times slower, and 14 times as fast as Python.
 - **Finds mistakes early:** wrong types, missing values and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers, requests and tests need no extra packages.
 
@@ -61,7 +61,7 @@ cd kurz
 | `kurz run game.kurz` | Runs the program right away |
 | `kurz build game.kurz` | Creates a program file that runs without Kurz |
 | `kurz test game.kurz` | Runs the tests in the file |
-| `kurz install money` | Gets a [package](https://theabdullahsaleem.github.io/KURZ/#packages), which a program uses with `use money` |
+| `kurz install money` | Gets a [package](https://theabdullahsaleem.github.io/kurz/#packages), which a program uses with `use money` |
 
 ## Examples
 
@@ -75,7 +75,7 @@ cd kurz
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), which holds the whole language in one short file. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/KURZ/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), which holds the whole language in one short file. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
 ## What is in this folder
 
@@ -92,7 +92,7 @@ AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), which holds
 | `llms.txt`, `mcp.kurz` | The guide for AI, and a program that lets AI tools search it |
 | `vscode/`, `raycast/` | The VS Code extension, and a search of the documentation from Raycast |
 
-To change the compiler, see [Changing the compiler](https://theabdullahsaleem.github.io/KURZ/#changing).
+To change the compiler, see [Changing the compiler](https://theabdullahsaleem.github.io/kurz/#changing).
 
 ## Licence
 
