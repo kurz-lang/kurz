@@ -1,0 +1,6 @@
+# int() turns true into 1 and false into 0
+print(int(true), int(false), int(3 != 4))
+changes := 0
+for i, letter in "kitten": changes += int(letter != "sitting"[i])
+print(changes)
+print(["a", "bb", "cc"].sum(x => int(x.length == 2)))

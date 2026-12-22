@@ -1,0 +1,12 @@
+# A try used as a value can name the problem after catch, like the block form
+check_age(age) =
+    if age < 0: fail("{age} is below zero")
+    age
+
+print(try: "{check_age(5)}" catch problem: "no: {problem}")
+print(try: "{check_age(-2)}" catch problem: "no: {problem}")
+size := try: int("12x") catch why: why.length
+print(size > 0)
+for x in [1, -1]:
+    answer := try: text(check_age(x)) catch problem: problem
+    print(answer)

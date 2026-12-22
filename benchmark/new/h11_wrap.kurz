@@ -1,0 +1,1 @@
+for line in "Kurz is a small readable language that compiles to fast native code and needs few tokens".wrap(24): print(line)

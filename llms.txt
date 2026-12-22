@@ -29,7 +29,7 @@ print("Sum: {items.sum(x => x.total()):.2f}", items.where(.count == 1).map(.name
 - Types are worked out: int (64-bit), float, bool, text (double quotes only), `[int]`, `{text: int}`, models. A variable keeps its type. Write one only when needed: `scores: [float] = []`, `half(x: float) = x / 2`.
 - New names: `x := 5`, `x: int = 5`, constants `TAX :: 0.2`, `MAX: int : 100`. `x = 6` only changes a variable that exists. `type Phonebook = {text: text}` names a type.
 - Text: `"{first} {last}"` (no `+` on text), formats `{x:.2f}` `{x:+.2f}`, `\{` for a plain bracket.
-- Operators: `+ - * /` (`/` always gives float), `//` (rounds down), `%`, `== != < <= > >=`, `and or not`, `in`, `not in`, `+= -= *= /=`, `x++` (only as a statement).
+- Operators: `+ - * /` (`/` always gives float), `//` (rounds down), `%`, `== != < <= > >=`, `and or not`, `in`, `not in`, `+= -= *= /= //= %=`, `x++` (only as a statement).
 - Ranges: `1..10` (includes 10), `1..<10`, `10..0 by -2`; in `for`, after `in`, and as lists in brackets: `(1..5).map(x => x * x)`.
 - `if a: ... else if b: ... else: ...`; as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false: `if items and not name:`.
 - Loops: `for item in items:`, `for i, item in items:`, `for key, value in ages:`, `while test:`, `break`, `continue`.
@@ -43,7 +43,7 @@ print("Sum: {items.sum(x => x.total()):.2f}", items.where(.count == 1).map(.name
 ## Text and maths
 
 - `.length` `.has(part)` `.starts_with(part)` `.ends_with(part)` `.find(part)` (-1 if missing) `.replace(old, new)` `.trim()` `.lower()` `.upper()` `.title()` `.repeat(3)`
-- Lists: `.split(",")` `.split()` (at spaces) `.words()` (without signs) `.lines()` `.characters()` `.bytes()`. Types: `int("42")` `float("2.5")` `text(42)`
+- Lists: `.split(",")` `.split()` (at spaces) `.words()` (without signs) `.lines()` `.characters()` `.bytes()`. `.wrap(30)` (lines of at most 30 characters). Types: `int("42")` `float("2.5")` `text(42)` `int(true)` (1)
 - `sqrt(x)` `power(x, y)` `abs(x)` `round(x)` `floor(x)` `ceil(x)` (these three give int) `sin` `cos` `tan` (radians) `log(x)` `exp(x)` `PI`
 
 ## Lists
@@ -74,6 +74,7 @@ try:
 catch problem:                  # the message, as text; the name is optional
     print("Failed: {problem}")
 size := try: int(answer) catch: 0
+note := try: "{int(answer)}" catch problem: problem
 ```
 
 `try` needs `catch`. It catches everything that stops the program, also `fail` and `check`.

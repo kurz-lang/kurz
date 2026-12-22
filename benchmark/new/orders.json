@@ -1,0 +1,6 @@
+[
+  {"customer": "Ana", "items": [{"name": "tea", "price": 2.5, "count": 2}, {"name": "cake", "price": 4.0, "count": 1}]},
+  {"customer": "Bo", "items": [{"name": "milk", "price": 1.2, "count": 3}]},
+  {"customer": "Cy", "items": [{"name": "coffee", "price": 9.5, "count": 2}]},
+  {"customer": "Ana", "items": [{"name": "jam", "price": 3.0, "count": 1}]}
+]

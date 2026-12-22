@@ -1,0 +1,9 @@
+model Product:
+    name: text
+    stock, minimum: int
+    short() = max(minimum - stock, 0)
+
+products := [Product("tea", 4, 10), Product("cake", 12, 5), Product("milk", 0, 6), Product("jam", 7, 7)]
+low := products.where(.short() > 0).sort(-.short())
+for product in low: print("order {product.short()} {product.name}")
+print("{low.length} of {products.length} products are low")

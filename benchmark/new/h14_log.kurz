@@ -1,0 +1,9 @@
+levels: {text: int} = {}
+errors: [text] = []
+for line in read("server.log").lines():
+    parts := line.split()
+    levels[parts[2]] += 1
+    if parts[2] == "ERROR": errors.add(parts[3..-1].join(" "))
+counts := levels.top()
+print(counts.keys().map(x => "{x} {counts[x]}").join(", "))
+for message, count in errors.count().top(2): print("{count}x {message}")

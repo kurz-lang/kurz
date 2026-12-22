@@ -6,6 +6,7 @@ use "llvm.c":
     machine_name(): text                               # x64 or arm64
     llvm_start(library: text): int            # 1 if it worked
     llvm_add(code: text): text                    # gives back the problem, if any
+    llvm_reachable(support: text, used: text): text    # only the support code that used can reach
     llvm_run(arguments: [text]): int          # gives back the exit code
     llvm_save(path: text): int                # 1 if it worked
     is_folder(path: text): int                # 1 if it is one
@@ -91,6 +92,7 @@ TEXT_METHODS := {
     "words" = Standard([], "[text]", "rt_words"),
     "repeat" = Standard(["int"], "text", "rt_repeat"),
     "lines" = Standard([], "[text]", "rt_lines"),
+    "wrap" = Standard(["int"], "[text]", "rt_wrap", true),
     "characters" = Standard([], "[text]", "rt_characters"),
     "bytes" = Standard([], "[int]", "rt_bytes")
 }
@@ -184,9 +186,10 @@ after_text(chars: [text], start, line) =
     mistake(line, "this text has no closing \"")
 
 symbol_at(chars: [text], i) =
-    if chars[i..i + 2].join("") == "..<": return "..<"
+    three := chars[i..i + 2].join("")
+    if three in ["..<", "//="]: return three
     two := chars[i..i + 1].join("")
-    if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "=>", ":=", "::"]: return two
+    if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "%=", "=>", ":=", "::"]: return two
     if "-+*/%<>=():;,.[]\{}".has(chars[i]): chars[i] else: ""
 
 # inside: whether this is an expression inside a text
@@ -657,7 +660,7 @@ model Parser:
             if sign == ":=": expect("=", "after the type")
             return Node("set", line, sign, [checked_target(place), expression()], [], [], false, type)
         place = expression()
-        operator := accept_any(["=", ":=", "::", "++", "+=", "-=", "*=", "/="])
+        operator := accept_any(["=", ":=", "::", "++", "+=", "-=", "*=", "/=", "//=", "%="])
         if operator == "": return Node("do", line, "", [place])
         checked_target(place)
         if operator == "=": Node("set", line, "", [place, expression()])
@@ -665,7 +668,7 @@ model Parser:
             if place.kind != "name": mistake(line, "\"{operator}\" makes a new name, so it needs a plain name before it")
             Node("set", line, operator, [place, expression()])
         else if operator == "++": Node("change", line, "+", [place, Node("number", line, "1")])
-        else: Node("change", line, operator[0], [place, expression()])
+        else: Node("change", line, operator[0..<operator.length - 1], [place, expression()])
 
     checked_target(node: Node) =
         if not (node.kind in ["name", "field", "index"]):
@@ -1131,12 +1134,23 @@ model Loop:
     name: text
     values: [Value]
 
+# The names after "catch" in a try that is used as a value: print(try: f() catch problem: "{problem}")
+find_catch_names(parts: [Node], names: {text: bool}) =
+    for part in parts:
+        if part.kind != "lambda":
+            if part.kind == "try":
+                for name in part.names: names[name] = true
+            find_catch_names(part.parts, names)
+            find_catch_names(part.body, names)
+            find_catch_names(part.other, names)
+
 # Collects the names that are given a value anywhere in these statements.
 find_assigned(body: [Node], names: {text: bool}) =
     for node in body:
         if node.kind in ["set", "change"] and node.parts[0].kind == "name": names[node.parts[0].name] = true
         for name in node.names: names[name] = true
         find_assigned(node.body, names)
+        find_catch_names(node.parts, names)
         if node.kind == "do" and node.parts[0].kind in ["if", "try"]:
             for name in node.parts[0].names: names[name] = true
             find_assigned(node.parts[0].body, names)
@@ -2805,6 +2819,7 @@ model Compiler:
         if wanted == "text": return value_text(value, at)
         if value.type == "text": return call_at(wanted, if wanted == "int": "rt_text_to_int" else: "rt_text_to_dec", [value], at)
         if value.type == "float": return call_at(wanted, "rt_dec_to_int", [value], at)
+        if value.type == "bool" and wanted == "int": return produce("int", "zext i1 {value.code} to i64")    # 1 or 0
         if value.type != "int": mistake(at, "cannot turn {a(value.type)} into {a(wanted)}")
         convert(value, wanted)
 
@@ -3697,8 +3712,12 @@ if target != "":
     exit(0)
 
 if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM from {home()}/tools/llvm")
-add_code("{c_code(runtime, support_part, "")}\n{code}{if command == "build": MAIN else: ""}")
-for library in parser.libraries: add_code(c_code("{folder}{library.path}", "", ""))
+# Only the support code that the program can reach goes to LLVM, so that it does not improve and translate the rest
+# each time: a program with JSON, tables or the web is ready several times sooner.
+own_code := "{code}{if command == "build": MAIN else: ""}"
+library_code := parser.libraries.map(x => c_code("{folder}{x.path}", "", ""))
+add_code("{llvm_reachable(c_code(runtime, support_part, ""), "{own_code}\n{library_code.join("\n")}")}\n{own_code}")
+for other in library_code: add_code(other)
 
 if command != "build": exit(llvm_run(inputs[2..-1]))
 

@@ -109,3 +109,8 @@ default_order
 library_lines
 print_nothing
 title
+int_bool
+catch_value_name
+divide_change
+wrap
+wrap_width

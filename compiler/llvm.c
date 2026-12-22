@@ -176,6 +176,127 @@ static void add_system_functions(Text code) {
 }
 #endif
 
+/* The parts of the support code: a function, a global or a line that always stays */
+typedef struct Part {
+    Text start, end, name;
+    size_t name_length;
+    bool needed;
+} Part;
+
+static bool name_char(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '$' ||
+           c == '-';
+}
+
+/* The name after an @, such as rt_add in @rt_add or f_.x in @"f_.x". Gives back where it ends. */
+static Text name_after(Text at, Text *name, size_t *length) {
+    if (*at == '"') {
+        Text end = strchr(at + 1, '"');
+        if (!end) end = at + strlen(at);
+        *name = at + 1;
+        *length = (size_t)(end - at - 1);
+        return *end ? end + 1 : end;
+    }
+    Text end = at;
+    while (name_char(*end)) end++;
+    *name = at;
+    *length = (size_t)(end - at);
+    return end;
+}
+
+static size_t name_hash(Text name, size_t length) {
+    size_t hash = 14695981039346656037u;
+    for (size_t i = 0; i < length; i++) hash = (hash ^ (unsigned char)name[i]) * 1099511628211u;
+    return hash;
+}
+
+/* Marks each part that the code from start to end names, and the parts that those name, and so on. */
+static void mark_named(Text start, Text end, Part *parts, size_t *table, size_t table_size, size_t *waiting,
+                       size_t *waiting_count) {
+    for (Text at = start; (at = memchr(at, '@', (size_t)(end - at))) != NULL;) {
+        Text name;
+        size_t length;
+        at = name_after(at + 1, &name, &length);
+        if (!length) continue;
+        for (size_t i = name_hash(name, length) & (table_size - 1); table[i]; i = (i + 1) & (table_size - 1)) {
+            Part *part = &parts[table[i] - 1];
+            if (part->name_length == length && memcmp(part->name, name, length) == 0) {
+                if (!part->needed) {
+                    part->needed = true;
+                    waiting[(*waiting_count)++] = table[i] - 1;
+                }
+                break;
+            }
+        }
+    }
+}
+
+/* Leaves out the functions and globals of the support code that the program can never reach, so that LLVM does not
+   improve and translate them each time. used: the program's own code. */
+Text llvm_reachable(Text support, Text used) {
+    size_t count = 0, capacity = 1024;
+    Part *parts = malloc(capacity * sizeof *parts);
+    for (Text line = support; *line;) {
+        Text end = strchr(line, '\n');
+        end = end ? end + 1 : line + strlen(line);
+        bool is_function = strncmp(line, "define ", 7) == 0, is_global = *line == '@';
+        Text last = end;
+        /* a function's body goes on until a line that is only }, with Windows line ends too */
+        while (is_function && *last && !(last[0] == '}' && (last[1] == '\n' || last[1] == '\r' || !last[1]))) {
+            Text next = strchr(last, '\n');
+            last = next ? next + 1 : last + strlen(last);
+        }
+        if (is_function && *last) {
+            Text next = strchr(last, '\n');
+            last = next ? next + 1 : last + strlen(last);
+        }
+        if (count == capacity) parts = realloc(parts, (capacity *= 2) * sizeof *parts);
+        Part *part = &parts[count++];
+        part->start = line;
+        part->end = last;
+        part->name = NULL;
+        part->name_length = 0;
+        part->needed = true;
+        if (is_function || is_global) {
+            Text at = is_global ? line : memchr(line, '@', (size_t)(end - line));
+            if (at) {
+                name_after(at + 1, &part->name, &part->name_length);
+                /* LLVM's own lists, such as @llvm.used, always stay */
+                part->needed = part->name_length > 5 && strncmp(part->name, "llvm.", 5) == 0;
+            }
+        }
+        line = last;
+    }
+    size_t table_size = 64;
+    while (table_size < count * 2) table_size *= 2;
+    size_t *table = calloc(table_size, sizeof *table), *waiting = malloc(count * sizeof *waiting), waiting_count = 0;
+    for (size_t p = 0; p < count; p++) {
+        if (!parts[p].name_length) continue;
+        size_t i = name_hash(parts[p].name, parts[p].name_length) & (table_size - 1);
+        while (table[i]) i = (i + 1) & (table_size - 1);
+        table[i] = p + 1;
+    }
+    for (size_t p = 0; p < count; p++) {
+        if (parts[p].needed) waiting[waiting_count++] = p;
+    }
+    mark_named(used, used + strlen(used), parts, table, table_size, waiting, &waiting_count);
+    while (waiting_count) {
+        Part *part = &parts[waiting[--waiting_count]];
+        mark_named(part->start, part->end, parts, table, table_size, waiting, &waiting_count);
+    }
+    char *result = malloc(strlen(support) + 1), *out = result;
+    for (size_t p = 0; p < count; p++) {
+        if (!parts[p].needed) continue;
+        memcpy(out, parts[p].start, (size_t)(parts[p].end - parts[p].start));
+        out += parts[p].end - parts[p].start;
+    }
+    *out = 0;
+    free(parts);
+    free(table);
+    free(waiting);
+    return result;
+}
+
 /* Adds code to the program. Gives back the problem, or "". */
 Text llvm_add(Text code) {
     Text problem = "";

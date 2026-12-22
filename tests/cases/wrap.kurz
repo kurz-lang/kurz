@@ -1,0 +1,6 @@
+# .wrap(width) puts the words in lines of at most width characters
+for line in "Kurz is a small readable language that compiles to fast native code".wrap(20): print(line)
+print("".wrap(5))
+print("a verylongword b".wrap(4))
+print("  many   spaces\nand lines  ".wrap(30))
+print("éé éé".wrap(5))

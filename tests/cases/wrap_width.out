@@ -1,0 +1,2 @@
+error on line 1: wrap needs a width of at least 1
+exit 1

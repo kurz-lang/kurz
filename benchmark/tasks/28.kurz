@@ -1,21 +1,14 @@
-# Gives back the problem, or ""
 visit(name, needs, order, visiting) =
-    if name in order: return ""
-    if name in visiting: return "error: cycle at {name}"
+    if name in order: return
+    if name in visiting: fail("cycle at {name}")
     visiting.add(name)
-    for need in needs[name]:
-        problem := visit(need, needs, order, visiting)
-        if problem: return problem
+    for need in needs[name]: visit(need, needs, order, visiting)
     order.add(name)
-    ""
 
 build_order(needs) =
     order := []
-    visiting := []
-    for name in needs:
-        problem := visit(name, needs, order, visiting)
-        if problem: return problem
+    for name in needs: visit(name, needs, order, [])
     order.join(" ")
 
-print(build_order({app = ["db", "web"], web = ["http"], db = [], http = []}))
-print(build_order({a = ["b"], b = ["a"]}))
+for needs in [{app = ["db", "web"], web = ["http"], db = [], http = []}, {a = ["b"], b = ["a"]}]:
+    print(try: build_order(needs) catch problem: "error: {problem}")

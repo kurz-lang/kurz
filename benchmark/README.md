@@ -8,7 +8,7 @@ How Kurz compares with other languages in tokens and speed. Every program runs, 
 | `store/` | A bigger web app: [examples/store](../examples/store) and the same store with FastAPI |
 | `shop/` | One ordinary program in seven languages: `compare.py` measures size, time, memory and build time |
 | `mistakes/` | Three common mistakes in the same languages |
-| `new/` | 10 tasks written after the language was settled, in Kurz and Python. h8 later showed that `.title()` was missing; it was added, and h8 uses it |
+| `new/` | 15 tasks written after the language was settled, in Kurz and Python. h8, h11 and h13 showed that `.title()`, `.wrap()` and `%=` were missing; they were added and the tasks use them. Before h11 and h13 did, the 15 averaged 2% |
 | `tasks/` | Kurz solutions to 20 of the tasks in `draft/tasks/` |
 | `speed/` | The programs behind the speed table in the documentation: `compare.py` measures them |
 | `draft/` | The first study, made before Kurz had a compiler, with the solutions in the other languages |
@@ -30,8 +30,8 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 | Tasks | Compared with | Tokens saved |
 |---|---|---|
-| 10 new tasks | Python | 17% |
-| 20 tasks used while designing the language | Python | 14% |
+| 15 new tasks | Python | 14% |
+| 20 tasks used while designing the language | Python | 15% |
 | 13 of those tasks | Nim | 32% |
 | | TypeScript | 36% |
 | | Go | 51% |
@@ -57,7 +57,7 @@ Python takes 14.03 s as written, and 9.13 s with its main code in a function. Ku
 |---|---|---|---|
 | Server | 881 | 1269 | 31% |
 | With the web page | 1333 | 1721 | 23% |
-| With the page and the Kurz guide | 4213 | 1721 | -145% |
+| With the page and the Kurz guide | 4251 | 1721 | -147% |
 
 ## The web app
 

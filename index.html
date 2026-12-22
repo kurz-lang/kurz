@@ -216,8 +216,8 @@ print(name, age, price, ready)</pre>
 <tr><td><code>{text: int}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
 <tr><td><code>Item or nothing</code></td><td>An item of a <a href="#models">model</a>, or <code>nothing</code></td><td><code>nothing</code></td></tr>
 </table></div>
-<p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code> and <code>/=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
-<p>You rarely need to write a type, but you can: <code>scores: [float] = []</code> makes a new variable with that type. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3.</p>
+<p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code> and <code>%=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
+<p>You rarely need to write a type, but you can: <code>scores: [float] = []</code> makes a new variable with that type. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3, and <code>int(true)</code> gives 1, so <code>total += int(a != b)</code> counts differences.</p>
 <h3>New names, changes and constants</h3>
 <p>Every new name starts with <code>:</code>. A constant is a name that cannot be given another value.</p>
 <pre class="run">price := 50
@@ -293,6 +293,7 @@ Zoë Jones true</pre>
 <tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
 <tr><td><code>.words()</code></td><td>A list of the words, without spaces, commas and other signs</td></tr>
 <tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row</td></tr>
+<tr><td><code>.wrap(30)</code></td><td>A list of lines of at most 30 characters, with the words in order. A longer word gets a line of its own</td></tr>
 <tr><td><code>.bytes()</code></td><td>A list of the numbers the text is stored as (UTF-8)</td></tr>
 </table></div>
 
@@ -920,7 +921,7 @@ print(big + 1)</pre>
 <pre class="msg">error on line 2: the number is too large</pre>
 <p>A program that stops this way ends with exit code 1.</p>
 <h3>Going on after an error</h3>
-<p><code>try</code> runs some code. If anything in it fails, the rest of it is skipped and the code after <code>catch</code> runs. A name after <code>catch</code> holds the message.</p>
+<p><code>try</code> runs some code. If anything in it fails, the rest of it is skipped and the code after <code>catch</code> runs. A name after <code>catch</code> holds the message, also when <code>try</code> gives a value.</p>
 <pre class="run">to_number(answer) =
     try:
         return int(answer)
@@ -931,10 +932,12 @@ print(big + 1)</pre>
 print(to_number("12") + to_number("many"))
 
 size := try: int("large") catch: 10
-print(size)</pre>
+print(size)
+print(try: "{int("2.5")}" catch problem: "no: {problem}")</pre>
 <pre class="out">sorry, "many" is not a whole number
 12
-10</pre>
+10
+no: "2.5" is not a whole number</pre>
 
 <h2 id="keywords">Keywords</h2>
 <p>Kurz has 16 keywords:</p>
@@ -1751,7 +1754,7 @@ int main(void) {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 2,800 tokens, so short talks with an AI can cost more.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 3,000 tokens, so short talks with an AI can cost more.</li>
 <li>C and Go are still faster in some programs, and they can do several things at once.</li>
 </ul>
 <h3>A web app</h3>
@@ -1780,20 +1783,20 @@ int main(void) {
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
 <tr><td>The server</td><td><strong>881</strong></td><td>1269</td><td>31%</td></tr>
 <tr><td>The server and its web page, which is the same in both</td><td><strong>1333</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the Kurz guide, for an AI that does not know Kurz</td><td>4213</td><td><strong>1721</strong></td><td>−145%</td></tr>
+<tr><td>Also the Kurz guide, for an AI that does not know Kurz</td><td>4251</td><td><strong>1721</strong></td><td>−147%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it only pays off in long work with Kurz. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">
-<span>against Python, 10 new tasks</span><i style="width:17%"></i><span>17%</span>
-<span>against Python, 20 earlier tasks</span><i style="width:14%"></i><span>14%</span>
+<span>against Python, 15 new tasks</span><i style="width:14%"></i><span>14%</span>
+<span>against Python, 20 earlier tasks</span><i style="width:15%"></i><span>15%</span>
 <span>against Nim, 13 of those</span><i style="width:32%"></i><span>32%</span>
 <span>against TypeScript, 13 of those</span><i style="width:36%"></i><span>36%</span>
 <span>against Go, 13 of those</span><i style="width:51%"></i><span>51%</span>
 <span>against C, 13 of those</span><i style="width:58%"></i><span>58%</span>
 </div></figure>
-<p>The new tasks were written after the language was settled. One of them, h8, later showed that Kurz had no <code>.title()</code>; it was added and h8 uses it, which took the average from 14% to 17%. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
+<p>The new tasks were written after the language was settled. Some of them showed parts that Kurz was missing: h8 <code>.title()</code>, h11 <code>.wrap()</code> and h13 <code>%=</code>. These were added and the tasks use them; before h11 and h13 did, the 15 new tasks averaged 2%. Kurz is still a little longer than Python in h12, which reads JSON and needs models for it. Programs that are mostly logic are about the same size as in Python; working with data, the web and databases saves the most. Tokens are counted with OpenAI's o200k_base tokenizer. The same author wrote the language, the tasks and all the solutions.</p>
 <h3>Speed in seven kinds of work</h3>
 <p><strong>On average, Kurz is as fast as C:</strong> it takes 3% longer, counting each kind of work equally, and all seven together take 1.77 seconds in Kurz and 1.92 in C. Kurz is faster in four of them; the range goes from 2.6 times faster than C, with many small objects, to 2.3 times slower, in matrix maths. On average it is 2.2 times as fast as JavaScript and 14 times as fast as Python.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>

@@ -975,6 +975,29 @@ List *rt_lines(Text text) {
     return list;
 }
 
+/* The words of a text in lines of at most width characters, with one space between words. A word that is longer gets
+   a line of its own. */
+List *rt_wrap(Text text, int64_t width, int line) {
+    if (width < 1) rt_fail("wrap needs a width of at least 1", line);
+    List *words = rt_split_spaces(text), *lines = rt_list(0, true);
+    Text current = NULL;
+    int64_t shown = 0;
+    for (int64_t i = 0; i < words->length; i++) {
+        Text word = (Text)words->items[i];
+        int64_t length = rt_text_length(word);
+        if (current && shown + 1 + length <= width) {
+            current = rt_join(rt_join(current, " "), word);
+            shown += 1 + length;
+        } else {
+            if (current) rt_list_add(lines, (int64_t)current);
+            current = word;
+            shown = length;
+        }
+    }
+    if (current) rt_list_add(lines, (int64_t)current);
+    return lines;
+}
+
 /* The words in a text: letters, digits, _ and ' inside a word. Everything else is left out. */
 static bool in_word(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || (unsigned char)c >= 128;
