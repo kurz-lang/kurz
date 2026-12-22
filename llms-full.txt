@@ -106,7 +106,8 @@ serve(8000, {
 - `"EVERY 10 minutes" = request => clean()` runs between requests (seconds, minutes, hours, days).
 - Wrong JSON gives 400, a missing table item 404, other problems 500. `serve(8000, routes, "0.0.0.0")` lets other computers in.
 - `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status .text .headers`; a map of headers can come last.
-- Requests are answered one at a time, so two can never change the same thing at once; a route should not take long.
+- Requests are answered one at a time, so two can never change the same thing at once; a route should not take long. Each is shown in the terminal (`log_requests(false)` stops that).
+- Before `serve`: `use_https("fullchain.pem", "privkey.pem")` (needs OpenSSL 3), `allow_origin("https://myapp.com")` or `allow_origin("*")` lets pages of other sites call the server.
 
 ## Passwords and keys
 
@@ -123,6 +124,6 @@ int is `int64_t`, float `double`, bool `bool`, text `const char *`.
 
 ## What Kurz does not have
 
-- No time zones, HTTPS servers or running several things at once.
+- No time zones or running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()`, single quotes or `+` on text.
 - No functions inside functions. Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.

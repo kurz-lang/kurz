@@ -907,7 +907,9 @@ serve(8000, {
 <ul>
 <li>If a function fails, the server goes on. It shows the problem in the terminal, and the visitor only gets "Internal Server Error". <code>fail(422, "the age is too low")</code> answers with that status and message instead, also from deep inside other functions or <code>all_or_nothing</code>. Wrong JSON gets 400 with the reason, and a missing item of a table gets 404.</li>
 <li>Only this computer can reach the server. <code>serve(8000, routes, "0.0.0.0")</code> opens it to others.</li>
-<li>Requests are answered one at a time, so two of them can never change the same data at once, but a slow route makes the others wait. There is no HTTPS; on the internet, put a server such as Caddy or nginx in front. Cookies get the Secure mark by themselves when that server says the visitor used HTTPS (the header <code>X-Forwarded-Proto</code>).</li>
+<li>Requests are answered one at a time, so two of them can never change the same data at once, but a slow route makes the others wait. Each request is shown in the terminal, such as <code>GET /users/1 200 (2 ms)</code>; <code>log_requests(false)</code> stops that.</li>
+<li><code>use_https("fullchain.pem", "privkey.pem")</code> before <code>serve</code> makes it speak HTTPS, with a certificate such as one from Let's Encrypt. It needs OpenSSL 3: on Linux the package <code>libssl3</code>, which most systems have; on a Mac <code>brew install openssl@3</code>; on Windows the files <code>libssl-3-x64.dll</code> and <code>libcrypto-3-x64.dll</code> beside the program, or Git for Windows. A server such as Caddy in front works too. Cookies get the Secure mark over HTTPS, also when the server in front says the visitor used it (the header <code>X-Forwarded-Proto</code>).</li>
+<li><code>allow_origin("https://myapp.com")</code> before <code>serve</code> lets pages of that site call the server, such as a front end on its own address; <code>allow_origin("*")</code> lets every site. Kurz answers the browser's questions about it (CORS) by itself.</li>
 </ul>
 <h3>Logins, files and jobs</h3>
 <pre class="code">model Account:

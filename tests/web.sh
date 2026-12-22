@@ -27,4 +27,18 @@ end=
 [ -f tests/web/server.exe ] && end=.exe
 check "built" tests/web/server$end tests/web/client$end
 rm tests/web/server$end tests/web/client$end
+# HTTPS, where OpenSSL can make a certificate for it
+if command -v openssl > /dev/null; then
+    MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -keyout cache/key.pem -out cache/cert.pem -days 1 -subj "/CN=localhost" 2> /dev/null
+    $compiler run tests/web/https.kurz > cache/https.txt 2>&1 &
+    process=$!
+    rm -f cache/answer.txt
+    for i in $(seq 100); do
+        curl -sk https://127.0.0.1:8124/hi > cache/answer.txt && break
+        sleep 0.1
+    done
+    kill $process
+    wait $process 2> /dev/null
+    [ "$(cat cache/answer.txt 2> /dev/null)" = "hi over https" ] || { echo "FAILED: HTTPS"; cat cache/https.txt; exit 1; }
+fi
 echo "The web works"

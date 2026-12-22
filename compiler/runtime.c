@@ -3133,7 +3133,84 @@ typedef struct Connection {
     size_t sent;
     time_t last;
     bool closes; /* once everything is sent */
+    void *tls;   /* OpenSSL's state of an HTTPS connection */
+    bool shaking, wants_out; /* the TLS handshake is not done yet; OpenSSL waits until it can send */
 } Connection;
+
+/* HTTPS, with OpenSSL 3 from the system, which a program only loads when it calls use_https */
+#define TLS_FUNCTIONS(F) \
+    F(const void *, TLS_server_method, (void)) \
+    F(void *, SSL_CTX_new, (const void *)) \
+    F(long, SSL_CTX_ctrl, (void *, int, long, void *)) \
+    F(int, SSL_CTX_use_certificate_chain_file, (void *, const char *)) \
+    F(int, SSL_CTX_use_PrivateKey_file, (void *, const char *, int)) \
+    F(int, SSL_CTX_check_private_key, (const void *)) \
+    F(void *, SSL_new, (void *)) \
+    F(int, SSL_set_fd, (void *, int)) \
+    F(void, SSL_set_accept_state, (void *)) \
+    F(int, SSL_do_handshake, (void *)) \
+    F(int, SSL_read, (void *, void *, int)) \
+    F(int, SSL_write, (void *, const void *, int)) \
+    F(int, SSL_get_error, (const void *, int)) \
+    F(void, SSL_free, (void *))
+
+#define DECLARE_TLS(result, name, inputs) static result(*tls_##name) inputs;
+TLS_FUNCTIONS(DECLARE_TLS)
+enum { TLS_WANT_READ = 2, TLS_WANT_WRITE = 3, TLS_FILE_PEM = 1 };
+static void *tls_context;
+
+static bool load_tls(void) {
+#ifdef _WIN32
+    /* beside the program or on the PATH, then the copies that come with Git and with the OpenSSL installer */
+    HMODULE library = LoadLibraryW(L"libssl-3-x64.dll");
+    const wchar_t *places[] = {L"C:\\Program Files\\Git\\mingw64\\bin\\libssl-3-x64.dll",
+                               L"C:\\Program Files\\OpenSSL-Win64\\bin\\libssl-3-x64.dll",
+                               L"C:\\Program Files\\OpenSSL-Win64\\libssl-3-x64.dll"};
+    for (size_t i = 0; !library && i < sizeof places / sizeof *places; i++) {
+        library = LoadLibraryExW(places[i], NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+    }
+#define FIND_TLS(name) (void *)GetProcAddress(library, name)
+#else
+    const char *places[] = {"libssl.so.3", "/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib", "/usr/local/opt/openssl@3/lib/libssl.3.dylib"};
+    void *library = NULL;
+    for (size_t i = 0; !library && i < sizeof places / sizeof *places; i++) library = dlopen(places[i], RTLD_NOW);
+#define FIND_TLS(name) dlsym(library, name)
+#endif
+    if (!library) return false;
+    bool found = true;
+#define LOAD_TLS(result, name, inputs) found &= (tls_##name = (result(*) inputs)FIND_TLS(#name)) != NULL;
+    TLS_FUNCTIONS(LOAD_TLS)
+    return found;
+}
+
+/* use_https("cert.pem", "key.pem"), before serve */
+void rt_use_https(Text certificate, Text key, int line) {
+    if (!tls_SSL_new && !load_tls()) {
+        rt_fail("HTTPS needs OpenSSL 3. On Linux, install the package libssl3 (or openssl); on a Mac: brew install openssl@3; "
+                "on Windows, put libssl-3-x64.dll and libcrypto-3-x64.dll beside the program, or install Git for Windows", line);
+    }
+    void *context = tls_SSL_CTX_new(tls_TLS_server_method());
+    if (!context) rt_fail("OpenSSL cannot start", line);
+    tls_SSL_CTX_ctrl(context, 123 /* the oldest version */, 0x0303 /* TLS 1.2 */, NULL);
+    tls_SSL_CTX_ctrl(context, 33 /* modes */, 1 | 2 /* partial writes, from a buffer that moves */, NULL);
+    if (!rt_file_exists(certificate)) rt_fail(rt_join("there is no certificate file ", certificate), line);
+    if (!rt_file_exists(key)) rt_fail(rt_join("there is no key file ", key), line);
+    if (tls_SSL_CTX_use_certificate_chain_file(context, certificate) != 1) {
+        rt_fail(rt_join(certificate, " is not a certificate in PEM form, which starts with -----BEGIN CERTIFICATE-----"), line);
+    }
+    if (tls_SSL_CTX_use_PrivateKey_file(context, key, TLS_FILE_PEM) != 1) {
+        rt_fail(rt_join(rt_join(key, " is not a private key in PEM form without a password, or not the key of "), certificate), line);
+    }
+    if (tls_SSL_CTX_check_private_key(context) != 1) rt_fail(rt_join(rt_join(key, " is not the key of "), certificate), line);
+    tls_context = context;
+}
+
+/* After a TLS step that did not finish: whether to wait, or to give up on the connection */
+static bool tls_waits(Connection *c, int result) {
+    int problem = tls_SSL_get_error(c->tls, result);
+    c->wants_out = problem == TLS_WANT_WRITE;
+    return problem == TLS_WANT_READ || problem == TLS_WANT_WRITE;
+}
 
 static Socket listener = INVALID_SOCKET;
 static Connection connections[MOST_CONNECTIONS];
@@ -3168,13 +3245,14 @@ void rt_open(int64_t port, Text address, int line) {
         rt_fail(message, line);
     }
     never_wait(listener);
-    write_text(message, sizeof message, "Serving on http://%s:%d (press Ctrl+C to stop)\n",
+    write_text(message, sizeof message, "Serving on %s://%s:%d (press Ctrl+C to stop)\n", tls_context ? "https" : "http",
                strcmp(address, "0.0.0.0") ? address : "localhost", (int)port);
     fputs(message, stdout);
     fflush(stdout);
 }
 
 static void drop(int i) {
+    if (connections[i].tls) tls_SSL_free(connections[i].tls);
     close_socket(connections[i].socket);
     free(connections[i].in.data);
     free(connections[i].out.data);
@@ -3210,6 +3288,48 @@ static Text reason(int64_t status) {
 
 static bool through_https; /* the request came through a proxy that speaks HTTPS, so cookies can be Secure */
 static char wished_tag[128]; /* If-None-Match: the browser has the file with this ETag already */
+static char *allowed_origins;  /* sites whose pages may ask this server, one to a line, from allow_origin */
+static char asking_origin[256]; /* the Origin of the request, the site of the page that asks */
+static bool logs_requests = true;
+static char asked_method[16], asked_path[200];
+static uint64_t asked_at; /* in milliseconds */
+
+static uint64_t milliseconds(void) {
+#ifdef _WIN32
+    return GetTickCount64();
+#else
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000;
+#endif
+}
+
+void rt_log_requests(int64_t on) {
+    logs_requests = on & 1;
+}
+
+/* allow_origin("https://myapp.com"), or "*" for every site */
+void rt_allow_origin(Text origin, int line) {
+    if (!*origin || strpbrk(origin, " \r\n,")) rt_fail("allow_origin needs one site, such as \"https://myapp.com\", or \"*\" for all", line);
+    size_t old = allowed_origins ? strlen(allowed_origins) : 0;
+    allowed_origins = realloc(allowed_origins, old + strlen(origin) + 2);
+    if (!allowed_origins) out_of_memory();
+    allowed_origins[old] = '\0';
+    strcat(allowed_origins, origin);
+    strcat(allowed_origins, "\n");
+}
+
+/* What Access-Control-Allow-Origin says for this request, or NULL if its site is not allowed */
+static Text allowed_origin(void) {
+    if (!allowed_origins || !*asking_origin) return NULL;
+    for (Text at = allowed_origins; *at;) {
+        size_t length = strcspn(at, "\n");
+        if (length == 1 && *at == '*') return "*";
+        if (length == strlen(asking_origin) && !strncmp(at, asking_origin, length)) return asking_origin;
+        at += length + 1;
+    }
+    return NULL;
+}
 
 /* Puts an answer in line to be sent. */
 static void answer_data(Connection *to, int64_t status, Text text, size_t length, Map *headers) {
@@ -3239,6 +3359,19 @@ static void answer_data(Connection *to, int64_t status, Text text, size_t length
         put_text(out, "Content-Type: text/plain; charset=utf-8\r\n");
     }
     put_text(out, "X-Content-Type-Options: nosniff\r\n");
+    Text origin = to == asking ? allowed_origin() : NULL;
+    if (origin) {
+        put_text(out, "Access-Control-Allow-Origin: ");
+        put_text(out, origin);
+        put_text(out, strcmp(origin, "*") ? "\r\nAccess-Control-Allow-Credentials: true\r\nVary: Origin\r\n" : "\r\n");
+    }
+    if (logs_requests && to == asking && *asked_method && status >= 200) {
+        char entry[300];
+        write_text(entry, sizeof entry, "%s %s %d (%llu ms)\n", asked_method, asked_path, (int)status,
+                   (unsigned long long)(milliseconds() - asked_at));
+        fputs(entry, stdout);
+        fflush(stdout);
+    }
     if (has_body) {
         write_text(line, sizeof line, "Content-Length: %llu\r\n", (unsigned long long)length);
         put_text(out, line);
@@ -3552,8 +3685,12 @@ static Request *take_request(Connection *from) {
     }
     forget_uploads();
     read_cookies((Text)rt_map_get_or(request->headers, (int64_t)"cookie", (int64_t)""), request->cookies);
-    through_https = !strcmp(rt_lower((Text)rt_map_get_or(request->headers, (int64_t)"x-forwarded-proto", (int64_t)"")), "https");
+    through_https = tls_context || !strcmp(rt_lower((Text)rt_map_get_or(request->headers, (int64_t)"x-forwarded-proto", (int64_t)"")), "https");
     write_text(wished_tag, sizeof wished_tag, "%s", (Text)rt_map_get_or(request->headers, (int64_t)"if-none-match", (int64_t)""));
+    write_text(asking_origin, sizeof asking_origin, "%s", (Text)rt_map_get_or(request->headers, (int64_t)"origin", (int64_t)""));
+    write_text(asked_method, sizeof asked_method, "%s", request->method);
+    write_text(asked_path, sizeof asked_path, "%s", request->path);
+    asked_at = milliseconds();
     Text type = (Text)rt_map_get_or(request->headers, (int64_t)"content-type", (int64_t)""), lower_type = rt_lower(type);
     request->text = "";
     if (!strncmp(lower_type, "multipart/form-data", 19)) {
@@ -3581,6 +3718,30 @@ static Request *take_request(Connection *from) {
 
 static void receive(Connection *from) {
     char part[16384];
+    if (from->tls) {
+        if (from->shaking) {
+            int result = tls_SSL_do_handshake(from->tls);
+            if (result != 1) {
+                if (!tls_waits(from, result)) from->closes = true;
+                return;
+            }
+            from->shaking = from->wants_out = false;
+        }
+        while (from->in.length <= LONGEST_HEAD + LONGEST_BODY) { /* OpenSSL can hold more than the socket shows */
+            int count = tls_SSL_read(from->tls, part, sizeof part);
+            if (count > 0) {
+                put(&from->in, part, (size_t)count);
+                from->last = time(NULL);
+            } else {
+                if (!tls_waits(from, count)) {
+                    from->closes = true;
+                    from->in.length = 0;
+                }
+                return;
+            }
+        }
+        return;
+    }
     while (from->in.length <= LONGEST_HEAD + LONGEST_BODY) {
         int count = (int)recv(from->socket, part, sizeof part, 0);
         if (count > 0) {
@@ -3600,9 +3761,11 @@ static void receive(Connection *from) {
 static void send_out(Connection *to) {
     while (to->sent < to->out.length) {
         size_t left = to->out.length - to->sent;
-        int count = (int)send(to->socket, to->out.data + to->sent, (int)(left > 1 << 20 ? 1 << 20 : left), MSG_NOSIGNAL);
+        int size = (int)(left > 1 << 20 ? 1 << 20 : left);
+        int count = to->tls ? tls_SSL_write(to->tls, to->out.data + to->sent, size)
+                            : (int)send(to->socket, to->out.data + to->sent, size, MSG_NOSIGNAL);
         if (count <= 0) {
-            if (would_wait()) return;
+            if (to->tls ? tls_waits(to, count) : would_wait()) return;
             to->closes = true;
             break;
         }
@@ -3627,6 +3790,17 @@ static void accept_all(void) {
 #endif
         connections[connection_count] = (Connection){0};
         connections[connection_count].socket = new;
+        if (tls_context) {
+            void *tls = tls_SSL_new(tls_context);
+            if (!tls) {
+                close_socket(new);
+                continue;
+            }
+            tls_SSL_set_fd(tls, (int)new);
+            tls_SSL_set_accept_state(tls);
+            connections[connection_count].tls = tls;
+            connections[connection_count].shaking = true;
+        }
         connections[connection_count++].last = time(NULL);
     }
 }
@@ -3679,6 +3853,7 @@ static Request *due_job(void) {
                              rt_map(true, true), rt_map(true, true), rt_list(0, true)};
         route = jobs[i].pattern;
         asking = NULL;
+        asked_at = milliseconds();
         return request;
     }
     return NULL;
@@ -3717,6 +3892,18 @@ Request *rt_next_request(List *routes) {
                 asking = from;
                 asking_head = !strcmp(request->method, "HEAD");
                 next_turn = turn + 1;
+                Text wish = (Text)rt_map_get_or(request->headers, (int64_t)"access-control-request-method", (int64_t)"");
+                if (!strcmp(request->method, "OPTIONS") && *wish && allowed_origin()) { /* a browser asks before it sends */
+                    Map *headers = rt_map(true, true);
+                    rt_map_set(headers, (int64_t)"Access-Control-Allow-Methods", (int64_t)"GET, POST, PUT, PATCH, DELETE");
+                    Text wanted = (Text)rt_map_get_or(request->headers, (int64_t)"access-control-request-headers", (int64_t)"");
+                    if (*wanted && !strpbrk(wanted, "\r\n")) rt_map_set(headers, (int64_t)"Access-Control-Allow-Headers", (int64_t)wanted);
+                    rt_map_set(headers, (int64_t)"Access-Control-Max-Age", (int64_t)"86400");
+                    answer(from, 204, "", headers);
+                    asking = NULL;
+                    send_out(from);
+                    continue;
+                }
                 int status = find_route(routes, request);
                 if (status == 200) return request;
                 answer(from, status, reason(status), NULL);
@@ -3735,7 +3922,7 @@ Request *rt_next_request(List *routes) {
         waiting[0].events = count < MOST_CONNECTIONS ? POLLIN : 0;
         for (int i = 0; i < count; i++) {
             waiting[i + 1].fd = connections[i].socket;
-            waiting[i + 1].events = connections[i].out.length ? POLLOUT : POLLIN;
+            waiting[i + 1].events = connections[i].out.length || connections[i].wants_out ? POLLOUT : POLLIN;
         }
         if (wait_for(waiting, count + 1) <= 0) continue;
         for (int i = 0; i < count; i++) {
@@ -3842,7 +4029,15 @@ void rt_answer(Response *response, int line) {
     if (response->status < 200 || response->status > 599) {
         rt_fail("the status of a response is a number from 200 to 599", line);
     }
-    if (!asking) return; /* a job, which answers nobody */
+    if (!asking) { /* a job, which answers nobody */
+        if (logs_requests) {
+            char entry[300];
+            write_text(entry, sizeof entry, "%s (%llu ms)\n", route, (unsigned long long)(milliseconds() - asked_at));
+            fputs(entry, stdout);
+            fflush(stdout);
+        }
+        return;
+    }
     if (*response->file) {
         send_file(response, line);
         return;

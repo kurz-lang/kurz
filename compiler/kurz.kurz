@@ -129,7 +129,10 @@ SYSTEM := {
     "kurz_sha256" = Standard(["text"], "text", "rt_sha256"),
     "kurz_hmac" = Standard(["text", "text"], "text", "rt_hmac"),
     "kurz_save_upload" = Standard(["text", "text"], "Nothing", "rt_save_upload", true),
-    "kurz_cookie_value" = Standard(["text"], "text", "rt_cookie_value")
+    "kurz_cookie_value" = Standard(["text"], "text", "rt_cookie_value"),
+    "kurz_allow_origin" = Standard(["text"], "Nothing", "rt_allow_origin", true),
+    "kurz_log_requests" = Standard(["int"], "Nothing", "rt_log_requests"),
+    "kurz_use_https" = Standard(["text", "text"], "Nothing", "rt_use_https", true)
 }
 
 ROUTES := "the routes must be a map, such as \{\"GET /\" = home}"

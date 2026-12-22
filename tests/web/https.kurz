@@ -1,0 +1,5 @@
+# A server that speaks HTTPS, with a certificate that tests/web.sh makes
+use_https("cache/cert.pem", "cache/key.pem")
+serve(8124, {
+    "GET /hi" = request => "hi over https"
+})

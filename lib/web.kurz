@@ -60,6 +60,17 @@ serve(port: int, routes, address = "127.0.0.1") =
         catch:
             kurz_problem()
 
+# Lets pages from another site ask this server, such as a front end on its own address: allow_origin("https://myapp.com"),
+# or allow_origin("*") for every site. Call it before serve, once for each site.
+allow_origin(origin: text) = kurz_allow_origin(origin)
+
+# Makes serve speak HTTPS, with a certificate and its key in PEM files, such as from Let's Encrypt:
+# use_https("fullchain.pem", "privkey.pem"). Call it before serve. It needs OpenSSL 3 on the computer.
+use_https(certificate: text, key: text) = kurz_use_https(certificate, key)
+
+# The server shows each request in the terminal, such as GET /users/1 200 (2 ms); log_requests(false) stops that
+log_requests(on: bool) = kurz_log_requests(if on: 1 else: 0)
+
 # A web page as the answer to a request
 page(html) = Response(200, html, {"Content-Type" = "text/html; charset=utf-8"})
 
