@@ -12,6 +12,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
+#include <dirent.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -50,7 +51,7 @@ typedef struct List {
     F(Ref, GetGlobalContext, (void)) \
     F(Ref, ParseAssembly, (Ref, Text, Text *)) \
     F(int, LinkModules, (Ref, Ref, Text *)) \
-    F(bool, VerifyModule, (Ref, Text *)) \
+    F(bool, VerifyModule, (Ref, Text *)) /* true when the code is broken */ \
     F(void, GetTarget, (Ref, Text *)) \
     F(void, SetDataLayout, (Ref, Text)) \
     F(Ref, GetTargetFromTriple, (Text, Text *)) \
@@ -161,6 +162,7 @@ int64_t llvm_start(Text path) {
 /* Takes every system function from the same library, so that they all share one output. */
 static void add_system_functions(Text code) {
     Text libraries[] = {"ucrtbase.dll", "kernel32.dll", "shell32.dll", "ws2_32.dll"};
+    static void *loaded[4]; /* each library is loaded once, the first time a name is not in the ones before it */
     for (Text line = code; (line = strstr(line, "\ndeclare ")); line++) {
         Text start = strchr(line, '@') + 1, end = strpbrk(start, "(\"");
         char name[256];
@@ -168,7 +170,8 @@ static void add_system_functions(Text code) {
         memcpy(name, start, end - start);
         name[end - start] = '\0';
         for (int i = 0; i < 4; i++) {
-            void *found = find(LoadLibraryA(libraries[i]), strcmp(name, "_setjmp") ? name : "__intrinsic_setjmp");
+            if (!loaded[i]) loaded[i] = LoadLibraryA(libraries[i]);
+            void *found = find(loaded[i], strcmp(name, "_setjmp") ? name : "__intrinsic_setjmp");
             if (found) {
                 AddSymbol(name, found);
                 break;
@@ -319,6 +322,9 @@ Text llvm_reachable(Text support, Text used) {
 
 static char *heavy_code; /* the machine code of the rest, for llvm_run */
 static size_t heavy_size;
+static Text cache_folder; /* kurz run: where machine code is kept, so that a program that has not changed is not made again */
+static char *waiting[64]; /* kurz run: the code that llvm_add was given, to be made into machine code by llvm_run if needed */
+static size_t waiting_count;
 
 typedef struct Out {
     char *text;
@@ -460,22 +466,22 @@ static FILE *open_file(Text path, Text mode) {
 #endif
 }
 
-static bool read_file(Text path) {
+/* The whole of a file, or NULL. */
+static char *read_file(Text path, size_t *size) {
     FILE *file = open_file(path, "rb");
-    if (!file) return false;
+    if (!file) return NULL;
     fseek(file, 0, SEEK_END);
-    long size = ftell(file);
+    long length = ftell(file);
     fseek(file, 0, SEEK_SET);
-    heavy_code = size > 0 ? malloc((size_t)size) : NULL;
-    bool worked = heavy_code && fread(heavy_code, 1, (size_t)size, file) == (size_t)size;
+    char *bytes = length > 0 ? malloc((size_t)length) : NULL;
+    bool worked = bytes && fread(bytes, 1, (size_t)length, file) == (size_t)length;
     fclose(file);
     if (!worked) {
-        free(heavy_code);
-        heavy_code = NULL;
-        return false;
+        free(bytes);
+        return NULL;
     }
-    heavy_size = (size_t)size;
-    return true;
+    *size = (size_t)length;
+    return bytes;
 }
 
 static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end);
@@ -486,8 +492,119 @@ static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end
 #define JIT_TRIPLE_END ""
 #endif
 
-/* Turns the rest into machine code and keeps it at path. */
-static bool make_heavy_code(Parts *parts, Text path) {
+#define KEEP_HEAVY 8 /* how many machine code files of the support code are kept: one for each mix of it */
+#define KEEP_PROGRAMS 50 /* and of programs */
+
+typedef struct {
+    char name[256];
+    double age; /* seconds since it was last changed */
+} CacheFile;
+
+static void remove_cache_file(Text folder, Text name) {
+    char path[4400];
+    write_text(path, sizeof path, "%s/%s", folder, name);
+#ifdef _WIN32
+    wchar_t wide[4400];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 4400);
+    DeleteFileW(wide);
+#else
+    remove(path);
+#endif
+}
+
+/* The files in folder whose names start with kind, up to most of them. */
+static size_t cache_files(Text folder, Text kind, CacheFile *files, size_t most) {
+    size_t count = 0;
+#ifdef _WIN32
+    char pattern[4400];
+    wchar_t wide[4400];
+    write_text(pattern, sizeof pattern, "%s/%s-*", folder, kind);
+    MultiByteToWideChar(CP_UTF8, 0, pattern, -1, wide, 4400);
+    WIN32_FIND_DATAW found;
+    HANDLE search = FindFirstFileW(wide, &found);
+    if (search == INVALID_HANDLE_VALUE) return 0;
+    FILETIME now_time;
+    GetSystemTimeAsFileTime(&now_time);
+    ULARGE_INTEGER now = {.LowPart = now_time.dwLowDateTime, .HighPart = now_time.dwHighDateTime};
+    do {
+        ULARGE_INTEGER changed = {.LowPart = found.ftLastWriteTime.dwLowDateTime, .HighPart = found.ftLastWriteTime.dwHighDateTime};
+        CacheFile *file = &files[count];
+        if (WideCharToMultiByte(CP_UTF8, 0, found.cFileName, -1, file->name, sizeof file->name, NULL, NULL) == 0) continue;
+        file->age = (double)(now.QuadPart - changed.QuadPart) / 1e7;
+        count++;
+    } while (count < most && FindNextFileW(search, &found));
+    FindClose(search);
+#else
+    DIR *directory = opendir(folder);
+    if (!directory) return 0;
+    time_t now = time(NULL);
+    struct dirent *entry;
+    while (count < most && (entry = readdir(directory)) != NULL) {
+        if (strncmp(entry->d_name, kind, strlen(kind)) != 0 || entry->d_name[strlen(kind)] != '-' || strlen(entry->d_name) >= sizeof files[0].name) continue;
+        char path[4400];
+        struct stat info;
+        write_text(path, sizeof path, "%s/%s", folder, entry->d_name);
+        if (stat(path, &info) != 0) continue;
+        strcpy(files[count].name, entry->d_name);
+        files[count].age = difftime(now, info.st_mtime);
+        count++;
+    }
+    closedir(directory);
+#endif
+    return count;
+}
+
+/* Removes machine code that is no longer used: that of other versions of Kurz (whose names do not start with ours),
+   all but the newest few that are left, and files that were left half written over an hour ago. */
+static void clean_cache(Text folder, Text kind, Text ours, size_t keep) {
+    static CacheFile files[512];
+    size_t count = cache_files(folder, kind, files, 512);
+    size_t kept = 0;
+    for (size_t i = 0; i < count; i++) {
+        Text name = files[i].name;
+        bool partial = strstr(name, ".o.") != NULL;
+        if (partial ? files[i].age > 3600 : strncmp(name, ours, strlen(ours)) != 0) remove_cache_file(folder, name);
+        else if (!partial) files[kept++] = files[i];
+    }
+    while (kept > keep) {
+        size_t oldest = 0;
+        for (size_t i = 1; i < kept; i++)
+            if (files[i].age > files[oldest].age) oldest = i;
+        remove_cache_file(folder, files[oldest].name);
+        files[oldest] = files[--kept];
+    }
+}
+
+/* Keeps bytes at path. They are written under another name first, so that a program that runs at the same time never
+   reads half of them. */
+static void save_file(Text path, const char *bytes, size_t size) {
+    char partial[4200];
+    write_text(partial, sizeof partial, "%s.%u", path, (unsigned)clock());
+    FILE *file = open_file(partial, "wb");
+    if (!file) return;
+    bool written = fwrite(bytes, 1, size, file) == size;
+    fclose(file);
+#ifdef _WIN32
+    wchar_t from[4200], to[4200];
+    MultiByteToWideChar(CP_UTF8, 0, partial, -1, from, 4200);
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, to, 4200);
+    if (!written || !MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(from);
+#else
+    if (!written || rename(partial, path) != 0) remove(partial);
+#endif
+}
+
+/* The settings for machine code that is kept in a file and put in place when it is loaded: on Intel and AMD
+   processors, plain addresses of 64 bits, which LLVM can always fill in, wherever the code ends up. */
+static Ref kept_machine(Ref code) {
+    Text triple;
+    GetTarget(code, &triple);
+    bool is_x64 = strncmp(triple, "x86_64", 6) == 0;
+    return optimise(code, is_x64 ? "static" : "pic", is_x64 ? "large" : "jitdefault", JIT_TRIPLE_END);
+}
+
+/* Turns the rest into machine code and keeps it at path, in folder. */
+static bool make_heavy_code(Parts *parts, Text path, Text folder) {
     Out code = {0};
     for (size_t p = 0; p < parts->count; p++) {
         Part *part = &parts->items[p];
@@ -498,32 +615,15 @@ static bool make_heavy_code(Parts *parts, Text path) {
     Ref module_of_rest = ParseAssembly(GetGlobalContext(), code.text, &problem);
     free(code.text);
     if (!module_of_rest) return false;
-    /* On Intel and AMD processors, plain addresses of 64 bits, which LLVM can always put in place when it loads the code */
-    Text triple;
-    GetTarget(module_of_rest, &triple);
-    bool is_x64 = strncmp(triple, "x86_64", 6) == 0;
-    Ref machine = optimise(module_of_rest, is_x64 ? "static" : "pic", is_x64 ? "large" : "jitdefault", JIT_TRIPLE_END);
-    Ref memory = TargetMachineEmitToMemory(machine, module_of_rest, 1, &problem);
+    Ref memory = TargetMachineEmitToMemory(kept_machine(module_of_rest), module_of_rest, 1, &problem);
     if (!memory) return false;
     heavy_size = GetBufferSize(memory);
     heavy_code = malloc(heavy_size);
     memcpy(heavy_code, GetBufferStart(memory), heavy_size);
-    char partial[4200];
-    write_text(partial, sizeof partial, "%s.%u", path, (unsigned)clock());
-    FILE *file = open_file(partial, "wb");
-    if (file) {
-        bool written = fwrite(heavy_code, 1, heavy_size, file) == heavy_size;
-        fclose(file);
-        /* written under another name first, so that a program that runs at the same time never reads half of it */
-#ifdef _WIN32
-        wchar_t from[4200], to[4200];
-        MultiByteToWideChar(CP_UTF8, 0, partial, -1, from, 4200);
-        MultiByteToWideChar(CP_UTF8, 0, path, -1, to, 4200);
-        if (!written || !MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(from);
-#else
-        if (!written || rename(partial, path) != 0) remove(partial);
-#endif
-    }
+    save_file(path, heavy_code, heavy_size);
+    char ours[64];
+    write_text(ours, sizeof ours, "heavy-%d-%d-", SPLIT_VERSION, SMALL_FUNCTION);
+    clean_cache(folder, "heavy", ours, KEEP_HEAVY);
     return true;
 }
 
@@ -545,6 +645,7 @@ static bool can_stay(Parts *parts, Part *function) {
 /* Gives back the small half, to go with the program's code, and gets the machine code of the rest ready for llvm_run.
    "" if it cannot, and then the whole support code is used as before. folder: where the machine code is kept. */
 Text llvm_split(Text support, Text folder) {
+    cache_folder = folder;
     Parts parts = parts_of(support);
     for (size_t p = 0; p < parts.count; p++) {
         Part *part = &parts.items[p];
@@ -559,7 +660,8 @@ Text llvm_split(Text support, Text folder) {
     write_text(path, sizeof path, "%s/heavy-%d-%d-%016llx.o", folder, SPLIT_VERSION, SMALL_FUNCTION,
                (unsigned long long)name_hash(support, strlen(support)));
     Out small = {0};
-    bool worked = read_file(path) || make_heavy_code(&parts, path);
+    heavy_code = read_file(path, &heavy_size);
+    bool worked = heavy_code || make_heavy_code(&parts, path, folder);
     for (size_t p = 0; worked && p < parts.count; p++) {
         Part *part = &parts.items[p];
         if (part->kind == 'g') worked = add_global_declaration(&small, &parts, part);
@@ -579,6 +681,12 @@ Text llvm_split(Text support, Text folder) {
 
 /* Adds code to the program. Gives back the problem, or "". */
 Text llvm_add(Text code) {
+    if (cache_folder && waiting_count < 64) {
+        size_t length = strlen(code) + 1;
+        waiting[waiting_count] = malloc(length);
+        memcpy(waiting[waiting_count++], code, length);
+        return "";
+    }
     Text problem = "";
     Ref added = ParseAssembly(GetGlobalContext(), code, &problem);
     if (!added) return problem;
@@ -590,7 +698,7 @@ Text llvm_add(Text code) {
     } else if (LinkModules(module, added, &problem)) {
         return problem;
     }
-    return VerifyModule(module, &problem) ? "" : problem;
+    return VerifyModule(module, &problem) ? problem : ""; /* true when the code is broken */
 }
 
 /* Lets LLVM improve the whole program, or the rest of the support code. */
@@ -616,22 +724,97 @@ static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end
     return machine;
 }
 
-/* Runs the program straight from memory. Gives back its exit code. */
-int64_t llvm_run(List *arguments) {
-    Ref machine = optimise(module, "pic", "jitdefault", JIT_TRIPLE_END);
+#define PROGRAM_VERSION 1
+
+static Ref make_engine(Ref code, Ref machine) {
     Text problem;
 #if defined(__aarch64__)
-    Ref engine = CreateMCJITCompiler(module, machine, true, &problem);
+    Ref engine = CreateMCJITCompiler(code, machine, true, &problem);
 #else
-    Ref engine = CreateMCJITCompiler(module, machine, false, &problem);
+    Ref engine = CreateMCJITCompiler(code, machine, false, &problem);
 #endif
     if (!engine) {
         fputs("LLVM cannot run this program: ", stderr);
         fputs(problem, stderr);
         fputs("\n", stderr);
-        return 1;
+        exit(1);
     }
+    return engine;
+}
+
+/* The machine code of the waiting code: kept from an earlier run, or made now and kept. */
+static char *program_code(size_t *size) {
+    size_t hash = PROGRAM_VERSION;
+    for (size_t i = 0; i < waiting_count; i++) hash = hash * 31 + name_hash(waiting[i], strlen(waiting[i])) + strlen(waiting[i]);
+    char path[4200], ours[64];
+    write_text(ours, sizeof ours, "program-%d-", PROGRAM_VERSION);
+    write_text(path, sizeof path, "%s/%s%016llx.o", cache_folder, ours, (unsigned long long)hash);
+    char *code = read_file(path, size);
+    if (code) return code;
+    for (size_t i = 0; i < waiting_count; i++) {
+        Text problem = "";
+        Ref added = ParseAssembly(GetGlobalContext(), waiting[i], &problem);
+        if (added && module && LinkModules(module, added, &problem)) added = NULL;
+        else if (added && !module) module = added;
+        if (!added || (i == waiting_count - 1 && VerifyModule(module, &problem))) {
+            fputs("LLVM rejected Kurz's output. This is a bug in Kurz:\n", stderr);
+            fputs(problem, stderr);
+            fputs("\n", stderr);
+            exit(1);
+        }
+    }
+    Text problem;
+    Ref memory = TargetMachineEmitToMemory(kept_machine(module), module, 1, &problem);
+    if (!memory) return NULL;
+    *size = GetBufferSize(memory);
+    code = malloc(*size);
+    memcpy(code, GetBufferStart(memory), *size);
+    save_file(path, code, *size);
+    clean_cache(cache_folder, "program", ours, KEEP_PROGRAMS);
+    return code;
+}
+
+/* An engine that runs machine code: the program's, and that of the rest of the support code. */
+static Ref engine_of_kept_code(void) {
+    size_t size;
+    char *code = program_code(&size);
+    if (!code) return NULL;
+#ifdef _WIN32
+    for (size_t i = 0; i < waiting_count; i++) add_system_functions(waiting[i]);
+#endif
+    /* An empty module, which only names the system, to make the engine with */
+    Text triple = strstr(waiting[0], "target triple = \"");
+    if (!triple) return NULL;
+    char empty[512];
+    write_text(empty, sizeof empty, "%.*s\n", (int)(strchr(triple + 17, '"') + 1 - triple), triple);
+    Text problem;
+    Ref nothing = ParseAssembly(GetGlobalContext(), empty, &problem);
+    if (!nothing) return NULL;
+    Ref engine = make_engine(nothing, kept_machine(nothing));
     if (heavy_code) MCJITAddObjectFile(engine, CreateObjectFile(heavy_code, heavy_size));
+    MCJITAddObjectFile(engine, CreateObjectFile(code, size));
+    return engine;
+}
+
+/* Runs the program straight from memory. Gives back its exit code. */
+int64_t llvm_run(List *arguments) {
+    Ref engine = cache_folder ? engine_of_kept_code() : NULL;
+    if (!engine) {
+        /* the machine code could not be kept: the code goes to LLVM as before, unless it is there already */
+        cache_folder = NULL;
+        bool parsed = module != NULL;
+        for (size_t i = 0; !parsed && i < waiting_count; i++) {
+            Text problem = llvm_add(waiting[i]);
+            if (*problem) {
+                fputs("LLVM rejected Kurz's output. This is a bug in Kurz:\n", stderr);
+                fputs(problem, stderr);
+                fputs("\n", stderr);
+                exit(1);
+            }
+        }
+        engine = make_engine(module, optimise(module, "pic", "jitdefault", JIT_TRIPLE_END));
+        if (heavy_code) MCJITAddObjectFile(engine, CreateObjectFile(heavy_code, heavy_size));
+    }
     FinalizeObject(engine);
     int (*start)(int, int64_t *) = (int (*)(int, int64_t *))GetFunctionAddress(engine, "kurz_main");
     return start((int)arguments->length, arguments->items);
