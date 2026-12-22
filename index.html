@@ -1755,7 +1755,7 @@ int main(void) {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 3,000 tokens, so short talks with an AI can cost more.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 2,300 tokens, so short talks with an AI can cost more.</li>
 <li>C and Go are still faster in some programs, and they can do several things at once.</li>
 </ul>
 <h3>A web app</h3>
@@ -1782,9 +1782,9 @@ int main(void) {
 <p><a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/examples/store"><code>examples/store</code></a> is an online store with products, customers, orders, stock, a sales report and a web page. The same store with FastAPI and SQLModel gives the same answers to 30 requests.</p>
 <div class="scroll"><table>
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
-<tr><td>The server</td><td><strong>881</strong></td><td>1269</td><td>31%</td></tr>
-<tr><td>The server and its web page, which is the same in both</td><td><strong>1333</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the Kurz guide, for an AI that does not know Kurz</td><td>4251</td><td><strong>1721</strong></td><td>−147%</td></tr>
+<tr><td>The server</td><td><strong>875</strong></td><td>1269</td><td>31%</td></tr>
+<tr><td>The server and its web page, which is the same in both</td><td><strong>1327</strong></td><td>1721</td><td>23%</td></tr>
+<tr><td>Also the Kurz guide, for an AI that does not know Kurz</td><td>3594</td><td><strong>1721</strong></td><td>−109%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it only pays off in long work with Kurz. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
 <h3>Tokens in many small tasks</h3>
