@@ -11,7 +11,7 @@ four(n) = [n % 256, n // 256 % 256, n // 65536 % 256, n // 16777216 % 256]
 row_size := (WIDTH * 3 + 3) // 4 * 4             # each row is a multiple of 4 bytes
 size := 54 + row_size * HEIGHT
 
-data: [int] = []
+data := []
 data.add_all([66, 77])                            # "BM"
 data.add_all(four(size))
 data.add_all(four(0))

@@ -1,7 +1,4 @@
-; translated from runtime.c 479869824
-; translated from runtime.c 479869824
-; translated from runtime.c 479869824
-; translated from runtime.c 479869824
+; translated from runtime.c 75445527
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "aarch64-unknown-linux5.10.0-gnu2.28.0"
 
@@ -4311,6 +4308,30 @@ define internal ptr @rt_map_place(ptr noundef captures(none) %0, i64 noundef %1)
 175:                                              ; preds = %169, %70
   %176 = phi ptr [ %71, %70 ], [ %151, %169 ]
   ret ptr %176
+}
+
+; Function Attrs: nounwind uwtable
+define internal ptr @rt_map_list(ptr noundef captures(none) %0, i64 noundef %1, i64 noundef %2) local_unnamed_addr #6 {
+  %4 = tail call ptr @rt_map_place(ptr noundef %0, i64 noundef %1)
+  %5 = load i64, ptr %4, align 8, !tbaa !20
+  %6 = icmp eq i64 %5, 0
+  br i1 %6, label %7, label %13
+
+7:                                                ; preds = %3
+  %8 = tail call fastcc ptr @rt_alloc(i64 noundef 32, i1 noundef true)
+  %9 = getelementptr inbounds nuw i8, ptr %8, i64 24
+  store i64 %2, ptr %9, align 8, !tbaa !71
+  %10 = getelementptr inbounds nuw i8, ptr %8, i64 8
+  store i64 0, ptr %10, align 8, !tbaa !20
+  %11 = tail call ptr @rt_map_place(ptr noundef %0, i64 noundef %1)
+  %12 = ptrtoint ptr %8 to i64
+  store i64 %12, ptr %11, align 8, !tbaa !20
+  br label %13
+
+13:                                               ; preds = %7, %3
+  %14 = phi i64 [ %5, %3 ], [ %12, %7 ]
+  %15 = inttoptr i64 %14 to ptr
+  ret ptr %15
 }
 
 ; Function Attrs: nounwind uwtable

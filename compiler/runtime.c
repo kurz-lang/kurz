@@ -1094,6 +1094,17 @@ int64_t *rt_map_place(Map *map, int64_t key) {
     return &entry->value;
 }
 
+/* The list kept under a key: groups[key].add(x). A new key starts with an empty list. */
+List *rt_map_list(Map *map, int64_t key, int64_t pointers) {
+    int64_t *place = rt_map_place(map, key);
+    if (!*place) {
+        List *list = rt_list(0, pointers);
+        place = rt_map_place(map, key); /* making the list can move the map's entries */
+        *place = (int64_t)list;
+    }
+    return (List *)*place;
+}
+
 void rt_map_set(Map *map, int64_t key, int64_t value) {
     *rt_map_place(map, key) = value;
 }

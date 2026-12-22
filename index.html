@@ -217,7 +217,7 @@ print(name, age, price, ready)</pre>
 <tr><td><code>Item or nothing</code></td><td>An item of a <a href="#models">model</a>, or <code>nothing</code></td><td><code>nothing</code></td></tr>
 </table></div>
 <p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code> and <code>%=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
-<p>You rarely need to write a type, but you can: <code>scores: [float] = []</code> makes a new variable with that type. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3, and <code>int(true)</code> gives 1, so <code>total += int(a != b)</code> counts differences.</p>
+<p>You rarely need to write a type, even for an empty list or map: in <code>scores := []</code>, Kurz works out the type from what the program adds later. You can write one: <code>scores: [float] = []</code> makes a new variable with that type. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3, and <code>int(true)</code> gives 1, so <code>total += int(a != b)</code> counts differences.</p>
 <h3>New names, changes and constants</h3>
 <p>Every new name starts with <code>:</code>. A constant is a name that cannot be given another value.</p>
 <pre class="run">price := 50
@@ -441,6 +441,7 @@ print(user.name, user)</pre>
 <tr><th>On a map</th><th>What it does</th></tr>
 <tr><td><code>ages.Ana</code></td><td>The value; stops the program if the key is missing. For a key in a variable, with spaces or signs, or a number, use brackets: <code>ages[name]</code>, <code>ages["full name"]</code>, <code>squares[2]</code></td></tr>
 <tr><td><code>ages.Ana += 1</code></td><td>Adds to the value. A missing key starts from 0. <code>-=</code> and <code>++</code> work too</td></tr>
+<tr><td><code>groups[key].add(x)</code></td><td>Adds to the list kept under the key. A missing key starts with an empty list, so <code>for word in words: groups[word[0..0]].add(word)</code> groups words by their first letter</td></tr>
 <tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
 <tr><td><code>.remove(key)</code></td><td>Removes the key and gives back whether it was there</td></tr>
 <tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
@@ -1789,7 +1790,7 @@ int main(void) {
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">
-<span>against Python, 15 new tasks</span><i style="width:14%"></i><span>14%</span>
+<span>against Python, 15 new tasks</span><i style="width:15%"></i><span>15%</span>
 <span>against Python, 20 earlier tasks</span><i style="width:15%"></i><span>15%</span>
 <span>against Nim, 13 of those</span><i style="width:32%"></i><span>32%</span>
 <span>against TypeScript, 13 of those</span><i style="width:36%"></i><span>36%</span>

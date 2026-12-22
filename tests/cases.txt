@@ -128,3 +128,6 @@ hint_slice
 guess_name
 guess_method
 guess_field
+map_list
+guide
+map_untyped_key

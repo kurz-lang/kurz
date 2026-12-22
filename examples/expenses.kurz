@@ -29,7 +29,7 @@ remove_expense(request) =
     if was_there: Response(204) else: Response(404, "there is no such expense")
 
 unpaid_totals() =
-    totals: {text: float} = {}
+    totals := {}
     for expense in expenses.where("paid = ?", false):
         totals[expense.person] += expense.amount
     totals

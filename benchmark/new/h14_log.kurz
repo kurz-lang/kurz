@@ -1,5 +1,5 @@
-levels: {text: int} = {}
-errors: [text] = []
+levels := {}
+errors := []
 for line in read("server.log").lines():
     parts := line.split()
     levels[parts[2]] += 1

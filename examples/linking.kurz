@@ -27,7 +27,7 @@ sentence := "the quick brown fox jumps over the lazy dog"
 words := sentence.split()
 print(words.length, "words, longest:", words.sort(x => -x.length)[0])
 print(sentence.replace("dog", "cat").upper())
-counts: {text: int} = {}
+counts := {}
 for letter in sentence.characters():
     if letter != " ": counts[letter] = counts.get(letter, 0) + 1
 print("most used letters:", counts.top(3))
@@ -39,7 +39,7 @@ print(squares.where(x => x % 2 == 0), squares.sum(), squares.any(x => x > 90))
 # models, and a chain that ends in nothing
 shelf := Book("Dune", 412, 4.5, Book("Emma", 474, 4.0, Book("Ulysses", 730)))
 book := shelf
-titles: [text] = []
+titles := []
 while book:
     titles.add(book.short())
     book = book.next

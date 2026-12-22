@@ -1603,6 +1603,14 @@ model Compiler:
         old := from_item(load("int", address.code), type)
         keep(to_item(binary_values(node.name, old, other, at)), address.code)
 
+    # The list at place, which a map starts when its key is new
+    list_at(place: Place, at) =
+        if place.where != "map": return take(place, at)
+        if place.type == UNKNOWN: return unknown()
+        if not is_list(place.type): return take(place, at)
+        pointers := if is_pointer(item_type(place.type)) or item_type(place.type) == UNKNOWN: 1 else: 0
+        call(place.type, "rt_map_list", [place.owner, place.position, whole(pointers)])
+
     # Whether a name on its own means a field of the model whose method this is
     is_field(name) = scope.owner != "" and not (name in scope.locals) and models[scope.owner].place(name) >= 0
 
@@ -1666,6 +1674,10 @@ model Compiler:
 
     # What is put into a list or map tells us more about the type of the variable that holds it.
     refine(node: Node, type) =
+        # groups[key] holding a type means that groups holds it
+        if node.kind == "index" or node.kind == "field":
+            refine(node.parts[0], "\{{if node.kind == "field": "text" else: UNKNOWN}: {type}\}")
+            return
         if node.kind != "name" or is_field(node.name) or node.name in scope.renamed: return
         types := if node.name in scope.locals: scope.types else: main_types
         if not (node.name in types): return
@@ -2461,6 +2473,7 @@ model Compiler:
         needs_value(position, node.line)
         if owner.type == UNKNOWN: return unknown()
         if is_map(owner.type):
+            refine(node.parts[0], "\{{position.type}: {UNKNOWN}\}")
             return take(Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, node.line))), node.line)
         if not (position.type in ["int", UNKNOWN]):
             mistake(node.line, "a position in {if owner.type == "text": "text" else: "a list"} is a whole number, not {a(position.type)}")
@@ -2492,11 +2505,17 @@ model Compiler:
         source := node.parts[0]
         if source.kind == "range" and name in ["map", "where", "any", "all", "sum"]:
             return with_each(name, Value("[int]"), given, at, source)
-        owner := expression(source, UNKNOWN)
+        # groups[key].add(word): a key that is not in the map yet starts with an empty list, as counts[word] += 1
+        # starts from 0
+        grows := name in ["add", "add_all", "insert"] and source.kind in ["index", "field"]
+        owner := if grows: list_at(find_place(source), at) else: expression(source, UNKNOWN)
         needs_value(owner, at)
         type := owner.type
         if type == UNKNOWN:
-            for argument in given: expression(argument, UNKNOWN)
+            values := given.map(x => expression(x, UNKNOWN))
+            if grows and values.length > 0:
+                added := values[-1].type
+                refine(source, if name == "add_all": added else: "[{added}]")
             return unknown()
         if type.starts_with("table "): return table_method(name, owner, given, at)
         if is_maybe(type) and type[0..-2] in models:

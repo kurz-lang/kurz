@@ -1,0 +1,5 @@
+{a = ["apple", "APPLE", "avocado", "AVOCADO"], b = ["banana", "BANANA"]}
+{1 = [2.5]}
+[[1, 5], [2]]
+300 67
+{z = [3], a = [1]}

@@ -1,0 +1,19 @@
+groups := {}
+for w in ["apple", "avocado", "banana"]:
+    groups[w[0..0]].add(w)
+    groups[w[0..0]].add_all([w.upper()])
+print(groups)
+nums := {}
+nums[1].insert(0, 2.5)
+print(nums)
+grid := [[1], [2]]
+grid[0].add(5)
+print(grid)
+big: {int: [text]} = {}
+for i in 1..20000: big[i % 300].add("x{i}")
+print(big.length, big[7].length)
+f(m: {text: [int]}) = m.a.add(1)
+mm := {}
+mm.z.add(3)
+f(mm)
+print(mm)

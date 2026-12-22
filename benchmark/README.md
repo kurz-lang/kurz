@@ -30,7 +30,7 @@ The average saving per task, with OpenAI's o200k_base tokenizer:
 
 | Tasks | Compared with | Tokens saved |
 |---|---|---|
-| 15 new tasks | Python | 14% |
+| 15 new tasks | Python | 15% |
 | 20 tasks used while designing the language | Python | 15% |
 | 13 of those tasks | Nim | 32% |
 | | TypeScript | 36% |

@@ -111,7 +111,7 @@ give_back(order) =
     orders.save(order)
 
 sales() =
-    revenue: {text: float} = {}
+    revenue := {}
     for line in lines.all():
         if not orders.get(line.order_id).cancelled:
             revenue[products.get(line.product_id).name] += line.price * line.count
