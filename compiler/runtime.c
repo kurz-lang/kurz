@@ -2562,6 +2562,7 @@ typedef struct Table {
     Shape *shape;
     int64_t id;        /* which field is the id */
     Text columns;      /* "id","name" */
+    struct Link *link; /* the connection, for a table in PostgreSQL */
 } Table;
 
 static Table *tables;
@@ -2655,7 +2656,344 @@ static int64_t *text_time(Text text) {
     return time;
 }
 
+/* PostgreSQL, for table("postgres://user:password@host/name", Model). libpq comes from the system, like SQLite. */
+#define PG_FUNCTIONS(F) \
+    F(void *, PQconnectdb, (const char *)) \
+    F(int, PQstatus, (const void *)) \
+    F(char *, PQerrorMessage, (const void *)) \
+    F(void *, PQexecParams, (void *, const char *, int, const unsigned int *, const char *const *, const int *, const int *, int)) \
+    F(int, PQresultStatus, (const void *)) \
+    F(int, PQntuples, (const void *)) \
+    F(char *, PQgetvalue, (const void *, int, int)) \
+    F(int, PQgetisnull, (const void *, int, int)) \
+    F(char *, PQcmdTuples, (void *)) \
+    F(char *, PQresultErrorField, (const void *, int)) \
+    F(void, PQclear, (void *)) \
+    F(void, PQfinish, (void *))
+
+#define DECLARE_PG(result, name, inputs) static result(*pg_##name) inputs;
+PG_FUNCTIONS(DECLARE_PG)
+enum { PG_COMMAND_OK = 1, PG_TUPLES_OK = 2, PG_SQLSTATE = 'C', PG_DETAIL = 'D' };
+
+typedef struct Link {
+    void *connection;
+    int depth; /* how many all_or_nothing are inside each other */
+} Link;
+
+static void load_postgres(int line) {
+    if (pg_PQconnectdb) return;
+#ifdef _WIN32
+    HMODULE library = LoadLibraryW(L"libpq.dll");
+    for (int version = 18; !library && version >= 12; version--) {
+        char place[96];
+        write_text(place, sizeof place, "C:\\Program Files\\PostgreSQL\\%d\\bin\\libpq.dll", version);
+        library = LoadLibraryExW(wide(place), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+    }
+#define FIND_PG(name) (void *)GetProcAddress(library, name)
+#else
+    const char *places[] = {"libpq.so.5", "/opt/homebrew/opt/libpq/lib/libpq.5.dylib", "/usr/local/opt/libpq/lib/libpq.5.dylib",
+                            "/Applications/Postgres.app/Contents/Versions/latest/lib/libpq.5.dylib",
+                            "/opt/homebrew/opt/postgresql@17/lib/postgresql@17/libpq.5.dylib",
+                            "/opt/homebrew/opt/postgresql@16/lib/postgresql@16/libpq.5.dylib"};
+    void *library = NULL;
+    for (size_t i = 0; !library && i < sizeof places / sizeof *places; i++) library = dlopen(places[i], RTLD_NOW);
+#define FIND_PG(name) dlsym(library, name)
+#endif
+    if (!library) {
+        rt_fail("tables in PostgreSQL need libpq. On Linux, install the package libpq5 (or libpq); on a Mac: brew install libpq; "
+                "on Windows, install PostgreSQL, or put libpq.dll and the files beside it next to the program", line);
+    }
+    bool found = true;
+#define LOAD_PG(result, name, inputs) found &= (pg_##name = (result(*) inputs)FIND_PG(#name)) != NULL;
+    PG_FUNCTIONS(LOAD_PG)
+    if (!found) {
+        pg_PQconnectdb = NULL;
+        rt_fail("this libpq is too old for Kurz", line);
+    }
+}
+
+/* postgres://ana:secret@host/shop without the password, for messages */
+static Text without_password(Text address) {
+    Text start = strstr(address, "://"), at = strrchr(address, '@');
+    if (!start || !at || at < start) return address;
+    return rt_join(copy_part(address, (size_t)(start + 3 - address)), at + 1);
+}
+
+/* Runs SQL with $1, $2... for the values. NULL if it failed and quietly is true. */
+static void *pg_run(Table *table, Text sql, Text *values, int count, Text what, bool quietly, int line) {
+    void *result = pg_PQexecParams(table->link->connection, sql, count, NULL, (const char *const *)values, NULL, NULL, 0);
+    int status = result ? pg_PQresultStatus(result) : -1;
+    if (status == PG_COMMAND_OK || status == PG_TUPLES_OK) return result;
+    Text state = result && pg_PQresultErrorField(result, PG_SQLSTATE) ? rt_copy(pg_PQresultErrorField(result, PG_SQLSTATE)) : "";
+    Text detail = result && pg_PQresultErrorField(result, PG_DETAIL) ? rt_copy(pg_PQresultErrorField(result, PG_DETAIL)) : "";
+    Text message = rt_trim(rt_copy(pg_PQerrorMessage(table->link->connection)));
+    if (result) pg_PQclear(result);
+    if (quietly) return NULL;
+    if (!strcmp(state, "23505")) { /* Key (email)=(ana@x.org) already exists. */
+        Text key = strstr(detail, "Key (");
+        Text fields = key ? rt_replace(copy_part(key + 5, strcspn(key + 5, ")")), ", ", " and ") : "value";
+        next_status = 409;
+        rt_fail(rt_join(rt_join(rt_join("another ", table->shape->name), " already has this "), fields), line);
+    }
+    if (!strncmp(message, "ERROR:", 6)) message = rt_trim(message + 6);
+    rt_fail(rt_join(what, message), line);
+}
+
+static void pg_do(Table *table, Text sql, int line) {
+    pg_PQclear(pg_run(table, sql, NULL, 0, "the database cannot do this: ", false, line));
+}
+
+static Text pg_value(int64_t item, Text type) {
+    if (is_type(type, "Time")) return time_text((int64_t *)item);
+    if (is_type(type, "text")) return (Text)item;
+    if (is_type(type, "bool")) return item & 1 ? "1" : "0";
+    if (is_type(type, "float")) {
+        char text[40];
+        write_text(text, sizeof text, "%.17g", as_decimal(item));
+        return rt_copy(text);
+    }
+    return rt_int_text(item);
+}
+
+static int64_t *pg_row(Table *table, void *result, int row) {
+    Shape *shape = table->shape;
+    int64_t *item = rt_alloc((size_t)shape->count * 8, true);
+    for (int i = 0; i < shape->count; i++) {
+        Text type = shape->fields[i].type;
+        if (pg_PQgetisnull(result, row, i)) {
+            if (shape->fields[i].has_default) set_default(shape - shapes, i, &item[i]);
+            else if (is_type(type, "text")) item[i] = (int64_t)"";
+            else if (is_type(type, "Time")) item[i] = (int64_t)text_time("");
+            continue;
+        }
+        Text value = pg_PQgetvalue(result, row, i);
+        if (is_type(type, "Time")) {
+            item[i] = (int64_t)text_time(value);
+        } else if (is_type(type, "text")) {
+            item[i] = (int64_t)rt_copy(value);
+        } else if (is_type(type, "float")) {
+            double number = strtod(value, NULL);
+            memcpy(&item[i], &number, 8);
+        } else {
+            item[i] = strtoll(value, NULL, 10);
+        }
+    }
+    return item;
+}
+
+static List *pg_rows(Table *table, void *result) {
+    List *rows = rt_list(0, true);
+    for (int row = 0; row < pg_PQntuples(result); row++) rt_list_add(rows, (int64_t)pg_row(table, result, row));
+    pg_PQclear(result);
+    return rows;
+}
+
+/* ? becomes $1, $2 and so on, except in 'text' */
+static Text numbered(Text sql, int *count) {
+    Buffer out = {0};
+    bool is_quoted = false;
+    *count = 0;
+    for (Text c = sql; *c; c++) {
+        if (*c == '\'') is_quoted = !is_quoted;
+        if (*c == '?' && !is_quoted) {
+            char mark[16];
+            write_text(mark, sizeof mark, "$%d", ++*count);
+            put_text(&out, mark);
+        } else {
+            put(&out, c, 1);
+        }
+    }
+    return take_text(&out);
+}
+
+static Text *pg_values(int count) {
+    return rt_alloc((size_t)(count ? count : 1) * sizeof(Text), true);
+}
+
+static Table *postgres_table(Text path, Text model, int line) {
+    load_postgres(line);
+    Link *link = NULL;
+    for (Table *table = tables; table; table = table->next) {
+        if (!table->link || strcmp(table->path, path)) continue;
+        link = table->link;
+        if (!strcmp(table->shape->name, model)) return table;
+    }
+    Shape *shape = find_shape(model);
+    Table *table = calloc(1, sizeof *table);
+    char *path_copy = malloc(strlen(path) + 1);
+    if (!table || !path_copy) out_of_memory();
+    strcpy(path_copy, path);
+    *table = (Table){tables, path_copy, NULL, shape, 0, NULL, link};
+    if (!link) {
+        void *connection = pg_PQconnectdb(path);
+        if (!connection || pg_PQstatus(connection) != 0) {
+            Text message = connection ? rt_trim(rt_copy(pg_PQerrorMessage(connection))) : "there is too little memory";
+            if (connection) pg_PQfinish(connection);
+            rt_fail(rt_join(rt_join("cannot connect to ", without_password(path)), rt_join(": ", message)), line);
+        }
+        link = calloc(1, sizeof *link);
+        if (!link) out_of_memory();
+        link->connection = connection;
+        table->link = link;
+        pg_do(table, "SET client_min_messages TO warning", line); /* no notes such as "already exists, skipping" */
+    }
+    Buffer create = {0}, columns = {0};
+    put_text(&create, "CREATE TABLE IF NOT EXISTS ");
+    put_text(&create, quoted(model));
+    for (int64_t i = 0; i < shape->count; i++) {
+        Text name = quoted(shape->fields[i].name), type = shape->fields[i].type;
+        bool is_id = strcmp(shape->fields[i].name, "id") == 0;
+        if (is_id) table->id = i;
+        put_text(&create, i ? ", " : " (");
+        put_text(&create, name);
+        put_text(&create, is_id ? " BIGSERIAL PRIMARY KEY" : is_type(type, "text") || is_type(type, "Time") ? " TEXT"
+                                  : is_type(type, "float") ? " DOUBLE PRECISION" : " BIGINT");
+        put_text(&columns, i ? ", " : "");
+        put_text(&columns, name);
+    }
+    put_text(&create, ")");
+    table->columns = columns.data;
+    pg_do(table, take_text(&create), line);
+    /* fields that are new since the table was made */
+    Text *values = pg_values(1);
+    values[0] = model;
+    void *result = pg_run(table, "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1",
+                          values, 1, "cannot read the table: ", false, line);
+    List *old = rt_list(0, true);
+    for (int row = 0; row < pg_PQntuples(result); row++) rt_list_add(old, (int64_t)rt_copy(pg_PQgetvalue(result, row, 0)));
+    pg_PQclear(result);
+    for (int64_t i = 0; i < shape->count; i++) {
+        if (rt_list_find(old, (int64_t)shape->fields[i].name, TEXT_ITEMS) >= 0) continue;
+        Text type = shape->fields[i].type;
+        Text sql = rt_join(rt_join("ALTER TABLE ", quoted(model)), rt_join(" ADD COLUMN ", quoted(shape->fields[i].name)));
+        pg_do(table, rt_join(sql, is_type(type, "text") || is_type(type, "Time") ? " TEXT" : is_type(type, "float") ? " DOUBLE PRECISION" : " BIGINT"), line);
+    }
+    tables = table;
+    return table;
+}
+
+static List *pg_where(Table *table, Text sql, List *items, Text types, int line) {
+    int count;
+    sql = numbered(sql, &count);
+    if (count != items->length) {
+        char message[96];
+        write_text(message, sizeof message, "this condition has %d question marks, but got %d values", count, (int)items->length);
+        rt_fail(message, line);
+    }
+    Text *values = pg_values(count);
+    for (int i = 0; i < count; i++) {
+        values[i] = pg_value(items->items[i], types);
+        types = after_type(types) + 1;
+    }
+    return pg_rows(table, pg_run(table, sql, values, count, "this condition is not correct: ", false, line));
+}
+
+static int64_t *pg_find(Table *table, int64_t id, int line) {
+    Text sql = rt_join(rt_join(rt_join("SELECT ", table->columns), " FROM "), rt_join(quoted(table->shape->name), " WHERE id = $1"));
+    Text *values = pg_values(1);
+    values[0] = rt_int_text(id);
+    List *rows = pg_rows(table, pg_run(table, sql, values, 1, "cannot read the table: ", false, line));
+    return rows->length ? (int64_t *)rows->items[0] : NULL;
+}
+
+static int64_t pg_add(Table *table, int64_t *item, int line) {
+    Shape *shape = table->shape;
+    bool is_new = item[table->id] == 0;
+    Buffer sql = {0}, marks = {0};
+    Text *values = pg_values((int)shape->count);
+    int count = 0;
+    put_text(&sql, "INSERT INTO ");
+    put_text(&sql, quoted(shape->name));
+    for (int64_t i = 0; i < shape->count; i++) {
+        if (i == table->id && is_new) continue;
+        char mark[16];
+        write_text(mark, sizeof mark, "%s$%d", count ? ", " : "", count + 1);
+        put_text(&sql, count ? ", " : " (");
+        put_text(&sql, quoted(shape->fields[i].name));
+        put_text(&marks, mark);
+        values[count++] = pg_value(item[i], shape->fields[i].type);
+    }
+    if (count) {
+        put_text(&sql, ") VALUES (");
+        put_text(&sql, marks.data);
+        put_text(&sql, ")");
+    } else {
+        put_text(&sql, " DEFAULT VALUES");
+    }
+    free(marks.data);
+    put_text(&sql, " RETURNING id");
+    void *result = pg_run(table, take_text(&sql), values, count, "cannot add to the table: ", false, line);
+    int64_t id = strtoll(pg_PQgetvalue(result, 0, 0), NULL, 10);
+    pg_PQclear(result);
+    if (!is_new) { /* the next new id comes after this one */
+        Text *name = pg_values(1);
+        name[0] = quoted(shape->name);
+        Text setting = rt_join(rt_join("SELECT setval(pg_get_serial_sequence($1, 'id'), GREATEST((SELECT MAX(id) FROM ", quoted(shape->name)), "), 1))");
+        pg_PQclear(pg_run(table, setting, name, 1, "cannot add to the table: ", false, line));
+    }
+    item[table->id] = id;
+    return id;
+}
+
+static bool pg_changed(Table *table, Text sql, Text *values, int count, Text what, int line) {
+    void *result = pg_run(table, sql, values, count, what, false, line);
+    bool changed = strcmp(pg_PQcmdTuples(result), "0") != 0;
+    pg_PQclear(result);
+    return changed;
+}
+
+static bool pg_save(Table *table, int64_t *item, int line) {
+    Shape *shape = table->shape;
+    Buffer sql = {0};
+    Text *values = pg_values((int)shape->count + 1);
+    put_text(&sql, "UPDATE ");
+    put_text(&sql, quoted(shape->name));
+    for (int64_t i = 0; i < shape->count; i++) {
+        char mark[16];
+        write_text(mark, sizeof mark, " = $%d", (int)i + 1);
+        put_text(&sql, i ? ", " : " SET ");
+        put_text(&sql, quoted(shape->fields[i].name));
+        put_text(&sql, mark);
+        values[i] = pg_value(item[i], shape->fields[i].type);
+    }
+    char mark[24];
+    write_text(mark, sizeof mark, " WHERE id = $%d", (int)shape->count + 1);
+    put_text(&sql, mark);
+    values[shape->count] = rt_int_text(item[table->id]);
+    return pg_changed(table, take_text(&sql), values, (int)shape->count + 1, "cannot save to the table: ", line);
+}
+
+static void pg_changes(Table *table, int step, int line) {
+    char sql[64];
+    Link *link = table->link;
+    if (step > 0) {
+        if (link->depth) write_text(sql, sizeof sql, "SAVEPOINT kurz%d", link->depth);
+        else write_text(sql, sizeof sql, "BEGIN");
+        pg_do(table, sql, line);
+        link->depth++;
+        return;
+    }
+    if (link->depth > 0) link->depth--;
+    if (step == 0) {
+        if (link->depth) write_text(sql, sizeof sql, "RELEASE SAVEPOINT kurz%d", link->depth);
+        else write_text(sql, sizeof sql, "COMMIT");
+        pg_do(table, sql, line);
+        return;
+    }
+    Text message = problem; /* what went wrong must still be there afterwards */
+    if (link->depth) {
+        write_text(sql, sizeof sql, "ROLLBACK TO SAVEPOINT kurz%d", link->depth);
+        pg_do(table, sql, line);
+        write_text(sql, sizeof sql, "RELEASE SAVEPOINT kurz%d", link->depth);
+        pg_do(table, sql, line);
+    } else {
+        pg_do(table, "ROLLBACK", line);
+    }
+    problem = message;
+}
+
 Table *rt_table(Text path, Text model, int line) {
+    if (!strncmp(path, "postgres://", 11) || !strncmp(path, "postgresql://", 13)) return postgres_table(path, model, line);
     load_sqlite(line);
     bool is_memory = strcmp(path, ":memory:") == 0;
     Database database = NULL;
@@ -2738,6 +3076,7 @@ static int64_t *read_row(Table *table, Statement statement) {
 /* condition: such as "age > ?", with a value and a type for each question mark */
 List *rt_table_where(Table *table, Text condition, List *values, Text types, int line) {
     Buffer sql = {0};
+    bool is_postgres = table->link != NULL;
     put_text(&sql, "SELECT ");
     put_text(&sql, table->columns);
     put_text(&sql, " FROM ");
@@ -2761,6 +3100,7 @@ List *rt_table_where(Table *table, Text condition, List *values, Text types, int
         put_text(&sql, " ");
         put_text(&sql, rest);
     }
+    if (is_postgres) return pg_where(table, take_text(&sql), values, types, line);
     Statement statement = prepare(table, take_text(&sql), "this condition is not correct: ", line);
     int count = sql_bind_parameter_count(statement);
     if (count != values->length) {
@@ -2779,6 +3119,7 @@ List *rt_table_where(Table *table, Text condition, List *values, Text types, int
 }
 
 static int64_t *find_row(Table *table, int64_t id, int line) {
+    if (table->link) return pg_find(table, id, line);
     Text sql = rt_join(rt_join(rt_join("SELECT ", table->columns), " FROM "), rt_join(quoted(table->shape->name), " WHERE id = ?"));
     Statement statement = prepare(table, sql, "cannot read the table: ", line);
     sql_bind_int64(statement, 1, id);
@@ -2805,6 +3146,7 @@ int64_t rt_table_has(Table *table, int64_t id, int line) {
 
 /* Adds an item and gives back its id. An id of 0 means the next free one, which is also put in the item. */
 int64_t rt_table_add(Table *table, int64_t *item, int line) {
+    if (table->link) return pg_add(table, item, line);
     Shape *shape = table->shape;
     bool is_new = item[table->id] == 0;
     Buffer sql = {0}, marks = {0};
@@ -2835,6 +3177,10 @@ int64_t rt_table_add(Table *table, int64_t *item, int line) {
 }
 
 void rt_table_save(Table *table, int64_t *item, int line) {
+    if (table->link) {
+        if (!pg_save(table, item, line)) no_row(table, item[table->id], line);
+        return;
+    }
     Shape *shape = table->shape;
     Buffer sql = {0};
     put_text(&sql, "UPDATE ");
@@ -2854,6 +3200,12 @@ void rt_table_save(Table *table, int64_t *item, int line) {
 
 /* Gives back whether it was there. */
 int64_t rt_table_remove(Table *table, int64_t id, int line) {
+    if (table->link) {
+        Text *values = pg_values(1);
+        values[0] = rt_int_text(id);
+        return pg_changed(table, rt_join(rt_join("DELETE FROM ", quoted(table->shape->name)), " WHERE id = $1"), values, 1,
+                          "cannot change the table: ", line);
+    }
     Text sql = rt_join(rt_join("DELETE FROM ", quoted(table->shape->name)), " WHERE id = ?");
     Statement statement = prepare(table, sql, "cannot change the table: ", line);
     sql_bind_int64(statement, 1, id);
@@ -2889,10 +3241,20 @@ static void make_index(Table *table, Text fields, bool is_unique, int line) {
     put_text(&sql, " (");
     put_text(&sql, take_text(&columns));
     put_text(&sql, ")");
-    if (sql_exec(table->database, take_text(&sql), NULL, NULL, NULL)) {
+    Text made = take_text(&sql);
+    bool worked;
+    if (table->link) {
+        void *result = pg_run(table, made, NULL, 0, "", true, line);
+        worked = result != NULL;
+        if (result) pg_PQclear(result);
+    } else {
+        worked = !sql_exec(table->database, made, NULL, NULL, NULL);
+    }
+    if (!worked) {
         if (is_unique) {
             rt_fail(rt_join(rt_join(rt_join("cannot make ", fields), " unique, because some of the "), rt_join(table->shape->name, " items already share it")), line);
         }
+        if (table->link) rt_fail(rt_join("the database cannot do this: ", rt_trim(rt_copy(pg_PQerrorMessage(table->link->connection)))), line);
         database_problem(table->database, "the database cannot do this: ", line);
     }
 }
@@ -2906,6 +3268,12 @@ void rt_table_index(Table *table, Text fields, int line) {
 }
 
 int64_t rt_table_count(Table *table, int line) {
+    if (table->link) {
+        void *result = pg_run(table, rt_join("SELECT COUNT(*) FROM ", quoted(table->shape->name)), NULL, 0, "cannot read the table: ", false, line);
+        int64_t count = strtoll(pg_PQgetvalue(result, 0, 0), NULL, 10);
+        pg_PQclear(result);
+        return count;
+    }
     Statement statement = prepare(table, rt_join("SELECT COUNT(*) FROM ", quoted(table->shape->name)), "cannot read the table: ", line);
     step(table, statement, line);
     int64_t count = sql_column_int64(statement, 0);
@@ -2915,14 +3283,26 @@ int64_t rt_table_count(Table *table, int line) {
 
 /* Changes that are kept together or not at all. They can be inside each other. */
 void rt_changes_start(Table *table, int line) {
+    if (table->link) {
+        pg_changes(table, 1, line);
+        return;
+    }
     run_sql(table->database, "SAVEPOINT kurz", line);
 }
 
 void rt_changes_keep(Table *table, int line) {
+    if (table->link) {
+        pg_changes(table, 0, line);
+        return;
+    }
     run_sql(table->database, "RELEASE kurz", line);
 }
 
 void rt_changes_undo(Table *table, int line) {
+    if (table->link) {
+        pg_changes(table, -1, line);
+        return;
+    }
     Text message = problem; /* what went wrong must still be there afterwards */
     run_sql(table->database, "ROLLBACK TO kurz; RELEASE kurz", line);
     problem = message;

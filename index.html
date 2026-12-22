@@ -864,6 +864,7 @@ Tables 8
 ["Hello"]
 another Post already has this title</pre>
 <p>Tables can hold <code>int</code>, <code>float</code>, <code>bool</code>, <code>text</code> and <code>Time</code>. A new field in the model is added to an old file by itself. The database is SQLite, which comes with Windows and macOS; most Linux systems have it too, and otherwise it is one package.</p>
+<p>For PostgreSQL, give its address instead of a file: <code>table("postgres://ana:secret@localhost/shop", User)</code>, or better <code>table(environment("DATABASE_URL"), User)</code>, so that the password stays out of the code. Everything else is the same, also <code>where</code> with <code>?</code>, <code>all_or_nothing</code> and <code>unique</code>. It needs libpq: on Linux the package <code>libpq5</code>, on a Mac <code>brew install libpq</code>, and on Windows PostgreSQL itself, or <code>libpq.dll</code> and the files beside it next to the program. <code>bool</code> fields are kept as 0 and 1, as in SQLite, so write <code>where("open = ?", true)</code> rather than <code>open = true</code>.</p>
 
 <h2 id="web">The web</h2>
 <h3>A server</h3>

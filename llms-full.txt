@@ -75,7 +75,7 @@ model User:
 people := from_json(read("people.json"), [User])     # wrong data is an error
 write("copy.json", to_json(people))
 
-users := table("app.db", User)        # SQLite, or ":memory:"; adds id: int if there is none
+users := table("app.db", User)        # SQLite, ":memory:", or "postgres://user:password@host/name"; adds id: int if there is none
 id := users.add(User("Ana", 30))
 ana := users.get(id)
 ana.age += 1

@@ -75,6 +75,14 @@ jobs:
             tail -1 part$part.txt | sed 's/^/::notice::/'
           done
           exit $failed
+      - name: Test tables in PostgreSQL
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -q -c "ALTER USER postgres PASSWORD 'kurz';"
+          sudo -u postgres createdb kurz_test
+          ./kurz run tests/postgres.kurz > postgres.txt 2>&1 || true
+          diff postgres.txt tests/postgres.out
       - name: Test the web features
         shell: bash
         run: |

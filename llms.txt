@@ -55,7 +55,7 @@ model User:
 
 people := from_json(read("people.json"), [User])
 write("copy.json", to_json(people))
-users := table("app.db", User)            # SQLite; adds id: int
+users := table("app.db", User)            # SQLite, or "postgres://..."; adds id: int
 id := users.add(User("Ana", 30))
 ana := users.get(id)
 ana.age += 1

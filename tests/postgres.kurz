@@ -1,0 +1,39 @@
+# Tables in PostgreSQL. CI runs this on Linux, with a database server: see .github/workflows/test.yml
+model Shop:
+    name: text
+    price: float
+    open: bool = true
+    stock: int = 0
+    since: Time = parse_time("2026-01-01")
+
+address := environment("KURZ_POSTGRES", "postgres://postgres:kurz@localhost/kurz_test")
+shops := table(address, Shop)
+for shop in shops.all(): shops.remove(shop.id)
+shops.unique("name")
+shops.index("price")
+first := shops.add(Shop("Tea", 2.5, true, 10, parse_time("2026-03-05 10:30")))
+shops.add(Shop("Cake", 4.0, false, 3))
+shops.add(Shop("Milk", 1.2))
+print(shops.count())
+print(shops.where("price > ? order by price desc", 2).map(x => "{x.name} {x.price} {x.open} {x.stock}"))
+print(shops.where("open = ? and name != 'Tea'", true).map(.name))
+print(shops.where("order by name limit 1 offset 1").map(.name))
+tea := shops.get(first)
+print(tea.since.text(), tea.since.weekday())
+tea.stock -= 1
+shops.save(tea)
+print(shops.get(first).stock)
+try: shops.add(Shop("Tea", 1.0))
+catch problem: print(problem)
+add_and_stop() =
+    shops.add(Shop("Bread", 3.0))
+    fail("stop")
+
+try: shops.all_or_nothing(add_and_stop)
+catch problem: print(problem, shops.count())
+shops.all_or_nothing(() => shops.add(Shop("Bread", 3.0)))
+print(shops.count(), shops.has(first), shops.remove(first), shops.has(first))
+try: shops.get(first)
+catch problem: print(problem.starts_with("there is no Shop with the id"))
+try: shops.where("nonsense ???")
+catch problem: print(problem.starts_with("this condition"))
