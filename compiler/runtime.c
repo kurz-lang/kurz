@@ -1202,6 +1202,26 @@ Map *rt_map_map(Map *map, int64_t key, int64_t text_keys, int64_t pointers) {
     return (Map *)*place;
 }
 
+/* An empty map can be made before the type of its keys is known. type is what it turned out to be; maps can also be
+   inside other lists and maps. */
+void rt_text_keys(void *value, Text type) {
+    if (!value) return;
+    if (*type == '[') {
+        List *list = value;
+        if (type[1] == '[' || type[1] == '{') {
+            for (int64_t i = 0; i < list->length; i++) rt_text_keys((void *)list->items[i], type + 1);
+        }
+    } else if (*type == '{') {
+        Map *map = value;
+        if (!strncmp(type, "{text:", 6) && !map->length) map->text_keys = 1;
+        Text inner = strstr(type, ": ") + 2;
+        if (*inner != '[' && *inner != '{') return;
+        for (int64_t i = 0; i < map->used; i++) {
+            if (map->entries[i].hash) rt_text_keys((void *)map->entries[i].value, inner);
+        }
+    }
+}
+
 void rt_map_set(Map *map, int64_t key, int64_t value) {
     *rt_map_place(map, key) = value;
 }
@@ -2064,6 +2084,19 @@ double rt_tan(double x) { return tan(x); }
 static int64_t whole_number(double x, int line) {
     if (!(x >= -9.2e18 && x <= 9.2e18)) rt_fail(rt_join(rt_dec_text(x), " is too large for a whole number"), line);
     return (int64_t)x;
+}
+
+/* round(x, 2), with the same digits as {x:.2f}. Below 0 it rounds to tens, hundreds and so on. */
+double rt_round_to(double x, int64_t places) {
+    if (!__builtin_isfinite(x) || places > 15) return x;
+    if (places == 0) return round(x);
+    if (places < 0) {
+        double unit = pow(10, (double)-places);
+        return round(x / unit) * unit;
+    }
+    char digits[400];
+    write_text(digits, sizeof digits, "%.*f", (int)places, x);
+    return strtod(digits, NULL);
 }
 
 int64_t rt_round(double x, int line) { return whole_number(round(x), line); }

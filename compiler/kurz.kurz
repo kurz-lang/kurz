@@ -495,7 +495,7 @@ model Library:
 GIVES_NEW :: ["sort", "reverse", "copy", "upper", "lower", "title", "trim", "replace"]
 
 # These also work without brackets, as .length does
-BARE_LIST :: ["sum", "average", "min", "max", "sort", "reverse", "copy"]
+BARE_LIST :: ["first", "last", "sum", "average", "min", "max", "sort", "reverse", "copy"]
 BARE_TEXT :: ["upper", "lower", "title", "trim"]
 
 TAKES_FUNCTION :: ["map", "where", "any", "all", "sum", "sort", "count", "top", "group", "min", "max", "average", "parallel"]
@@ -640,7 +640,6 @@ model Parser:
                 end_statement()
             else if at("use"): read_use()
             else:
-                if at_kind("name") and brackets_before(":", i + 1): mistake(now().line, "a function is written with =, not \":\": {now().value}(...) =")
                 add_to(body, statement_line())
         body
 
@@ -658,7 +657,11 @@ model Parser:
         tests.add(new)
         end_statement()
 
-    starts_function() = at_kind("name") and brackets_before("=", i + 1)
+    # f(x) = ... AI models and Python programmers often write f(x): ..., which can mean nothing else.
+    starts_function() = at_kind("name") and (brackets_before("=", i + 1) or brackets_before(":", i + 1))
+
+    function_sign() =
+        if not accept(":"): expect("=", "before the function's body")
 
     # Whether there are brackets at this place, followed by the symbol
     brackets_before(symbol, place) =
@@ -785,7 +788,7 @@ model Parser:
         if nested.any(it.name == name): mistake(line, "there is already a function called \"{name}\" here")
         expect("(", "after the function name")
         inputs := read_inputs(line)
-        expect("=", "before the function's body")
+        function_sign()
         new := Function(name, line, inputs, [], "", standard)
         joins = true
         read_body(new)
@@ -818,7 +821,7 @@ model Parser:
             mistake(line, "\"{owner}\" already has something called \"{name}\"")
         expect("(", "after the function name")
         inputs := read_inputs(line)
-        expect("=", "before the function's body")
+        function_sign()
         joins = true
         new := Function(name, line, inputs, [], owner, standard)
         read_body(new)
@@ -1999,16 +2002,24 @@ model Compiler:
     change_value(node: Node) =
         target := node.parts[0]
         if target.kind == "name" and not is_field(target.name):
+            if node.name == "+" and is_list(scope.types.get(target.name, UNKNOWN)):
+                ignored := extend(name_value(target), target, node.parts[1], "\"+=\"", node.line)
+                return
             store(target.name, binary(node.name, name_value(target), node.parts[1], node.line), node.line)
             return
         place := find_place(target)
-        if place.where == "map" and node.name in ["+", "-"]: add_to_key(node, place)
+        if node.name == "+" and is_list(place.type):
+            ignored := extend(list_at(place, node.line), target, node.parts[1], "\"+=\"", node.line)
+        else if place.where == "map" and node.name in ["+", "-"]: add_to_key(node, place)
         else: put(target, place, binary(node.name, take(place, node.line), node.parts[1], node.line), node.line)
 
     # counts[word] += 1. A key that is not in the map yet starts from 0.
     add_to_key(node: Node, place: Place) =
         at := node.line
         other := expression(node.parts[1], place.type)
+        if place.type == UNKNOWN and node.name == "+" and is_list(other.type):
+            refine(node.parts[0], other.type)
+            return
         number(Value(place.type), at, "\"{node.name}=\"")
         number(other, at, "\"{node.name}=\"")
         refine(node.parts[0].parts[0], "\{{key_type(place.owner.type)}: {other.type}\}")
@@ -2890,11 +2901,17 @@ model Compiler:
             keep(value, address.code)
         new
 
+    # An empty list or map in a variable gets its type from the place that it is used in.
+    as_wanted(node: Node, value: Value, wanted) =
+        if (is_list(wanted) or is_map(wanted)) and value.type != wanted and value.type.has(UNKNOWN):
+            if join_types(value.type, wanted) == wanted: refine(node, wanted)
+        value
+
     # expressions. wanted: the type that is needed, for lists and maps that are still empty
 
     expression(node: Node, wanted) =
         kind := node.kind
-        if kind == "name": name_value(node)
+        if kind == "name": as_wanted(node, name_value(node), wanted)
         else if kind == "number": Value("int", node.name)
         else if kind == "decimal": Value("float", node.name)
         else if kind == "boolean": Value("bool", node.name)
@@ -3080,7 +3097,7 @@ model Compiler:
         else if is_list(type):
             if name in ["map", "where", "any", "all", "sum", "sort"]: return with_each(name, owner, given, at, source)
             if name in ["count", "group", "min", "max", "average", "top"]: return summary(name, owner, given, at, source)
-            if name in ["add", "insert", "add_all", "remove_last", "remove_at", "find", "join", "reverse", "copy"]:
+            if name in ["add", "insert", "add_all", "remove_last", "remove_at", "first", "last", "find", "join", "reverse", "copy"]:
                 return list_method(name, owner, node.parts[0], given, at)
         else if is_map(type):
             if name in MAP_METHODS: return map_method(name, owner, given, at, source)
@@ -3091,7 +3108,7 @@ model Compiler:
             known = models[type].fields.map(.name)
             known.add_all(models[type].methods.keys().where(x => not x.has(" ")))
         else if type == "text": known = TEXT_METHODS.keys()
-        else if is_list(type): known = "map where any all sum sort count group min max average top add insert add_all remove_last remove_at find join reverse copy".split(" ")
+        else if is_list(type): known = "map where any all sum sort count group min max average top add insert add_all remove_last remove_at first last find join reverse copy".split(" ")
         else if is_map(type): known = MAP_METHODS.keys()
         mistake(at, "{a(type)} has no function called \"{name}\"{hint_or_guess(METHOD_HINTS, name, known)}")
 
@@ -3131,24 +3148,31 @@ model Compiler:
             mistake(at, "this list holds {a(type)}, not {a(value.type)}")
         to_item(convert(value, type))
 
+    # Adds the items of another list: items.add_all(others) or items += others
+    extend(owner: Value, holder: Node, others: Node, what, at) =
+        other := expression(others, owner.type)
+        needs_value(other, at)
+        refine(holder, other.type)
+        joined := join_types(owner.type, other.type)
+        if joined != owner.type and (joined == "" or holder.kind != "name"):
+            mistake(at, "{what} needs {a(owner.type)} here, not {a(other.type)}{if is_list(other.type): "" else: "; .add(x) adds one item"}")
+        call("Nothing", "rt_list_add_all", [owner, convert(other, owner.type)])
+
     list_method(name, owner: Value, holder: Node, arguments: [Node], at) =
         type := item_type(owner.type)
-        wanted := if name == "insert": 2 else: if name in ["remove_last", "reverse", "copy"]: 0 else: 1
+        wanted := if name == "insert": 2 else: if name in ["remove_last", "first", "last", "reverse", "copy"]: 0 else: 1
         if arguments.length != wanted: mistake(at, "{name} needs {wanted} input{plural(wanted)}, but got {arguments.length}")
         if name == "add": return call("Nothing", "rt_list_add", [owner, list_item(owner, holder, arguments[0], at)])
         if name == "insert":
             position := check_inputs_of("the position", [expression(arguments[0], UNKNOWN)], ["int"], at)[0]
             return call("Nothing", "rt_list_insert", [owner, position, list_item(owner, holder, arguments[1], at)])
         if name == "add_all":
-            other := expression(arguments[0], owner.type)
-            refine(holder, other.type)
-            joined := join_types(owner.type, other.type)
-            if joined != owner.type and (joined == "" or holder.kind != "name"):
-                mistake(at, "add_all needs {a(owner.type)} here, not {a(other.type)}")
-            return call("Nothing", "rt_list_add_all", [owner, convert(other, owner.type)])
+            return extend(owner, holder, arguments[0], name, at)
         if name == "remove_last" or name == "remove_at":
             position = if name == "remove_at": check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["int"], at)[0] else: whole(-1)
             return from_item(call_at("int", "rt_list_remove_at", [owner, position], at), type)
+        if name == "first" or name == "last":
+            return take(Place(type, "list", owner, whole(if name == "first": 0 else: -1)), at)
         if name == "find":
             item := list_item(owner, holder, arguments[0], at)
             return find_item(owner, item, type, at)
@@ -3284,7 +3308,7 @@ model Compiler:
             needs_value(value, at)
         if name in ["where", "any", "all"]:
             if not (value.type in ["bool", UNKNOWN]):
-                mistake(at, "{name} needs true or false for each item, not {a(value.type)}")
+                value = truth(value, at, name)
             value = convert(value, "bool")
         if name in ["sort", "keys"] and is_clock(value.type): value = stamp(value, at)
         total := if value.type == NEVER: UNKNOWN else: value.type
@@ -3482,6 +3506,7 @@ model Compiler:
         if operator == "+" and first.type == "text" and other.type == UNKNOWN: return Value("text", zero("text"))
         if operator == "+" and (first.type == "text" or other.type == "text"):
             mistake(at, "only text can be added to text; put other values inside it: \"total: \{total}\"")
+        if operator == "+" and (is_list(first.type) or is_list(other.type)): return joined_lists(first, other, at)
         number(first, at, "\"{operator}\"")
         number(other, at, "\"{operator}\"")
         type := if operator == "/": "float" else: join_types(first.type, other.type)
@@ -3494,6 +3519,15 @@ model Compiler:
         if operator == "//" or operator == "%": mistake(at, "\"{operator}\" needs whole numbers")
         if operator == "/": return call_at(type, "rt_div", [left, right], at)
         produce(type, "{{"+" = "fadd", "-" = "fsub", "*" = "fmul"}[operator]} double {left.code}, {right.code}")
+
+    # A new list with the items of both
+    joined_lists(first: Value, other: Value, at) =
+        type := join_types(first.type, other.type)
+        if type == "" or not is_list(type): mistake(at, "a list and {a(if is_list(first.type): other.type else: first.type)} cannot be added; .add(x) adds one item")
+        if first.type == UNKNOWN or other.type == UNKNOWN: return Value(type, zero(type))
+        result := call(type, "rt_list_slice", [convert(first, type), whole(0), whole(9223372036854775807)])
+        call("Nothing", "rt_list_add_all", [result, convert(other, type)])
+        result
 
     if_value(node: Node, wanted) =
         at := node.line
@@ -3536,6 +3570,8 @@ model Compiler:
             type := if name in scope.renamed: scope.renamed[name].type else: scope.types.get(name, UNKNOWN)
             if is_function(type): return call_variable(node)
         if name == "print": return print_values(node.parts, at)
+        if name == "round" and node.parts.length == 2 and name in functions and functions[name].standard:
+            return call("float", "rt_round_to", check_inputs_of(name, node.parts.map(expression(it, UNKNOWN)), ["float", "int"], at))
         if name == "check": return check_value(node, at)
         if name in functions: return call_function(functions[name], [], node.parts, at)
         if scope.owner != "":
@@ -3665,6 +3701,8 @@ model Compiler:
         if is_list(type) or is_map(type):
             if not is_same_type(value.type, type):
                 mistake(line, "a list or map of whole numbers cannot be used as one of decimals")
+            # an empty map that was made before the type of its keys was known
+            if value.type.has("\{{UNKNOWN}:"): call("Nothing", "rt_text_keys", [value, constant(type)])
             return Value(type, value.code)
         if is_function(type) and is_function(value.type): return Value(type, value.code)
         if is_maybe(type) and (value.type == "nothing" or value.type == type[0..-2]): return Value(type, value.code)
@@ -3692,7 +3730,9 @@ model Compiler:
     # The test of an "if" or "while". Text, a list or a map is true if there is something in it.
     condition(node: Node, at, what) =
         if node.kind == "logic": return logic_value(node, true)
-        value := expression(node, UNKNOWN)
+        truth(expression(node, UNKNOWN), at, what)
+
+    truth(value: Value, at, what) =
         if value.type == "text":
             first := produce("int", "load i8, ptr {value.code}")
             return produce("bool", "icmp ne i8 {first.code}, 0")
@@ -4336,7 +4376,11 @@ if "serve" in parser.functions:
 # With KURZ_SHOW_NEW set, the names that need := are listed instead, to turn old programs into new ones.
 SHOW_NEW := setting("KURZ_SHOW_NEW") != ""
 
+MAIN_NAMES: {text: text} = {}                       # the variables of the main program
+
 new_name_needed(node: Node, name) =
+    if MAIN_NAMES.get(name, "") == "variable" and not SHOW_NEW:
+        mistake(node.line, "a function can read \"{name}\" of the main program but not change it: keep it in a model, such as state.{name}, or give back the new value; {name} := makes a new variable of the function")
     if not SHOW_NEW: mistake(node.line, "\"{name}\" does not exist yet; make it with {name} := ...")
     file := file_of(node.line)
     print("NEW|{file.name}|{node.line - file.before}|{name}|{LINES[node.line - 1]}")
@@ -4393,7 +4437,7 @@ for test in parser.tests: check_function(test, [])
 if command == "test": body = fixed_constants(body, constants, skipped)
 shared_constants.add_all(body)
 body = shared_constants
-check_names(body, {}, [])
+check_names(body, MAIN_NAMES, [])
 for name, function in parser.functions: check_function(function, [])
 for name, item in parser.models:
     for method_name, method in item.methods: check_function(method, item.fields.map(.name))

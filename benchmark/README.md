@@ -79,9 +79,11 @@ Some mistakes were only an extra word in the output, in both languages. Those th
 
 - `{minutes:02}` fills up with a space instead of a zero, without a message. Sonnet and Opus tried it.
 - `follows[a][b] += 1` stops when `a` is new; all three models expected it to work.
-- `round(x, 2)`, `+` for two lists and `name(...):` instead of `name(...) =` are errors, which the message explained.
+- `round(x, 2)`, `+` for two lists, `.where(it.trim())`, `.last()` and `name(...):` instead of `name(...) =` were errors, which the message explained.
+- A function cannot change a variable of the main program, and the message did not say so.
+- An empty map that was made with `{}` and then passed to a model could forget that its keys are text, so `name in voters` gave the wrong answer.
 
-The first two were fixed after these runs, so the numbers are from before that.
+All of these were fixed after these runs, the message about variables included, so the numbers are from before that.
 
 ### When does Kurz pay off?
 

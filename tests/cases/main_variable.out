@@ -1,0 +1,3 @@
+main_variable.kurz, line 3: a function can read "money" of the main program but not change it: keep it in a model, such as state.money, or give back the new value; money := makes a new variable of the function
+    money += n
+exit 1

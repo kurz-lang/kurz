@@ -1,0 +1,5 @@
+true {ana = "y"}
+{ab = 2}
+Poll(voters = {k1 = "v"}, extra = {k1 = [1, 2, 3]}, all = [{k1 = 3}, {}])
+{ab = 2}
+[{ab = 2}]

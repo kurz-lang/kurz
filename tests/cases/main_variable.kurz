@@ -1,0 +1,5 @@
+money := 0
+insert(n) =
+    money += n
+insert(5)
+print(money)

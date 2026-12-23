@@ -176,3 +176,8 @@ zeros
 maps_in_maps
 zeros_on_text
 zeros_after
+python_ways
+passed_maps
+main_variable
+list_plus_item
+list_plus_equals

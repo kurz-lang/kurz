@@ -241,7 +241,7 @@ print(price * count * (1 + TAX), LIMIT)</pre>
 totl = total + 5</pre>
 <pre class="msg">example.kurz, line 2: "totl" does not exist yet; make it with totl := ...
     totl = total + 5</pre>
-<p>After a loop or another block has ended, <code>:=</code> can use the names that were made in it again. In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can read the main program's variables, but not change them.</p>
+<p>After a loop or another block has ended, <code>:=</code> can use the names that were made in it again. In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can read the main program's variables, but not change them; keep a value that functions change in a model, such as <code>state.count += 1</code>.</p>
 <pre class="bad">TAX :: 0.2
 TAX = 0.3</pre>
 <pre class="msg">example.kurz, line 2: "TAX" is a constant, so it cannot be changed
@@ -402,14 +402,15 @@ print(numbers.where(it &gt; 4), numbers.map(it * it))</pre>
 <div class="scroll"><table>
 <tr><th>On a list</th><th>What it does</th></tr>
 <tr><td><code>.length</code></td><td>The number of items</td></tr>
-<tr><td><code>.add(item)</code> <code>.add_all(list)</code></td><td>Adds to the end</td></tr>
+<tr><td><code>.add(item)</code> <code>.add_all(list)</code></td><td>Adds to the end; <code>items += list</code> is the same as <code>.add_all</code>, and <code>a + b</code> makes a new list with the items of both</td></tr>
+<tr><td><code>.first()</code> <code>.last()</code></td><td>The same as <code>items[0]</code> and <code>items[-1]</code></td></tr>
 <tr><td><code>.insert(position, item)</code></td><td>Adds before that position</td></tr>
 <tr><td><code>.remove_last()</code> <code>.remove_at(position)</code></td><td>Takes an item out and gives it back</td></tr>
 <tr><td><code>.find(item)</code></td><td>The position of the first match, or -1</td></tr>
 <tr><td><code>.sort()</code> <code>.reverse()</code> <code>.copy()</code></td><td>Gives a new list and leaves the old one as it was</td></tr>
 <tr><td><code>.join(", ")</code></td><td>Joins the items into one text</td></tr>
 <tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result</td></tr>
-<tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test</td></tr>
+<tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test. As in <code>if</code>, empty text and empty lists do not pass: <code>lines.where(it.trim())</code></td></tr>
 <tr><td><code>.any(x =&gt; ...)</code> <code>.all(x =&gt; ...)</code></td><td>Whether any or all items pass a test</td></tr>
 <tr><td><code>.sum()</code> <code>.sum(x =&gt; ...)</code></td><td>Adds up the items or the results</td></tr>
 <tr><td><code>.sort(x =&gt; ...)</code></td><td>Sorts by the result</td></tr>
@@ -494,6 +495,7 @@ print(greet("Ana"), greet("Bo", "Hi"))</pre>
 <pre class="out">Hello, Ana! Hi, Bo!</pre>
 <h3>Inputs: copied or shared</h3>
 <p>Numbers, <code>true</code> and <code>false</code>, and text are copied: changing an input inside a function does not change it outside. Lists, maps and models are shared: a function that adds to a list changes the caller's list too. Giving an input a whole new value only changes the function's own name for it.</p>
+<p>Functions are written with <code>=</code>. Out of habit from Python, <code>area(r):</code> is accepted too and means the same.</p>
 <pre class="run">change(count, words, other) =
     count += 1
     words.add("new")
@@ -817,6 +819,7 @@ print(round(area(2)), sin(PI / 2))</pre>
 <tr><td><code>power(x, y)</code></td><td>x to the power y, as a decimal</td></tr>
 <tr><td><code>abs(x)</code></td><td>The number without its sign, of the same type</td></tr>
 <tr><td><code>round(x)</code> <code>floor(x)</code> <code>ceil(x)</code></td><td>A whole number: the nearest (halves away from zero), the one at or below, or the one at or above. To show 2 decimals, write <code>{x:.2f}</code> in text</td></tr>
+<tr><td><code>round(x, 2)</code></td><td>A decimal number, rounded to 2 places as <code>{x:.2f}</code> does. With <code>-2</code>, to whole hundreds</td></tr>
 <tr><td><code>sin(x)</code> <code>cos(x)</code> <code>tan(x)</code></td><td>With the angle in radians</td></tr>
 <tr><td><code>log(x)</code> <code>exp(x)</code></td><td>The natural logarithm, and e to the power x</td></tr>
 <tr><td><code>PI</code></td><td>3.141592653589793</td></tr>

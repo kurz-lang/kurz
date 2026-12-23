@@ -1,0 +1,36 @@
+# An empty map can get the type of its keys only when it is passed on or given back
+model Poll:
+    voters: {text: text}
+    extra: {text: [int]}
+    all: [{text: int}] = []
+make() =
+    voters := {}
+    Poll(voters, {})
+empty() = {}
+several() = [{}, {}]
+p := make()
+name := "an" + "a"
+p.voters[name] = "x"
+p.voters["a" + "na"] = "y"
+print("a" + "na" in p.voters, p.voters)
+fill(m: {text: int}, key) = m[key] += 1
+m := {}
+fill(m, "a" + "b")
+fill(m, "a" + "b")
+print(m)
+q := Poll(empty(), empty(), several())
+for i in 1..3:
+    q.voters["k" + "{1}"] = "v"
+    q.extra["k" + "{1}"].add(i)
+    q.all[0]["k" + "{1}"] += 1
+print(q)
+n := empty()
+n["a" + "b"] = 1
+n["a" + "b"] = 2
+print(n)
+hold := []
+Poll({}, {}, hold)
+hold.add({})
+hold[0]["a" + "b"] = 1
+hold[0]["a" + "b"] += 1
+print(hold)

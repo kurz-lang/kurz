@@ -1,0 +1,7 @@
+8 1.5 7 3
+[1, 2, 9] [1, 2, 3, 4, 5] ["x"] 2
+["Ana", "Bo", "Cy"] Ana Cy 4
+{x = ["one", "two"], y = ["three"]}
+Cart(items = ["tea", "milk"])
+76.63 3 1200.0 2.67 0.333 7.0
+["one", "two"] true false 1

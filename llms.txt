@@ -35,7 +35,7 @@ biggest(numbers, start = 0) =                    # the last value is the result;
 - Text: only `"..."`, with values inside: `"{a} {b:.2f} {n:02}"`, `\{` for a bracket; `+` joins texts. Parts: `s[2..]`, `s[..<3]`, `items[0..2]`, `items[-1]`.
 - `/` gives float, `//` rounds down. Ranges: `1..10` includes 10, `1..<10`, `10..0 by -2`, `(1..5).map(it * it)`.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false.
-- Functions read the main program's variables but cannot set them; change a list, map or model instead. Those are shared (`.copy()`); `==` compares what they hold. A function inside a function reads its variables too.
+- A function can read the main program's variables but not set them (`money += 5` fails); keep such a value in a model: `state.money += 5`. Lists, maps and models are shared (`.copy()`); `==` compares what they hold. A function inside a function reads its variables too.
 - Small functions: `x => x * 2`, `(a, b) => a + b`. Only a field such as `next: Item or nothing` can be `nothing`.
 - `try: ... catch problem: ...` or `x := try: int(s) catch: 0`; `check(test, "why")` and `fail("why")` stop with an error; `exit(0)`.
 - `test "adds": check(add(2, 3) == 5)`, run with `kurz test f.kurz`. `use "bank.kurz"` uses another file.
@@ -43,9 +43,9 @@ biggest(numbers, start = 0) =                    # the last value is the result;
 ## Built in
 
 - Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .title .split(",") .split() .lines() .characters() .repeat(3) .wrap(30)`, `.any(it in "aeiou")`; `int("4") float("2.5") text(4)`
-- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count() .count(.city) .group(.city)`; `.sort(-it.age)` gives a new list, and `.max(f)` gives the item. `x in items`, `print(*items)`.
+- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count() .count(.city) .group(.city)`; `.sort(-it.age)` gives a new list, and `.max(f)` gives the item. `x in items`, `a + b`, `print(*items)` (on one line).
 - Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`; `ages.Ana`, `ages[name]`, `"Ana" in ages`, `.get(key, other) .remove(key) .keys() .values() .sort()` (by key) `.top(3)` (largest). Keys are text or int, in the order added.
-- `ask("Name? ") arguments() random(1, 6) min max sqrt power abs round floor ceil PI`
+- `ask("Name? ") arguments() random(1, 6) min max sqrt power abs round(x, 2) floor ceil PI`
 - Files: `read(path) read(path, "")` (if missing) `write(path, text) read_csv(path)` (maps of text) `file_exists delete_file make_folder`
 - Dates: `parse_time("2026-12-21 14:30") now() today()`; `.year .month .day .hour .date()` ("2026-12-21") `.weekday()` ("Monday") `.add_days(30) .days_until(t)`, compared with `<`; `now("Asia/Tokyo") t.convert("Europe/Oslo", "UTC")`
 
@@ -79,4 +79,4 @@ serve(8000, {
 
 A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back a value (as JSON), text, `page(html)`, `file(path)`, `redirect(url)` or `Response(status, text)`; the last four can have `.cookie(name, value)`: `Response(200, to_json(user)).cookie("session", secret())`. `request` has `.id .values .query .headers .text .cookies .form .files`. Also `"GET /files/*path"`, `"EVERY 1 hour" = request => ...`, `fetch(url)` and `send("POST", url, text)` (`.status .text`), `hash_password(p) check_password(p, saved) environment("KEY")`.
 
-Not in Kurz: `def class import len() str() None '...' f"..."`, `[x for x in y]`, `{"key": 1}`.
+Not in Kurz: `def class import range() len() str() None '...' f"..."`, `[x for x in y]`, `{"key": 1}`.
