@@ -78,6 +78,8 @@ cd kurz
 | [primes.kurz](examples/primes.kurz) | Counting prime numbers, to see the speed |
 | [expenses.kurz](examples/expenses.kurz) | A web app that keeps shared expenses in a database |
 | [login.kurz](examples/login.kurz) | Accounts with passwords and cookies |
+| [account_rules.kurz](examples/account_rules.kurz) | Rules in a model, and a function inside a function |
+| [meeting_zones.kurz](examples/meeting_zones.kurz) | A meeting in the time zones of several cities |
 | [everyday/](examples/everyday) | A to-do list, a sales report, a log summary, memberships and a link shortener |
 | [ai/](examples/ai) | 20 small programs that an AI wrote from the short guide |
 | [store/](examples/store) | An online store with products, customers, orders and a web page |

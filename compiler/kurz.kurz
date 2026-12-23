@@ -317,19 +317,22 @@ is_letter(c) = c >= "a" and c <= "z" or c >= "A" and c <= "Z" or c == "_" or c >
 char_at(chars: [text], i) = if i < chars.length: chars[i] else: ""
 
 # The position after the closing quote. Quotes inside a { } belong to the inner expression.
-after_text(chars: [text], start, line) =
+after_text(chars: [text], start, line, inside = false) =
+    has_value := inside
     i := start + 1
     depth := 0
     while i < chars.length:
         c := chars[i]
         if c == "\\" and depth == 0: i += 1
-        else if c == "\{": depth += 1
+        else if c == "\{":
+            depth += 1
+            has_value = true
         else if c == "}" and depth > 0: depth -= 1
         else if c == "\"":
             if depth == 0: return i + 1
-            i = after_text(chars, i, line) - 1
+            i = after_text(chars, i, line, true) - 1
         i += 1
-    mistake(line, "this text has no closing \"")
+    mistake(line, "this text has no closing \"{if has_value: "; a \{ in a text starts a value, so write \\\{ for the bracket itself" else: ""}")
 
 symbol_at(chars: [text], i) =
     three := chars[i..i + 2].join("")
@@ -488,6 +491,13 @@ model Library:
     path: text
 
 # In words.map(LETTERS.find(it)), it belongs to map, because find does not take a function.
+# These give something new, so on a line of their own they do nothing
+GIVES_NEW :: ["sort", "reverse", "copy", "where", "upper", "lower", "title", "trim", "replace"]
+
+# These also work without brackets, as .length does
+BARE_LIST :: ["sum", "average", "min", "max", "sort", "reverse", "copy"]
+BARE_TEXT :: ["upper", "lower", "title", "trim"]
+
 TAKES_FUNCTION :: ["map", "where", "any", "all", "sum", "sort", "count", "top", "group", "min", "max", "average", "parallel"]
 
 IT_KEPT :: "\"it\" is kept for short functions, such as items.where(it > 0); choose another name"
@@ -1328,7 +1338,7 @@ model Parser:
         j := 0
         while j < chars.length:
             if chars[j] == "\\":
-                if not (chars[j + 1] in ESCAPES): mistake(line, "unknown escape \"\\{chars[j + 1]}\" in text")
+                if not (chars[j + 1] in ESCAPES): mistake(line, "unknown escape \"\\{chars[j + 1]}\" in text{if is_letter(chars[j + 1]): "" else: "; write {chars[j + 1]} without the \\"}")
                 plain.add(ESCAPES[chars[j + 1]])
                 j += 2
             else if chars[j] == "\{":
@@ -2296,6 +2306,11 @@ model Compiler:
             return true
         if not tail and not (inner.kind in ["call", "method", "apply"]):
             mistake(node.line, "this value is not used; print it, store it or remove it")
+        if not tail and inner.kind == "method" and inner.name in GIVES_NEW and not models.values().any(inner.name in it.methods):
+            what := if value.type == "text": "text" else: "list"
+            source := inner.parts[0]
+            shown := if source.kind == "name" and source.name != " it": source.name else: "items"
+            mistake(node.line, "{inner.name} gives a new {what} and leaves the old one as it was; write {shown} = {shown}.{inner.name}({if inner.body: "..." else: ""})")
         value.type == NEVER
 
     # Ends the function that holds the code of a try. The number says how to go on after the try.
@@ -2949,6 +2964,9 @@ model Compiler:
             if owner.type == "text": return call("int", "rt_text_length", [owner])
             if is_list(owner.type): return call("int", "rt_length", [owner])
             if is_map(owner.type): return call("int", "rt_map_length", [owner])
+        # numbers.sum and name.upper are short for numbers.sum() and name.upper()
+        if node.name in (if is_list(owner.type): BARE_LIST else: if owner.type == "text": BARE_TEXT else: []):
+            return method_value(Node("method", node.line, node.name, node.parts))
         if owner.type in models:
             if node.name in models[owner.type].methods:
                 mistake(node.line, "\"{node.name}\" is a function; call it with brackets: .{node.name}(...)")
@@ -3423,7 +3441,10 @@ model Compiler:
 
     binary_values(operator, first: Value, other: Value, at) =
         if operator == "+" and first.type == "text" and other.type == "text": return call("text", "rt_join", [first, other])
-        if operator == "+" and (first.type == "text" or other.type == "text") and not (UNKNOWN in [first.type, other.type]):
+        # A function that calls itself, as in binary(n // 2) + text(n % 2), has no type yet the first time
+        if operator == "+" and first.type == UNKNOWN and other.type == "text": return Value("text", zero("text"))
+        if operator == "+" and first.type == "text" and other.type == UNKNOWN: return Value("text", zero("text"))
+        if operator == "+" and (first.type == "text" or other.type == "text"):
             mistake(at, "only text can be added to text; put other values inside it: \"total: \{total}\"")
         number(first, at, "\"{operator}\"")
         number(other, at, "\"{operator}\"")
@@ -4243,6 +4264,8 @@ with_sent_input(node: Node) =
     inputs := parser.functions[node.name].inputs
     if inputs.length == 0 or inputs.length > 2: return node
     sent := inputs[-1]
+    if inputs.length == 2 and sent.type == "" and inputs[0].type in ["", "Request"]:
+        mistake(parser.functions[node.name].line, "the JSON that was sent needs a type here: {node.name}({inputs[0].name}, {sent.name}: SomeModel)")
     if sent.type == "" or sent.type == "Request": return node
     if inputs.length == 2 and not (inputs[0].type in ["", "Request"]): return node
     line := node.line
@@ -4316,10 +4339,11 @@ check_names(nodes: [Node], known: {text: text}, fields: [text]) =
         else if node.kind == "lambda": check_function(SMALL_FUNCTIONS[node.type], fields)
         else:
             check_names(node.parts, known, fields)
+            outside := known.copy()
             for name in node.names:
                 if known.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
                 known[name] = "variable"
-            outside := known.copy()
+            if node.kind != "for": outside = known.copy()
             check_names(node.body, known, fields)
             check_names(node.other, known, fields)
             end_names(known, outside)

@@ -1,0 +1,2 @@
+buy(request, order) = order.name
+serve(8000, {"POST /buy" = buy})

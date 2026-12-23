@@ -1,1 +1,1 @@
-print([1, 2].sum)
+print([1, 2].join)

@@ -1,8 +1,10 @@
 """Lets an AI write programs in Kurz from the guide alone, and counts what that costs with the mistakes it makes.
 
-Usage: python benchmark/ai/test.py MODEL LANGUAGE [GUIDE] [--runs 1] [task ...]
+Usage: python benchmark/ai/test.py MODEL LANGUAGE [GUIDE] [--runs 1] [--fresh] [task ...]
     python benchmark/ai/test.py haiku kurz llms.txt
     python benchmark/ai/test.py haiku python
+
+--fresh uses the second set of tasks, in fresh.py, for which Kurz and its guide were not tuned.
 
 Needs the Claude Code command `claude` and uses your account. The AI has no tools: it gets the guide and the task, and
 gives a program. If that does not compile or shows something else, it gets the output and may try again, three times.
@@ -25,6 +27,7 @@ from pathlib import Path
 import tiktoken
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fresh
 from tasks import TASKS
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -90,7 +93,7 @@ def run_web(command, folder, steps):
                     return f"{method} {path} got no answer: {problem}"
                 if answer.getheader("Set-Cookie"):
                     cookie = answer.getheader("Set-Cookie").split(";")[0]
-                good = answer.status == status or status == 200 and answer.status == 201
+                good = answer.status in (status if isinstance(status, tuple) else (status,)) or status == 200 and answer.status == 201
                 if good and wanted is not None:
                     try:
                         good = json.loads(text) == wanted
@@ -155,12 +158,16 @@ def main():
         at = arguments.index("--runs")
         runs = int(arguments[at + 1])
         del arguments[at : at + 2]
+    known = TASKS
+    if "--fresh" in arguments:
+        arguments.remove("--fresh")
+        known = fresh.TASKS
     model, language = arguments[:2]
     rest = arguments[2:]
     guide_file = Path(rest.pop(0)) if language == "kurz" else None
     guide = guide_file.read_text(encoding="utf-8") if guide_file else ""
-    label = f"{model}-{guide_file.stem if guide_file else language}"
-    tasks = [x for x in TASKS if not rest or x[0] in rest]
+    label = f"{model}-{guide_file.stem if guide_file else language}{'-fresh' if known is not TASKS else ''}"
+    tasks = [x for x in known if not rest or x[0] in rest]
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         jobs = [pool.submit(solve, model, language, guide, label, task, run) for run in range(runs) for task in tasks]
         results = [job.result() for job in jobs]

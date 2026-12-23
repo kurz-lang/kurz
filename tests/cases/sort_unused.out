@@ -1,0 +1,3 @@
+sort_unused.kurz, line 2: sort gives a new list and leaves the old one as it was; write found = found.sort()
+    found.sort()
+exit 1

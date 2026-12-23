@@ -1,0 +1,27 @@
+# Rules in a model, and a function inside a function
+
+model Account:
+    owner: text
+    balance: int = 0
+    check(balance >= 0, "{owner} does not have that much")
+    check(owner != "")
+
+    deposit(amount) = balance += amount
+    withdraw(amount) = balance -= amount
+
+ana := Account("Ana", 50)
+bo := Account("Bo")
+
+transfer_all(from: Account, to: Account, amounts: [int]) =
+    failed := []
+    move(amount) =
+        try:
+            from.withdraw(amount)
+            to.deposit(amount)
+        catch problem: failed.add("{amount}: {problem}")
+    for amount in amounts: move(amount)
+    failed
+
+for problem in transfer_all(ana, bo, [20, 100, 30]): print(problem)
+print("{ana.owner} has {ana.balance}, {bo.owner} has {bo.balance}")
+print(bo == Account("Bo", 50))

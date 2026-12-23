@@ -1,0 +1,3 @@
+sent_no_type.kurz, line 1: the JSON that was sent needs a type here: buy(request, order: SomeModel)
+    buy(request, order) = order.name
+exit 1

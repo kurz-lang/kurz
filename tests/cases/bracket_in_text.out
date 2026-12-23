@@ -1,0 +1,3 @@
+bracket_in_text.kurz, line 1: this text has no closing "; a { in a text starts a value, so write \{ for the bracket itself
+    pairs := {")" = "(", "}" = "{"}
+exit 1
