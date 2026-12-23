@@ -160,3 +160,10 @@ exists_inside
 time_order
 maybe_input
 function_colon
+same
+endless
+nested
+nested_change
+zones
+after_block
+rules

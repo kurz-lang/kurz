@@ -2,7 +2,7 @@
 # the parts of this file that it needs, without a use line.
 #
 # A Time is a date and a time on the clock, as people read them, without a time zone. Adding days moves the date and
-# keeps the time on the clock. Days that do not exist, such as 30 February, move on to the next month.
+# keeps the time on the clock. now("Asia/Tokyo") and convert(from, to) turn the clock to another time zone. Days that do not exist, such as 30 February, move on to the next month.
 
 model Time:
     year, month, day: int
@@ -43,11 +43,17 @@ model Time:
     days_until(other: Time) = kurz_time_days(other.year, other.month, other.day) - kurz_time_days(year, month, day)
     seconds_until(other: Time) = other.stamp() - self.stamp()
 
+    # What clocks in one time zone show when they show this time in another: convert("Europe/Oslo", "Asia/Tokyo").
+    # Without the second one, it is the computer's own time zone.
+    convert(from: text, to: text = "") =
+        moment := kurz_time_moment(self.stamp(), from)
+        kurz_time_at(moment + kurz_zone_offset(to, moment))
+
     before(other: Time) = self.stamp() < other.stamp()
     after(other: Time) = self.stamp() > other.stamp()
 
-# The date and time on the computer's clock now
-now() = kurz_time_now()
+# The date and time on the computer's clock now, or in a time zone, such as now("Asia/Tokyo") or now("UTC")
+now(zone: text = "") = kurz_time_now(zone)
 
 # Today, at 00:00
 today() = kurz_time_today()
@@ -56,9 +62,20 @@ today() = kurz_time_today()
 # parts of a second and a Z at the end are left out.
 parse_time(written: text) = kurz_time_parse(written)
 
-kurz_time_now() =
+kurz_time_now(zone: text) =
+    if zone != "":
+        moment := kurz_unix_now()
+        return kurz_time_at(moment + kurz_zone_offset(zone, moment))
     parts := kurz_local_now()
     Time(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5])
+
+# The moment in UTC at which clocks in the zone show this. When the clocks go back, a time comes twice: this is the first
+# one. When they go forward, a time is left out: this is as long after the change as it would have been.
+kurz_time_moment(stamp: int, zone: text) =
+    before := kurz_zone_offset(zone, stamp - 86400)
+    after := kurz_zone_offset(zone, stamp + 86400)
+    if kurz_zone_offset(zone, stamp - before) != before and kurz_zone_offset(zone, stamp - after) == after: stamp - after
+    else: stamp - before
 
 kurz_time_today() =
     parts := kurz_local_now()

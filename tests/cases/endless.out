@@ -1,0 +1,3 @@
+start
+error: a function calls itself too many times; check that it stops
+exit 1

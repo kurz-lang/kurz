@@ -111,6 +111,8 @@ MAP_METHODS := {"get" = 2, "remove" = 1, "keys" = 0, "values" = 0, "copy" = 0, "
 # What the standard library in lib/ can ask of the system, through runtime.c
 SYSTEM := {
     "kurz_local_now" = Standard([], "[int]", "rt_local_now"),
+    "kurz_unix_now" = Standard([], "int", "rt_unix_now"),
+    "kurz_zone_offset" = Standard(["text", "int"], "int", "rt_zone_offset", true),
     "kurz_sqrt" = Standard(["float"], "float", "rt_sqrt", true),
     "kurz_power" = Standard(["float", "float"], "float", "rt_power"),
     "kurz_log" = Standard(["float"], "float", "rt_log", true),
@@ -458,6 +460,7 @@ model Function:
     body: [Node]
     owner: text = ""                               # the model it belongs to
     standard: bool = false                         # in the standard library in lib/
+    hidden: int = 0                                # how many of the first inputs are variables of the function around it
 
 model Field:
     name: text
@@ -492,6 +495,9 @@ IT_KEPT :: "\"it\" is kept for short functions, such as items.where(it > 0); cho
 # Functions without a name, such as x => x * 2
 SMALL_FUNCTIONS: {text: Function} = {}
 
+# The name of the function that a model's rules become. No program can write this name.
+RULES := "the rules"
+
 # Code inside a try becomes a function, so it cannot be written straight into a loop.
 has_try(nodes: [Node]) = nodes.any(x => x.kind == "try" or has_try(x.parts) or has_try(x.body) or has_try(x.other))
 
@@ -525,6 +531,8 @@ model Parser:
     # whether that is possible here, and is_short whether it happened.
     is_open: bool = false
     is_short: bool = false
+    nested: [Function] = []                        # the functions inside the one that is being read
+    inside_of: int = 0                             # how many functions are being read, each inside the one before
     earlier: [Node] = []                           # what a, b = b, a does before its last part
     in_list: bool = false                          # directly inside [ ], where a new line can start a new item
     in_library: bool = false                       # in lib/, where variables can have the names of the program's functions
@@ -635,7 +643,9 @@ model Parser:
         if name.length != 1 or name.any(x => x.kind != "plain"): mistake(line, "the name of a test must be plain text")
         expect(":", "after the name of the test")
         joins = true
-        tests.add(Function(name[0].name, line, [], block()))
+        new := Function(name[0].name, line, [], [])
+        read_body(new)
+        tests.add(new)
         end_statement()
 
     starts_function() = at_kind("name") and brackets_before("=", i + 1)
@@ -687,11 +697,13 @@ model Parser:
         if name.starts_with("__"): mistake(line, "a model name cannot start with __")
         free_name(line, name)
         new := Model(name, line)
+        rules: [Node] = []
         models[name] = new
         expect(":", "after the model name")
         open_block()
         while not at_kind("dedent"):
             if starts_function(): read_function(name)
+            else if at_kind("name") and now().value == "check" and tokens[i + 1].is_symbol("("): rules.add_all(rule(name))
             else:
                 at_line := now().line
                 names: [text] = []                 # several fields can share a type: x, y: float
@@ -710,6 +722,29 @@ model Parser:
                 for field_name in names: new.fields.add(Field(field_name, type, default))
             end_statement()
         advance()
+        if rules.length > 0:
+            rules.add(Node("do", line, "", [Node("text", line)]))
+            new.methods[RULES] = Function(RULES, line, [], rules, name, standard)
+
+    # check(balance >= 0) or check(balance >= 0, "message") in a model. The rules become one function, which gives back
+    # what is wrong, or "": if not balance >= 0: return "message".
+    rule(model_name) =
+        node := value()
+        line := node.line
+        if not (node.parts.length in 1..2): mistake(line, "check needs 2 inputs, but got {node.parts.length}")
+        test := node.parts[0]
+        message := node.parts[-1]
+        if node.parts.length == 1:
+            parts := [Node("plain", line, "a rule of {model_name} was broken: {node.type}")]
+            if test.kind == "compare":
+                parts.add(Node("plain", line, " (left: "))
+                parts.add(Node("show", line, "", [test.parts[0]]))
+                parts.add(Node("plain", line, ", right: "))
+                parts.add(Node("show", line, "", [test.parts[1]]))
+                parts.add(Node("plain", line, ")"))
+            message = Node("text", line, "", parts)
+        broken := Node("not", line, "", [test])
+        [Node("do", line, "", [Node("if", line, "", [broken], [Node("return", line, "", [message])])])]
 
     read_use() =
         line := advance().line
@@ -730,6 +765,41 @@ model Parser:
             end_statement()
         advance()
 
+    # A function inside another one. It can read the variables of the function around it.
+    read_nested() =
+        outer_joins := joins
+        outer_open := is_open
+        is_open = false
+        line := now().line
+        name := read_name("a function name")
+        if nested.any(it.name == name): mistake(line, "there is already a function called \"{name}\" here")
+        expect("(", "after the function name")
+        inputs := read_inputs(line)
+        expect("=", "before the function's body")
+        new := Function(name, line, inputs, [], "", standard)
+        joins = true
+        read_body(new)
+        joins = outer_joins
+        is_open = outer_open
+        nested.add(new)
+
+    # The body of a function and the functions in it, which become functions of their own: helper in f becomes
+    # "helper in f", with the variables of f that it reads as its first inputs.
+    read_body(function: Function) =
+        outer := nested
+        nested = []
+        inside_of += 1
+        function.body = block()
+        inside_of -= 1
+        lift(function, nested)
+        for each in nested:
+            if function.owner != "":
+                each.owner = function.owner
+                models[each.owner].methods[each.name] = each
+            else: functions[each.name] = each
+        outer.add_all(nested)
+        nested = outer
+
     read_function(owner) =
         line := now().line
         name := read_name("a function name")
@@ -740,7 +810,8 @@ model Parser:
         inputs := read_inputs(line)
         expect("=", "before the function's body")
         joins = true
-        new := Function(name, line, inputs, block(), owner, standard)
+        new := Function(name, line, inputs, [], owner, standard)
+        read_body(new)
         if owner == "": functions[name] = new
         else: models[owner].methods[name] = new
 
@@ -785,6 +856,7 @@ model Parser:
         body
 
     add_to(body: [Node], node: Node) =
+        if node.kind == "nested": return
         body.add_all(earlier)
         earlier = []
         body.add(node)
@@ -855,7 +927,11 @@ model Parser:
 
     statement_line() =
         if at_kind("indent"): mistake(now().line, "this line is indented, but no block starts here")
-        if starts_function(): mistake(now().line, "functions inside other blocks are not supported yet")
+        if starts_function():
+            line := now().line
+            if inside_of == 0: read_function("") else: read_nested()
+            end_statement()
+            return Node("nested", line)
         if starts_test(): mistake(now().line, "a test cannot be inside another block")
         node := statement()
         if not more_statements(): end_statement()
@@ -1019,7 +1095,7 @@ model Parser:
 
     sum() =
         left := product()
-        while at_any(["+", "-"]):
+        while at_any(["+", "-"]) and tokens[i - 1].kind != "dedent":
             if in_list and at("-") and starts_line():
                 mistake(now().line, "put a comma before this line if it is a new item, or move the \"-\" to the line above")
             token := advance()
@@ -1162,6 +1238,7 @@ model Parser:
     # Whether the next word or symbol is the first one on its line. A text can itself go over several lines.
     starts_line() =
         last := tokens[i - 1]
+        if last.kind == "dedent": return true      # after the block of an if or a try
         lines := if last.kind == "text": last.value.split("\n").length - 1 else: 0
         now().line > last.line + lines
 
@@ -1451,6 +1528,127 @@ find_names(nodes: [Node], names: {text: bool}) =
         find_names(node.body, names)
         find_names(node.other, names)
 
+# The functions of lists and maps that change them
+CHANGES := ["add", "add_all", "insert", "remove", "remove_last", "remove_at"]
+
+# Stands for a value that has no name
+UNKNOWN_NODE := Node("", 0)
+
+# The inputs and variables of a function, also those of the small functions in it
+find_variables(nodes: [Node], names: {text: bool}) =
+    find_assigned(nodes, names)
+    for node in nodes: find_small_variables(node, names)
+
+find_small_variables(node: Node, names: {text: bool}) =
+    if node.kind == "lambda":
+        for input in SMALL_FUNCTIONS[node.type].inputs: names[input.name] = true
+        find_variables(SMALL_FUNCTIONS[node.type].body, names)
+        return
+    for list in [node.parts, node.body, node.other]:
+        for part in list: find_small_variables(part, names)
+
+# Turns the functions inside a function into functions of their own.
+lift(outer: Function, inner: [Function]) =
+    if not inner: return
+    variables: {text: bool} = {}
+    for input in outer.inputs: variables[input.name] = true
+    find_variables(outer.body, variables)
+    reads: {text: {text: bool}} = {}               # for each function, the variables of the outer one that it needs
+    uses: {text: {text: bool}} = {}
+    own: {text: {text: bool}} = {}
+    for each in inner:
+        mine: {text: bool} = {}
+        for input in each.inputs: mine[input.name] = true
+        made: {text: bool} = {}
+        find_made(each.body, made)
+        find_variables(each.body, mine)
+        check_changes(each.body, made, variables, each)
+        own[each.name] = mine
+        names: {text: bool} = {}
+        find_names(each.body, names)
+        for input in each.inputs: find_names(input.default, names)
+        uses[each.name] = names
+        reads[each.name] = {}
+        for name in names.keys():
+            if name in variables and name not in mine: reads[each.name][name] = true
+    # A function also needs what the functions that it calls need.
+    is_done := false
+    while not is_done:
+        is_done = true
+        for each in inner:
+            for other in inner:
+                if other.name in uses[each.name]:
+                    for name in reads[other.name].keys():
+                        if name not in reads[each.name]:
+                            if name in own[each.name]:
+                                mistake(each.line, "\"{other.name}\" uses the \"{name}\" of \"{outer.name}\", so \"{each.name}\" needs another name for its own")
+                            reads[each.name][name] = true
+                            is_done = false
+    new_names: {text: text} = {}
+    for each in inner: new_names[each.name] = if " in " in each.name: each.name else: "{each.name} in {outer.name}"
+    counts: {text: int} = {}
+    for each in inner: counts[each.name] = each.inputs.length - each.hidden
+    seen: {text: bool} = {}
+    for body in add_after([outer.body], inner.map(.body)): use_lifted(body, new_names, reads, counts, seen)
+    for each in inner:
+        for input in each.inputs: use_lifted(input.default, new_names, reads, counts, seen)
+    for each in inner:
+        for name in reads[each.name].keys():
+            each.inputs.insert(0, Input(name, ""))
+            each.hidden += 1
+        each.name = new_names[each.name]
+
+add_after(first, rest) =
+    all := first.copy()
+    all.add_all(rest)
+    all
+
+# The names that := makes
+find_made(nodes: [Node], names: {text: bool}) =
+    for node in nodes:
+        if node.kind == "set" and node.name != "": names[node.parts[0].name] = true
+        for name in node.names: names[name] = true
+        find_made(node.body, names)
+        find_made(node.other, names)
+        find_made(node.parts, names)
+
+# A function inside another one can read the outer variables, but not change them.
+check_changes(nodes: [Node], made: {text: bool}, outer: {text: bool}, function: Function) =
+    for node in nodes:
+        if node.kind == "change" or node.kind == "set" and node.name == "":
+            place := node.parts[0]
+            if place.kind == "name" and place.name in outer and place.name not in made and not function.inputs.any(it.name == place.name):
+                mistake(node.line, "\"{place.name}\" belongs to the function around \"{function.name}\", which can read it but not change it; give back a value, or change a list, map or model")
+        check_changes(node.body, made, outer, function)
+        check_changes(node.other, made, outer, function)
+        check_changes(node.parts, made, outer, function)
+
+# Calls the lifted functions by their new names, and gives them the variables that they need.
+use_lifted(nodes: [Node], new_names: {text: text}, reads: {text: {text: bool}}, counts: {text: int}, seen: {text: bool}) =
+    for node in nodes:
+        use_lifted(node.parts, new_names, reads, counts, seen)
+        use_lifted(node.body, new_names, reads, counts, seen)
+        use_lifted(node.other, new_names, reads, counts, seen)
+        if node.kind == "lambda" and node.type not in seen:
+            seen[node.type] = true
+            use_lifted(SMALL_FUNCTIONS[node.type].body, new_names, reads, counts, seen)
+        if node.kind in ["call", "name"] and node.name in new_names:
+            given := reads[node.name].keys().reverse().map(x => Node("name", node.line, x))
+            if node.kind == "call":
+                given.add_all(node.parts)
+                node.name = new_names[node.name]
+                node.parts = given
+            else:
+                # helper as a value: (a, b) => helper(a, b)
+                names := (1..counts[node.name]).map("input {it}")
+                given.add_all(names.map(x => Node("name", node.line, x)))
+                small := small_function(node.line, names.map(Input(it, "")), [Node("do", node.line, "", [Node("call", node.line, new_names[node.name], given)])])
+                node.kind = small.kind
+                node.name = small.name
+                node.parts = small.parts
+                node.flag = small.flag
+                node.type = small.type
+
 # A loop that is being written
 model Loop:
     name: text
@@ -1629,13 +1827,22 @@ model Compiler:
                     label("fill{n}")
                     value := convert(expression(field.default[0], field.type), field.type)
                     keep(to_item(value), "%place")
-                    emit("ret void")
+                    emit("ret ptr null")
                     label("next{n}")
             shape++
-        output.add("define internal void @kurz_defaults(i64 %shape, i64 %field, ptr %place) \{")
+            if RULES in item.methods:              # field -1 asks what is wrong with a model that was read
+                n := fresh()
+                is_shape := produce("bool", "icmp eq i64 %shape, {shape - 1}")
+                is_place := produce("bool", "icmp eq i64 %field, -1")
+                branch(produce("bool", "and i1 {is_shape.code}, {is_place.code}"), "fill{n}", "next{n}")
+                label("fill{n}")
+                problem := call_function(item.methods[RULES], [Value(name, "%place")], [], item.line)
+                emit(if problem.type == "text": "ret ptr {problem.code}" else: "ret ptr null")
+                label("next{n}")
+        output.add("define internal ptr @kurz_defaults(i64 %shape, i64 %field, ptr %place) \{")
         output.add_all(scope.slots)
         output.add_all(scope.lines)
-        output.add("    ret void\n}\n")
+        output.add("    ret ptr null\n}\n")
         scope = outer
 
     declare(name, type) = "    %\"v_{name}\" = alloca {llvm_type(type)}"
@@ -1848,10 +2055,10 @@ model Compiler:
             if not (owner.type in models) and (name in TAKES_FUNCTION or name in TEXT_METHODS or name in ["reverse", "join", "copy", "keys", "values", "remove_last"]):
                 mistake(at, "\"{name}\" is a function; call it with brackets: .{name}(...)")
             known := if owner.type in models: models[owner.type].fields.map(.name) else: []
-            if owner.type in models: known.add_all(models[owner.type].methods.keys())
+            if owner.type in models: known.add_all(models[owner.type].methods.keys().where(x => not x.has(" ")))
             mistake(at, "{a(owner.type)} has nothing called \"{name}\"{hint_or_guess(METHOD_HINTS, name, known)}")
         address := produce("text", "getelementptr i64, ptr {owner.code}, i64 {place}")
-        Place(models[owner.type].fields[place].type, "field", address)
+        Place(models[owner.type].fields[place].type, "field", address, owner)
 
     take(place: Place, at) =
         if place.where == "": unknown()
@@ -1867,7 +2074,12 @@ model Compiler:
         new := convert(value, place.type)
         if place.where == "list": call_at("Nothing", "rt_set", [place.owner, place.position, to_item(new)], at)
         if place.where == "map": call("Nothing", "rt_map_set", [place.owner, place.position, to_item(new)])
-        if place.where == "field": keep(Value(place.type, new.code), place.owner.code)
+        if place.where == "field":
+            owner := place.position
+            guarded := target.kind == "field" and has_rules(owner.type, target.parts[0])
+            before := if guarded: produce("int", "load i64, ptr {place.owner.code}") else: owner
+            keep(Value(place.type, new.code), place.owner.code)
+            if guarded: keep_rules(owner, [models[owner.type].place(target.name)], [before], at)
 
     # What is put into a list or map tells us more about the type of the variable that holds it.
     refine(node: Node, type) =
@@ -2195,13 +2407,58 @@ model Compiler:
 
     # functions
 
+    # Whether a function of a model can change its fields, or something in them
+    can_change(item: Model, name, seen: {text: bool}) =
+        if name in seen: return false
+        seen[name] = true
+        changes_fields(item, item.methods[name].body, seen)
+
+    changes_fields(item: Model, nodes: [Node], seen: {text: bool}) =
+        for node in nodes:
+            if node.kind in ["set", "change"]:
+                target := node.parts[0]
+                if target.kind != "name" or item.place(target.name) >= 0: return true
+            if node.names.any(x => item.place(x) >= 0): return true
+            if node.kind == "method" and (node.name in CHANGES or can_change_named(node.name, item, seen)): return true
+            if node.kind in ["call", "name"] and node.name in item.methods and can_change(item, node.name, seen): return true
+            if node.kind == "lambda" and changes_fields(item, SMALL_FUNCTIONS[node.type].body, seen): return true
+            if changes_fields(item, node.parts, seen) or changes_fields(item, node.body, seen) or changes_fields(item, node.other, seen): return true
+        false
+
+    can_change_named(name, item: Model, seen: {text: bool}) = name in item.methods and can_change(item, name, seen)
+
+    # Whether changes to this value from here must keep the rules of its model. Its own functions may break them on the way.
+    has_rules(type, source: Node) =
+        type in models and RULES in models[type].methods and not (source.kind == "name" and source.name == "self")
+
+    # What is in the fields, to put it back if a rule is broken
+    fields_of(owner: Value) =
+        fields := models[owner.type].fields
+        (0..<fields.length).map(j => produce("int", "load i64, ptr {field_address(owner, j)}"))
+
+    field_address(owner: Value, place) = produce("text", "getelementptr i64, ptr {owner.code}, i64 {place}").code
+
+    # Stops with the message of the first rule that is broken
+    keep_rules(owner: Value, places: [int], before: [Value], at) =
+        problem := call_function(models[owner.type].methods[RULES], [owner], [], at)
+        if problem.type != "text": return
+        n := fresh()
+        first := produce("int", "load i8, ptr {problem.code}")
+        branch(produce("bool", "icmp eq i8 {first.code}, 0"), "right{n}", "wrong{n}")
+        label("wrong{n}")
+        for j, place in places: emit("store i64 {before[j].code}, ptr {field_address(owner, place)}")
+        stop(problem, at)
+        jump("right{n}")
+        label("right{n}")
+
     call_function(function: Function, owner: [Value], arguments: [Node], at) =
         name := function.name
         inputs := function.inputs
         needed := inputs.where(x => x.default.length == 0).length
         if not (arguments.length in needed..inputs.length):
-            shown := if needed == inputs.length: "{needed}" else: "{needed} to {inputs.length}"
-            mistake(at, "{name}({inputs.map(.name).join(", ")}) needs {shown} inputs, but got {arguments.length}")
+            hidden := function.hidden
+            shown := if needed == inputs.length: "{needed - hidden}" else: "{needed - hidden} to {inputs.length - hidden}"
+            mistake(at, "{name.split(" in ")[0]}({inputs[hidden..].map(.name).join(", ")}) needs {shown} inputs, but got {arguments.length - hidden}")
         values := owner.copy()
         for j, input in inputs:
             given := if j < arguments.length: arguments[j] else: input.default[0]
@@ -2560,6 +2817,7 @@ model Compiler:
         for j, value in values:
             address := produce("text", "getelementptr i64, ptr {new.code}, i64 {j}")
             keep(value, address.code)
+        if has_rules(item.name, UNKNOWN_NODE): keep_rules(new, [], [], at)
         new
 
     # (distance = 0, node = "A"): a model without a name, whose fields are worked out from the values. Records with
@@ -2754,7 +3012,14 @@ model Compiler:
             owner = there(owner, name, at)
             type = owner.type
         if type in models:
-            if name in models[type].methods: return call_function(models[type].methods[name], [owner], given, at)
+            if name in models[type].methods:
+                method := models[type].methods[name]
+                seen: {text: bool} = {}
+                if not has_rules(type, source) or not can_change(models[type], name, seen): return call_function(method, [owner], given, at)
+                before := fields_of(owner)
+                result := call_function(method, [owner], given, at)
+                if result.type != NEVER: keep_rules(owner, (0..<before.length).map(it), before, at)
+                return result
         else if type == "text":
             if name == "split" and given.length == 0: return call("[text]", "rt_split_spaces", [owner])
             if name in TEXT_METHODS: return standard(name, TEXT_METHODS[name], [owner], given, at)
@@ -2774,7 +3039,7 @@ model Compiler:
         known: [text] = []
         if type in models:
             known = models[type].fields.map(.name)
-            known.add_all(models[type].methods.keys())
+            known.add_all(models[type].methods.keys().where(x => not x.has(" ")))
         else if type == "text": known = TEXT_METHODS.keys()
         else if is_list(type): known = "map where any all sum sort count group min max average top add insert add_all remove_last remove_at find join reverse copy".split(" ")
         else if is_map(type): known = MAP_METHODS.keys()
@@ -2836,7 +3101,7 @@ model Compiler:
             return from_item(call_at("int", "rt_list_remove_at", [owner, position], at), type)
         if name == "find":
             item := list_item(owner, holder, arguments[0], at)
-            return call("int", "rt_list_find", [owner, item, order(type, at)])
+            return find_item(owner, item, type, at)
         if name == "join":
             between := check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["text"], at)[0]
             if type in ["int", "float", "bool"]: return call("text", "rt_list_join", [call("[text]", "rt_list_texts", [owner, constant(type)]), between])
@@ -2852,6 +3117,20 @@ model Compiler:
 
     # A Time as the seconds since 1970, for comparing and sorting
     stamp(time: Value, at) = call_function(models.Time.methods.stamp, [time], [], at)
+
+    # Lists, maps and models are the same if they hold the same. Functions and tables cannot be compared.
+    can_be_same(type) = type != "" and not type.has("=>") and not type.starts_with("table ")
+
+    # A type for rt_show and rt_same, with the fields of the models if it needs them
+    described(type) =
+        shown := shown_type(type)
+        if shown == type: "{type}|\n" else: "{shown}{model_shapes()}"
+
+    # The position of an item in a list, or -1
+    find_item(list: Value, item: Value, type, at) =
+        if is_pointer(type) and type != "text" and can_be_same(type):
+            return call("int", "rt_list_find_same", [list, item, constant(described(type))])
+        call("int", "rt_list_find", [list, item, order(type, at)])
 
     # What a whole list comes to. With a function, it is about what the function gives for each item.
     summary(name, owner: Value, arguments: [Node], at, source: Node) =
@@ -3097,6 +3376,9 @@ model Compiler:
         type := join_types(left.type, right.type)
         is_equal := node.name == "==" or node.name == "!="
         with_nothing := is_equal and is_maybe(type) and (left.type == "nothing" or right.type == "nothing")
+        if is_equal and is_pointer(type) and type != "text" and not with_nothing and can_be_same(type):
+            same := as_test(call("int", "rt_same", [to_item(convert(left, type)), to_item(convert(right, type)), constant(described(type))]))
+            return if node.name == "==": same else: produce("bool", "xor i1 {same.code}, true")
         if type == "" or type == "bool" and not is_equal or is_pointer(type) and type != "text" and not with_nothing:
             mistake(node.line, "cannot compare {a(left.type)} with {a(right.type)} using {node.name}")
         compare(node.name, convert(left, type), convert(right, type))
@@ -3134,7 +3416,7 @@ model Compiler:
         if is_list(type):
             kind := item_type(type)
             if join_types(kind, value.type) != kind: mistake(at, "this list holds {a(kind)}, not {a(value.type)}")
-            return compare(">=", call("int", "rt_list_find", [items, to_item(convert(value, kind)), order(kind, at)]), whole(0))
+            return compare(">=", find_item(items, to_item(convert(value, kind)), kind, at), whole(0))
         mistake(at, "cannot look for {a(value.type)} in {a(type)}")
 
     binary(operator, first: Value, second: Node, at) = binary_values(operator, first, expression(second, UNKNOWN), at)
@@ -4112,7 +4394,7 @@ for key, function in SMALL_FUNCTIONS:
     if not (key in compiler.used or key in tested) and not unused.any(x => x.line == function.line): unused.add(function)
 if testing: unused = []
 main_lines := if FILES.length > 1: FILES[1].before else: LINES.length    # other files may have functions for other programs
-for function in unused.where(x => x.line <= main_lines).sort(.line): warn("note: \"{function.name}\" on line {function.line} is never used, so it was not checked")
+for function in unused.where(x => x.line <= main_lines and x.name != RULES).sort(.line): warn("note: \"{function.name.split(" in ")[0]}\" on line {function.line} is never used, so it was not checked")
 
 if command == "llvm":
     print(code)

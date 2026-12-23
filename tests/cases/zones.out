@@ -1,0 +1,9 @@
+Time(year = 2026, month = 1, day = 15, hour = 17, minute = 0, second = 0)
+Time(year = 2026, month = 1, day = 14, hour = 22, minute = 30, second = 0) Time(year = 2026, month = 7, day = 15, hour = 7, minute = 0, second = 0)
+Time(year = 2026, month = 3, day = 29, hour = 3, minute = 30, second = 0) Time(year = 2026, month = 10, day = 25, hour = 0, minute = 30, second = 0)
+Time(year = 2026, month = 3, day = 29, hour = 0, minute = 59, second = 0) Time(year = 2026, month = 3, day = 29, hour = 1, minute = 0, second = 0)
+Time(year = 2035, month = 7, day = 1, hour = 8, minute = 0, second = 0)
+true true
+there is no time zone "Mars/Base"; use a name such as Europe/Oslo or UTC
+error on line 11: there is no time zone "../etc/passwd"; use a name such as Europe/Oslo or UTC
+exit 1

@@ -1,0 +1,82 @@
+total_of(orders: [int], rate) =
+    with_tax(amount) = amount + amount * rate / 100
+    sum := 0.0
+    for order in orders: sum += with_tax(order)
+    sum
+
+print(total_of([100, 200], 10))
+
+# Recursion, one calling another, and a function in a function in a function
+paths(size) =
+    seen: {text: bool} = {}
+    walk(x, y) =
+        next(a, b) =
+            limit := size - 1
+            if a <= limit and b <= limit: walk(a, b)
+        if "{x},{y}" in seen: return
+        seen["{x},{y}"] = true
+        next(x + 1, y)
+        next(x, y + 1)
+    walk(0, 0)
+    seen.length
+
+print(paths(4))
+
+scaled(numbers: [int], by) =
+    times(n) = n * by
+    numbers.map(times)
+
+print(scaled([1, 2, 3], 5))
+
+make(by) =
+    add(n, more = 1) = n + by + more
+    (x) => add(x)
+
+print(make(10)(5))
+
+model Shop:
+    prices: [int]
+
+    best(limit) =
+        ok(p) = p < limit and p in prices
+        prices.where(ok).max()
+
+print(Shop([1, 5, 9]).best(9))
+
+# The same name in two functions
+other(n) =
+    times(a) = "{a}{n}"
+    times("x")
+
+print(other(3))
+
+for i in 1..2:
+    double(x) = x * 2
+    print(double(i))
+test "helper of a test":
+    base := [1, 2]
+    has(n) = n in base
+    check(has(2))
+
+test "another":
+    has(n) = n > 100
+    check(not has(2))
+
+run(names: [text]) =
+    result: [text] = []
+    for name in names:
+        shout(mark) = name.upper() + mark
+        result.add(shout("!"))
+    result
+print(run(["a", "b"]))
+
+fact(n) =
+    go(k, total) = if k < 2: total else: go(k - 1, total * k)
+    go(n, 1)
+print(fact(10))
+
+early(n) =
+    result := late(2)
+    late(x) = x * n
+    result
+print(early(4))

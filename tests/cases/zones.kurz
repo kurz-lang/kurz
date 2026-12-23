@@ -1,0 +1,11 @@
+meeting := parse_time("2026-01-15 09:00")
+print(meeting.convert("Europe/Oslo", "Asia/Tokyo"))
+print(meeting.convert("Asia/Kolkata", "America/New_York"), meeting.add_months(6).convert("Europe/Oslo", "UTC"))
+# Clocks in Oslo go from 02:00 to 03:00 on 29 March 2026, and from 03:00 back to 02:00 on 25 October
+print(parse_time("2026-03-29 02:30").convert("Europe/Oslo", "Europe/Oslo"), parse_time("2026-10-25 02:30").convert("Europe/Oslo", "UTC"))
+print(parse_time("2026-03-29 01:59").convert("Europe/Oslo", "UTC"), parse_time("2026-03-29 03:00").convert("Europe/Oslo", "UTC"))
+print(parse_time("2035-07-01 12:00").convert("UTC", "America/New_York"))
+print(abs(now().seconds_until(now("UTC").convert("UTC"))) < 3, now("Asia/Tokyo").seconds_until(now("UTC")) in -32402..-32398)
+try: print(meeting.convert("Mars/Base", "UTC"))
+catch problem: print(problem)
+print(now("../etc/passwd"))

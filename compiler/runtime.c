@@ -6,6 +6,7 @@
 #include <inttypes.h>
 #include <math.h>
 #include <setjmp.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -394,13 +395,63 @@ __attribute__((noinline)) static void collect(void) {
     collect_from((char *)low < here ? (char *)low : here);
 }
 
+/* A function that calls itself without end fills the stack. The system reports that as a broken memory access, which is
+   shown as a clear message instead. The handler needs some room of its own to run in. */
+RARE static void stack_full(void) {
+    Text message = "a function calls itself too many times; check that it stops";
+    if (test_name) test_failed(message, 0);
+    fflush(stdout);
+    fputs("error: ", stderr);
+    fputs(message, stderr);
+    fputs("\n", stderr);
+    _Exit(1);
+}
+
+#ifdef _WIN32
+static LONG CALLBACK broken_access(EXCEPTION_POINTERS *problem) {
+    if (problem->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW) stack_full();
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void watch_stack(char *low) {
+    static bool watching;
+    ULONG room = 65536;
+    (void)low;
+    SetThreadStackGuarantee(&room);
+    if (!watching) AddVectoredExceptionHandler(1, broken_access);
+    watching = true;
+}
+#else
+static char *stack_low;
+
+static void broken_access(int sign, siginfo_t *details, void *state) {
+    char *place = details->si_addr;
+    (void)state;
+    if (place < stack_base && place > stack_low - 1024 * 1024) stack_full();
+    signal(sign, SIG_DFL); /* something else: it happens again and ends the program */
+}
+
+static void watch_stack(char *low) {
+    stack_t room = {.ss_sp = malloc(65536), .ss_size = 65536};
+    struct sigaction action = {.sa_flags = SA_SIGINFO | SA_ONSTACK};
+    stack_low = low;
+    if (!room.ss_sp || sigaltstack(&room, NULL)) return;
+    action.sa_sigaction = broken_access;
+    sigemptyset(&action.sa_mask);
+    sigaction(SIGSEGV, &action, NULL);
+    sigaction(SIGBUS, &action, NULL); /* what a Mac reports */
+}
+#endif
+
 static void find_stack(void) {
 #ifdef _WIN32
     ULONG_PTR low, high;
     GetCurrentThreadStackLimits(&low, &high);
     stack_base = (char *)high;
+    watch_stack((char *)low);
 #elif defined(__APPLE__)
     stack_base = pthread_get_stackaddr_np(pthread_self());
+    watch_stack(stack_base - pthread_get_stacksize_np(pthread_self()));
 #else
     pthread_attr_t attributes;
     void *low;
@@ -409,6 +460,7 @@ static void find_stack(void) {
     pthread_attr_getstack(&attributes, &low, &size);
     pthread_attr_destroy(&attributes);
     stack_base = (char *)low + size;
+    watch_stack(low);
 #endif
     for (size_t i = 0, class = 0; i <= SMALL / 8; i++) {
         if (i * 8 > class_sizes[class]) class++;
@@ -1348,6 +1400,73 @@ Text rt_show(void *value, Text type) {
     return rt_list_join(parts, "");
 }
 
+/* Whether two lists, maps or models hold the same. Values that hold themselves are compared until a pair comes back:
+   one earlier pair is remembered, and a later one takes its place each time the depth doubles. */
+typedef struct Pair {
+    int64_t a, b;
+    int depth, next;
+} Pair;
+
+static bool same(int64_t a, int64_t b, Text type, Pair earlier);
+
+static bool same_model(int64_t a, int64_t b, Text type, Pair earlier) {
+    size_t length = 0;
+    while (is_name_letter(type[length])) length++;
+    Text found = model_shapes;
+    while ((found = strstr(found, "\n@"))) {
+        if (!strncmp(found + 2, type, length) && found[2 + length] == '\t') break;
+        found += 2;
+    }
+    if (!found) return false;
+    Text at = found + 3 + length;
+    int64_t *first = (int64_t *)a, *second = (int64_t *)b;
+    for (int64_t j = 0; *at && *at != '\n'; j++) {
+        Text field_type = strchr(at, '\t') + 1;
+        bool is_bool = *field_type == 'b';
+        if (!same(is_bool ? *(uint8_t *)&first[j] : first[j], is_bool ? *(uint8_t *)&second[j] : second[j], field_type, earlier)) return false;
+        at = field_type + strcspn(field_type, "\t\n");
+        if (*at == '\t') at++;
+    }
+    return true;
+}
+
+static bool same(int64_t a, int64_t b, Text type, Pair earlier) {
+    if (*type == 't') return a == b || strcmp((Text)a, (Text)b) == 0;
+    if (*type == 'f') return as_decimal(a) == as_decimal(b);
+    if (*type != '@' && *type != '[' && *type != '{') return a == b;
+    if (!a || !b) return a == b;
+    if (a == earlier.a && b == earlier.b) return true;
+    if (++earlier.depth == earlier.next) earlier = (Pair){a, b, earlier.depth, earlier.next * 2};
+    if (*type == '@') return same_model(a, b, type + 1, earlier);
+    if (*type == '[') {
+        List *first = (List *)a, *second = (List *)b;
+        if (first->length != second->length) return false;
+        for (int64_t i = 0; i < first->length; i++)
+            if (!same(first->items[i], second->items[i], type + 1, earlier)) return false;
+        return true;
+    }
+    Map *first = (Map *)a, *second = (Map *)b; /* the order of the keys does not count */
+    if (rt_map_length(first) != rt_map_length(second)) return false;
+    for (int64_t i = -1; (i = rt_map_next(first, i + 1)) >= 0;) {
+        int64_t place = rt_map_find(second, first->entries[i].key);
+        if (place < 0 || !same(first->entries[i].value, second->entries[place].value, after_type(type + 1) + 2, earlier)) return false;
+    }
+    return true;
+}
+
+int64_t rt_same(int64_t a, int64_t b, Text type) {
+    model_shapes = strchr(type, '|');
+    return same(a, b, type, (Pair){0, 0, 0, 1});
+}
+
+/* The first item of the list that holds the same as this one, or -1 */
+int64_t rt_list_find_same(List *list, int64_t item, Text type) {
+    model_shapes = strchr(type, '|');
+    for (int64_t i = 0; i < list->length; i++)
+        if (same(list->items[i], item, type, (Pair){0, 0, 0, 1})) return i;
+    return -1;
+}
+
 /* Each item as text. The type is int, float or bool. */
 List *rt_list_texts(List *list, Text type) {
     List *result = rt_list(list->length, true);
@@ -1834,6 +1953,75 @@ List *rt_local_now(void) {
     return list;
 }
 
+/* Seconds since 1 January 1970 at 00:00 in UTC */
+int64_t rt_unix_now(void) {
+#ifdef _WIN32
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    return (int64_t)(((uint64_t)now.dwHighDateTime << 32 | now.dwLowDateTime) / 10000000) - 11644473600;
+#else
+    return (int64_t)time(NULL);
+#endif
+}
+
+/* How many seconds the clocks in a time zone, such as Europe/Oslo, are ahead of UTC at a moment in UTC. "" is the
+   computer's own time zone. Windows has the zones in icu.dll, and other systems have a file for each. */
+int64_t rt_zone_offset(Text zone, int64_t moment, int line) {
+    if (!strcmp(zone, "UTC")) return 0;
+#ifdef _WIN32
+    static void *(*open)(const wchar_t *, int32_t, const char *, int, int *);
+    static void (*set)(void *, double, int *);
+    static int32_t (*get)(void *, int, int *);
+    static void (*shut)(void *);
+    static int32_t (*official)(const wchar_t *, int32_t, wchar_t *, int32_t, int8_t *, int *);
+    if (!open) {
+        HMODULE library = LoadLibraryExW(L"icu.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!library) rt_fail("time zones need Windows 10 from 2019 or newer", line);
+        set = (void (*)(void *, double, int *))(void *)GetProcAddress(library, "ucal_setMillis");
+        get = (int32_t(*)(void *, int, int *))(void *)GetProcAddress(library, "ucal_get");
+        shut = (void (*)(void *))(void *)GetProcAddress(library, "ucal_close");
+        official = (int32_t(*)(const wchar_t *, int32_t, wchar_t *, int32_t, int8_t *, int *))(void *)GetProcAddress(library, "ucal_getCanonicalTimeZoneID");
+        open = (void *(*)(const wchar_t *, int32_t, const char *, int, int *))(void *)GetProcAddress(library, "ucal_open");
+    }
+    int problem = 0;
+    int8_t known = 1;
+    wchar_t *name = *zone ? wide(zone) : NULL, found[128];
+    if (name) official(name, -1, found, 128, &known, &problem);
+    void *calendar = problem > 0 || !known ? NULL : open(name, -1, "en", 0, &problem);
+    if (calendar && problem <= 0) {
+        set(calendar, (double)moment * 1000, &problem);
+        int64_t offset = ((int64_t)get(calendar, 15 /* the zone */, &problem) + get(calendar, 16 /* summer time */, &problem)) / 1000;
+        shut(calendar);
+        if (problem <= 0) return offset;
+    }
+#else
+    static const char *const FOLDERS[] = {"/usr/share/zoneinfo/", "/usr/share/lib/zoneinfo/", "/etc/zoneinfo/"};
+    bool known = !*zone;
+    for (int i = 0; i < 3 && !known && *zone != '/' && !strstr(zone, ".."); i++) {
+        char start[4] = "";
+        FILE *file = fopen(rt_join(FOLDERS[i], zone), "rb");
+        known = file && fread(start, 1, 4, file) == 4 && !memcmp(start, "TZif", 4);
+        if (file) fclose(file);
+    }
+    if (known) {
+        Text before = getenv("TZ");
+        struct tm local;
+        time_t at = (time_t)moment;
+        if (before) before = rt_copy(before);
+        if (*zone) setenv("TZ", rt_join(":", zone), 1);
+        tzset();
+        bool worked = localtime_r(&at, &local) != NULL;
+        if (*zone) {
+            if (before) setenv("TZ", before, 1);
+            else unsetenv("TZ");
+            tzset();
+        }
+        if (worked) return (int64_t)local.tm_gmtoff;
+    }
+#endif
+    rt_fail(rt_join(rt_join("there is no time zone \"", zone), "\"; use a name such as Europe/Oslo or UTC"), line);
+}
+
 /* Maths, for lib/math.kurz */
 double rt_sqrt(double x, int line) {
     if (x < 0) rt_fail(rt_join("sqrt needs a number that is not below zero, not ", rt_dec_text(x)), line);
@@ -2130,10 +2318,11 @@ typedef struct Shape {
 
 static Shape *shapes;
 static int64_t shape_count;
-static void (*set_default)(int64_t shape, int64_t field, int64_t *place); /* written by the compiler */
+/* Written by the compiler. Field -1 stands for the rules of the model: the result is what is wrong, "" or NULL. */
+static Text (*set_default)(int64_t shape, int64_t field, int64_t *place);
 
 /* The description has a line for each model: its name, then name, type and 1 or 0 (has a default) for each field. */
-void rt_models(Text description, void (*defaults)(int64_t, int64_t, int64_t *)) {
+void rt_models(Text description, Text (*defaults)(int64_t, int64_t, int64_t *)) {
     char *rest = malloc(strlen(description) + 1);
     if (!rest) out_of_memory();
     strcpy(rest, description);
@@ -2488,6 +2677,8 @@ static int64_t json_model(Reader *from, Shape *shape) {
         }
         set_default(shape - shapes, i, &result[i]);
     }
+    Text wrong = set_default(shape - shapes, -1, result);
+    if (wrong && *wrong) json_problem(from, wrong);
     return (int64_t)result;
 }
 

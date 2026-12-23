@@ -1,0 +1,16 @@
+f(n) =
+    x := 1
+    if n == 1:
+        x = 5
+    [x, 2]
+print(f(1))
+f2(n) =
+    x := 1
+    if n == 1:
+        x = 5
+    -1
+g(n) =
+    if n == 1:
+        print("one")
+    (n + 1) * 2
+print(f2(1), g(1))

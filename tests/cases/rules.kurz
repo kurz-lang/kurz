@@ -1,0 +1,46 @@
+model Account:
+    owner: text
+    balance: float = 0
+    check(balance >= 0)
+    check(owner != "", "an account needs an owner")
+
+    withdraw(amount) = balance -= amount
+    empty() =
+        self.withdraw(balance + 5)      # broken on the way, which is fine
+        balance = 0
+    is_rich() = balance > 100
+
+    move_to(other: Account, amount) =
+        balance += amount
+        other.withdraw(amount)
+
+model Dice:
+    sides: int = 6
+    numbers: [int] = []
+    check(numbers.all(it in 1..sides), "a dice with {sides} sides cannot show {numbers}")
+
+    show(n) = numbers.add(n)
+
+account := Account("Ana", 50)
+account.withdraw(20)
+print(account.balance, account.is_rich())
+try: account.withdraw(100)
+catch problem: print(problem, "|", account.balance)
+try: account.balance = -1
+catch problem: print(problem, "|", account.balance)
+try: account.owner = ""
+catch problem: print(problem, "|", account.owner)
+try: print(Account("", 5))
+catch problem: print(problem)
+account.empty()
+print(account)
+try: account.move_to(Account("Ben", 3), 5)
+catch problem: print(problem, account)
+dice := Dice()
+dice.show(6)
+try: dice.show(7)
+catch problem: print(problem)
+try: print(from_json("\{\"owner\": \"Cy\", \"balance\": -3\}", Account))
+catch problem: print(problem)
+print(from_json("\{\"owner\": \"Cy\"\}", Account))
+account.balance -= 1

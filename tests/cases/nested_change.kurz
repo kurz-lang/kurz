@@ -1,0 +1,6 @@
+f(n) =
+    count := 0
+    more() = count += 1
+    more()
+    count
+print(f(1))
