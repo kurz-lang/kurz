@@ -1,0 +1,3 @@
+main_constant.kurz, line 2: "TAX" is a constant, so it cannot be changed
+    f() = TAX = 6
+exit 1

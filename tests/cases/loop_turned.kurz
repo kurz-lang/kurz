@@ -1,0 +1,3 @@
+parts := ["a", "b"]
+for part, i in parts:
+    if i % 2 == 1: print(part)

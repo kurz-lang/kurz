@@ -1,0 +1,3 @@
+loop_turned.kurz, line 3: "%" needs a number, not text. In a loop over a list the position comes first: for i, part in ...
+    if i % 2 == 1: print(part)
+exit 1

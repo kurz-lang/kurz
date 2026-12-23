@@ -1718,6 +1718,7 @@ model Compiler:
     line: int = 0
     uses_models: bool = false                   # whether the support code must know the fields of the models
     kept_types: {text: text} = {}               # variables made with keep, by function and name
+    swapped: text = ""                          # "i, part" for a loop such as for part, i in parts: which has them the wrong way round
     undecided: bool = false                     # whether m[a][1] = x was seen, where m[a] can still be a list or a map
     decides: bool = false                       # whether this pass takes such an m[a] for a map: nothing else said more
 
@@ -1959,7 +1960,7 @@ model Compiler:
         target := node.parts[0]
         if node.type != "": check_type(node.type, at)
         if target.kind == "name" and not is_field(target.name):
-            value := expression(node.parts[1], if node.type != "": node.type else: scope.types.get(target.name, UNKNOWN))
+            value := expression(node.parts[1], if node.type != "": node.type else: type_now(target.name))
             needs_value(value, at)
             if node.type != "":
                 if join_types(node.type, value.type) != node.type:
@@ -2002,7 +2003,7 @@ model Compiler:
     change_value(node: Node) =
         target := node.parts[0]
         if target.kind == "name" and not is_field(target.name):
-            if node.name == "+" and is_list(scope.types.get(target.name, UNKNOWN)):
+            if node.name == "+" and is_list(type_now(target.name)):
                 ignored := extend(name_value(target), target, node.parts[1], "\"+=\"", node.line)
                 return
             store(target.name, binary(node.name, name_value(target), node.parts[1], node.line), node.line)
@@ -2152,7 +2153,24 @@ model Compiler:
             mistake(at, "the keys of this map are {a(wanted)}, not {a(value.type)}")
         convert(value, wanted)
 
+    # Whether a function sets a variable of the main program with this name
+    is_main(name) = scope.function != "" and name not in scope.locals and (name in main.locals or name in skipped)
+
+    type_now(name) = if is_main(name): main_types.get(name, UNKNOWN) else: scope.types.get(name, UNKNOWN)
+
+    store_main(name, value: Value, at) =
+        ignored := name_value(Node("name", at, name))  # says so if it has no value yet, or does not exist in a test
+        old := main_types.get(name, UNKNOWN)
+        new := join_types(old, value.type)
+        if new == "": mistake(at, "\"{name}\" of the main program holds {a(old)}, so it cannot become {a(value.type)}")
+        if new == UNKNOWN or new == NEVER: return
+        main_types[name] = new
+        keep(convert(value, new), "@\"g_{name}\"")
+
     store(name, value: Value, at) =
+        if is_main(name):
+            store_main(name, value, at)
+            return
         old := scope.types.get(name, UNKNOWN)
         new := join_types(old, value.type)
         if new == "" and name.starts_with(" try"): mistake(at, "this try gives {a(old)} or {a(value.type)}; both must be the same type")
@@ -2210,7 +2228,10 @@ model Compiler:
         loops := scope.loops
         is_range := items.kind == "range"
         if is_range and node.names.length > 1: mistake(at, "a range gives one number at a time")
-        loop := if is_range: start_count(items, at) else: start_each(expression(items, UNKNOWN), node.names.length, at)
+        given := if is_range: unknown() else: expression(items, UNKNOWN)
+        loop := if is_range: start_count(items, at) else: start_each(given, node.names.length, at)
+        if is_list(given.type) and node.names.length == 2 and node.names[1] in ["i", "j", "index", "idx"] and node.names[0] not in ["i", "j", "index", "idx"]:
+            swapped = "{node.names[1]}, {node.names[0]} in ..."
         scope.loops = loops.copy()
         for j, name in node.names:
             store(name, loop.values[j], at)
@@ -2814,6 +2835,10 @@ model Compiler:
         names := if function.owner == "": [] else: ["self"]
         names.add_all(function.inputs.map(.name))
         find_assigned(function.body, scope.locals)
+        own_names: {text: bool} = {}
+        find_made(function.body, own_names)
+        for name in scope.locals.keys():               # money = 0 without a := sets the money of the main program
+            if name not in own_names and (name in main.locals or name in skipped): scope.locals.remove(name)
         if function.owner != "":
             for field in models[function.owner].fields: scope.locals.remove(field.name)
         for j, name in names:
@@ -3725,7 +3750,9 @@ model Compiler:
         if value.type == "Nothing": mistake(at, "this gives no value back, so it cannot be used as one")
 
     number(value: Value, at, what) =
-        if not (value.type in ["int", "float", UNKNOWN]): mistake(at, "{what} needs a number, not {a(value.type)}")
+        if not (value.type in ["int", "float", UNKNOWN]):
+            turned := if value.type == "text" and swapped != "": ". In a loop over a list the position comes first: for {swapped}" else: ""
+            mistake(at, "{what} needs a number, not {a(value.type)}{turned}")
 
     # The test of an "if" or "while". Text, a list or a map is true if there is something in it.
     condition(node: Node, at, what) =
@@ -4379,8 +4406,7 @@ SHOW_NEW := setting("KURZ_SHOW_NEW") != ""
 MAIN_NAMES: {text: text} = {}                       # the variables of the main program
 
 new_name_needed(node: Node, name) =
-    if MAIN_NAMES.get(name, "") == "variable" and not SHOW_NEW:
-        mistake(node.line, "a function can read \"{name}\" of the main program but not change it: keep it in a model, such as state.{name}, or give back the new value; {name} := makes a new variable of the function")
+    if MAIN_NAMES.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
     if not SHOW_NEW: mistake(node.line, "\"{name}\" does not exist yet; make it with {name} := ...")
     file := file_of(node.line)
     print("NEW|{file.name}|{node.line - file.before}|{name}|{LINES[node.line - 1]}")
@@ -4390,42 +4416,45 @@ end_names(known: {text: text}, outside: {text: text}) =
     for name, kind in known:
         if kind == "variable" and outside.get(name, "ended") == "ended": known[name] = "ended"
 
-check_names(nodes: [Node], known: {text: text}, fields: [text]) =
+check_names(nodes: [Node], known: {text: text}, fields: [text], in_function = true) =
     for node in nodes:
         if node.kind in ["if", "try"]:
-            check_names(node.parts, known, fields)
+            check_names(node.parts, known, fields, in_function)
             others := known.copy()
             outside := known.copy()
-            check_names(node.body, known, fields)
+            check_names(node.body, known, fields, in_function)
             for name in node.names:
                 if others.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
                 others[name] = "variable"
-            check_names(node.other, others, fields)
+            check_names(node.other, others, fields, in_function)
             for name, kind in others:
                 if known.get(name, "") != "constant": known[name] = kind
             end_names(known, outside)
         else if node.kind in ["set", "change"] and node.parts[0].kind == "name":
-            check_names([node.parts[1]], known, fields)
+            check_names([node.parts[1]], known, fields, in_function)
             name := node.parts[0].name
             old := known.get(name, "")
             if node.kind == "set" and node.name != "":
                 if name in fields: mistake(node.line, "\"{name}\" is a field of this model, so it cannot be a new variable")
-                if old != "" and old != "ended" and (old == "constant" or not node.flag): mistake(node.line, "\"{name}\" already exists{if old == "variable": "; use = to change it" else: ""}")
+                if old != "" and old != "ended" and (old == "constant" or not node.flag): mistake(node.line, "\"{name}\" already exists{if old == "variable": "; use = to change it" else: if old == "main": " in the main program, and this function changes that one; give this one another name" else: ""}")
                 known[name] = if node.name == "::": "constant" else: "variable"
             else:
                 if old == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
-                if old == "" and not (name in fields): new_name_needed(node, name)
-                if node.kind == "set" and not (name in fields): known[name] = "variable"
+                if old == "" and not (name in fields):
+                    # in a function, = without := before it sets the variable of the main program
+                    if in_function and (MAIN_NAMES.get(name, "") == "variable" or name in skipped): known[name] = "main"
+                    else: new_name_needed(node, name)
+                if node.kind == "set" and not (name in fields) and known.get(name, "") != "main": known[name] = "variable"
         else if node.kind == "lambda": check_function(SMALL_FUNCTIONS[node.type], fields)
         else:
-            check_names(node.parts, known, fields)
+            check_names(node.parts, known, fields, in_function)
             outside := known.copy()
             for name in node.names:
                 if known.get(name, "") == "constant": mistake(node.line, "\"{name}\" is a constant, so it cannot be changed")
                 known[name] = "variable"
             if node.kind != "for": outside = known.copy()
-            check_names(node.body, known, fields)
-            check_names(node.other, known, fields)
+            check_names(node.body, known, fields, in_function)
+            check_names(node.other, known, fields, in_function)
             end_names(known, outside)
 
 check_function(function: Function, fields) =
@@ -4437,7 +4466,7 @@ for test in parser.tests: check_function(test, [])
 if command == "test": body = fixed_constants(body, constants, skipped)
 shared_constants.add_all(body)
 body = shared_constants
-check_names(body, MAIN_NAMES, [])
+check_names(body, MAIN_NAMES, [], false)
 for name, function in parser.functions: check_function(function, [])
 for name, item in parser.models:
     for method_name, method in item.methods: check_function(method, item.fields.map(.name))

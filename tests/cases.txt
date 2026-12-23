@@ -181,3 +181,9 @@ passed_maps
 main_variable
 list_plus_item
 list_plus_equals
+main_variables
+main_constant
+main_other_type
+main_too_early
+loop_turned
+main_then_own

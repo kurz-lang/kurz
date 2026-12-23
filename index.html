@@ -241,7 +241,7 @@ print(price * count * (1 + TAX), LIMIT)</pre>
 totl = total + 5</pre>
 <pre class="msg">example.kurz, line 2: "totl" does not exist yet; make it with totl := ...
     totl = total + 5</pre>
-<p>After a loop or another block has ended, <code>:=</code> can use the names that were made in it again. In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can read the main program's variables, but not change them; keep a value that functions change in a model, such as <code>state.count += 1</code>.</p>
+<p>After a loop or another block has ended, <code>:=</code> can use the names that were made in it again. In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can also change the main program's variables: <code>money = 0</code> or <code>money += 5</code>, without <code>:=</code>, always means the one that is already there.</p>
 <pre class="bad">TAX :: 0.2
 TAX = 0.3</pre>
 <pre class="msg">example.kurz, line 2: "TAX" is a constant, so it cannot be changed
@@ -553,7 +553,7 @@ print(add_five(1), make_adder(100)(1))</pre>
 
 print(bill([10.0, 20.0], 10))</pre>
 <pre class="out">33.0</pre>
-<p>It cannot set those variables. Let it give back a value, or change a list, map or model.</p>
+<p>It cannot set those variables, only those of the main program. Let it give back a value, or change a list, map or model.</p>
 <h3>Small functions with several lines</h3>
 <p>End the line with <code>=&gt;</code> and put the statements in an indented block under it. The last value is given back.</p>
 <pre class="run">greet := name =&gt;
@@ -1160,35 +1160,35 @@ no: "2.5" is not a whole number</pre>
 <span>C</span><i style="width:100.0%"></i><span>1048</span>
 </div></figure>
 <figure><figcaption>Seconds to run</figcaption><div class="bars">
-<span>C</span><i style="width:2.3%"></i><span>0.21</span>
-<span>Go</span><i style="width:2.8%"></i><span>0.26</span>
-<span>Kurz</span><i class="us" style="width:3.1%"></i><span>0.28</span>
-<span>Nim</span><i style="width:3.3%"></i><span>0.30</span>
-<span>Java</span><i style="width:6.9%"></i><span>0.63</span>
-<span>TypeScript</span><i style="width:8.2%"></i><span>0.75</span>
-<span>Python</span><i style="width:100.0%"></i><span>9.13</span>
+<span>C</span><i style="width:2.2%"></i><span>0.28</span>
+<span>Kurz</span><i class="us" style="width:2.7%"></i><span>0.35</span>
+<span>Go</span><i style="width:2.8%"></i><span>0.37</span>
+<span>Nim</span><i style="width:3.1%"></i><span>0.40</span>
+<span>Java</span><i style="width:6.1%"></i><span>0.79</span>
+<span>TypeScript</span><i style="width:6.5%"></i><span>0.84</span>
+<span>Python</span><i style="width:100.0%"></i><span>13.02</span>
 </div></figure>
 <figure><figcaption>Memory in MB</figcaption><div class="bars">
-<span>C</span><i style="width:4.2%"></i><span>5</span>
-<span>Nim</span><i style="width:4.2%"></i><span>5</span>
-<span>Go</span><i style="width:5.0%"></i><span>6</span>
-<span>Kurz</span><i class="us" style="width:6.7%"></i><span>8</span>
-<span>Python</span><i style="width:12.6%"></i><span>15</span>
-<span>TypeScript</span><i style="width:46.2%"></i><span>55</span>
-<span>Java</span><i style="width:100.0%"></i><span>119</span>
+<span>C</span><i style="width:3.4%"></i><span>4</span>
+<span>Nim</span><i style="width:3.4%"></i><span>4</span>
+<span>Go</span><i style="width:5.1%"></i><span>6</span>
+<span>Kurz</span><i class="us" style="width:6.8%"></i><span>8</span>
+<span>Python</span><i style="width:12.7%"></i><span>15</span>
+<span>TypeScript</span><i style="width:45.8%"></i><span>54</span>
+<span>Java</span><i style="width:100.0%"></i><span>118</span>
 </div></figure>
 </div>
 <div class="scroll"><table>
 <tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Lines</th><th>Time</th><th>Memory</th><th>Build</th><th>Program file</th></tr>
-<tr class="us"><td>Kurz</td><td>526</td><td></td><td>63</td><td>0.28 s</td><td>8 MB</td><td>0.87 s</td><td>16 KB</td></tr>
-<tr><td>C</td><td>1048</td><td>50%</td><td>111</td><td>0.21 s</td><td>5 MB</td><td>0.74 s</td><td>74 KB</td></tr>
-<tr><td>Go</td><td>703</td><td>25%</td><td>91</td><td>0.26 s</td><td>6 MB</td><td>1.17 s</td><td>2533 KB</td></tr>
-<tr><td>Nim</td><td>637</td><td>17%</td><td>69</td><td>0.30 s</td><td>5 MB</td><td>3.18 s</td><td>204 KB</td></tr>
-<tr><td>Java</td><td>808</td><td>35%</td><td>97</td><td>0.63 s</td><td>119 MB</td><td>1.37 s</td><td>–</td></tr>
-<tr><td>TypeScript</td><td>702</td><td>25%</td><td>81</td><td>0.75 s</td><td>55 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Python</td><td>571</td><td>8%</td><td>69</td><td>9.13 s</td><td>15 MB</td><td>–</td><td>–</td></tr>
+<tr class="us"><td>Kurz</td><td>526</td><td></td><td>63</td><td>0.35 s</td><td>8 MB</td><td>1.14 s</td><td>16 KB</td></tr>
+<tr><td>C</td><td>1048</td><td>50%</td><td>111</td><td>0.28 s</td><td>4 MB</td><td>0.77 s</td><td>74 KB</td></tr>
+<tr><td>Go</td><td>703</td><td>25%</td><td>91</td><td>0.37 s</td><td>6 MB</td><td>2.40 s</td><td>2527 KB</td></tr>
+<tr><td>Nim</td><td>637</td><td>17%</td><td>69</td><td>0.40 s</td><td>4 MB</td><td>4.72 s</td><td>204 KB</td></tr>
+<tr><td>Java</td><td>808</td><td>35%</td><td>97</td><td>0.79 s</td><td>118 MB</td><td>1.95 s</td><td>–</td></tr>
+<tr><td>TypeScript</td><td>702</td><td>25%</td><td>81</td><td>0.84 s</td><td>54 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Python</td><td>571</td><td>8%</td><td>69</td><td>13.02 s</td><td>15 MB</td><td>–</td><td>–</td></tr>
 </table></div>
-<p>Python is faster when the main code is inside a function, so this is that time; as written here, it took 14.03 seconds. <code>kurz run</code>, which compiles the program each time, took 0.89 seconds and 46 MB. Times are the middle of five runs; the times and memory in this part are from an earlier version of Kurz.</p>
+<p>Python is faster when the main code is inside a function, so this is that time; as written here, it took 18.47 seconds. <code>kurz run</code>, which compiles the program each time, took 0.65 seconds and 26 MB. Times are the middle of five runs.</p>
 <h3>See the code</h3>
 <p>The whole shop program, side by side.</p>
 <div class="versus">
@@ -1910,13 +1910,13 @@ int main(void) {
 <span>Flask</span><i style="width:100.0%"></i><span>555</span>
 </div></figure>
 <figure><figcaption>Requests per second, higher is better</figcaption><div class="bars">
-<span>Kurz</span><i class="us" style="width:100.0%"></i><span>1665</span>
-<span>FastAPI</span><i style="width:25.4%"></i><span>423</span>
-<span>Flask</span><i style="width:7.3%"></i><span>121</span>
+<span>Kurz</span><i class="us" style="width:100.0%"></i><span>1848</span>
+<span>FastAPI</span><i style="width:23.2%"></i><span>429</span>
+<span>Flask</span><i style="width:7.0%"></i><span>130</span>
 </div></figure>
 <figure><figcaption>Memory in MB, lower is better</figcaption><div class="bars">
 <span>Kurz</span><i class="us" style="width:21.7%"></i><span>18</span>
-<span>Flask</span><i style="width:65.1%"></i><span>54</span>
+<span>Flask</span><i style="width:66.3%"></i><span>55</span>
 <span>FastAPI</span><i style="width:100.0%"></i><span>83</span>
 </div></figure>
 </div>
@@ -1981,17 +1981,17 @@ int main(void) {
 <span>against C, 13 of those</span><i style="width:59%"></i><span>59%</span>
 </div></figure>
 <h3>Speed in seven kinds of work</h3>
-<p><strong>On average, Kurz is about as fast as C:</strong> counting each kind of work equally, it takes 6% less time, and all seven together take 1.53 seconds in Kurz and 1.77 in C. Kurz is faster in four of them; the range goes from 3.4 times faster than C, with many small objects, to 1.8 times slower, with text. On average it is more than twice as fast as JavaScript and 15 times as fast as Python.</p>
+<p><strong>On average, Kurz is about as fast as C:</strong> counting each kind of work equally, it takes 1% less time, and all seven together take 1.79 seconds in Kurz and 1.94 in C. Kurz is faster in four of them; the range goes from 3.0 times faster than C, with many small objects, to 2.0 times slower, with text. On average it is 2.5 times as fast as JavaScript and 15 times as fast as Python.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>0.43</strong></td><td>0.48</td><td>0.55</td><td>13.29</td></tr>
-<tr><td>Function calls</td><td><strong>0.22</strong></td><td>0.17</td><td>0.71</td><td>10.72</td></tr>
-<tr><td>Matrix maths</td><td><strong>0.08</strong></td><td>0.05</td><td>0.22</td><td>3.15</td></tr>
-<tr><td>Sorting</td><td><strong>0.18</strong></td><td>0.21</td><td>0.57</td><td>1.17</td></tr>
-<tr><td>Counting with a map</td><td><strong>0.38</strong></td><td>0.50</td><td>0.87</td><td>2.23</td></tr>
-<tr><td>Many small objects</td><td><strong>0.08</strong></td><td>0.27</td><td>0.17</td><td>1.59</td></tr>
-<tr><td>Text</td><td><strong>0.16</strong></td><td>0.09</td><td>0.54</td><td>0.50</td></tr>
+<tr><td>Prime numbers</td><td><strong>0.45</strong></td><td>0.50</td><td>0.64</td><td>16.91</td></tr>
+<tr><td>Function calls</td><td><strong>0.23</strong></td><td>0.19</td><td>0.78</td><td>13.30</td></tr>
+<tr><td>Matrix maths</td><td><strong>0.10</strong></td><td>0.06</td><td>0.30</td><td>3.87</td></tr>
+<tr><td>Sorting</td><td><strong>0.18</strong></td><td>0.22</td><td>0.61</td><td>1.31</td></tr>
+<tr><td>Counting with a map</td><td><strong>0.55</strong></td><td>0.58</td><td>1.16</td><td>2.61</td></tr>
+<tr><td>Many small objects</td><td><strong>0.10</strong></td><td>0.30</td><td>0.20</td><td>2.22</td></tr>
+<tr><td>Text</td><td><strong>0.18</strong></td><td>0.09</td><td>0.56</td><td>0.59</td></tr>
 </table></div>
 <p>The most memory each used, in MB. Lower is better.</p>
 <div class="scroll"><table>
@@ -1999,8 +1999,8 @@ int main(void) {
 <tr><td>Prime numbers</td><td><strong>6</strong></td><td>4</td><td>38</td><td>11</td></tr>
 <tr><td>Function calls</td><td><strong>6</strong></td><td>4</td><td>38</td><td>11</td></tr>
 <tr><td>Matrix maths</td><td><strong>12</strong></td><td>6</td><td>41</td><td>18</td></tr>
-<tr><td>Sorting</td><td><strong>53</strong></td><td>12</td><td>92</td><td>62</td></tr>
-<tr><td>Counting with a map</td><td><strong>26</strong></td><td>10</td><td>60</td><td>17</td></tr>
+<tr><td>Sorting</td><td><strong>53</strong></td><td>12</td><td>92</td><td>61</td></tr>
+<tr><td>Counting with a map</td><td><strong>26</strong></td><td>10</td><td>60</td><td>16</td></tr>
 <tr><td>Many small objects</td><td><strong>26</strong></td><td>6</td><td>56</td><td>17</td></tr>
 <tr><td>Text</td><td><strong>56</strong></td><td>9</td><td>165</td><td>61</td></tr>
 </table></div>

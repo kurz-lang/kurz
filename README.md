@@ -29,7 +29,7 @@ Sum: 16.00
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
 - **Few tokens:** in 12 [everyday programs](benchmark/README.md#tokens-in-programs-that-an-ai-wrote) that AI models wrote in both languages, Kurz was 36–39% shorter than Python, and up to 78% in a web app with a database. In small tasks that are only logic it saves nothing. An AI also has to read the 1,700-token guide, thinks longer and makes more mistakes than in Python, so one new program [costs more in total](benchmark/README.md#when-does-kurz-pay-off); the saving comes from code that is read again and again.
-- **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run about as fast as C, from 3.4 times faster to 1.8 times slower, and 15 times as fast as Python.
+- **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run about as fast as C, from 3.0 times faster to 2.0 times slower, and 15 times as fast as Python.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 

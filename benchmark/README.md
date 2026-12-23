@@ -29,7 +29,7 @@ python benchmark/ai/test.py haiku python
 python benchmark/ai/sizes.py haiku                  (after both)
 ```
 
-All results are from 23 December 2026, with Kurz as it was that day, except the times and memory of the one program in seven languages, which are older.
+All results are from 23 December 2026, with Kurz as it was that day.
 
 ## Tokens in programs that an AI wrote
 
@@ -80,10 +80,10 @@ Some mistakes were only an extra word in the output, in both languages. Those th
 - `{minutes:02}` fills up with a space instead of a zero, without a message. Sonnet and Opus tried it.
 - `follows[a][b] += 1` stops when `a` is new; all three models expected it to work.
 - `round(x, 2)`, `+` for two lists, `.where(it.trim())`, `.last()` and `name(...):` instead of `name(...) =` were errors, which the message explained.
-- A function cannot change a variable of the main program, and the message did not say so.
+- A function could not change a variable of the main program.
 - An empty map that was made with `{}` and then passed to a model could forget that its keys are text, so `name in voters` gave the wrong answer.
 
-All of these were fixed after these runs, the message about variables included, so the numbers are from before that.
+All of these were fixed after these runs, so the numbers are from before that.
 
 ### When does Kurz pay off?
 
@@ -110,15 +110,15 @@ The author of Kurz wrote these small programs in every language, and Kurz was im
 
 | Language | Tokens | Kurz saves | Time | Memory |
 |---|---|---|---|---|
-| Kurz | 526 |  | 0.28 s | 8 MB |
-| C | 1048 | 50% | 0.21 s | 5 MB |
-| Go | 703 | 25% | 0.26 s | 6 MB |
-| Nim | 637 | 17% | 0.30 s | 5 MB |
-| Java | 808 | 35% | 0.63 s | 119 MB |
-| TypeScript | 702 | 25% | 0.75 s | 55 MB |
-| Python | 571 | 8% | 9.13 s | 15 MB |
+| Kurz | 526 |  | 0.35 s | 8 MB |
+| C | 1048 | 50% | 0.28 s | 4 MB |
+| Go | 703 | 25% | 0.37 s | 6 MB |
+| Nim | 637 | 17% | 0.40 s | 4 MB |
+| Java | 808 | 35% | 0.79 s | 118 MB |
+| TypeScript | 702 | 25% | 0.84 s | 54 MB |
+| Python | 571 | 8% | 13.02 s | 15 MB |
 
-Python takes 14.03 s as written, and 9.13 s with its main code in a function. Kurz's program file is 16 KB; C's is 74 KB, Go's 2533 KB and Nim's 204 KB.
+Python takes 18.47 s as written, and 13.02 s with its main code in a function. Kurz's program file is 16 KB; C's is 74 KB, Go's 2527 KB and Nim's 204 KB.
 
 ## A bigger web app
 
@@ -132,9 +132,9 @@ Python takes 14.03 s as written, and 9.13 s with its main code in a function. Ku
 
 | App | Tokens | Kurz saves | Requests per second | Memory |
 |---|---|---|---|---|
-| Kurz | 252 | | 1665 | 18 MB |
-| Python, FastAPI and SQLModel | 439 | 43% | 423 | 83 MB |
-| Python, Flask and sqlite3 | 555 | 55% | 121 | 54 MB |
+| Kurz | 252 | | 1848 | 18 MB |
+| Python, FastAPI and SQLModel | 439 | 43% | 429 | 83 MB |
+| Python, Flask and sqlite3 | 555 | 55% | 130 | 55 MB |
 
 One visitor asked 3000 times for the totals on one Windows computer; each number is the middle of three rounds. Flask ran on its built-in server, which is meant for development.
 
@@ -144,15 +144,15 @@ Seconds, the fastest of seven runs (three for Python), with the most memory used
 
 | Program | Kurz | C | JavaScript | Python |
 |---|---|---|---|---|
-| primes | 0.43 s, 6 MB | 0.48 s, 4 MB | 0.55 s, 38 MB | 13.29 s, 11 MB |
-| calls | 0.22 s, 6 MB | 0.17 s, 4 MB | 0.71 s, 38 MB | 10.72 s, 11 MB |
-| matrix | 0.08 s, 12 MB | 0.05 s, 6 MB | 0.22 s, 41 MB | 3.15 s, 18 MB |
-| sort | 0.18 s, 53 MB | 0.21 s, 12 MB | 0.57 s, 92 MB | 1.17 s, 62 MB |
-| maps | 0.38 s, 26 MB | 0.50 s, 10 MB | 0.87 s, 60 MB | 2.23 s, 17 MB |
-| objects | 0.08 s, 26 MB | 0.27 s, 6 MB | 0.17 s, 56 MB | 1.59 s, 17 MB |
-| text | 0.16 s, 56 MB | 0.09 s, 9 MB | 0.54 s, 165 MB | 0.50 s, 61 MB |
+| primes | 0.45 s, 6 MB | 0.50 s, 4 MB | 0.64 s, 38 MB | 16.91 s, 11 MB |
+| calls | 0.23 s, 6 MB | 0.19 s, 4 MB | 0.78 s, 38 MB | 13.30 s, 11 MB |
+| matrix | 0.10 s, 12 MB | 0.06 s, 6 MB | 0.30 s, 41 MB | 3.87 s, 18 MB |
+| sort | 0.18 s, 53 MB | 0.22 s, 12 MB | 0.61 s, 92 MB | 1.31 s, 61 MB |
+| maps | 0.55 s, 26 MB | 0.58 s, 10 MB | 1.16 s, 60 MB | 2.61 s, 16 MB |
+| objects | 0.10 s, 26 MB | 0.30 s, 6 MB | 0.20 s, 56 MB | 2.22 s, 17 MB |
+| text | 0.18 s, 56 MB | 0.09 s, 9 MB | 0.56 s, 165 MB | 0.59 s, 61 MB |
 
-On average, counting each program equally, Kurz takes about as long as C (6% less), less than half as long as JavaScript and a fifteenth of Python's time.
+On average, counting each program equally, Kurz takes about as long as C (1% less), 2.5 times less than JavaScript and 15 times less than Python.
 
 ## Limits
 

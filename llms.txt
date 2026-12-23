@@ -35,7 +35,7 @@ biggest(numbers, start = 0) =                    # the last value is the result;
 - Text: only `"..."`, with values inside: `"{a} {b:.2f} {n:02}"`, `\{` for a bracket; `+` joins texts. Parts: `s[2..]`, `s[..<3]`, `items[0..2]`, `items[-1]`.
 - `/` gives float, `//` rounds down. Ranges: `1..10` includes 10, `1..<10`, `10..0 by -2`, `(1..5).map(it * it)`.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false.
-- A function can read the main program's variables but not set them (`money += 5` fails); keep such a value in a model: `state.money += 5`. Lists, maps and models are shared (`.copy()`); `==` compares what they hold. A function inside a function reads its variables too.
+- A function can change the main program's variables with `=` and `+=`; `:=` makes one of its own. Lists, maps and models are shared (`.copy()`); `==` compares what they hold. A function inside a function reads its variables too.
 - Small functions: `x => x * 2`, `(a, b) => a + b`. Only a field such as `next: Item or nothing` can be `nothing`.
 - `try: ... catch problem: ...` or `x := try: int(s) catch: 0`; `check(test, "why")` and `fail("why")` stop with an error; `exit(0)`.
 - `test "adds": check(add(2, 3) == 5)`, run with `kurz test f.kurz`. `use "bank.kurz"` uses another file.
