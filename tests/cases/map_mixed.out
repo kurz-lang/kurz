@@ -1,0 +1,3 @@
+map_mixed.kurz, line 1: this map holds a whole number, so it cannot also hold text; for values of different kinds write a record, such as (name = "Ana", age = 30)
+    print({id = 1, title = "Hi"})
+exit 1

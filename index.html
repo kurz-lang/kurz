@@ -426,8 +426,8 @@ print(words.group(.length))</pre>
 <pre class="out">{the = 2, cat = 1, and = 1, dog = 1} the
 {3 = ["the", "cat", "and", "the", "dog"]}</pre>
 <p>A range in brackets is a list too.</p>
-<pre class="run">print((1..5).map(x =&gt; x * x), (0..20 by 5))</pre>
-<pre class="out">[1, 4, 9, 16, 25] [0, 5, 10, 15, 20]</pre>
+<pre class="run">print([1..5], (1..5).map(x =&gt; x * x), [0..20 by 5])</pre>
+<pre class="out">[1, 2, 3, 4, 5] [1, 4, 9, 16, 25] [0, 5, 10, 15, 20]</pre>
 <p>Lists, maps and models are shared, not copied, when you store them in another variable or give them to a function. Use <code>.copy()</code> for a separate list or map.</p>
 
 <h2 id="maps">Maps</h2>

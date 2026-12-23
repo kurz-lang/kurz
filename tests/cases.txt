@@ -187,3 +187,6 @@ main_other_type
 main_too_early
 loop_turned
 main_then_own
+range_list
+map_mixed
+count_models

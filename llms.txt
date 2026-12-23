@@ -14,8 +14,8 @@ items := [Item("tea", 2.5, 4), Item("cake", 6)]
 items.add(Item("milk", 1.2))
 for i, item in items: print("{i + 1}. {item.name:<8}{item.total():>7.2f}")
 best := items.max(.total())                      # .total() means x => x.total()
-if best.total() > 20: print("Most: {best.name}")
-elif items: print("All cheap")
+if best.total() > 20: print(best.name)
+elif items: print("cheap")
 print(items.where(it.price > 2 and it.count == 1).map(.name))    # it is each item: ["cake"]
 counts := {}
 for word in "a b a".split(): counts[word] += 1   # a new key starts at 0, or empty: groups[key].add(x)

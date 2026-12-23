@@ -1202,7 +1202,12 @@ model Parser:
                 more := true
                 while more and not at("]"):
                     node.parts.add(expression())
-                    more = accept(",") or starts_line()
+                    if node.parts.length == 1 and at_any(["..", "..<"]):      # [1..5]: a list of these numbers
+                        numbers := range(node.parts[0])
+                        same := small_function(line, [Input("number", "")], [Node("do", line, "", [Node("name", line, "number")])])
+                        node = Node("method", line, "map", [numbers], [same])
+                        more = false
+                    else: more = accept(",") or starts_line()
                 in_list = outer
                 expect("]", "to close the list")
                 return node
@@ -3018,7 +3023,7 @@ model Compiler:
                 value := expression(part, type)
                 needs_value(value, node.line)
                 joined := join_types(type, value.type)
-                if joined == "": mistake(node.line, "this map holds {a(type)}, so it cannot also hold {a(value.type)}")
+                if joined == "": mistake(node.line, "this map holds {a(type)}, so it cannot also hold {a(value.type)}; for values of different kinds write a record, such as (name = \"Ana\", age = 30)")
                 type = joined
                 values.add(value)
         if type == NEVER: type = UNKNOWN
@@ -3250,7 +3255,7 @@ model Compiler:
             if kind == "bool": mistake(at, "{name} needs numbers or text to compare, not {a(kind)}")
             return from_item(call_at("int", "rt_list_best", [owner, keys, order(kind, at), whole(if name == "min": -1 else: 1)], at), type)
         if name == "count" and kind == "bool": return call("int", "rt_count_true", [keys])
-        if not (kind in ["int", "text", UNKNOWN]): mistake(at, "{name} needs whole numbers or text, not {a(kind)}")
+        if not (kind in ["int", "text", UNKNOWN]): mistake(at, "{name} needs whole numbers or text, not {a(kind)}{if name == "count": "; .length gives the number of items" else: ""}")
         has_text := whole(if kind == "text": 1 else: 0)
         if name == "count": return call("\{{kind}: int\}", "rt_list_count", [keys, has_text])
         call("\{{kind}: {owner.type}\}", "rt_list_group", [owner, keys, has_text])
