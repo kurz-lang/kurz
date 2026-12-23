@@ -1,14 +1,14 @@
 """Lets an AI write programs in Kurz from the guide alone, and counts what that costs with the mistakes it makes.
 
-Usage: python benchmark/ai/test.py MODEL LANGUAGE [GUIDE] [--runs 1] [--fresh] [task ...]
+Usage: python benchmark/ai/test.py MODEL LANGUAGE [GUIDE] [--runs 1] [--set unseen] [task ...]
     python benchmark/ai/test.py haiku kurz llms.txt
     python benchmark/ai/test.py haiku python
 
---fresh uses the second set of tasks, in fresh.py, for which Kurz and its guide were not tuned.
+--set chooses the tasks: unseen (unseen.py), or fresh or tasks, the two older sets that helped to improve Kurz.
 
 Needs the Claude Code command `claude` and uses your account. The AI has no tools: it gets the guide and the task, and
 gives a program. If that does not compile or shows something else, it gets the output and may try again, three times.
-Every program and message is kept in cache/ai/. Tokens are counted with o200k_base, as in the other benchmarks.
+Every program and message is kept in cache/ai/, and the numbers in cache/ai/NAME.json. Tokens are counted with o200k_base, as in the other benchmarks.
 """
 
 import concurrent.futures
@@ -28,7 +28,8 @@ import tiktoken
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fresh
-from tasks import TASKS
+import tasks as earlier
+import unseen
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 KURZ = ROOT / ("kurz.exe" if os.name == "nt" else "kurz")
@@ -158,15 +159,17 @@ def main():
         at = arguments.index("--runs")
         runs = int(arguments[at + 1])
         del arguments[at : at + 2]
-    known = TASKS
-    if "--fresh" in arguments:
-        arguments.remove("--fresh")
-        known = fresh.TASKS
+    chosen = "unseen"
+    if "--set" in arguments:
+        at = arguments.index("--set")
+        chosen = arguments[at + 1]
+        del arguments[at : at + 2]
+    known = {"unseen": unseen, "fresh": fresh, "tasks": earlier}[chosen].TASKS
     model, language = arguments[:2]
     rest = arguments[2:]
     guide_file = Path(rest.pop(0)) if language == "kurz" else None
     guide = guide_file.read_text(encoding="utf-8") if guide_file else ""
-    label = f"{model}-{guide_file.stem if guide_file else language}{'-fresh' if known is not TASKS else ''}"
+    label = f"{model}-{guide_file.stem if guide_file else language}-{chosen}"
     tasks = [x for x in known if not rest or x[0] in rest]
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         jobs = [pool.submit(solve, model, language, guide, label, task, run) for run in range(runs) for task in tasks]
@@ -175,11 +178,17 @@ def main():
         print(f"{name:12} {'ok    ' if good else 'FAILED'} tries {attempt}  program {size:4}  written {written:4}")
         for problem in problems:
             print("      " + problem.replace("\n", "\n      ")[:300])
-    total = len(results)
-    first = sum(x[1] == 1 and x[2] for x in results)
-    print(f"{label}: {first} of {total} right the first time, {sum(x[2] for x in results)} in the end; "
-          f"program {sum(x[3] for x in results) / total:.0f}, written {sum(x[4] for x in results) / total:.0f}, "
-          f"read {sum(x[5] for x in results) / total:.0f}, output with thinking {sum(x[6] for x in results) / total:.0f} tokens per task")
+    groups = {"all": results}
+    if chosen == "unseen":
+        everyday = {x[0] for x in unseen.EVERYDAY}
+        groups = {"small": [x for x in results if x[0] not in everyday], "everyday": [x for x in results if x[0] in everyday], **groups}
+    for group, part in groups.items():
+        if part:
+            average = lambda at: sum(x[at] for x in part) / len(part)
+            print(f"{label}, {group}: {sum(x[1] == 1 and x[2] for x in part)} of {len(part)} right the first time, {sum(x[2] for x in part)} in the end; "
+                  f"program {average(3):.0f}, written {average(4):.0f}, read {average(5):.0f}, output with thinking {average(6):.0f} tokens per task")
+    if not rest:
+        (ROOT / "cache" / "ai" / f"{label}.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
