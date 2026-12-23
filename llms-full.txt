@@ -31,7 +31,9 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - `elif` (or `else if`); as a value: `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `for i, item in items:`, `for key, value in ages:`, `for [start, end] in pairs:` (the items of each list).
 - Functions: `name(a, b = 2) = value`, or a block whose last value is the result; `return` ends early. They read the main program's variables but cannot set them. `keep count := 0` keeps its value between calls.
 - Small functions: `x => x * 2`, `(a, b) => a + b`, `() => print("go")`; end a line with `=>` for a block (not inside brackets). `.age` means `x => x.age`: `people.sort(-.age)`. `it` is each item: `items.where(it > 0)`, `words.sort(it.length)`; it belongs to the nearest call that takes a function and is not a variable name. Functions are values: `items.map(double)`, `row.map(text)`.
-- Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`) and cannot be compared with `==`; compare them as text: `"{items}" == "[1, 2]"`.
+- Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`). `==` compares what they hold: `items == [1, 2]`.
+- A function can be written inside another function. It can read the outer variables, but not set them.
+- `check(balance >= 0)` or `check(balance >= 0, "message")` as a line in a model is a rule. It is checked when a model is made (also by `from_json`), when a field is set from outside, and after its functions are called from outside; if it fails, the fields get their old values back and the program stops with an error.
 - Models: typed fields, then functions that use them by name; `self` is the item. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`; given to a function that needs an `Item`, it is checked when the program runs. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
 - `test "adds": check(add(2, 3) == 5)` at the top level; in tests the main program does not run, only `::` constants exist.
 - Positions start at 0, `-1` is the last, `items[0..2]` is a part.
@@ -63,7 +65,7 @@ size := try: int(answer) catch: 0
 
 ## Dates and times
 
-`parse_time("2026-12-21 14:30")` (or just the date), `now()`, `today()`. A `Time` has `.year` to `.second`, `.text()` (2026-12-21 14:30:00) `.date() .clock() .weekday()` (Monday) `.month_name() .add_days(30)` (also seconds to years) `.days_until(t) .seconds_until(t) .before(t) .after(t) .stamp()` (seconds since 1970). Times compare with `<` and `==`, and sort: `people.sort(.born)`.
+`parse_time("2026-12-21 14:30")` (or just the date), `now()`, `today()`. A `Time` has `.year` to `.second`, `.text()` (2026-12-21 14:30:00) `.date() .clock() .weekday()` (Monday) `.month_name() .add_days(30)` (also seconds to years) `.days_until(t) .seconds_until(t) .before(t) .after(t) .stamp()` (seconds since 1970). Times compare with `<` and `==`, and sort: `people.sort(.born)`. Time zones: `now("Asia/Tokyo")`, `now("UTC")`, `t.convert("Europe/Oslo", "Asia/Tokyo")`; a `Time` itself holds no zone.
 
 ## JSON and tables
 
@@ -124,6 +126,6 @@ int is `int64_t`, float `double`, bool `bool`, text `const char *`.
 
 ## What Kurz does not have
 
-- No time zones or running several things at once.
+- No running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()` or single quotes.
-- No functions inside functions. Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.
+- Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.

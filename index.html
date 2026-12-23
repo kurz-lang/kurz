@@ -158,7 +158,6 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#compiler">How it compiles</a>
 <a href="#results">Comparison</a>
 <a href="#limits">Current limits</a>
-<a href="#planned">Planned</a>
 </nav>
 <main>
 
@@ -542,6 +541,15 @@ subtract 4</pre>
 add_five := make_adder(5)
 print(add_five(1), make_adder(100)(1))</pre>
 <pre class="out">6 101</pre>
+<h3>Functions inside functions</h3>
+<p>A helper that only one function needs can be written inside it. It can read the variables of the function around it, and call itself.</p>
+<pre class="run">bill(prices: [float], tax) =
+    with_tax(price) = price + price * tax / 100
+    prices.map(with_tax).sum()
+
+print(bill([10.0, 20.0], 10))</pre>
+<pre class="out">33.0</pre>
+<p>It cannot set those variables. Let it give back a value, or change a list, map or model.</p>
 <h3>Small functions with several lines</h3>
 <p>End the line with <code>=&gt;</code> and put the statements in an indented block under it. The last value is given back.</p>
 <pre class="run">greet := name =&gt;
@@ -606,6 +614,32 @@ milk
 cake
 true</pre>
 
+<h3 id="rules">Rules</h3>
+<p>A <code>check</code> line in a model is a rule that always has to hold. A second input is the message; without one, the message shows the rule.</p>
+<pre class="run">model Account:
+    owner: text
+    balance: int = 0
+    check(balance &gt;= 0, "{owner} does not have that much")
+
+    withdraw(amount) = balance -= amount
+
+account := Account("Ana", 50)
+try: account.withdraw(80)
+catch problem: print(problem)
+print(account.balance)</pre>
+<pre class="out">Ana does not have that much
+50</pre>
+<p>Rules are checked when a model is made, also from JSON; when one of its fields is set from outside; and when one of its functions, called from outside, has ended. Inside its own functions a rule may be broken on the way. If a rule is broken, the fields get their old values back, and the program stops with the message unless <code>try</code> catches it.</p>
+<p>Two things a rule does not see: a list or map in a field that is changed directly, as in <code>order.items.add(x)</code>, so change those in a function of the model; and a function that stops halfway with another error, which leaves the changes that it made. A list or map that was changed itself also stays changed.</p>
+<h3>Comparing</h3>
+<p>Lists, maps and models are equal if they hold the same. The order of the keys in a map does not matter.</p>
+<pre class="run">model Point:
+    x, y: int
+
+print(Point(1, 2) == Point(1, 2), [1, 2] == [2, 1], {a = 1, b = 2} == {b = 2, a = 1})
+print(Point(3, 4) in [Point(1, 2), Point(3, 4)])</pre>
+<pre class="out">true false true
+true</pre>
 <h3 id="records">Records</h3>
 <p>For a few values that belong together, a record needs no model: write each field's name and value in brackets. Kurz works out the types of the fields. Records with the same field names have the same type, so they can share a list.</p>
 <pre class="run">queue := [(distance = 4, node = "B"), (distance = 1, node = "C")]
@@ -641,7 +675,7 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <li><code>run</code> and <code>build</code> leave tests out, so they do not make your program slower or bigger. Their code is not fully checked then either.</li>
 <li>The main program does not run during tests. They can use your functions, your models, and constants with fixed values, such as <code>MAX :: 100</code>. Make any other values inside the test.</li>
 <li>Add a message if you like: <code>check(total == 5, "wrong total")</code>.</li>
-<li>Lists cannot be compared with <code>==</code> yet. Compare them as text: <code>check("{items}" == "[1, 2]")</code>.</li>
+<li>Lists, maps and models are compared by what they hold: <code>check(items == [1, 2])</code>.</li>
 <li><code>test</code> is not a keyword, so you can still use it as a name.</li>
 </ul>
 
@@ -757,7 +791,15 @@ print(Time(2024, 1, 31).add_months(1).date())</pre>
 <tr><td><code>before(other)</code> <code>after(other)</code></td><td>Whether it comes before or after the other time. <code>&lt;</code>, <code>&gt;</code> and <code>==</code> work too, and lists sort by times: <code>people.sort(.born)</code></td></tr>
 <tr><td><code>stamp()</code></td><td>Seconds since 1970, to sort or compare times: <code>meetings.sort(.stamp())</code></td></tr>
 </table></div>
-<p>Times are in the computer's own time zone. These functions are written in Kurz, in <code>lib/time.kurz</code>, and are part of the <strong>standard library</strong>: a program can use them without a <code>use</code> line, and only the parts it uses are compiled into it. A function, model or variable of your own with the same name, such as <code>today</code>, takes the place of the library's.</p>
+<h3>Time zones</h3>
+<p><code>now("Asia/Tokyo")</code> gives the time in another time zone, and <code>convert</code> tells what clocks in one zone show when they show this time in another. It knows summer time. Zones have names such as <code>Europe/Oslo</code>, <code>America/New_York</code> and <code>UTC</code>.</p>
+<pre class="run">meeting := parse_time("2026-07-01 09:00")
+print(meeting.convert("Europe/Oslo", "Asia/Tokyo").text())
+print(meeting.convert("Europe/Oslo", "UTC").text())</pre>
+<pre class="out">2026-07-01 16:00:00
+2026-07-01 07:00:00</pre>
+<p>A <code>Time</code> does not remember its zone, so it is best to save times in UTC. Without a second zone, <code>convert("UTC")</code> gives the time on the computer's own clock. <code>now()</code> and <code>today()</code> use that clock too. The zones come from the system: Windows 10 from 2019 or newer, or the time zone files (<code>tzdata</code>) of Linux and Mac.</p>
+<p>These functions are written in Kurz, in <code>lib/time.kurz</code>, and are part of the <strong>standard library</strong>: a program can use them without a <code>use</code> line, and only the parts it uses are compiled into it. A function, model or variable of your own with the same name, such as <code>today</code>, takes the place of the library's.</p>
 
 <h2 id="math">Maths</h2>
 <pre class="run">print(sqrt(16), power(2, 10), abs(-3))
@@ -1949,19 +1991,10 @@ int main(void) {
 <h2 id="limits">Current limits</h2>
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
-<li>Times have no time zones other than the computer's own.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>. Giving one to a list function works: <code>row.map(text)</code>.</li>
-<li>Functions cannot be written inside other blocks.</li>
-<li>Lists, maps and models cannot be compared with <code>==</code>. A model can only be compared with <code>nothing</code>.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
-<li>A function that calls itself forever crashes without a clear message.</li>
 </ul>
 
-<h2 id="planned">Planned</h2>
-<p class="note"><strong>This does not work yet,</strong> and may change.</p>
-<ul>
-<li>Rules inside models, such as <code>check(balance &gt;= 0)</code>, that hold after every change</li>
-</ul>
 </main>
 </div>
 <dialog id="search" aria-label="Search the documentation">

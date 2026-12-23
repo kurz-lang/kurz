@@ -218,6 +218,7 @@ double rt_div(double a, double b, int line) {
 
 typedef struct Block {
     struct Block *next;
+    uint64_t inverse; /* 2^32 / size, rounded up: multiplying by it is faster than dividing. 0 for a large object. */
     size_t size;          /* of each object */
     size_t count;         /* of objects */
     size_t units;
@@ -322,7 +323,7 @@ static void add_block(Block *block) {
 static void mark(uintptr_t address) {
     Block *block = find_block(address);
     if (!block || address < (uintptr_t)block->start) return;
-    size_t i = (address - (uintptr_t)block->start) / block->size;
+    size_t i = (address - (uintptr_t)block->start) * block->inverse >> 32;
     if (i >= block->count || block->marks[i]) return;
     block->marks[i] = 1;
     if (!block->pointers) return;
@@ -491,7 +492,7 @@ static void more_cells(size_t class, bool pointers) {
     Block *block = spare_blocks;
     spare_blocks = block->next;
     size_t size = class_sizes[class], count = (UNIT - sizeof(Block) - 16) / (size + 1);
-    *block = (Block){.size = size, .count = count, .units = 1, .pointers = pointers};
+    *block = (Block){.size = size, .count = count, .units = 1, .pointers = pointers, .inverse = ((1ull << 32) + size - 1) / size};
     block->marks = (unsigned char *)(block + 1);
     memset(block->marks, 0, count);
     block->start = (char *)(((uintptr_t)block->marks + count + 15) & ~(uintptr_t)15);
@@ -1020,9 +1021,14 @@ List *rt_bytes(Text text) {
 List *rt_split(Text text, Text between, int line) {
     size_t gap = strlen(between);
     if (!gap) rt_fail("split needs some text to split at", line);
-    List *list = rt_list(0, true);
-    for (Text found; (found = strstr(text, between)); text = found + gap) {
+    int64_t count = 1;
+    if (gap == 1) for (Text c = text; *c; c++) count += *c == *between;
+    else for (Text found = text; (found = strstr(found, between)); found += gap) count++;
+    List *list = rt_list(count, true);
+    while (--count) {
+        Text found = gap == 1 ? strchr(text, *between) : strstr(text, between);
         rt_list_add(list, (int64_t)copy_part(text, found - text));
+        text = found + gap;
     }
     rt_list_add(list, (int64_t)rt_copy(text));
     return list;
