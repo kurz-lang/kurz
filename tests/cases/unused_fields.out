@@ -1,0 +1,12 @@
+Node(name = "a", kids = [], sizes = [], marks = {}, groups = {}) true true 0 0 no
+false false 5 [] [] [] 0
+[4, 5, 6] [4, 5, 6] 3 yes false
+{one = 1, two = 1} {one = 1, two = 1}
+{g = ["x"]} {}
+["new"] {k = 2} {}
+1 [1] {"name":"j","kids":[],"sizes":[],"marks":{},"groups":{}}
+d [] Node(name = "c", kids = [Node(name = "d", kids = [], sizes = [], marks = {}, groups = {})], sizes = [], marks = {}, groups = {})
+[[], [9]] 1
+there is no item 0; there are 0
+there is no key "zero" in this map; .get(key, other) gives another value when it is missing
+k ["z"] 0

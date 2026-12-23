@@ -1,0 +1,20 @@
+model Person:
+    id: int
+    name: text
+    tags: [text] = []
+people := [Person(7, "Ana", ["a", "b"]), Person(3, "Bo"), Person(9, "Cy", ["b", "c"]), Person(7, "Di")]
+by_id := people.by(.id)
+print(by_id[3].name, by_id[7].name, by_id.length, people.by(.name).Ana.id, [4, 5].by("{it}!"))
+print(people.map(.tags).flat(), people.map(.tags).flat().unique(), [[1, 2], [], [300000000000]].flat())
+print([3, 1, 3, 5000000000, 1].unique(), "banana".characters().unique().join(""), [1, 2, 3, 4, 5].chunks(2), [1, 2].chunks(5))
+nothing_yet: [int] = []
+print(nothing_yet.unique(), nothing_yet.chunks(3), [["a"], ["b"]].flat().chunks(1))
+print("key = value = 3".before("=").trim(), "key = value = 3".after("=").trim(), "none".before("="), "none".after("=") == "", "a--b".after("--"))
+path := "cache/everyday.txt"
+if file_exists(path): delete_file(path)
+append(path, "one\n")
+append(path, "two\n")
+print(read(path).lines())
+delete_file(path)
+print(try: "{[1, 2].chunks(0)}" catch problem: problem)
+for row in (1..7).map(it).chunks(3): print(*row)

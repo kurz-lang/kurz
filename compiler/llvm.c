@@ -38,10 +38,14 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
 typedef void *Ref; /* something that belongs to LLVM */
 
 /* The same layout as in runtime.c */
+#ifdef __linux__
+typedef unsigned long long Count;
+#else
+typedef unsigned long Count;
+#endif
 typedef struct List {
-    int64_t length, capacity;
-    int64_t *items;
-    int64_t pointers;
+    void *items;
+    Count length, capacity, kind;
 } List;
 
 /* result, name, inputs */
@@ -817,7 +821,7 @@ int64_t llvm_run(List *arguments) {
     }
     FinalizeObject(engine);
     int (*start)(int, int64_t *) = (int (*)(int, int64_t *))GetFunctionAddress(engine, "kurz_main");
-    return start((int)arguments->length, arguments->items);
+    return start((int)arguments->length, (int64_t *)arguments->items);
 }
 
 /* Saves the program as an object file, ready to be turned into a program file. */

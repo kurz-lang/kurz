@@ -1,0 +1,11 @@
+# The fields of a record or model can go into names in order, like the items of a list
+bounds(numbers) = (low = numbers.min(), high = numbers.max(), name = "all")
+low, high, name := bounds([4, 1, 9])
+print(low, high, name)
+low, high = bounds([7, 8])
+print(low, high)
+model Point:
+    x: int
+    y: float = 1.5
+for [x, y] in [Point(1), Point(2, 3)]: print(x * y)
+for i, [x, y] in [Point(5), Point(6)]: print(i, x, y)

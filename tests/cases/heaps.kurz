@@ -1,0 +1,49 @@
+# heap_push and heap_pop, sort with several keys, and lists repeated with *
+model Job:
+    urgent: int
+    name: text
+    parts: [int] = []
+
+numbers: [int] = []
+for x in [5, 3, 9000000000, -2, 3, 0]: numbers.heap_push(x)
+out: [int] = []
+while numbers: out.add(numbers.heap_pop())
+print(out)
+
+queue := [(cost = 0.5, node = "a")]
+queue.heap_push((cost = 0.25, node = "z"))
+queue.heap_push((cost = 0.25, node = "b"))
+while queue:
+    next := queue.heap_pop()
+    print(next.cost, next.node)
+
+jobs: [Job] = []
+for i in 0..<300: jobs.heap_push(Job(i * 7919 % 50, "job {i % 7}"))
+last := jobs.heap_pop()
+right := true
+while jobs:
+    job := jobs.heap_pop()
+    if job.urgent < last.urgent or job.urgent == last.urgent and job.name < last.name: right = false
+    last = job
+print(right, last.urgent)
+flags := [(on = true, n = 1)]
+flags.heap_push((on = false, n = 2))
+print(flags.heap_pop())
+waiting: {text: [int]} = {}
+waiting.a.heap_push(4)
+waiting.a.heap_push(1)
+print(waiting)
+
+people := [Job(2, "Bo"), Job(1, "Cy"), Job(2, "Al"), Job(1, "Al")]
+print(people.sort(-.urgent, .name).map("{it.urgent}{it.name}"))
+print(people.sort(.name, .urgent).map("{it.urgent}{it.name}"))
+
+print([0] * 5, [1.5, 2] * 2, ["a", "b"] * 3, [true] * 2, [7] * 0)
+size := 3
+grid := (0..<2).map(i => [0] * size)
+grid[1][2] = 5
+print(grid)
+big := [3000000000] * 2
+big[0] += 1
+print(big)
+print(numbers.heap_pop())

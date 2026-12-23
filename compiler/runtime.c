@@ -29,6 +29,7 @@
 #include <netinet/tcp.h>
 #include <poll.h>
 #include <pthread.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -190,6 +191,18 @@ int64_t rt_mul(int64_t a, int64_t b, int line) {
     return result;
 }
 
+int64_t rt_shift_left(int64_t a, int64_t b, int line) {
+    if (b < 0) rt_fail("cannot shift by a number below 0", line);
+    int64_t result = b > 63 ? 0 : (int64_t)((uint64_t)a << b);
+    if (a && (b > 62 || result >> b != a)) rt_fail("the number is too large", line);
+    return result;
+}
+
+int64_t rt_shift_right(int64_t a, int64_t b, int line) {
+    if (b < 0) rt_fail("cannot shift by a number below 0", line);
+    return a >> (b > 63 ? 63 : b);
+}
+
 /* // and % round down, so -7 // 2 is -4 and -7 % 2 is 1. */
 int64_t rt_floordiv(int64_t a, int64_t b, int line) {
     if (b == 0) rt_fail("cannot divide by zero", line);
@@ -211,19 +224,22 @@ double rt_div(double a, double b, int line) {
 
 /* Memory. Unused memory is found and reused automatically: anything that can still be reached from the
    stack, the shared variables or another reachable object is kept, and the rest is free again.
-   Small objects live in 64 KB blocks of equal-sized cells. Large objects get blocks of their own. */
+   All of it is in one range of addresses, divided into units of 64 KB, so that finding out what an address belongs to
+   takes one look in a table. Small objects live in blocks of one unit, with cells of the same size. Large objects get
+   units of their own. After a collection, new objects go into the cells that were not marked, in the order of their
+   addresses, so nothing has to be done for the free cells in advance. */
 #define UNIT 65536
 #define SMALL 8256
-#define FIRST_COLLECTION (16 * 1024 * 1024)
+#define FIRST_COLLECTION (2 * 1024 * 1024)
 
 typedef struct Block {
-    struct Block *next;
-    uint64_t inverse; /* 2^32 / size, rounded up: multiplying by it is faster than dividing. 0 for a large object. */
+    struct Block *next;   /* the next one of this size with free cells */
+    uint64_t inverse;     /* 2^32 / size, rounded up: multiplying by it is faster than dividing. 0 for a large object. */
     size_t size;          /* of each object */
     size_t count;         /* of objects */
     size_t units;
+    size_t tried;         /* the cells before this one are in use, or were given out since the last collection */
     bool pointers;        /* the objects can refer to other objects */
-    unsigned char *marks; /* one for each object: still in use */
     char *start;
 } Block;
 
@@ -231,24 +247,50 @@ typedef struct Cell {
     struct Cell *next;
 } Cell;
 
-/* Lists double as they grow, and every object needs a byte more than it holds, so the larger sizes are a little above
-   a power of two. That also keeps neighbouring lists out of the same few places of the processor's cache. */
-static const uint16_t class_sizes[] = {16,  24,  32,  48,   64,   96,   128,  144,  192,  272,
-                                       384, 528, 768, 1088, 1536, 2112, 3072, 4160, 6144, SMALL};
+/* Free cells beside each other, which new objects are taken from */
+typedef struct Run {
+    char *at, *end;
+    Block *block;   /* where they are */
+    Block *others;  /* blocks that may have more */
+    Cell *returned; /* single cells that were given back before a collection */
+} Run;
+
+/* The larger sizes are a little above a power of two. That keeps neighbouring lists out of the same few places of the
+   processor's cache. */
+static const uint16_t class_sizes[] = {16,  24,  32,  40,  48,  56,  64,  72,  80,   96,   112,  128,  144,  168,  200, 240,
+                                       272, 336, 400, 528, 656, 784, 936, 1088, 1536, 2112, 3072, 4160, 6144, SMALL};
 #define CLASSES (sizeof class_sizes / sizeof *class_sizes)
 
-static Block *blocks, *spare_blocks;
-static Cell *free_cells[CLASSES][2];
+static Run runs[CLASSES][2];
 static uint8_t class_of[SMALL / 8 + 1];
-static Block **table; /* finds the block that holds an address */
-static size_t table_size, table_used;
-static uintptr_t lowest = UINTPTR_MAX, highest;
+static char *heap;            /* where the range starts */
+static size_t heap_units;     /* how many units it can have */
+static size_t top;            /* units from here on were never used */
+static size_t ready;          /* the table has room for this many units */
+static size_t first_free;     /* no unit before this one is free */
+static Block **table;         /* the block that each unit belongs to, or NULL */
+/* What is known about the blocks is kept outside of them. At the start of each unit it would compete for the same few
+   places of the processor's cache. */
+static Block *blocks;         /* one for each unit; a large object uses the one of its first unit */
+#define MARK_WORDS 64
+static uint64_t *marks;       /* 64 words for each unit, with one bit for each object: still in use */
+static unsigned char *usable; /* whether the system has given the unit its memory */
 static size_t allocated, next_collection = FIRST_COLLECTION;
 static void **roots[4096];
 static size_t root_count;
-static char **pending; /* objects whose contents still need checking */
+static struct { char *object; size_t size; } *pending; /* objects whose contents still need checking */
 static size_t pending_count, pending_size;
 static char *stack_base;
+
+/* The last long texts whose letters were counted: going through a text by position asks for the same one many times.
+   A collection forgets them, because other texts can come to the same addresses. */
+typedef struct Known {
+    Text text;
+    int64_t length;
+    bool plain; /* each letter is one byte */
+} Known;
+
+static Known known[16];
 
 RARE static void out_of_memory(void) {
     fflush(stdout);
@@ -256,83 +298,129 @@ RARE static void out_of_memory(void) {
     _Exit(1);
 }
 
-static void *system_memory(size_t size) {
+/* Addresses without memory, or NULL */
+static void *reserve(size_t size) {
 #ifdef _WIN32
-    void *memory = VirtualAlloc(NULL, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    return VirtualAlloc(NULL, size, MEM_RESERVE, PAGE_READWRITE);
 #else
-    void *memory = aligned_alloc(UNIT, size);
-#endif
-    if (!memory) out_of_memory();
-    return memory;
-}
-
-static void release_memory(void *memory) {
-#ifdef _WIN32
-    VirtualFree(memory, 0, MEM_RELEASE);
-#else
-    free(memory);
+    void *place = mmap(NULL, size, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+    return place == MAP_FAILED ? NULL : place;
 #endif
 }
 
-static void table_insert(Block *block) {
-    uintptr_t first = (uintptr_t)block / UNIT;
-    for (size_t unit = 0; unit < block->units; unit++) {
-        size_t i = (first + unit) * 0x9E3779B97F4A7C15u >> 20 & (table_size - 1);
-        while (table[i * 2]) i = (i + 1) & (table_size - 1);
-        table[i * 2] = (Block *)(first + unit);
-        table[i * 2 + 1] = block;
-    }
-    if ((uintptr_t)block < lowest) lowest = (uintptr_t)block;
-    if ((uintptr_t)block + block->units * UNIT > highest) highest = (uintptr_t)block + block->units * UNIT;
+/* Memory for reserved addresses. It starts out as zeros. */
+static void supply(void *place, size_t size) {
+#ifdef _WIN32
+    if (!VirtualAlloc(place, size, MEM_COMMIT, PAGE_READWRITE)) out_of_memory();
+#else
+    if (mprotect(place, size, PROT_READ | PROT_WRITE)) out_of_memory();
+#endif
 }
 
-static void table_rebuild(size_t units) {
-    while (table_size < units * 2 + 64) table_size = table_size ? table_size * 2 : 1024;
-    free(table);
-    table = calloc(table_size * 2, sizeof *table);
-    if (!table) out_of_memory();
-    table_used = 0;
-    for (Block *block = blocks; block; block = block->next) {
-        table_insert(block);
-        table_used += block->units;
-    }
+/* Gives the memory back to the system, and keeps the addresses */
+static void withdraw(size_t unit, size_t count) {
+#ifdef _WIN32
+    VirtualFree(heap + unit * UNIT, count * UNIT, MEM_DECOMMIT);
+#else
+    mmap(heap + unit * UNIT, count * UNIT, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE | MAP_FIXED, -1, 0);
+#endif
+    memset(usable + unit, 0, count);
 }
 
-static Block *find_block(uintptr_t address) {
-    if (address < lowest || address >= highest) return NULL;
-    uintptr_t unit = address / UNIT;
-    size_t i = unit * 0x9E3779B97F4A7C15u >> 20 & (table_size - 1);
-    while (table[i * 2]) {
-        if ((uintptr_t)table[i * 2] == unit) return table[i * 2 + 1];
-        i = (i + 1) & (table_size - 1);
+static void start_heap(void) {
+    if (heap) return; /* each test has a thread of its own, and they share the memory */
+    /* The heap and its tables share one range of addresses: Windows can need 2 MB more for its own tables when there are
+       several large ranges. */
+    size_t each = UNIT + sizeof *table + sizeof *usable + sizeof *blocks + MARK_WORDS * sizeof *marks;
+    char *place = NULL;
+    for (heap_units = (size_t)1 << 24; !place; heap_units /= 2) { /* 1 TB, or less if the system has a limit */
+        if (heap_units < 8192) out_of_memory();
+        place = reserve(heap_units * each + UNIT);
+        if (place) break;
     }
-    return NULL;
+    heap = (char *)(((uintptr_t)place + UNIT - 1) & ~(uintptr_t)(UNIT - 1));
+    marks = (uint64_t *)(heap + heap_units * UNIT); /* each table starts at a whole unit, as heap_units is a power of two */
+    blocks = (Block *)(marks + heap_units * MARK_WORDS);
+    table = (Block **)(blocks + heap_units);
+    usable = (unsigned char *)(table + heap_units);
 }
 
-static void add_block(Block *block) {
-    block->next = blocks;
-    blocks = block;
-    if ((table_used + block->units) * 2 > table_size) {
-        table_rebuild(table_used + block->units);
-    } else {
-        table_insert(block);
-        table_used += block->units;
-    }
+static bool are_free(size_t unit, size_t count) {
+    for (size_t i = 0; i < count; i++)
+        if (unit + i < top && table[unit + i]) return false;
+    return true;
 }
 
-static void mark(uintptr_t address) {
-    Block *block = find_block(address);
+static void own(Block *block, size_t unit, size_t count) {
+    if (unit + count > heap_units) out_of_memory();
+    while (unit + count > ready) { /* 64 KB of the table is enough for 512 MB */
+        supply(table + ready, UNIT);
+        supply(usable + ready, UNIT / sizeof *table);
+        supply(blocks + ready, UNIT / sizeof *table * sizeof *blocks);
+        supply(marks + ready * MARK_WORDS, UNIT / sizeof *table * MARK_WORDS * sizeof *marks);
+        ready += UNIT / sizeof *table;
+    }
+    for (size_t i = 0; i < count; i++) {
+        size_t from = i;
+        while (i < count && !usable[unit + i]) usable[unit + i++] = true;
+        if (i > from) supply(heap + (unit + from) * UNIT, (i - from) * UNIT);
+    }
+    for (size_t i = 0; i < count; i++) table[unit + i] = block;
+    if (unit + count > top) top = unit + count;
+}
+
+/* The first place with this many free units. is_new: all of the memory is zeros */
+static Block *take_units(size_t count, bool *is_new) {
+    while (first_free < top && table[first_free]) first_free++;
+    size_t unit = first_free;
+    for (size_t i = 0; i < count && unit < top; i++) {
+        if (unit + i < top && table[unit + i]) {
+            unit += i + 1;
+            while (unit < top && table[unit]) unit++;
+            i = (size_t)-1;
+        }
+    }
+    if (unit > top) unit = top;
+    *is_new = true;
+    for (size_t i = 0; i < count && unit + i < ready; i++) *is_new &= !usable[unit + i];
+    Block *block = blocks + unit;
+    own(block, unit, count);
+    return block;
+}
+
+static uint64_t *marks_of(Block *block) {
+    return marks + (block - blocks) * MARK_WORDS;
+}
+
+static size_t unit_of(void *address) {
+    return (size_t)((char *)address - heap) / UNIT;
+}
+
+static void free_units(Block *block) {
+    size_t unit = (size_t)(block - blocks), count = block->units;
+    memset(table + unit, 0, count * sizeof *table);
+    if (count > 1) withdraw(unit, count);
+    if (unit < first_free) first_free = unit;
+}
+
+static inline void mark(uintptr_t address) {
+    uintptr_t place = address - (uintptr_t)heap;
+    if (place >= top * UNIT) return;
+    Block *block = table[place / UNIT];
     if (!block || address < (uintptr_t)block->start) return;
     size_t i = (address - (uintptr_t)block->start) * block->inverse >> 32;
-    if (i >= block->count || block->marks[i]) return;
-    block->marks[i] = 1;
+    if (i >= block->count) return;
+    uint64_t *word = marks_of(block) + i / 64, bit = (uint64_t)1 << i % 64;
+    if (*word & bit) return;
+    *word |= bit;
     if (!block->pointers) return;
     if (pending_count == pending_size) {
         pending_size = pending_size ? pending_size * 2 : 4096;
         pending = realloc(pending, pending_size * sizeof *pending);
         if (!pending) out_of_memory();
     }
-    pending[pending_count++] = block->start + i * block->size;
+    pending[pending_count].object = block->start + i * block->size;
+    pending[pending_count++].size = block->size;
 }
 
 static void mark_range(char *from, char *to) {
@@ -341,50 +429,51 @@ static void mark_range(char *from, char *to) {
 }
 
 static void sweep(void) {
-    size_t live = 0, units = 0;
-    Block *old = blocks;
-    blocks = NULL;
-    memset(free_cells, 0, sizeof free_cells);
-    while (old) {
-        Block *block = old;
-        old = block->next;
+    size_t live = 0;
+    memset(runs, 0, sizeof runs);
+    memset(known, 0, sizeof known);
+    for (size_t unit = top; unit-- > 0;) { /* backwards, so that the lists of blocks start with the lowest */
+        Block *block = table[unit];
+        if (block != blocks + unit) continue;
         size_t used = 0;
-        for (size_t i = 0; i < block->count; i++) used += block->marks[i];
+        for (size_t i = 0; i < block->count; i += 64) used += (size_t)__builtin_popcountll(marks_of(block)[i / 64]);
         if (!used) {
-            if (block->units > 1) {
-                release_memory(block);
-            } else {
-                block->next = spare_blocks;
-                spare_blocks = block;
-            }
+            free_units(block);
             continue;
         }
         live += used * block->size;
-        units += block->units;
-        block->next = blocks;
-        blocks = block;
-        if (block->size <= SMALL) {
-            Cell **list = &free_cells[class_of[block->size / 8]][block->pointers];
-            for (size_t i = block->count; used < block->count && i-- > 0;) {
-                if (block->marks[i]) continue;
-                Cell *cell = (Cell *)(block->start + i * block->size);
-                cell->next = *list;
-                *list = cell;
-            }
+        block->tried = 0;
+        if (block->inverse && used < block->count) {
+            Run *run = &runs[class_of[block->size / 8]][block->pointers];
+            block->next = run->others;
+            run->others = block;
         }
-        memset(block->marks, 0, block->count);
     }
-    table_rebuild(units);
+    while (top && !table[top - 1]) top--;
     allocated = 0;
-    next_collection = live * 2 > FIRST_COLLECTION ? live * 2 : FIRST_COLLECTION;
+    next_collection = live / 2 + FIRST_COLLECTION; /* a large program can use half as much again before the next one */
 }
 
 __attribute__((noinline)) static void collect_from(char *stack_top) {
+    memset(marks, 0, top * MARK_WORDS * sizeof *marks);
     for (size_t i = 0; i < root_count; i++) mark((uintptr_t)*roots[i]);
     mark_range(stack_top, stack_base);
-    while (pending_count) {
-        char *object = pending[--pending_count];
-        mark_range(object, object + find_block((uintptr_t)object)->size);
+    /* An object waits here for a moment, while the processor fetches it from memory. */
+    struct { char *object; size_t size; } soon[8] = {0};
+    size_t waiting = 0;
+    for (size_t i = 0; pending_count || waiting; i = (i + 1) % 8) {
+        char *object = soon[i].object;
+        size_t size = soon[i].size;
+        soon[i].object = NULL;
+        if (pending_count) {
+            soon[i].object = pending[--pending_count].object;
+            soon[i].size = pending[pending_count].size;
+            __builtin_prefetch(soon[i].object);
+            waiting++;
+        }
+        if (!object) continue;
+        waiting--;
+        mark_range(object, object + size);
     }
     sweep();
 }
@@ -467,61 +556,139 @@ static void find_stack(void) {
         if (i * 8 > class_sizes[class]) class++;
         class_of[i] = (uint8_t)class;
     }
+    start_heap();
 }
 
+#define ASIDE 2048 /* large objects start at different places in their unit, for the same reason */
+
 static void *large_object(size_t size, bool pointers) {
-    size_t units = (size + sizeof(Block) + 32 + UNIT - 1) / UNIT;
-    Block *block = system_memory(units * UNIT);
+    size_t units = (size + ASIDE + UNIT - 1) / UNIT;
+    bool is_new;
+    Block *block = take_units(units, &is_new);
+    size_t unit = (size_t)(block - blocks);
     *block = (Block){.size = size, .count = 1, .units = units, .pointers = pointers};
-    block->marks = (unsigned char *)(block + 1);
-    block->marks[0] = 0;
-    block->start = (char *)(((uintptr_t)block->marks + 16) & ~(uintptr_t)15);
-    add_block(block);
+    *marks_of(block) = 0;
+    block->start = heap + unit * UNIT + unit * 5 % 32 * 64;
+    if (pointers && !is_new) memset(block->start, 0, size);
     return block->start;
 }
 
-static void more_cells(size_t class, bool pointers) {
-    if (!spare_blocks) {
-        char *memory = system_memory(16 * UNIT);
-        for (int i = 0; i < 16; i++) {
-            Block *block = (Block *)(memory + i * UNIT);
-            block->next = spare_blocks;
-            spare_blocks = block;
+/* The first cell from i onwards that is marked, or that is not, or count */
+static inline size_t next_marked(uint64_t *words, size_t i, size_t count, bool marked) {
+    while (i < count) {
+        uint64_t word = (marked ? words[i / 64] : ~words[i / 64]) >> i % 64;
+        if (word) {
+            i += (size_t)__builtin_ctzll(word);
+            return i < count ? i : count;
         }
+        i = (i / 64 + 1) * 64;
     }
-    Block *block = spare_blocks;
-    spare_blocks = block->next;
-    size_t size = class_sizes[class], count = (UNIT - sizeof(Block) - 16) / (size + 1);
-    *block = (Block){.size = size, .count = count, .units = 1, .pointers = pointers, .inverse = ((1ull << 32) + size - 1) / size};
-    block->marks = (unsigned char *)(block + 1);
-    memset(block->marks, 0, count);
-    block->start = (char *)(((uintptr_t)block->marks + count + 15) & ~(uintptr_t)15);
-    add_block(block);
-    for (size_t i = count; i-- > 0;) {
-        Cell *cell = (Cell *)(block->start + i * size);
-        cell->next = free_cells[class][pointers];
-        free_cells[class][pointers] = cell;
-    }
+    return count;
 }
 
-/* New memory. Memory that can refer to other objects starts out as zeros. */
-__attribute__((noinline)) static void *rt_alloc(size_t size, bool pointers) {
-    size++; /* so that an address just past the end still belongs to this object */
-    if (allocated > next_collection) collect();
-    void *object;
-    if (size > SMALL) {
-        object = large_object(size, pointers);
-        allocated += size;
-    } else {
-        size_t class = class_of[(size + 7) / 8];
-        if (!free_cells[class][pointers]) more_cells(class, pointers);
-        object = free_cells[class][pointers];
-        free_cells[class][pointers] = free_cells[class][pointers]->next;
-        allocated += class_sizes[class];
-        size = class_sizes[class]; /* the whole cell is searched for references, so none may be left over */
+/* Finds the next free cells beside each other, for when a run is used up. */
+__attribute__((noinline)) static void *next_cell(Run *run, size_t size, bool pointers) {
+    if (run->returned) {
+        Cell *cell = run->returned;
+        run->returned = cell->next;
+        return cell;
     }
+    while (true) {
+        Block *block = run->block;
+        if (block) {
+            size_t from = next_marked(marks_of(block), block->tried, block->count, false);
+            if (from < block->count) {
+                block->tried = next_marked(marks_of(block), from, block->count, true);
+                run->at = block->start + from * size;
+                run->end = block->start + block->tried * size;
+                break;
+            }
+        }
+        if (run->others) {
+            run->block = run->others;
+            run->others = run->others->next;
+            continue;
+        }
+        bool is_new;
+        block = take_units(1, &is_new);
+        *block = (Block){.size = size, .count = UNIT / size, .units = 1, .pointers = pointers, .inverse = ((1ull << 32) + size - 1) / size};
+        memset(marks_of(block), 0, MARK_WORDS * sizeof *marks);
+        block->start = heap + (size_t)(block - blocks) * UNIT;
+        run->block = block;
+    }
+    void *object = run->at;
+    run->at += size;
+    return object;
+}
+
+/* An object that no address just past its end is used for, such as a model. Memory that can refer to other objects
+   starts out as zeros. */
+static inline void *exact_object(size_t size, bool pointers) {
+    if (allocated > next_collection) collect();
+    if (size > SMALL) {
+        allocated += size;
+        return large_object(size, pointers);
+    }
+    size_t class = class_of[(size + 7) / 8];
+    size = class_sizes[class]; /* the whole cell is searched for references, so none may be left over */
+    allocated += size;
+    Run *run = &runs[class][pointers];
+    void *object = run->at;
+    if (run->at < run->end) run->at += size;
+    else object = next_cell(run, size, pointers);
     if (pointers) memset(object, 0, size);
     return object;
+}
+
+/* New memory. One byte more is asked for, so that an address just past the end still belongs to this object. */
+__attribute__((noinline)) static void *rt_alloc(size_t size, bool pointers) {
+    return exact_object(size + 1, pointers);
+}
+
+
+/* A new model. The compiler tells LLVM that this gives new memory and changes nothing else, so that LLVM can leave out a
+   model that is only used where it is made. That needs this function to stay one call. */
+__attribute__((noinline)) void *rt_new(int64_t fields, int64_t pointers) {
+    return exact_object((size_t)fields * 8, pointers);
+}
+
+/* Memory from rt_alloc that nothing refers to any more, such as the old items of a list that grew */
+__attribute__((noinline)) static void give_back(void *object) {
+    if (!object) return;
+    Block *block = table[unit_of(object)];
+    if (!block->inverse) {
+        allocated -= block->size < allocated ? block->size : allocated;
+        free_units(block);
+        return;
+    }
+    Run *run = &runs[class_of[block->size / 8]][block->pointers];
+    ((Cell *)object)->next = run->returned;
+    run->returned = object;
+    allocated -= block->size < allocated ? block->size : allocated;
+}
+
+/* Makes room for more at the end of an object, by copying it if it cannot stay where it is. used: the bytes to keep */
+__attribute__((noinline)) static void *enlarge(void *object, size_t used, size_t size, bool pointers) {
+    if (object && size > SMALL) {
+        Block *block = table[unit_of(object)];
+        size_t units = (size + 1 + ASIDE + UNIT - 1) / UNIT, unit = (size_t)(block - blocks);
+        if (!block->inverse && are_free(unit + block->units, units - block->units)) {
+            size_t more = units - block->units;
+            bool is_new = true;
+            for (size_t i = 0; i < more && unit + block->units + i < ready; i++) is_new &= !usable[unit + block->units + i];
+            own(block, unit + block->units, more);
+            char *end = heap + (unit + block->units) * UNIT;
+            if (pointers && !is_new) memset(end, 0, more * UNIT);
+            if (pointers) memset(block->start + block->size, 0, (size_t)(end - block->start) - block->size);
+            allocated += size + 1 - block->size;
+            block->units = units;
+            block->size = size + 1;
+            return object;
+        }
+    }
+    void *result = rt_alloc(size, pointers);
+    if (used) memcpy(result, object, used);
+    return result;
 }
 
 /* A shared variable that refers to an object */
@@ -530,11 +697,14 @@ void rt_root(void **variable) {
     roots[root_count++] = variable;
 }
 
-void *rt_new(int64_t fields, int64_t pointers) {
-    return rt_alloc((size_t)fields * 8, pointers);
-}
-
 /* Text */
+
+/* A text for each letter, so that single letters need no memory */
+#define FOUR(i) {i, 0}, {i + 1, 0}, {i + 2, 0}, {i + 3, 0}
+#define SIXTEEN(i) FOUR(i), FOUR(i + 4), FOUR(i + 8), FOUR(i + 12)
+static const char single[128][2] = {SIXTEEN(0),  SIXTEEN(16), SIXTEEN(32), SIXTEEN(48),
+                                    SIXTEEN(64), SIXTEEN(80), SIXTEEN(96), SIXTEEN(112)};
+
 Text rt_join(Text a, Text b) {
     size_t first = strlen(a), second = strlen(b);
     char *result = rt_alloc(first + second + 1, false);
@@ -554,15 +724,6 @@ Text rt_copy(Text text) {
     return copy_part(text, strlen(text));
 }
 
-/* The shortest form that reads back as the same number. */
-static void write_dec(char *buffer, size_t size, double x) {
-    for (int digits = 15; digits <= 17; digits++) {
-        write_text(buffer, size, "%.*g", digits, x);
-        if (strtod(buffer, NULL) == x) break;
-    }
-    if (__builtin_isfinite(x) && !strpbrk(buffer, ".e")) strcat(buffer, ".0");
-}
-
 /* Writes a whole number without an end mark. Gives back its length. */
 static size_t write_int(char *buffer, int64_t x) {
     char digits[20];
@@ -573,6 +734,30 @@ static size_t write_int(char *buffer, int64_t x) {
     if (x < 0) buffer[length++] = '-';
     while (count) buffer[length++] = digits[--count];
     return length;
+}
+
+/* The shortest form that reads back as the same number. A number with a few decimals, such as 12.5 or 0.075, is that
+   many whole tenths, hundredths ... exactly when dividing them gives the number back. */
+static void write_dec(char *buffer, size_t size, double x) {
+    double positive = x < 0 ? -x : x, scale = 1;
+    for (int decimals = 0; positive >= 0.001 && positive < 1e9 && decimals <= 6; decimals++, scale *= 10) {
+        int64_t parts = (int64_t)(positive * scale + 0.5);
+        if ((double)parts / scale != positive) continue;
+        char *end = buffer;
+        if (x < 0) *end++ = '-';
+        end += write_int(end, parts / (int64_t)scale);
+        *end++ = '.';
+        int64_t rest = parts % (int64_t)scale;
+        if (!decimals) *end++ = '0';
+        for (int64_t place = (int64_t)scale / 10; place; place /= 10) *end++ = (char)('0' + rest / place % 10);
+        *end = '\0';
+        return;
+    }
+    for (int digits = 15; digits <= 17; digits++) {
+        write_text(buffer, size, "%.*g", digits, x);
+        if (strtod(buffer, NULL) == x) break;
+    }
+    if (__builtin_isfinite(x) && !strpbrk(buffer, ".e")) strcat(buffer, ".0");
 }
 
 Text rt_int_text(int64_t x) {
@@ -647,8 +832,27 @@ Text rt_repeat(Text text, int64_t times) {
     return result;
 }
 
+/* Short texts are compared here, which is faster than calling strcmp. */
+__attribute__((noinline)) static int compare_rest(Text a, Text b) {
+    for (int i = 0; i < 16; i++) {
+        int now = (unsigned char)a[i] - (unsigned char)b[i];
+        if (now || !b[i]) return now;
+    }
+    return strcmp(a + 16, b + 16);
+}
+
+/* Most texts differ in their first two letters, and a letter in the source has no more: neither needs a call. */
+static inline int compare_texts(Text a, Text b) {
+    if (a == b) return 0;
+    int first = (unsigned char)a[0] - (unsigned char)b[0];
+    if (first || !b[0]) return first;
+    int second = (unsigned char)a[1] - (unsigned char)b[1];
+    if (second || !b[1]) return second;
+    return compare_rest(a + 2, b + 2);
+}
+
 int64_t rt_compare(Text a, Text b) {
-    return strcmp(a, b);
+    return compare_texts(a, b);
 }
 
 /* Positions count characters, not bytes. A character after the first 128 takes 2 to 4 bytes. */
@@ -664,10 +868,28 @@ static Text skip(Text text, int64_t characters) {
     return text;
 }
 
-int64_t rt_text_length(Text text) {
+__attribute__((noinline)) static Known count_letters(Text text) {
     int64_t length = 0;
-    for (; *text; text++) length += !continues(*text);
-    return length;
+    Text end = text;
+    for (; *end; end++) length += !continues(*end);
+    Known result = {text, length, length == end - text};
+    if (length > 16) known[(uintptr_t)text / 16 % 16] = result;
+    return result;
+}
+
+static inline Known about(Text text) {
+    Known *place = &known[(uintptr_t)text / 16 % 16];
+    return place->text == text ? *place : count_letters(text);
+}
+
+int64_t rt_text_length(Text text) {
+    return about(text).length;
+}
+
+/* The letter that starts here */
+static inline Text letter_at(Text text) {
+    if ((unsigned char)*text < 128) return single[(unsigned char)*text];
+    return copy_part(text, skip(text, 1) - text);
 }
 
 RARE static void no_item(int64_t i, int64_t length, int line) {
@@ -689,21 +911,27 @@ static int64_t limit(int64_t i, int64_t length) {
 }
 
 Text rt_text_get(Text text, int64_t i, int line) {
-    Text start = skip(text, position(i, rt_text_length(text), line));
-    return copy_part(start, skip(start, 1) - start);
+    Known all = about(text);
+    i = position(i, all.length, line);
+    return letter_at(all.plain ? text + i : skip(text, i));
 }
 
 Text rt_text_slice(Text text, int64_t from, int64_t to) {
-    int64_t length = rt_text_length(text);
-    from = limit(from, length);
-    to = limit(to, length);
+    Known all = about(text);
+    from = limit(from, all.length);
+    to = limit(to, all.length);
     if (to <= from) return "";
+    if (all.plain) return to - from == 1 ? single[(int)text[from]] : copy_part(text + from, (size_t)(to - from));
     Text start = skip(text, from);
     return copy_part(start, skip(start, to - from) - start);
 }
 
+static inline char *find_text(Text text, Text part) {
+    return part[0] && !part[1] ? strchr(text, part[0]) : strstr(text, part);
+}
+
 int64_t rt_text_has(Text text, Text part) {
-    return strstr(text, part) != NULL;
+    return find_text(text, part) != NULL;
 }
 
 int64_t rt_starts_with(Text text, Text part) {
@@ -715,9 +943,22 @@ int64_t rt_ends_with(Text text, Text part) {
     return end <= length && strcmp(text + length - end, part) == 0;
 }
 
+/* The text up to the first place where a part is, or all of it */
+Text rt_before(Text text, Text part) {
+    Text found = find_text(text, part);
+    return found ? copy_part(text, (size_t)(found - text)) : text;
+}
+
+/* The text after the first place where a part is, or an empty one */
+Text rt_after(Text text, Text part) {
+    Text found = find_text(text, part);
+    return found ? rt_copy(found + strlen(part)) : "";
+}
+
 int64_t rt_find(Text text, Text part) {
     Text found = strstr(text, part);
     if (!found) return -1;
+    if (about(text).plain) return found - text;
     int64_t i = 0;
     for (; text < found; text++) i += !continues(*text);
     return i;
@@ -726,10 +967,10 @@ int64_t rt_find(Text text, Text part) {
 Text rt_replace(Text text, Text old, Text new) {
     size_t old_length = strlen(old), new_length = strlen(new), count = 0;
     if (!old_length) return text;
-    for (Text found = text; (found = strstr(found, old)); found += old_length) count++;
+    for (Text found = text; (found = find_text(found, old)); found += old_length) count++;
     if (!count) return text;
     char *result = rt_alloc(strlen(text) + count * new_length - count * old_length + 1, false), *end = result;
-    for (Text found; (found = strstr(text, old)); text = found + old_length) {
+    for (Text found; (found = find_text(text, old)); text = found + old_length) {
         memcpy(end, text, found - text);
         end += found - text;
         memcpy(end, new, new_length);
@@ -803,12 +1044,24 @@ int64_t rt_dec_to_int(double x, int line) {
     return (int64_t)x;
 }
 
-/* Lists. Every item takes 8 bytes: a number, true or false, or the address of something larger. */
+/* Lists. The items are kept as small as they allow: whole numbers take 4 bytes until one does not fit, and bytes, true
+   and false take 1. So do the characters of a text without accents. Other items take 8 bytes: a decimal, or the address
+   of something larger. The numbers in the list itself have a type that the items never have, which tells Clang that
+   changing an item leaves them as they are. */
+#ifdef __linux__
+typedef unsigned long long Count;
+#else
+typedef unsigned long Count;
+#endif
+enum { DECIMALS, REFERENCES, NUMBERS, BYTES, LETTERS }; /* the first four are also in kurz.kurz, as list_kind */
+#define WIDE_NUMBERS DECIMALS
+
 typedef struct List {
-    int64_t length, capacity;
-    int64_t *items;
-    int64_t pointers;
+    void *items;
+    Count length, capacity, kind;
 } List;
+
+#define LONGEST ((int64_t)(sizeof(Count) == 4 ? UINT32_MAX : INT64_MAX / 16))
 
 enum { WHOLE_ITEMS, DECIMAL_ITEMS, TEXT_ITEMS };
 
@@ -819,89 +1072,294 @@ static double as_decimal(int64_t item) {
 }
 
 static int compare_items(int64_t a, int64_t b, int64_t kind) {
-    if (kind == TEXT_ITEMS) return strcmp((Text)a, (Text)b);
+    if (kind == TEXT_ITEMS) return compare_texts((Text)a, (Text)b);
     if (kind == DECIMAL_ITEMS) return (as_decimal(a) > as_decimal(b)) - (as_decimal(a) < as_decimal(b));
     return (a > b) - (a < b);
 }
 
-List *rt_list(int64_t capacity, int64_t pointers) {
-    bool together = capacity > 0 && capacity <= 8; /* a few items are kept right behind the list itself */
-    List *list = rt_alloc(sizeof(List) + (together ? (size_t)capacity * 8 : 0), true);
-    if (together) {
-        *list = (List){0, capacity, (int64_t *)(list + 1), pointers};
-        return list;
-    }
-    list->pointers = pointers;
-    if (capacity) list->items = rt_alloc((size_t)capacity * 8, pointers);
-    list->capacity = capacity;
+/* The same for the functions that the compiler writes: below 0 if a comes first */
+int64_t rt_order(int64_t a, int64_t b, int64_t kind) {
+    return compare_items(a, b, kind);
+}
+
+static inline size_t width_of(Count kind) {
+    return kind <= REFERENCES ? 8 : kind == NUMBERS ? 4 : 1;
+}
+
+static inline int64_t *slots(List *list) {
+    return list->items;
+}
+
+/* An item, whatever kind of list it is */
+static inline int64_t item_at(List *list, int64_t i) {
+    if (list->kind <= REFERENCES) return slots(list)[i];
+    if (list->kind == NUMBERS) return ((int *)list->items)[i];
+    unsigned char byte = ((unsigned char *)list->items)[i];
+    return list->kind == BYTES ? byte : (int64_t)single[byte];
+}
+
+static inline void put_at(List *list, int64_t i, int64_t item) {
+    if (list->kind <= REFERENCES) slots(list)[i] = item;
+    else if (list->kind == NUMBERS) ((int *)list->items)[i] = (int)item;
+    else ((unsigned char *)list->items)[i] = list->kind == BYTES ? (unsigned char)item : (unsigned char)*(Text)item;
+}
+
+static inline bool fits(Count kind, int64_t item) {
+    if (kind <= REFERENCES) return true;
+    if (kind == NUMBERS) return item == (int)item;
+    if (kind == BYTES) return (uint64_t)item < 256;
+    Text letter = (Text)item;
+    return *letter > 0 && !letter[1];
+}
+
+List *rt_list(int64_t capacity, int64_t kind) {
+    if (capacity > LONGEST) out_of_memory();
+    size_t size = (size_t)capacity * width_of((Count)kind);
+    bool together = capacity > 0 && size <= 64; /* a few items are kept right behind the list itself */
+    List *list = together ? rt_alloc(sizeof(List) + size, true) : rt_new(sizeof(List) / 8, true);
+    list->kind = (Count)kind;
+    if (together) list->items = list + 1;
+    else if (capacity) list->items = rt_alloc(size, kind == REFERENCES);
+    list->capacity = (Count)capacity;
     return list;
 }
 
 int64_t rt_length(List *list) {
-    return list->length;
+    return (int64_t)list->length;
 }
 
-int64_t rt_item(List *list, int64_t i) {
-    return list->items[i];
-}
-
-/* Both are read before the check, so that LLVM can move them out of a loop that does not change the list. */
-int64_t rt_get(List *list, int64_t i, int line) {
-    int64_t length = list->length, *items = list->items;
-    return items[position(i, length, line)];
-}
-
-void rt_set(List *list, int64_t i, int64_t item, int line) {
-    if ((uint64_t)i >= (uint64_t)list->length) i = position(i, list->length, line);
-    list->items[i] = item;
+/* Gives the list other room for its items, and maybe another kind. The old room is free at once. */
+static void move_items(List *list, int64_t capacity, Count kind) {
+    if (capacity > LONGEST) out_of_memory();
+    void *old = list->items;
+    size_t size = (size_t)capacity * width_of(kind);
+    int64_t length = rt_length(list);
+    bool alone = old && old != (void *)(list + 1);
+    if (kind == list->kind) {
+        size_t used = (size_t)length * width_of(kind);
+        list->items = alone ? enlarge(old, used, size, kind == REFERENCES) : rt_alloc(size, kind == REFERENCES);
+        if (!alone && used) memcpy(list->items, old, used);
+    } else {
+        List from = *list;
+        list->items = rt_alloc(size, kind == REFERENCES);
+        list->kind = kind;
+        for (int64_t i = 0; i < length; i++) put_at(list, i, item_at(&from, i));
+    }
+    list->capacity = (Count)capacity;
+    if (alone && list->items != old) give_back(old);
 }
 
 __attribute__((noinline)) static void grow(List *list) {
-    int64_t capacity = list->capacity ? list->capacity * 2 : 4;
-    int64_t *items = rt_alloc((size_t)capacity * 8, list->pointers);
-    if (list->length) memcpy(items, list->items, (size_t)list->length * 8);
-    list->items = items;
-    list->capacity = capacity;
+    int64_t capacity = (int64_t)list->capacity;
+    move_items(list, capacity < 4 ? 4 : capacity < 65536 ? capacity * 2 : capacity + capacity / 2, list->kind);
+}
+
+/* Makes the items wide enough for this one. */
+__attribute__((noinline)) static void widen(List *list, int64_t item) {
+    Count kind = list->kind == LETTERS ? REFERENCES : item == (int)item ? NUMBERS : WIDE_NUMBERS;
+    move_items(list, list->capacity ? (int64_t)list->capacity : 4, kind);
+}
+
+/* An empty list can be made before the type of its items is known. */
+static inline void settle(List *list, Count kind) {
+    if (list->kind == REFERENCES && !list->length) {
+        if (list->items != (void *)(list + 1)) give_back(list->items);
+        list->items = NULL;
+        list->capacity = 0;
+        list->kind = kind;
+    }
+}
+
+static inline void append(List *list, int64_t item) {
+    if (!fits(list->kind, item)) widen(list, item);
+    if (list->length == list->capacity) grow(list);
+    put_at(list, rt_length(list), item);
+    list->length++;
+}
+
+/* Changes an item that the kind of the list may not fit. */
+__attribute__((noinline)) static void put_other(List *list, int64_t i, int64_t item) {
+    if (!fits(list->kind, item)) widen(list, item);
+    put_at(list, i, item);
+}
+
+__attribute__((noinline)) static void add_other(List *list, int64_t item, Count kind) {
+    settle(list, kind);
+    append(list, item);
+}
+
+/* The compiler knows the type of the items, so each type has its own way in: _int, _bool and _text, and the plain ones
+   for decimals and everything that is an address but not a text. Everything is read before the check, so that LLVM can
+   move it out of a loop that does not change the list. */
+int64_t rt_item(List *list, int64_t i) {
+    return slots(list)[i];
+}
+
+int64_t rt_item_int(List *list, int64_t i) {
+    if (__builtin_expect(list->kind == NUMBERS, true)) return ((int *)list->items)[i];
+    return list->kind == BYTES ? ((unsigned char *)list->items)[i] : slots(list)[i];
+}
+
+int64_t rt_item_bool(List *list, int64_t i) {
+    return ((unsigned char *)list->items)[i];
+}
+
+int64_t rt_item_text(List *list, int64_t i) {
+    if (list->kind == LETTERS) return (int64_t)single[((unsigned char *)list->items)[i]];
+    return slots(list)[i];
+}
+
+int64_t rt_get(List *list, int64_t i, int line) {
+    return rt_item(list, position(i, rt_length(list), line));
+}
+
+int64_t rt_get_int(List *list, int64_t i, int line) {
+    return rt_item_int(list, position(i, rt_length(list), line));
+}
+
+int64_t rt_get_bool(List *list, int64_t i, int line) {
+    return rt_item_bool(list, position(i, rt_length(list), line));
+}
+
+int64_t rt_get_text(List *list, int64_t i, int line) {
+    return rt_item_text(list, position(i, rt_length(list), line));
+}
+
+void rt_set(List *list, int64_t i, int64_t item, int line) {
+    slots(list)[position(i, rt_length(list), line)] = item;
+}
+
+void rt_set_int(List *list, int64_t i, int64_t item, int line) {
+    i = position(i, rt_length(list), line);
+    if (__builtin_expect(list->kind == NUMBERS && item == (int)item, true)) {
+        ((int *)list->items)[i] = (int)item;
+    } else if (list->kind == WIDE_NUMBERS) {
+        slots(list)[i] = item;
+    } else {
+        put_other(list, i, item);
+    }
+}
+
+void rt_set_bool(List *list, int64_t i, int64_t item, int line) {
+    ((unsigned char *)list->items)[position(i, rt_length(list), line)] = (unsigned char)item;
+}
+
+void rt_set_text(List *list, int64_t i, int64_t item, int line) {
+    i = position(i, rt_length(list), line);
+    if (!fits(list->kind, item)) widen(list, item);
+    put_at(list, i, item);
 }
 
 void rt_list_add(List *list, int64_t item) {
     if (list->length == list->capacity) grow(list);
-    list->items[list->length++] = item;
+    slots(list)[list->length++] = item;
+}
+
+void rt_list_add_int(List *list, int64_t item) {
+    if (__builtin_expect(list->kind == NUMBERS && item == (int)item && list->length < list->capacity, true)) {
+        ((int *)list->items)[list->length++] = (int)item;
+    } else if (list->kind == WIDE_NUMBERS && list->length < list->capacity) {
+        slots(list)[list->length++] = item;
+    } else {
+        add_other(list, item, NUMBERS);
+    }
+}
+
+void rt_list_add_bool(List *list, int64_t item) {
+    settle(list, BYTES);
+    if (list->length == list->capacity) grow(list);
+    ((unsigned char *)list->items)[list->length++] = (unsigned char)item;
+}
+
+void rt_list_add_decimal(List *list, int64_t item) {
+    settle(list, DECIMALS);
+    rt_list_add(list, item);
+}
+
+void rt_list_add_text(List *list, int64_t item) {
+    if (list->kind == LETTERS) append(list, item);
+    else rt_list_add(list, item);
 }
 
 void rt_list_add_all(List *list, List *other) {
-    for (int64_t i = 0, count = other->length; i < count; i++) rt_list_add(list, other->items[i]);
+    int64_t length = rt_length(list), count = rt_length(other);
+    if (!count) return;
+    settle(list, other->kind);
+    if (list->kind == other->kind) {
+        if (length + count > (int64_t)list->capacity) {
+            int64_t twice = (int64_t)list->capacity * 2;
+            move_items(list, length + count > twice ? length + count : twice, list->kind);
+        }
+        size_t width = width_of(list->kind);
+        memcpy((char *)list->items + (size_t)length * width, other->items, (size_t)count * width);
+        list->length += (Count)count;
+        return;
+    }
+    for (int64_t i = 0; i < count; i++) append(list, item_at(other, i));
 }
 
-void rt_list_insert(List *list, int64_t i, int64_t item) {
-    i = limit(i, list->length);
-    rt_list_add(list, item);
-    memmove(list->items + i + 1, list->items + i, (size_t)(list->length - 1 - i) * 8);
-    list->items[i] = item;
+void rt_list_insert(List *list, int64_t i, int64_t item, int64_t kind) {
+    settle(list, (Count)kind);
+    i = limit(i, rt_length(list));
+    append(list, item);
+    size_t width = width_of(list->kind);
+    char *place = (char *)list->items + (size_t)i * width;
+    memmove(place + width, place, (size_t)(rt_length(list) - 1 - i) * width);
+    put_at(list, i, item);
 }
 
 int64_t rt_list_remove_at(List *list, int64_t i, int line) {
-    i = position(i, list->length, line);
-    int64_t item = list->items[i];
+    i = position(i, rt_length(list), line);
+    int64_t item = item_at(list, i);
     list->length--;
-    memmove(list->items + i, list->items + i + 1, (size_t)(list->length - i) * 8);
-    list->items[list->length] = 0;
+    size_t width = width_of(list->kind);
+    char *place = (char *)list->items + (size_t)i * width;
+    memmove(place, place + width, (size_t)(rt_length(list) - i) * width);
+    if (list->kind == REFERENCES) slots(list)[list->length] = 0;
+    return item;
+}
+
+/* items.remove_last() */
+static inline int64_t last_place(List *list, int line) {
+    if (!list->length) no_item(-1, 0, line);
+    return --list->length;
+}
+
+int64_t rt_remove_last(List *list, int line) {
+    int64_t i = last_place(list, line), item = slots(list)[i];
+    slots(list)[i] = 0; /* so that the list does not keep it in memory */
+    return item;
+}
+
+int64_t rt_remove_last_int(List *list, int line) {
+    return rt_item_int(list, last_place(list, line));
+}
+
+int64_t rt_remove_last_bool(List *list, int line) {
+    return rt_item_bool(list, last_place(list, line));
+}
+
+int64_t rt_remove_last_text(List *list, int line) {
+    int64_t i = last_place(list, line), item = rt_item_text(list, i);
+    if (list->kind == REFERENCES) slots(list)[i] = 0;
     return item;
 }
 
 List *rt_list_slice(List *list, int64_t from, int64_t to) {
-    from = limit(from, list->length);
-    to = limit(to, list->length);
+    from = limit(from, rt_length(list));
+    to = limit(to, rt_length(list));
     int64_t length = to > from ? to - from : 0;
-    List *result = rt_list(length, list->pointers);
-    if (length) memcpy(result->items, list->items + from, (size_t)length * 8);
-    result->length = length;
+    List *result = rt_list(length, (int64_t)list->kind);
+    size_t width = width_of(list->kind);
+    if (length) memcpy(result->items, (char *)list->items + (size_t)from * width, (size_t)length * width);
+    result->length = (Count)length;
     return result;
 }
 
 int64_t rt_list_find(List *list, int64_t item, int64_t kind) {
-    for (int64_t i = 0; i < list->length; i++) {
-        if (compare_items(list->items[i], item, kind) == 0) return i;
+    int64_t length = rt_length(list);
+    for (int64_t i = 0; i < length; i++) {
+        if (compare_items(item_at(list, i), item, kind) == 0) return i;
     }
     return -1;
 }
@@ -910,48 +1368,200 @@ int64_t rt_list_find(List *list, int64_t item, int64_t kind) {
    kind, the largest comes first. */
 enum { BACKWARDS = 4 };
 
-List *rt_list_sort(List *list, List *key_list, int64_t kind) {
-    int64_t length = list->length, sign = kind & BACKWARDS ? -1 : 1;
-    kind &= ~(int64_t)BACKWARDS;
-    List *result = rt_list_slice(list, 0, length), *keys = rt_list_slice(key_list, 0, length);
-    List *result2 = rt_list(length, list->pointers), *keys2 = rt_list(length, keys->pointers);
-    int64_t *a = result->items, *ka = keys->items, *b = result2->items, *kb = keys2->items;
-    for (int64_t width = 1; width < length; width *= 2) {
-        for (int64_t start = 0; start < length; start += 2 * width) {
-            int64_t middle = start + width < length ? start + width : length;
-            int64_t end = middle + width < length ? middle + width : length;
-            for (int64_t i = start, j = middle, to = start; to < end; to++) {
-                int64_t from = i < middle && (j >= end || sign * compare_items(ka[i], ka[j], kind) <= 0) ? i++ : j++;
-                b[to] = a[from];
-                kb[to] = ka[from];
-            }
-        }
-        int64_t *swap = a;
-        a = b, b = swap;
-        swap = ka;
-        ka = kb, kb = swap;
+typedef struct Sorted {
+    int64_t key, item;
+} Sorted;
+
+/* Short parts are sorted by inserting, and then merged. b is as long as a, and the answer is in one of the two. Written
+   out for each kind, with the comparison decided by Clang. */
+#define MERGE_SORT(name, Item, KEY)                                                                                      \
+    __attribute__((always_inline)) static inline Item *name(Item *a, Item *b, int64_t length, int64_t kind, int sign) {  \
+        for (int64_t start = 0; start < length; start += 8) {                                                            \
+            int64_t end = start + 8 < length ? start + 8 : length;                                                       \
+            for (int64_t i = start + 1; i < end; i++) {                                                                  \
+                Item now = a[i];                                                                                         \
+                int64_t j = i;                                                                                           \
+                for (; j > start && sign * compare_items(KEY(a[j - 1]), KEY(now), kind) > 0; j--) a[j] = a[j - 1];       \
+                a[j] = now;                                                                                              \
+            }                                                                                                            \
+        }                                                                                                                \
+        for (int64_t width = 8; width < length; width *= 2) {                                                            \
+            for (int64_t start = 0; start < length; start += 2 * width) {                                                \
+                int64_t middle = start + width < length ? start + width : length;                                        \
+                int64_t end = middle + width < length ? middle + width : length;                                         \
+                int64_t i = start, j = middle, to = start;                                                               \
+                while (i < middle && j < end)                                                                            \
+                    b[to++] = sign * compare_items(KEY(a[i]), KEY(a[j]), kind) <= 0 ? a[i++] : a[j++];                   \
+                while (i < middle) b[to++] = a[i++];                                                                     \
+                while (j < end) b[to++] = a[j++];                                                                        \
+            }                                                                                                            \
+            Item *swap = a;                                                                                              \
+            a = b, b = swap;                                                                                             \
+        }                                                                                                                \
+        return a;                                                                                                        \
     }
-    if (a == result->items) return result;
-    result2->length = length;
-    return result2;
+#define ITSELF(item) (item)
+#define KEY_OF(item) (item).key
+MERGE_SORT(merge_sort, Sorted, KEY_OF)
+MERGE_SORT(merge_items, int64_t, ITSELF)
+
+static void *room_for(int64_t count, size_t size) {
+    void *room = malloc((size_t)count * size);
+    if (!room) out_of_memory();
+    return room;
+}
+
+/* Bytes and letters: only how many there are of each matters. */
+static void sort_bytes(unsigned char *items, int64_t length) {
+    int64_t counts[256] = {0};
+    for (int64_t i = 0; i < length; i++) counts[items[i]]++;
+    for (int byte = 0; byte < 256; items += counts[byte++]) memset(items, byte, (size_t)counts[byte]);
+}
+
+/* Many numbers: put in order of their last 8 bits, then of the 8 before those, and so on. No two are ever compared. */
+static void sort_numbers(int *items, int64_t length) {
+    int64_t counts[4][256] = {0};
+    for (int64_t i = 0; i < length; i++) {
+        uint32_t x = (uint32_t)items[i] ^ 1u << 31; /* so that numbers below 0 come first */
+        for (int part = 0; part < 4; part++) counts[part][x >> part * 8 & 255]++;
+    }
+    int *from = items, *to = room_for(length, sizeof *items), *room = to;
+    for (int part = 0; part < 4; part++) {
+        if (counts[part][((uint32_t)items[0] ^ 1u << 31) >> part * 8 & 255] == length) continue; /* all the same here */
+        int64_t place = 0;
+        for (int i = 0; i < 256; i++) {
+            int64_t count = counts[part][i];
+            counts[part][i] = place;
+            place += count;
+        }
+        for (int64_t i = 0; i < length; i++) to[counts[part][((uint32_t)from[i] ^ 1u << 31) >> part * 8 & 255]++] = from[i];
+        int *swap = from;
+        from = to, to = swap;
+    }
+    if (from != items) memcpy(items, from, (size_t)length * sizeof *items);
+    free(room);
+}
+
+static void turn_around(List *list) {
+    for (int64_t i = 0, j = rt_length(list) - 1; i < j; i++, j--) {
+        int64_t item = item_at(list, i);
+        put_at(list, i, item_at(list, j));
+        put_at(list, j, item);
+    }
+}
+
+/* keys can be the list itself, which needs less memory. */
+List *rt_list_sort(List *list, List *keys, int64_t kind) {
+    int64_t length = rt_length(list);
+    bool backwards = kind & BACKWARDS;
+    int sign = backwards ? -1 : 1;
+    kind &= ~(int64_t)BACKWARDS;
+    List *result = rt_list_slice(list, 0, length);
+    if (length < 2) return result;
+    if (list == keys && (list->kind > NUMBERS || (list->kind == NUMBERS && length > 256))) {
+        if (list->kind == NUMBERS) sort_numbers(result->items, length);
+        else sort_bytes(result->items, length);
+        if (backwards) turn_around(result);
+        return result;
+    }
+    if (list == keys && list->kind != NUMBERS) {
+        int64_t *items = slots(result), *room = room_for(length, sizeof *room);
+        int64_t *sorted = kind == TEXT_ITEMS ? merge_items(items, room, length, TEXT_ITEMS, sign)
+                        : kind == DECIMAL_ITEMS ? merge_items(items, room, length, DECIMAL_ITEMS, sign)
+                                                : merge_items(items, room, length, WHOLE_ITEMS, sign);
+        if (sorted != items) memcpy(items, sorted, (size_t)length * sizeof *items);
+        free(room);
+        return result;
+    }
+    Sorted *room = room_for(length, 2 * sizeof *room); /* the lists still refer to everything that is in it */
+    for (int64_t i = 0; i < length; i++) room[i] = (Sorted){item_at(keys, i), item_at(list, i)};
+    Sorted *sorted = kind == TEXT_ITEMS ? merge_sort(room, room + length, length, TEXT_ITEMS, sign)
+                   : kind == DECIMAL_ITEMS ? merge_sort(room, room + length, length, DECIMAL_ITEMS, sign)
+                                           : merge_sort(room, room + length, length, WHOLE_ITEMS, sign);
+    for (int64_t i = 0; i < length; i++) put_at(result, i, sorted[i].item);
+    free(room);
+    return result;
+}
+
+/* A list as a heap: each item comes before the two at twice its position + 1 and + 2, so the first is the smallest.
+   compare is written by the compiler, for the type of the items. */
+typedef int64_t Compare(int64_t a, int64_t b);
+
+void rt_heap_push(List *list, int64_t item, int64_t kind, Compare *compare) {
+    add_other(list, item, (Count)kind);
+    int64_t i = rt_length(list) - 1;
+    for (; i > 0; i = (i - 1) / 2) {
+        int64_t above = item_at(list, (i - 1) / 2);
+        if (compare(item, above) >= 0) break;
+        put_at(list, i, above);
+    }
+    put_at(list, i, item);
+}
+
+int64_t rt_heap_pop(List *list, Compare *compare, int line) {
+    if (!list->length) rt_fail("this list is empty, so it has no smallest item", line);
+    int64_t first = item_at(list, 0), last = rt_list_remove_at(list, -1, line), length = rt_length(list), i = 0;
+    if (!length) return first;
+    for (int64_t next; (next = 2 * i + 1) < length; i = next) {
+        if (next + 1 < length && compare(item_at(list, next + 1), item_at(list, next)) < 0) next++;
+        if (compare(item_at(list, next), last) >= 0) break;
+        put_at(list, i, item_at(list, next));
+    }
+    put_at(list, i, last);
+    return first;
+}
+
+/* [0] * 5 */
+List *rt_list_repeat(List *list, int64_t times) {
+    int64_t length = rt_length(list);
+    if (times <= 0 || !length) return rt_list(0, (int64_t)list->kind);
+    if (times > LONGEST / length) out_of_memory();
+    List *result = rt_list(length * times, (int64_t)list->kind);
+    size_t width = width_of(list->kind), size = (size_t)length * width, all = size * (size_t)times;
+    char *items = result->items;
+    memcpy(items, list->items, size);
+    for (size_t done = size; done < all; done *= 2) memcpy(items + done, items, done < all - done ? done : all - done);
+    result->length = (Count)(length * times);
+    return result;
 }
 
 List *rt_list_reverse(List *list) {
-    List *result = rt_list(list->length, list->pointers);
-    for (int64_t i = 0; i < list->length; i++) result->items[i] = list->items[list->length - 1 - i];
-    result->length = list->length;
+    int64_t length = rt_length(list);
+    List *result = rt_list(length, (int64_t)list->kind);
+    for (int64_t i = 0; i < length; i++) put_at(result, i, item_at(list, length - 1 - i));
+    result->length = (Count)length;
     return result;
+}
+
+/* Most texts are short. For those, looking at each letter here is faster than calling strlen and memcpy. */
+static inline size_t short_length(Text text) {
+    for (size_t i = 0; i < 16; i++)
+        if (!text[i]) return i;
+    return 16 + strlen(text + 16);
+}
+
+/* Copies a text without its end mark. Gives back where the next one goes. */
+static inline char *put_short(char *to, Text text) {
+    for (size_t i = 0; i < 16; i++) {
+        if (!text[i]) return to + i;
+        to[i] = text[i];
+    }
+    size_t rest = strlen(text + 16);
+    memcpy(to + 16, text + 16, rest);
+    return to + 16 + rest;
 }
 
 Text rt_list_join(List *list, Text between) {
     size_t gap = strlen(between), size = 1;
-    for (int64_t i = 0; i < list->length; i++) size += strlen((Text)list->items[i]) + (i ? gap : 0);
+    int64_t count = rt_length(list);
+    if (list->kind == LETTERS && !gap) return copy_part(list->items, (size_t)count);
+    if (count == 1) return (Text)item_at(list, 0);
+    if (count > 1) size += gap * (size_t)(count - 1);
+    for (int64_t i = 0; i < count; i++) size += short_length((Text)item_at(list, i));
     char *result = rt_alloc(size, false), *end = result;
-    for (int64_t i = 0; i < list->length; i++) {
-        if (i) memcpy(end, between, gap), end += gap;
-        size_t length = strlen((Text)list->items[i]);
-        memcpy(end, (Text)list->items[i], length);
-        end += length;
+    for (int64_t i = 0; i < count; i++) {
+        if (i && gap) end = put_short(end, between);
+        end = put_short(end, (Text)item_at(list, i));
     }
     *end = '\0';
     return result;
@@ -963,12 +1573,12 @@ List *rt_list_top(List *list, int64_t kind, int64_t count) {
 
 /* The item with the smallest key (sign -1) or the largest (sign 1). If several have it, the first one. */
 int64_t rt_list_best(List *list, List *keys, int64_t kind, int64_t sign, int line) {
-    if (!list->length) rt_fail("this list is empty, so it has no smallest or largest item", line);
-    int64_t best = 0;
-    for (int64_t i = 1; i < list->length; i++) {
-        if (sign * compare_items(keys->items[i], keys->items[best], kind) > 0) best = i;
+    int64_t length = rt_length(list), best = 0;
+    if (!length) rt_fail("this list is empty, so it has no smallest or largest item", line);
+    for (int64_t i = 1; i < length; i++) {
+        if (sign * compare_items(item_at(keys, i), item_at(keys, best), kind) > 0) best = i;
     }
-    return list->items[best];
+    return item_at(list, best);
 }
 
 double rt_average(double total, int64_t count, int line) {
@@ -977,8 +1587,8 @@ double rt_average(double total, int64_t count, int line) {
 }
 
 int64_t rt_count_true(List *list) {
-    int64_t count = 0;
-    for (int64_t i = 0; i < list->length; i++) count += list->items[i];
+    int64_t count = 0, length = rt_length(list);
+    for (int64_t i = 0; i < length; i++) count += item_at(list, i) != 0;
     return count;
 }
 
@@ -994,31 +1604,36 @@ int64_t rt_steps(int64_t low, int64_t high, int64_t step, int64_t closed, int li
 List *rt_range(int64_t low, int64_t high, int64_t step, int64_t closed, int line) {
     int64_t count = rt_steps(low, high, step, closed, line);
     if (count < 0 || count > INT64_MAX / 16) out_of_memory();
-    List *list = rt_list(count, false);
-    for (int64_t i = 0; i < count; i++) list->items[i] = low + i * step;
-    list->length = count;
+    List *list = rt_list(count, fits(NUMBERS, low) && fits(NUMBERS, high) ? NUMBERS : WIDE_NUMBERS);
+    for (int64_t i = 0; i < count; i++) put_at(list, i, low + i * step);
+    list->length = (Count)count;
     return list;
 }
 
 List *rt_characters(Text text) {
-    static char single[128][2];
-    List *list = rt_list((int64_t)strlen(text), true);
+    size_t bytes = strlen(text);
+    unsigned char all = 0;
+    for (size_t i = 0; i < bytes; i++) all |= (unsigned char)text[i];
+    if (all < 128) {
+        List *list = rt_list((int64_t)bytes, LETTERS);
+        if (bytes) memcpy(list->items, text, bytes);
+        list->length = (Count)bytes;
+        return list;
+    }
+    List *list = rt_list(rt_text_length(text), REFERENCES);
     while (*text) {
         size_t length = skip(text, 1) - text;
-        if (length == 1 && (unsigned char)*text < 128) {
-            single[(int)*text][0] = *text;
-            rt_list_add(list, (int64_t)single[(int)*text]);
-        } else {
-            rt_list_add(list, (int64_t)copy_part(text, length));
-        }
+        rt_list_add(list, (int64_t)letter_at(text));
         text += length;
     }
     return list;
 }
 
 List *rt_bytes(Text text) {
-    List *list = rt_list((int64_t)strlen(text), false);
-    for (; *text; text++) rt_list_add(list, (unsigned char)*text);
+    size_t length = strlen(text);
+    List *list = rt_list((int64_t)length, BYTES);
+    if (length) memcpy(list->items, text, length);
+    list->length = (Count)length;
     return list;
 }
 
@@ -1069,7 +1684,7 @@ List *rt_wrap(Text text, int64_t width, int line) {
     Text current = NULL;
     int64_t shown = 0;
     for (int64_t i = 0; i < words->length; i++) {
-        Text word = (Text)words->items[i];
+        Text word = (Text)item_at(words, i);
         int64_t length = rt_text_length(word);
         if (current && shown + 1 + length <= width) {
             current = rt_join(rt_join(current, " "), word);
@@ -1103,24 +1718,56 @@ List *rt_words(Text text) {
 /* Maps keep the order in which keys were added. */
 typedef struct Entry {
     int64_t key, value;
-    uint64_t hash; /* 0 after the entry is removed */
 } Entry;
 
 typedef struct Map {
-    int64_t length, used, capacity;
     Entry *entries;
-    int32_t *places; /* twice the capacity or more: an entry number + 1, or 0 */
-    int64_t place_count, text_keys, pointers;
+    uint32_t *hashes; /* one for each entry, 0 after it is removed. A map with more than 8 entries has its places after them. */
+    uint32_t length, used, capacity;
+    bool text_keys, pointers;
 } Map;
 
+/* Where the entries are: an entry number + 1, or 0. There are twice as many places as entries can be there. The bits
+   that the number does not need hold a part of the hash, so that most other keys are passed over without looking at
+   them. A removed entry leaves REMOVED. */
+#define REMOVED (1u << 31)
+static inline uint32_t *places_of(Map *map) {
+    return map->hashes + map->capacity;
+}
+
+#define FEW 8
+
 Map *rt_map(int64_t text_keys, int64_t pointers) {
-    Map *map = rt_alloc(sizeof(Map), true);
+    Map *map = rt_new(sizeof(Map) / 8, true);
     map->text_keys = text_keys;
     map->pointers = pointers;
     return map;
 }
 
-static inline uint64_t hash_key(Map *map, int64_t key) {
+/* A field of a model that starts as [] or {} is NULL until something needs the list or map itself, so that most empty
+   ones are never made. kind is that of the list, or for a map 8, + 1 for text keys and + 2 for values that refer to
+   objects. rt_seen is for code that only looks. */
+static const List empty_lists[] = {{.kind = 0}, {.kind = 1}, {.kind = 2}, {.kind = 3}};
+static const Map empty_maps[] = {{0}, {.text_keys = true}, {.pointers = true}, {.text_keys = true, .pointers = true}};
+
+__attribute__((noinline)) static void *fill_field(void **field, int64_t kind) {
+    return *field = kind < 8 ? (void *)rt_list(0, kind) : (void *)rt_map(kind & 1, kind >> 1 & 1);
+}
+
+void *rt_filled(void **field, int64_t kind) {
+    return __builtin_expect(*field != NULL, true) ? *field : fill_field(field, kind);
+}
+
+void *rt_seen(void **field, int64_t kind) {
+    return __builtin_expect(*field != NULL, true) ? *field : kind < 8 ? (void *)&empty_lists[kind] : (void *)&empty_maps[kind & 3];
+}
+
+/* For the functions that go through values by their type */
+static void *empty_for(Text type) {
+    return *type == '[' ? (void *)&empty_lists[REFERENCES] : (void *)&empty_maps[type[1] == 't'];
+}
+
+static inline uint32_t hash_key(Map *map, int64_t key) {
     uint64_t hash = 14695981039346656037u;
     if (map->text_keys) {
         for (Text c = (Text)key; *c; c++) hash = (hash ^ (unsigned char)*c) * 1099511628211u;
@@ -1128,63 +1775,86 @@ static inline uint64_t hash_key(Map *map, int64_t key) {
         hash ^= (uint64_t)key;
     }
     hash *= 0x9E3779B97F4A7C15u;
-    return (hash ^ hash >> 32) | 1;
+    return (uint32_t)(hash >> 32) | 1;
 }
 
-static int64_t find_entry(Map *map, int64_t key, uint64_t hash) {
+static inline bool is_key(Map *map, int64_t i, int64_t key) {
+    return map->entries[i].key == key || (map->text_keys && compare_texts((Text)map->entries[i].key, (Text)key) == 0);
+}
+
+/* The bits of a place that hold the entry number. The capacity is a power of two. */
+static inline uint32_t number_bits(Map *map) {
+    return map->capacity * 2 - 1;
+}
+
+/* The entry of a key, or -1. place is where that was found, for a map with more than a few entries. */
+static inline int64_t find_entry(Map *map, int64_t key, uint32_t hash, uint32_t *place) {
     if (!map->length) return -1;
-    for (uint64_t i = hash >> 1;; i++) {
-        int32_t place = map->places[i & (map->place_count - 1)];
-        if (!place) return -1;
-        Entry *entry = &map->entries[place - 1];
-        if (entry->hash == hash && (entry->key == key || (map->text_keys && strcmp((Text)entry->key, (Text)key) == 0))) {
-            return place - 1;
+    if (map->capacity <= FEW) {
+        for (int64_t i = 0; i < map->used; i++)
+            if (map->hashes[i] == hash && is_key(map, i, key)) return i;
+        return -1;
+    }
+    uint32_t *places = places_of(map), last = number_bits(map);
+    for (uint32_t i = hash >> 1;; i++) {
+        uint32_t found = places[i & last];
+        if (!found) return -1;
+        if (((found ^ hash) & ~last) || !(found & last)) continue;
+        if (is_key(map, (found & last) - 1, key)) {
+            *place = i & last;
+            return (found & last) - 1;
         }
     }
 }
 
-static void place_entry(Map *map, int64_t entry) {
-    uint64_t i = map->entries[entry].hash >> 1;
-    while (map->places[i & (map->place_count - 1)]) i++;
-    map->places[i & (map->place_count - 1)] = (int32_t)(entry + 1);
+static inline void place_entry(Map *map, uint32_t entry) {
+    if (map->capacity <= FEW) return;
+    uint32_t *places = places_of(map), last = number_bits(map), hash = map->hashes[entry], i = hash >> 1;
+    while (places[i & last]) i++;
+    places[i & last] = (hash & ~last) | (entry + 1);
 }
 
 static void make_room(Map *map) {
-    int64_t capacity = 8;
-    while (capacity < map->length * 2) capacity *= 2;
-    Entry *entries = rt_alloc((size_t)capacity * sizeof(Entry), map->pointers), *old = map->entries;
-    int32_t *places = rt_alloc((size_t)capacity * 2 * sizeof *places, false);
-    memset(places, 0, (size_t)capacity * 2 * sizeof *places);
-    int64_t count = 0;
-    for (int64_t i = 0; i < map->used; i++) {
-        if (old[i].hash) entries[count++] = old[i];
+    uint64_t capacity = 4;
+    while (capacity < (uint64_t)map->length * 2) capacity *= 2;
+    if (capacity > 1u << 29) out_of_memory();
+    Entry *old = map->entries, *entries = rt_alloc((size_t)capacity * sizeof(Entry), map->pointers);
+    uint32_t *old_hashes = map->hashes, *hashes = rt_alloc((size_t)capacity * (capacity <= FEW ? 1 : 3) * sizeof *hashes, false);
+    if (capacity > FEW) memset(hashes + capacity, 0, (size_t)capacity * 2 * sizeof *hashes);
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < map->used; i++) {
+        if (!old_hashes[i]) continue;
+        entries[count] = old[i];
+        hashes[count++] = old_hashes[i];
     }
     map->entries = entries;
-    map->places = places;
-    map->capacity = capacity;
-    map->place_count = capacity * 2;
+    map->hashes = hashes;
+    map->capacity = (uint32_t)capacity;
     map->used = count;
-    for (int64_t i = 0; i < count; i++) place_entry(map, i);
+    for (uint32_t i = 0; i < count; i++) place_entry(map, i);
+    give_back(old);
+    give_back(old_hashes);
 }
 
 /* Where the value of a key is kept. A new key starts with 0. */
 int64_t *rt_map_place(Map *map, int64_t key) {
-    uint64_t hash = hash_key(map, key);
-    int64_t found = find_entry(map, key, hash);
+    uint32_t hash = hash_key(map, key), place;
+    int64_t found = find_entry(map, key, hash, &place);
     if (found >= 0) return &map->entries[found].value;
     if (map->used == map->capacity) make_room(map);
     Entry *entry = &map->entries[map->used];
-    *entry = (Entry){key, 0, hash};
+    *entry = (Entry){key, 0};
+    map->hashes[map->used] = hash;
     place_entry(map, map->used++);
     map->length++;
     return &entry->value;
 }
 
 /* The list kept under a key: groups[key].add(x). A new key starts with an empty list. */
-List *rt_map_list(Map *map, int64_t key, int64_t pointers) {
+List *rt_map_list(Map *map, int64_t key, int64_t kind) {
     int64_t *place = rt_map_place(map, key);
     if (!*place) {
-        List *list = rt_list(0, pointers);
+        List *list = rt_list(0, kind);
         place = rt_map_place(map, key); /* making the list can move the map's entries */
         *place = (int64_t)list;
     }
@@ -1209,7 +1879,7 @@ void rt_text_keys(void *value, Text type) {
     if (*type == '[') {
         List *list = value;
         if (type[1] == '[' || type[1] == '{') {
-            for (int64_t i = 0; i < list->length; i++) rt_text_keys((void *)list->items[i], type + 1);
+            for (int64_t i = 0; i < list->length; i++) rt_text_keys((void *)item_at(list, i), type + 1);
         }
     } else if (*type == '{') {
         Map *map = value;
@@ -1217,7 +1887,7 @@ void rt_text_keys(void *value, Text type) {
         Text inner = strstr(type, ": ") + 2;
         if (*inner != '[' && *inner != '{') return;
         for (int64_t i = 0; i < map->used; i++) {
-            if (map->entries[i].hash) rt_text_keys((void *)map->entries[i].value, inner);
+            if (map->hashes[i]) rt_text_keys((void *)map->entries[i].value, inner);
         }
     }
 }
@@ -1227,7 +1897,8 @@ void rt_map_set(Map *map, int64_t key, int64_t value) {
 }
 
 int64_t rt_map_find(Map *map, int64_t key) {
-    return find_entry(map, key, hash_key(map, key));
+    uint32_t place;
+    return find_entry(map, key, hash_key(map, key), &place);
 }
 
 int64_t rt_map_get(Map *map, int64_t key, int line) {
@@ -1246,9 +1917,12 @@ int64_t rt_map_get_or(Map *map, int64_t key, int64_t otherwise) {
 
 /* Gives back whether the key was there. */
 int64_t rt_map_remove(Map *map, int64_t key) {
-    int64_t found = rt_map_find(map, key);
+    uint32_t place;
+    int64_t found = find_entry(map, key, hash_key(map, key), &place);
     if (found < 0) return false;
-    map->entries[found] = (Entry){0, 0, 0};
+    if (map->capacity > FEW) places_of(map)[place] = REMOVED;
+    map->entries[found] = (Entry){0, 0};
+    map->hashes[found] = 0;
     map->length--;
     return true;
 }
@@ -1256,7 +1930,7 @@ int64_t rt_map_remove(Map *map, int64_t key) {
 Map *rt_map_copy(Map *map) {
     Map *result = rt_map(map->text_keys, map->pointers);
     for (int64_t i = 0; i < map->used; i++) {
-        if (map->entries[i].hash) rt_map_set(result, map->entries[i].key, map->entries[i].value);
+        if (map->hashes[i]) rt_map_set(result, map->entries[i].key, map->entries[i].value);
     }
     return result;
 }
@@ -1267,8 +1941,8 @@ int64_t rt_map_length(Map *map) {
 
 /* The next entry from i onwards, or -1. */
 int64_t rt_map_next(Map *map, int64_t i) {
-    while (i < map->used && !map->entries[i].hash) i++;
-    return i < map->used ? i : -1;
+    while (i < (int64_t)map->used && !map->hashes[i]) i++;
+    return i < (int64_t)map->used ? i : -1;
 }
 
 int64_t rt_map_key(Map *map, int64_t i) {
@@ -1280,21 +1954,52 @@ int64_t rt_map_value(Map *map, int64_t i) {
 }
 
 List *rt_map_keys(Map *map) {
-    List *list = rt_list(map->length, map->text_keys);
-    for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0;) rt_list_add(list, map->entries[i].key);
+    List *list = rt_list(map->length, map->text_keys ? REFERENCES : NUMBERS);
+    for (uint32_t i = 0; i < map->used; i++) {
+        if (!map->hashes[i]) continue;
+        int64_t key = map->entries[i].key;
+        if (list->kind == NUMBERS && key != (int)key) widen(list, key);
+        if (list->kind == NUMBERS) ((int *)list->items)[list->length++] = (int)key;
+        else slots(list)[list->length++] = key;
+    }
     return list;
 }
 
-List *rt_map_values(Map *map) {
-    List *list = rt_list(map->length, map->pointers);
-    for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0;) rt_list_add(list, map->entries[i].value);
+List *rt_map_values(Map *map, int64_t kind) {
+    List *list = rt_list(map->length, kind);
+    for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0;) append(list, map->entries[i].value);
     return list;
 }
 
 /* How often each item is in the list */
 Map *rt_list_count(List *keys, int64_t text_keys) {
     Map *map = rt_map(text_keys, text_keys);
-    for (int64_t i = 0; i < keys->length; i++) ++*rt_map_place(map, keys->items[i]);
+    for (int64_t i = 0; i < keys->length; i++) ++*rt_map_place(map, item_at(keys, i));
+    return map;
+}
+
+/* The items of all the lists in one */
+List *rt_list_flat(List *lists, int64_t kind) {
+    List *result = rt_list(0, kind);
+    for (int64_t i = 0; i < lists->length; i++) rt_list_add_all(result, (List *)item_at(lists, i));
+    return result;
+}
+
+/* Lists of size items each; the last one can be shorter */
+List *rt_list_chunks(List *list, int64_t size, int line) {
+    if (size < 1) rt_fail("chunks needs a size of at least 1", line);
+    List *result = rt_list(0, REFERENCES);
+    int64_t length = rt_length(list);
+    for (int64_t i = 0; i < length; i = size < length - i ? i + size : length) {
+        rt_list_add(result, (int64_t)rt_list_slice(list, i, size < length - i ? i + size : length));
+    }
+    return result;
+}
+
+/* The item for each key. If two have the same key, it is the last one. */
+Map *rt_list_by(List *list, List *keys, int64_t text_keys, int64_t pointers) {
+    Map *map = rt_map(text_keys, pointers);
+    for (int64_t i = 0; i < keys->length; i++) rt_map_set(map, item_at(keys, i), item_at(list, i));
     return map;
 }
 
@@ -1302,27 +2007,27 @@ Map *rt_list_count(List *keys, int64_t text_keys) {
 Map *rt_list_group(List *list, List *keys, int64_t text_keys) {
     Map *map = rt_map(text_keys, true);
     for (int64_t i = 0; i < keys->length; i++) {
-        int64_t *group = rt_map_place(map, keys->items[i]);
-        if (!*group) *group = (int64_t)rt_list(0, list->pointers);
-        rt_list_add((List *)*group, list->items[i]);
+        int64_t *group = rt_map_place(map, item_at(keys, i));
+        if (!*group) *group = (int64_t)rt_list(0, (int64_t)list->kind);
+        append((List *)*group, item_at(list, i));
     }
     return map;
 }
 
 /* The same keys with other values */
 Map *rt_map_with(Map *map, List *values) {
-    Map *result = rt_map(map->text_keys, map->text_keys || values->pointers);
-    for (int64_t i = -1, j = 0; (i = rt_map_next(map, i + 1)) >= 0;) rt_map_set(result, map->entries[i].key, values->items[j++]);
+    Map *result = rt_map(map->text_keys, map->text_keys || values->kind == REFERENCES);
+    for (int64_t i = -1, j = 0; (i = rt_map_next(map, i + 1)) >= 0;) rt_map_set(result, map->entries[i].key, item_at(values, j++));
     return result;
 }
 
 /* A copy in the order of its keys, or with the largest values first */
 Map *rt_map_sort(Map *map, int64_t by_value, int64_t kind, int64_t count) {
     List *keys = rt_map_keys(map);
-    keys = rt_list_sort(keys, by_value ? rt_map_values(map) : keys, by_value ? kind | BACKWARDS : kind);
+    keys = rt_list_sort(keys, by_value ? rt_map_values(map, REFERENCES) : keys, by_value ? kind | BACKWARDS : kind);
     Map *result = rt_map(map->text_keys, map->pointers);
     for (int64_t i = 0; i < keys->length && i < count; i++) {
-        rt_map_set(result, keys->items[i], map->entries[rt_map_find(map, keys->items[i])].value);
+        rt_map_set(result, item_at(keys, i), map->entries[rt_map_find(map, item_at(keys, i))].value);
     }
     return result;
 }
@@ -1398,15 +2103,15 @@ static void show(List *parts, int64_t item, Text type) {
     if (*type == '@') {
         show_model(parts, item, type + 1);
     } else if (*type == '[') {
-        List *list = (List *)item;
+        List *list = item ? (List *)item : empty_for(type);
         rt_list_add(parts, (int64_t)"[");
         for (int64_t i = 0; i < list->length; i++) {
             if (i) rt_list_add(parts, (int64_t)", ");
-            show(parts, list->items[i], type + 1);
+            show(parts, item_at(list, i), type + 1);
         }
         rt_list_add(parts, (int64_t)"]");
     } else if (*type == '{') {
-        Map *map = (Map *)item;
+        Map *map = item ? (Map *)item : empty_for(type);
         bool first = true;
         rt_list_add(parts, (int64_t)"{");
         for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0; first = false) {
@@ -1450,31 +2155,64 @@ typedef struct Pair {
 
 static bool same(int64_t a, int64_t b, Text type, Pair earlier);
 
-static bool same_model(int64_t a, int64_t b, Text type, Pair earlier) {
+/* The types of a model's fields, from model_shapes. The types are part of the program, so an answer stays right. */
+typedef struct Fields {
+    Text type, shapes;
+    Text *types;
+    int64_t count; /* -1: there is no such model */
+} Fields;
+
+static Fields *fields_of(Text type) {
+    static Fields found_before[64];
+    Fields *fields = &found_before[((uintptr_t)type ^ (uintptr_t)type >> 6) % 64];
+    if (fields->type == type && fields->shapes == model_shapes) return fields;
     size_t length = 0;
     while (is_name_letter(type[length])) length++;
     Text found = model_shapes;
-    while ((found = strstr(found, "\n@"))) {
+    while (found && (found = strstr(found, "\n@"))) {
         if (!strncmp(found + 2, type, length) && found[2 + length] == '\t') break;
         found += 2;
     }
-    if (!found) return false;
-    Text at = found + 3 + length;
+    free(fields->types);
+    *fields = (Fields){type, model_shapes, NULL, found ? 0 : -1};
+    if (!found) return fields;
+    Text at = found + 3 + length, end = at + strcspn(at, "\n");
+    for (Text c = at; c < end; c++) fields->count += *c == '\t'; /* one before each type and one between fields */
+    fields->count = (fields->count + 1) / 2;
+    fields->types = malloc((size_t)(fields->count + 1) * sizeof *fields->types);
+    if (!fields->types) out_of_memory();
+    for (int64_t j = 0; j < fields->count; j++) {
+        fields->types[j] = strchr(at, '\t') + 1;
+        at = fields->types[j] + strcspn(fields->types[j], "\t\n") + 1;
+    }
+    return fields;
+}
+
+static bool same_model(int64_t a, int64_t b, Text type, Pair earlier) {
+    Fields fields = *fields_of(type); /* a copy, as another model can take its place */
+    if (fields.count < 0) return false;
     int64_t *first = (int64_t *)a, *second = (int64_t *)b;
-    for (int64_t j = 0; *at && *at != '\n'; j++) {
-        Text field_type = strchr(at, '\t') + 1;
-        bool is_bool = *field_type == 'b';
-        if (!same(is_bool ? *(uint8_t *)&first[j] : first[j], is_bool ? *(uint8_t *)&second[j] : second[j], field_type, earlier)) return false;
-        at = field_type + strcspn(field_type, "\t\n");
-        if (*at == '\t') at++;
+    for (int64_t j = 0; j < fields.count; j++) {
+        char kind = *fields.types[j];
+        if (kind == 'b') {
+            if (*(uint8_t *)&first[j] != *(uint8_t *)&second[j]) return false;
+        } else if (kind == 'i') {
+            if (first[j] != second[j]) return false;
+        } else if (!same(first[j], second[j], fields.types[j], earlier)) {
+            return false;
+        }
     }
     return true;
 }
 
 static bool same(int64_t a, int64_t b, Text type, Pair earlier) {
-    if (*type == 't') return a == b || strcmp((Text)a, (Text)b) == 0;
+    if (*type == 't') return a == b || compare_texts((Text)a, (Text)b) == 0;
     if (*type == 'f') return as_decimal(a) == as_decimal(b);
     if (*type != '@' && *type != '[' && *type != '{') return a == b;
+    if (*type == '[' || *type == '{') { /* a field that was never used */
+        if (!a) a = (int64_t)empty_for(type);
+        if (!b) b = (int64_t)empty_for(type);
+    }
     if (!a || !b) return a == b;
     if (a == earlier.a && b == earlier.b) return true;
     if (++earlier.depth == earlier.next) earlier = (Pair){a, b, earlier.depth, earlier.next * 2};
@@ -1483,13 +2221,16 @@ static bool same(int64_t a, int64_t b, Text type, Pair earlier) {
         List *first = (List *)a, *second = (List *)b;
         if (first->length != second->length) return false;
         for (int64_t i = 0; i < first->length; i++)
-            if (!same(first->items[i], second->items[i], type + 1, earlier)) return false;
+            if (!same(item_at(first, i), item_at(second, i), type + 1, earlier)) return false;
         return true;
     }
     Map *first = (Map *)a, *second = (Map *)b; /* the order of the keys does not count */
     if (rt_map_length(first) != rt_map_length(second)) return false;
     for (int64_t i = -1; (i = rt_map_next(first, i + 1)) >= 0;) {
-        int64_t place = rt_map_find(second, first->entries[i].key);
+        uint32_t at;
+        int64_t place = i, key = first->entries[i].key; /* most often the keys are in the same order */
+        bool is_there = i < (int64_t)second->used && second->hashes[i] == first->hashes[i] && first->text_keys == second->text_keys && is_key(second, i, key);
+        if (!is_there) place = find_entry(second, key, first->text_keys == second->text_keys ? first->hashes[i] : hash_key(second, key), &at);
         if (place < 0 || !same(first->entries[i].value, second->entries[place].value, after_type(type + 1) + 2, earlier)) return false;
     }
     return true;
@@ -1504,14 +2245,14 @@ int64_t rt_same(int64_t a, int64_t b, Text type) {
 int64_t rt_list_find_same(List *list, int64_t item, Text type) {
     model_shapes = strchr(type, '|');
     for (int64_t i = 0; i < list->length; i++)
-        if (same(list->items[i], item, type, (Pair){0, 0, 0, 1})) return i;
+        if (same(item_at(list, i), item, type, (Pair){0, 0, 0, 1})) return i;
     return -1;
 }
 
 /* Each item as text. The type is int, float or bool. */
 List *rt_list_texts(List *list, Text type) {
     List *result = rt_list(list->length, true);
-    for (int64_t i = 0; i < list->length; i++) show(result, list->items[i], type);
+    for (int64_t i = 0; i < list->length; i++) show(result, item_at(list, i), type);
     return result;
 }
 
@@ -1668,7 +2409,7 @@ List *rt_read_csv(Text path, int line) {
             rt_list_add(cells, (int64_t)csv_cell(&text));
         }
         if (*text) text++;
-        if (cells->length == 1 && !*(Text)cells->items[0]) continue; /* an empty line */
+        if (cells->length == 1 && !*(Text)item_at(cells, 0)) continue; /* an empty line */
         if (!names) {
             names = cells;
             continue;
@@ -1678,30 +2419,39 @@ List *rt_read_csv(Text path, int line) {
         }
         Map *row = rt_map(true, true);
         for (int64_t i = 0; i < names->length; i++) {
-            rt_map_set(row, names->items[i], i < cells->length ? cells->items[i] : (int64_t)"");
+            rt_map_set(row, item_at(names, i), i < cells->length ? item_at(cells, i) : (int64_t)"");
         }
         rt_list_add(rows, (int64_t)row);
     }
     return rows;
 }
 
-void rt_write(Text path, Text text, int line) {
-    FILE *file = open_file(path, "wb");
+static void write_or_fail(Text path, Text text, Text how, int line) {
+    FILE *file = open_file(path, how);
     size_t length = strlen(text);
     bool written = file && fwrite(text, 1, length, file) == length;
     if (file && fclose(file)) written = false;
     if (!written) rt_fail(rt_join("cannot write ", path), line);
 }
 
+void rt_write(Text path, Text text, int line) {
+    write_or_fail(path, text, "wb", line);
+}
+
+/* Puts text at the end of a file, which is made if it is missing */
+void rt_append(Text path, Text text, int line) {
+    write_or_fail(path, text, "ab", line);
+}
+
 /* A file as a list of numbers from 0 to 255, for pictures, sounds and other files that are not text */
 List *rt_read_bytes(Text path, int line) {
     FILE *file = open_file(path, "rb");
     if (!file) rt_fail(rt_join("cannot read ", path), line);
-    List *bytes = rt_list(0, false);
-    unsigned char part[4096];
+    List *bytes = rt_list(4096, BYTES);
     size_t count;
-    while ((count = fread(part, 1, sizeof part, file)) > 0) {
-        for (size_t i = 0; i < count; i++) rt_list_add(bytes, part[i]);
+    while ((count = fread((char *)bytes->items + bytes->length, 1, bytes->capacity - bytes->length, file)) > 0) {
+        bytes->length += (Count)count;
+        if (bytes->length == bytes->capacity) grow(bytes);
     }
     fclose(file);
     return bytes;
@@ -1711,7 +2461,7 @@ void rt_write_bytes(Text path, List *bytes, int line) {
     unsigned char *data = malloc(bytes->length ? (size_t)bytes->length : 1);
     if (!data) out_of_memory();
     for (int64_t i = 0; i < bytes->length; i++) {
-        int64_t byte = bytes->items[i];
+        int64_t byte = item_at(bytes, i);
         if (byte < 0 || byte > 255) {
             free(data);
             rt_fail(rt_join(rt_join("a byte is a number from 0 to 255, not ", rt_int_text(byte)),
@@ -1864,9 +2614,18 @@ static void *launch(void *data) {
 }
 #endif
 
+#ifdef _WIN32
+/* The C library splits the command line too. CommandLineToArgvW would load shell32, which takes 10 ms at every start. */
+__declspec(dllimport) int _configure_wide_argv(int mode);
+__declspec(dllimport) int *__p___argc(void);
+__declspec(dllimport) wchar_t ***__p___wargv(void);
+#endif
+
 int rt_main(int count, char **values, Start *start) {
 #ifdef _WIN32
-    wchar_t **parts = CommandLineToArgvW(GetCommandLineW(), &count);
+    _configure_wide_argv(1);
+    count = *__p___argc();
+    wchar_t **parts = *__p___wargv();
     values = malloc((size_t)count * sizeof *values);
     for (int i = 0; i < count; i++) {
         int size = WideCharToMultiByte(CP_UTF8, 0, parts[i], -1, NULL, 0, NULL, NULL);
@@ -1899,7 +2658,7 @@ static int64_t run_program(List *command, Text input, Text output) {
 #ifdef _WIN32
     Text line = "";
     for (int64_t i = 0; i < command->length; i++) {
-        Text part = (Text)command->items[i];
+        Text part = (Text)item_at(command, i);
         if (!*part || strpbrk(part, " \t\"")) part = rt_join(rt_join("\"", rt_replace(part, "\"", "\\\"")), "\"");
         line = rt_join(rt_join(line, i ? " " : ""), part);
     }
@@ -1927,7 +2686,7 @@ static int64_t run_program(List *command, Text input, Text output) {
     return code;
 #else
     char **values = rt_alloc((size_t)(command->length + 1) * sizeof *values, true);
-    for (int64_t i = 0; i < command->length; i++) values[i] = (char *)command->items[i];
+    for (int64_t i = 0; i < command->length; i++) values[i] = (char *)item_at(command, i);
     pid_t child = fork();
     if (child == 0) {
         if (output && (!freopen(*input ? input : "/dev/null", "rb", stdin) || !freopen(output, "wb", stdout))) _exit(127);
@@ -2479,14 +3238,14 @@ static void put_json(Buffer *out, int64_t item, Text type, int depth, int line) 
         rt_fail("this is too deep for JSON; does a model hold itself?", line);
     }
     if (*type == '[') {
-        List *list = (List *)item;
+        List *list = item ? (List *)item : empty_for(type);
         for (int64_t i = 0; i < list->length; i++) {
             put(out, i ? "," : "[", 1);
-            put_json(out, list->items[i], type + 1, depth + 1, line);
+            put_json(out, item_at(list, i), type + 1, depth + 1, line);
         }
         put_text(out, list->length ? "]" : "[]");
     } else if (*type == '{') {
-        Map *map = (Map *)item;
+        Map *map = item ? (Map *)item : empty_for(type);
         bool first = true;
         for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0; first = false) {
             put(out, first ? "{" : ",", 1);
@@ -2741,13 +3500,13 @@ static int64_t json_value(Reader *from, Text type) {
     if (!c) json_broken(from);
     if (*type == '[') {
         if (!json_accept(from, '[')) json_problem(from, "needs a list");
-        List *list = rt_list(0, !is_type(type + 1, "int") && !is_type(type + 1, "float") && !is_type(type + 1, "bool"));
+        List *list = rt_list(0, is_type(type + 1, "int") ? NUMBERS : is_type(type + 1, "float") ? DECIMALS : is_type(type + 1, "bool") ? BYTES : REFERENCES);
         json_enter(from);
         if (json_accept(from, ']')) {
             from->depth--;
             return (int64_t)list;
         }
-        do rt_list_add(list, json_value(from, type + 1));
+        do append(list, json_value(from, type + 1));
         while (json_more(from, ']'));
         return (int64_t)list;
     }
@@ -3161,14 +3920,14 @@ static Table *postgres_table(Text path, Text model, int line) {
 static List *pg_where(Table *table, Text sql, List *items, Text types, int line) {
     int count;
     sql = numbered(sql, &count);
-    if (count != items->length) {
+    if (count != rt_length(items)) {
         char message[96];
         write_text(message, sizeof message, "this condition has %d question marks, but got %d values", count, (int)items->length);
         rt_fail(message, line);
     }
     Text *values = pg_values(count);
     for (int i = 0; i < count; i++) {
-        values[i] = pg_value(items->items[i], types);
+        values[i] = pg_value(item_at(items, i), types);
         types = after_type(types) + 1;
     }
     return pg_rows(table, pg_run(table, sql, values, count, "this condition is not correct: ", false, line));
@@ -3179,7 +3938,7 @@ static int64_t *pg_find(Table *table, int64_t id, int line) {
     Text *values = pg_values(1);
     values[0] = rt_int_text(id);
     List *rows = pg_rows(table, pg_run(table, sql, values, 1, "cannot read the table: ", false, line));
-    return rows->length ? (int64_t *)rows->items[0] : NULL;
+    return rows->length ? (int64_t *)item_at(rows, 0) : NULL;
 }
 
 static int64_t pg_add(Table *table, int64_t *item, int line) {
@@ -3389,14 +4148,14 @@ List *rt_table_where(Table *table, Text condition, List *values, Text types, int
     if (is_postgres) return pg_where(table, take_text(&sql), values, types, line);
     Statement statement = prepare(table, take_text(&sql), "this condition is not correct: ", line);
     int count = sql_bind_parameter_count(statement);
-    if (count != values->length) {
+    if (count != rt_length(values)) {
         sql_finalize(statement);
         char message[96];
         write_text(message, sizeof message, "this condition has %d question marks, but got %d values", count, (int)values->length);
         rt_fail(message, line);
     }
     for (int i = 0; i < count; i++) {
-        bind_value(statement, i + 1, values->items[i], types);
+        bind_value(statement, i + 1, item_at(values, i), types);
         types = after_type(types) + 1;
     }
     List *result = rt_list(0, true);
@@ -4110,7 +4869,7 @@ static int find_route(List *routes, Request *request) {
     /* a pattern without names goes first, so that /users/new is not taken for /users/:id, and one with * last */
     for (int is_open = 0; is_open < 3; is_open++) {
         for (int64_t i = 0; i < routes->length; i++) {
-            Text pattern = (Text)routes->items[i];
+            Text pattern = (Text)item_at(routes, i);
             size_t method = strcspn(pattern, " ");
             int openness = strstr(pattern, "/*") ? 2 : strstr(pattern, "/:") ? 1 : 0;
             if (openness != is_open || !pattern[method] || !strncmp(pattern, "EVERY ", 6)) continue;
@@ -4487,7 +5246,7 @@ static void find_jobs(List *routes) {
     jobs = calloc((size_t)routes->length + 1, sizeof *jobs);
     if (!jobs) out_of_memory();
     for (int64_t i = 0; i < routes->length; i++) {
-        Text pattern = (Text)routes->items[i];
+        Text pattern = (Text)item_at(routes, i);
         if (strncmp(pattern, "EVERY ", 6)) continue;
         char *end;
         long long count = strtoll(pattern + 6, &end, 10);

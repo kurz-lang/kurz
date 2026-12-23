@@ -1,0 +1,22 @@
+# Loops one after another can use the same name for items of different types
+show(words: [text], sizes: [int]) =
+    out := []
+    for x in words: out.add(x.upper())
+    for x in sizes:
+        double := () => x * 2
+        for y in [x, x + 1]: out.add("{y + double()}")
+    for y in words:
+        for x in [[1, 2], [3]]: out.add("{y}{x.length}")
+    for x, y in {a = 1.5}: out.add("{x}{y}")
+    out.join(" ")
+print(show(["a", "b"], [5]))
+for n in [1, 2]: print(n)
+for n in ["one"]: print(n)
+for i, n in [2.5]: print(i, n)
+for x in ["q"]:
+    for x2 in [x]: print(x2 + x)
+tell() = print("now {word}")
+for word in ["a", "b"]: tell()
+for n in [1.5, 2.0]: print(n)
+n := "t"
+print(n)

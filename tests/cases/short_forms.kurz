@@ -1,0 +1,62 @@
+# match, inputs with names, maps used as sets, bit operators and x--
+model Node:
+    kind: text
+    name: text = "none"
+    value: int = 7
+    args: [Node] = []
+
+show(n: Node) = "{n.kind} {n.name} {n.value} {n.args.length}"
+print(show(Node("a", args = [Node("b")])), show(Node("c", value = 1, name = "x")))
+power_of(base, exponent = 2, extra = 0) = power(base, exponent) + extra
+print(power_of(3, extra = 1), power_of(exponent = 3, base = 2))
+
+calculate(op: text, a: int, b: int) =
+    match op:
+        "+": a + b
+        "-", "minus": a - b
+        "*":
+            result := a * b
+            result
+        else: fail("no {op}")
+print(calculate("+", 5, 3), calculate("minus", 5, 3), calculate("*", 5, 3), try: calculate("?", 1, 1) catch problem: -1)
+
+size(n: int) =
+    match n:
+        0: return "none"
+        1..9: return "small"
+        > 99: return "large"
+    "medium"
+print([0, 5, 50, 500].map(size))
+word := match size(5):
+    "small": "s"
+    else: "other"
+print(word)
+calls := 0
+next() =
+    calls++
+    calls
+match next():
+    5: print("five")
+    1: print("one", calls)
+match := 3
+print(match)
+
+seen := {}
+for x in "banana": seen.add(x)
+print(seen.length, "b" in seen, seen.keys())
+by_shop: {text: {int: bool}} = {}
+by_shop["a"].add(4)
+by_shop.b.add(5)
+by_shop.b.add(5)
+print(by_shop)
+
+print(6 & 3, 6 | 3, 6 ^ 3, 1 << 10, -16 >> 2, 1 << 3 | 1, 5 & 4 == 4, 5--3)
+x := 15
+x--
+x <<= 2
+x |= 1
+x &= 60
+x ^= 3
+x >>= 1
+print(x)
+print(1 << 63)

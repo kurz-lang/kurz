@@ -1,0 +1,4 @@
+0 1 2 5 ten green blue
+Vec(x = 1.5, y = 2.0) Vec(x = 0.0, y = 2.0) Vec(x = 4.5, y = 6.0)
+Vec(x = 1.5, y = 2.0)
+Vec(x = 4.4375, y = 4.5)

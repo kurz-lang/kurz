@@ -1,0 +1,14 @@
+[-2, 0, 3, 3, 5, 9000000000]
+0.25 b
+0.25 z
+0.5 a
+true 49
+(on = false, n = 2)
+{a = [1, 4]}
+["2Al", "2Bo", "1Al", "1Cy"]
+["1Al", "2Al", "2Bo", "1Cy"]
+[0, 0, 0, 0, 0] [1.5, 2.0, 1.5, 2.0] ["a", "b", "a", "b", "a", "b"] [true, true] []
+[[0, 0, 0], [0, 0, 5]]
+[3000000001, 3000000000]
+error on line 49: this list is empty, so it has no smallest item
+exit 1

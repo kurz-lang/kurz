@@ -1,0 +1,20 @@
+# The items of a list of lists get their type from what is added later
+model Edge:
+    a: int
+    b: int
+path(edges: [Edge], n) =
+    out := (0..<n).map(i => [])
+    for e in edges: out[min(e.a, e.b)].add(Edge(min(e.a, e.b), max(e.a, e.b)))
+    total := 0
+    for a in 0..<n:
+        for e in out[a]: total += e.b
+    total
+print(path([Edge(1, 2), Edge(5, 3)], 10))
+rows := [[], []]
+rows[1].add("x")
+rows[1].add("y")
+rows[-1][0] = "z"
+print(rows, rows[1].join("-"))
+deep := [[[]]]
+deep[0][0].add(2.5)
+print(deep[0][0].sum())

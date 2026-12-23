@@ -1,0 +1,58 @@
+# Fields that start as [] or {} are made when they are first needed, which a program cannot tell
+model Node:
+    name: text
+    kids: [Node] = []
+    sizes: [int] = []
+    marks: {text: int} = {}
+    groups: {text: [text]} = {}
+    grow(n) = sizes.add(n)
+    any_left() = if sizes or marks: "yes" else: "no"
+    count() = kids.length + sizes.length + marks.length
+
+a := Node("a")
+b := Node("a")
+print(a, a == b, a.kids == b.kids, a.kids.length, a.count(), a.any_left())
+for kid in a.kids: print(kid.name)
+for key, value in a.marks: print(key, value)
+print("x" in a.marks, 3 in a.sizes, a.marks.get("x", 5), a.sizes.map(it * 2), a.marks.keys(), a.sizes[..<2], a.sizes.sum())
+kept := a.sizes
+kept.add(4)
+a.sizes.add(5)
+a.grow(6)
+print(kept, a.sizes, a.count(), a.any_left(), a == b)
+inside := a.marks
+inside["one"] = 1
+a.marks["two"]++
+print(a.marks, inside)
+a.groups["g"].add("x")
+print(a.groups, b.groups)
+keys := b.marks.keys()
+keys.add("new")
+other := b.marks.copy()
+other["k"] = 2
+print(keys, other, b.marks)
+b.kids += [a]
+b.sizes = [1]
+print(b.kids.length, b.sizes, to_json(Node("j")))
+c := from_json("\{\"name\": \"c\"}", Node)
+c.kids.add(Node("d"))
+print(c.kids[0].name, c.sizes, c)
+others := [Node("p"), Node("q")]
+others[1].sizes.insert(0, 9)
+print(others.map(.sizes), others.sum(.sizes.length))
+print(try: "{others[0].sizes[0]}" catch problem: problem)
+print(try: "{others[0].marks.zero}" catch problem: problem)
+model Names:
+    all: [text] = []
+    places: {text: int} = {}
+    place(name) =
+        if name not in places:
+            places[name] = all.length
+            all.add(name)
+        places[name]
+    get(name) = all[place(name)]
+    first() = all[..place("z")]
+    where_is(name) = all.find(get(name))
+model Shelf:
+    all: [Names] = []
+print(Names().get("k"), Names().first(), Names().where_is("k"))

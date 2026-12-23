@@ -1,0 +1,16 @@
+# Lists sorted without a key: whole numbers of each width, bytes, letters, decimals and texts, both ways
+many := (0..<1000).map(i => (i * 7919 + 13) % 1009 - 500)
+sorted := many.sort()
+print(sorted[..4], sorted[-3..], (1..<1000).all(i => sorted[i - 1] <= sorted[i]), sorted.sum() == many.sum(), many[..2])
+wide := many.map(it * 5000000000)
+print(wide.sort()[..1], wide.top(2))
+print("banana".characters().sort().join(""), "banana".characters().top(3), "hello".bytes().sort())
+print([2.5, -1.0, 0.25].sort(), ["pear", "fig", "apple", "figs", ""].sort(), [true, false, true].map(if it: 1 else: 0).sort())
+print(many.top(3), [3, 1, 2].sort(), [5].sort())
+empty: [int] = []
+print(empty.sort())
+letters := "a-b-c".characters()
+print(letters.join("+"), ["x"].join(","), ["a long piece of text here", "", "b"].join(", "), empty.map("{it}").join(","))
+one := {b = 1, a = 2, "a key that is long enough" = 3}
+other := {a = 2, b = 1, "a key that is long enough" = 3}
+print(one == other, one == {b = 1, a = 2}, {1 = 2, 5000000000 = 3}.keys())

@@ -345,6 +345,19 @@ missing := ""
 if names and not missing: print("ready")</pre>
 <pre class="out">ready</pre>
 
+<p><code>match</code> picks the first case that fits. A case is one or more values, a range or a comparison. Like <code>if</code>, it can also give a value.</p>
+<pre class="run">for n in [0, 2, 7, 40]:
+    size := match n:
+        0: "none"
+        1, 2: "few"
+        3..9: "some"
+        else: "many"
+    print(n, size)</pre>
+<pre class="out">0 none
+2 few
+7 some
+40 many</pre>
+
 <h2 id="loops">Loops</h2>
 <p><code>for</code> counts through whole numbers. <code>1..3</code> includes the 3; <code>1..&lt;3</code> stops before it. If the first number is larger, the loop does not run. Add <code>by</code> to count in other steps, or backwards.</p>
 <pre class="run">for n in 1..3: print("{n} squared is {n * n}")</pre>
@@ -413,7 +426,8 @@ print(numbers.where(it &gt; 4), numbers.map(it * it))</pre>
 <tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test. As in <code>if</code>, empty text and empty lists do not pass: <code>lines.where(it.trim())</code></td></tr>
 <tr><td><code>.any(x =&gt; ...)</code> <code>.all(x =&gt; ...)</code></td><td>Whether any or all items pass a test</td></tr>
 <tr><td><code>.sum()</code> <code>.sum(x =&gt; ...)</code></td><td>Adds up the items or the results</td></tr>
-<tr><td><code>.sort(x =&gt; ...)</code></td><td>Sorts by the result</td></tr>
+<tr><td><code>.sort(x =&gt; ...)</code></td><td>Sorts by the result. <code>people.sort(-.age, .name)</code> sorts by age, and by name where the age is the same</td></tr>
+<tr><td><code>.heap_push(item)</code> <code>.heap_pop()</code></td><td>Keeps the list as a priority queue: <code>heap_pop</code> takes out the smallest item. Records and models compare by their fields in order</td></tr>
 <tr><td><code>.min()</code> <code>.max()</code> <code>.max(x =&gt; ...)</code></td><td>The smallest or largest item, or the item with the smallest or largest result</td></tr>
 <tr><td><code>.average()</code> <code>.average(x =&gt; ...)</code></td><td>The average of the items or the results</td></tr>
 <tr><td><code>.top(3)</code> <code>.top()</code></td><td>The 3 largest items, or all of them, largest first</td></tr>
@@ -428,6 +442,7 @@ print(words.group(.length))</pre>
 <p>A range in brackets is a list too.</p>
 <pre class="run">print([1..5], (1..5).map(x =&gt; x * x), [0..20 by 5])</pre>
 <pre class="out">[1, 2, 3, 4, 5] [1, 4, 9, 16, 25] [0, 5, 10, 15, 20]</pre>
+<p><code>[0] * 5</code> is a list with the same item five times.</p>
 <p>Lists, maps and models are shared, not copied, when you store them in another variable or give them to a function. Use <code>.copy()</code> for a separate list or map.</p>
 
 <h2 id="maps">Maps</h2>
@@ -458,6 +473,7 @@ print(user.name, user)</pre>
 <tr><td><code>sales[shop][item] += 1</code></td><td>Changes a map inside a map. The inner map starts empty if it is missing; reading a missing key still stops the program</td></tr>
 <tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
 <tr><td><code>.remove(key)</code></td><td>Removes the key and gives back whether it was there</td></tr>
+<tr><td><code>seen.add(key)</code></td><td>Uses the map as a set: it holds only keys. Test with <code>key in seen</code></td></tr>
 <tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
 <tr><td><code>.length</code> <code>.copy()</code></td><td>The number of keys, and a separate copy</td></tr>
 <tr><td><code>.map(x =&gt; ...)</code></td><td>The same keys, with each value changed</td></tr>
@@ -593,6 +609,14 @@ print("{ana.owner} has {ana.balance:.2f}", ana.history)
 print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
 <pre class="out">Ana has 20.00 ["deposit 20"]
 ["Ana", "Bo"] 70.0</pre>
+<p>The inputs can be named, which leaves out the ones between: <code>Account("Bo", history = ["old"])</code>. A model with functions called <code>plus</code>, <code>minus</code>, <code>times</code> or <code>divided</code> works with <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code>.</p>
+<pre class="run">model Vector:
+    x, y: float
+    plus(other: Vector) = Vector(x + other.x, y + other.y)
+    times(size: float) = Vector(x * size, y * size)
+
+print(Vector(1, 2) + Vector(3, 0) * 2)</pre>
+<pre class="out">Vector(x = 7.0, y = 2.0)</pre>
 <p><code>print</code> and text show an item with its fields:</p>
 <pre class="run">model Point:
     x, y: int = 0

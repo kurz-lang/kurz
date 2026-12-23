@@ -1,0 +1,67 @@
+# Old lists, maps and models are given new things in each way there is, while a lot of memory is used and freed
+model Item:
+    name: text
+    kids: [Item] = []
+    marks: {text: text} = {}
+    next: Item or nothing = nothing
+
+model Few:
+    names: [text] = []
+    by_name: {text: Item} = {}
+    last: text = ""
+
+fresh(n) = "item number {n}"
+waste(n) =
+    made: [text] = []
+    for i in 0..<n: made.add("nothing keeps this {i}")
+    made.length
+
+few := Few()
+added: [text] = []
+all_added: [text] = []
+inserted: [text] = []
+changed := ["", "", "", "", "", "", "", ""]
+items := (0..<40).map(i => Item(fresh(i)))
+groups: {text: [text]} = {}
+nested: {text: {text: text}} = {}
+numbered: {int: text} = {}
+heap := [(cost = 0, name = "cost 0")]
+letters: [text] = []
+chain := Item("start")
+wasted := waste(3000)
+for i in 0..<400:
+    added.add(fresh(i))
+    all_added.add_all([fresh(i), fresh(i + 1)])
+    inserted.insert(i // 2, fresh(i))
+    if i % 3 == 0: inserted.remove_at(0)
+    changed[i % 8] = fresh(i)
+    items[i % 40].kids.add(Item(fresh(i)))
+    items[i % 40].marks[fresh(i)] = "mark {i}"
+    items[i % 40].next = Item("next {i}")
+    items[i % 40].name += "."
+    few.names.add(fresh(i))
+    few.by_name[fresh(i % 50)] = Item("few {i}")
+    few.last = "last {i}"
+    groups["group {i % 7}"].add(fresh(i))
+    nested["outer {i % 5}"]["inner {i}"] = "value {i}"
+    numbered[i * 3] = "number {i}"
+    if i % 4 == 0: numbered.remove(i)
+    heap.heap_push((cost = i * 37 % 101, name = "cost {i}"))
+    if i % 2 == 0: heap.heap_pop()
+    letters.add(if i % 50 == 49: "long {i}" else: "x")
+    if i % 25 == 0: chain = Item("chain {i}", [chain])
+    if i % 90 == 0: items[3], items[4] = items[4], items[3]
+    wasted += waste(20)
+checks := 0
+for i in 0..<400:
+    checks += if added[i] == fresh(i) and all_added[2 * i] == fresh(i) and all_added[2 * i + 1] == fresh(i + 1) and few.names[i] == fresh(i): 1 else: 0
+    checks += if nested["outer {i % 5}"]["inner {i}"] == "value {i}" and numbered.get(i * 3, "number {i}") == "number {i}": 1 else: 0
+print(checks, wasted, inserted.length, inserted[0], inserted[-1], changed.join(" / "))
+print(items.map(.kids.length).sum(), items.all(i => i.kids.all(k => k.name.starts_with("item number")) and i.next.name.starts_with("next")), items.sum(.marks.length))
+print(few.last, few.by_name.length, few.by_name.values().all(v => v.name.starts_with("few ")), groups.values().map(.length), numbered.length)
+print(heap.length, heap.all(h => h.name.starts_with("cost ")), letters.where(it == "x").length, letters[49], letters[399])
+depth := 0
+while chain.kids:
+    depth++
+    chain = chain.kids[0]
+print(depth, chain.name)

@@ -1,0 +1,13 @@
+a none 7 1 c x 1 0
+10.0 8.0
+8 2 15 -1
+["none", "small", "medium", "large"]
+s
+one 1
+3
+3 true ["b", "a", "n"]
+{a = {4 = true}, b = {5 = true}}
+2 7 5 1024 -4 9 true 8
+29
+error on line 62: the number is too large
+exit 1
