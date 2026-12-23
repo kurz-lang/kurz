@@ -4,7 +4,7 @@ Usage: python benchmark/ai/test.py MODEL LANGUAGE [GUIDE] [--runs 1] [--set unse
     python benchmark/ai/test.py haiku kurz llms.txt
     python benchmark/ai/test.py haiku python
 
---set chooses the tasks: unseen (unseen.py), or fresh or tasks, the two older sets that helped to improve Kurz.
+--set chooses the tasks: unseen (unseen.py), later (later.py), or fresh or tasks, the two older sets that helped to improve Kurz.
 
 Needs the Claude Code command `claude` and uses your account. The AI has no tools: it gets the guide and the task, and
 gives a program. If that does not compile or shows something else, it gets the output and may try again, three times.
@@ -28,6 +28,7 @@ import tiktoken
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fresh
+import later
 import tasks as earlier
 import unseen
 
@@ -173,7 +174,7 @@ def main():
         at = arguments.index("--set")
         chosen = arguments[at + 1]
         del arguments[at : at + 2]
-    known = {"unseen": unseen, "fresh": fresh, "tasks": earlier}[chosen].TASKS
+    known = {"unseen": unseen, "later": later, "fresh": fresh, "tasks": earlier}[chosen].TASKS
     model, language = arguments[:2]
     rest = arguments[2:]
     guide_file = Path(rest.pop(0)) if language == "kurz" else None
@@ -188,8 +189,8 @@ def main():
         for problem in problems:
             print("      " + problem.replace("\n", "\n      ")[:300])
     groups = {"all": results}
-    if chosen == "unseen":
-        everyday = {x[0] for x in unseen.EVERYDAY}
+    if chosen in ["unseen", "later"]:
+        everyday = {x[0] for x in (unseen if chosen == "unseen" else later).EVERYDAY}
         groups = {"small": [x for x in results if x[0] not in everyday], "everyday": [x for x in results if x[0] in everyday], **groups}
     for group, part in groups.items():
         if part:
