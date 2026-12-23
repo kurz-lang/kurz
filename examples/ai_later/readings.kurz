@@ -1,0 +1,33 @@
+sums: {text: float} = {}
+counts: {text: int} = {}
+skipped := 0
+found := false
+best := 0.0
+best_sensor := ""
+best_date := ""
+best_time := ""
+
+for line in read("readings.txt", "").lines():
+    parts := line.split()
+    if parts.length != 4:
+        skipped += 1
+    else:
+        try:
+            t := float(parts[3])
+            key := parts[0] + " " + parts[2]
+            sums[key] = sums.get(key, 0.0) + t
+            counts[key] += 1
+            if not found or t > best:
+                found = true
+                best = t
+                best_sensor = parts[2]
+                best_date = parts[0]
+                best_time = parts[1]
+        catch problem:
+            skipped += 1
+
+for key, total in sums.sort():
+    print("{key} {total / counts[key]:.1f}")
+
+if found: print("max {best:.1f} {best_sensor} {best_date} {best_time}")
+print("skipped {skipped}")

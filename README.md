@@ -28,7 +28,7 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in 12 [everyday programs](benchmark/README.md#tokens-in-programs-that-an-ai-wrote) that AI models wrote in both languages, Kurz was 36–39% shorter than Python, and up to 78% in a web app with a database. In small tasks that are only logic it saves nothing. An AI also has to read the 1,700-token guide, thinks longer and makes more mistakes than in Python, so one new program [costs more in total](benchmark/README.md#when-does-kurz-pay-off); the saving comes from code that is read again and again.
+- **Few tokens:** in 8 [everyday programs](benchmark/README.md#tokens-in-programs-that-an-ai-wrote) that AI models wrote in both languages, Kurz was 34–45% shorter than Python on average. In small tasks it depends: 13–29% shorter in the latest test, but 2–9% longer in an earlier one. An AI also has to read the 1,700-token guide, mostly thinks longer and makes more mistakes than in Python, so one new program [costs more in total](benchmark/README.md#when-does-kurz-pay-off); the saving comes from code that is read again and again.
 - **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run about as fast as C, from 3.0 times faster to 2.0 times slower, and 15 times as fast as Python.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
@@ -83,7 +83,8 @@ cd kurz
 | [everyday/](examples/everyday) | A to-do list, a sales report, a log summary, memberships and a link shortener |
 | [ai/](examples/ai) | 20 small programs that an AI wrote from the short guide |
 | [ai_fresh/](examples/ai_fresh) | 20 more, for other tasks |
-| [ai_unseen/](examples/ai_unseen) | The 30 programs by an AI from the latest [test](benchmark/README.md#what-an-ai-spends-in-practice) |
+| [ai_unseen/](examples/ai_unseen) | 30 more, for harder tasks |
+| [ai_later/](examples/ai_later) | The 20 programs by an AI from the latest [test](benchmark/README.md#what-an-ai-spends-in-practice) |
 | [store/](examples/store) | An online store with products, customers, orders and a web page |
 | [linking.kurz](examples/linking.kurz) | A tour of many features at once; the tests build it to check Kurz's own linker |
 
@@ -91,7 +92,7 @@ cd kurz
 
 AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,700 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
-We [tested this](benchmark/README.md#what-an-ai-spends-in-practice) with 30 new tasks. From the short guide alone, Claude Haiku got 67 of 90 programs right the first time (89 in Python), Sonnet 27 of 30 (29 in Python) and Opus 26 of 30 (30 in Python). After corrections all of them worked.
+We [tested this](benchmark/README.md#what-an-ai-spends-in-practice) with 20 new tasks. From the short guide alone, Claude Haiku got 37 of 60 Kurz programs right the first time and 48 of 60 in Python; Sonnet and Opus got 18 of 20 in Kurz and all 20 in Python. After corrections Sonnet and Opus solved everything in both languages; Haiku failed three times in Kurz, always with one of the two web apps, and never in Python.
 
 ## What is in this folder
 

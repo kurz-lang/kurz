@@ -11,7 +11,7 @@ How Kurz compares with other languages in tokens and speed. Every program runs, 
 | `new/` | 15 small tasks in Kurz and Python |
 | `tasks/` | Kurz solutions to 20 of the tasks in `draft/tasks/`; 13 of those are also in JavaScript, TypeScript, Java, Go, Nim and C |
 | `real/` | Everyday programs by the author of Kurz, in Kurz and Python; `check.py` tests them |
-| `ai/` | Lets an AI that only has the short guide write programs: `test.py` counts its mistakes and tokens, `sizes.py` compares the programs. `unseen.py` has the tasks; `tasks.py` and `fresh.py` are older ones that helped to improve Kurz |
+| `ai/` | Lets an AI that only has the short guide write programs: `test.py` counts its mistakes and tokens, `sizes.py` compares the programs. `later.py` has the tasks of the results below; `unseen.py`, `tasks.py` and `fresh.py` are older ones that helped to improve Kurz |
 | `speed/` | The programs behind the speed table in the documentation: `compare.py` measures them |
 | `draft/` | The first study, made before Kurz had a compiler, with the solutions in the other languages |
 
@@ -24,35 +24,31 @@ python benchmark/app/compare.py
 python benchmark/shop/compare.py
 python benchmark/store/compare.py
 python benchmark/speed/compare.py
-python benchmark/ai/test.py haiku kurz llms.txt     (needs Claude Code, and uses your account)
-python benchmark/ai/test.py haiku python
-python benchmark/ai/sizes.py haiku                  (after both)
+python benchmark/ai/test.py haiku kurz llms.txt --set later   (needs Claude Code, and uses your account)
+python benchmark/ai/test.py haiku python --set later
+python benchmark/ai/sizes.py haiku --set later        (after both)
 ```
 
 All results are from 23 December 2026, with Kurz as it was that day.
 
 ## Tokens in programs that an AI wrote
 
-The fairest comparison we have: 30 tasks, written after the last change to Kurz and its guide and before any AI had tried them. Claude Haiku (three times), Sonnet and Opus (once each) solved them in both languages, so the author of Kurz wrote none of the programs. `ai/unseen.py` has the tasks and [examples/ai_unseen](../examples/ai_unseen) Sonnet's programs in Kurz. Each program gives the right answers; comments are not counted, and tokens are those of OpenAI's o200k_base.
+The fairest comparison we have: 20 tasks, written before any AI had tried them and before the last improvements to Kurz and its guide, which came from mistakes in other tasks. Claude Haiku (three times), Sonnet and Opus (once each) solved them in both languages, so the author of Kurz wrote none of the programs. `ai/later.py` has the tasks and [examples/ai_later](../examples/ai_later) Sonnet's programs in Kurz. Only programs that give the right answers are counted, without comments, and tokens are those of OpenAI's o200k_base.
 
 | Tokens saved by Kurz | Haiku | Sonnet | Opus |
 |---|---|---|---|
-| Room bookings, web and SQLite | 73% | 76% | 78% |
-| Blog, web and SQLite | 56% | 62% | 62% |
-| Budget report from CSV and JSON | 58% | 41% | 58% |
-| Library fines with dates | 50% | 45% | 30% |
-| Polls, web | 34% | 38% | 49% |
-| Merging contacts in JSON | 42% | 47% | 30% |
-| Customers and orders in SQLite | 35% | 33% | 46% |
-| Weekly hours and pay | 33% | 34% | 32% |
-| Survey results | 18% | 40% | 37% |
-| Invoice | 21% | 21% | 20% |
-| Football table | -2% | 25% | 11% |
-| Visitor sessions | 10% | 8% | -6% |
-| **Average of the 12 everyday programs** | **36%** | **39%** | **37%** |
-| **Average of the 18 small tasks** | **-2%** | **-2%** | **-9%** |
+| Library loans, web | 60% | 60% | 66% |
+| Shopping list from recipes in JSON | 35% | 49% | 54% |
+| Stock with SQLite | 37% | 36% | 52% |
+| Memberships with dates | 28% | 43% | 44% |
+| Tickets report from JSON | 25% | 45% | 42% |
+| Bus timetable from CSV | 41% | 43% | 26% |
+| Chat rooms, web | 28% | 30% | 37% |
+| Meter readings from a log | 18% | 21% | 39% |
+| **Average of the 8 everyday programs** | **34%** | **41%** | **45%** |
+| **Average of the 12 small tasks** | **13%** | **29%** | **15%** |
 
-Kurz saves a lot where its built-in features do the work: web, databases, JSON, CSV and dates. In small tasks that are only logic, such as edit distance or a linked list, it saves nothing; programs that an AI writes from the guide alone are even slightly longer there. The web apps in Python use Flask; with FastAPI they would be shorter (see [the web app](#the-web-app)).
+Kurz saves most where its built-in features do the work: web, databases, JSON, CSV and dates. In small tasks it depends on the task: here it saves 13 to 29% on average, but in 30 other tasks that AI models tried before, small tasks that were only logic, such as edit distance or a linked list, came out 2 to 9% longer in Kurz. The web apps in Python use Flask; with FastAPI they would be shorter (see [the web app](#the-web-app)).
 
 ## What an AI spends in practice
 
@@ -60,36 +56,35 @@ The same runs, with everything that they cost. The AI gets the short guide (for 
 
 | Model, language and tasks | Right the first time | Last program | All programs written | Output with thinking | Read |
 |---|---|---|---|---|---|
-| Claude Haiku, Kurz, small | 38 of 54 | 197 | 265 | 2223 | 1812 |
-| Claude Haiku, Kurz, everyday | 29 of 36 | 320 | 407 | 4374 | 1876 |
-| Claude Haiku, Python, small | 53 of 54 | 234 | 241 | 1145 | 95 |
-| Claude Haiku, Python, everyday | 36 of 36 | 562 | 562 | 2168 | 156 |
-| Claude Sonnet, Kurz, small | 16 of 18 | 195 | 213 | 908 | 1804 |
-| Claude Sonnet, Kurz, everyday | 11 of 12 | 294 | 322 | 1340 | 1874 |
-| Claude Sonnet, Python, small | 18 of 18 | 227 | 227 | 488 | 95 |
-| Claude Sonnet, Python, everyday | 11 of 12 | 547 | 577 | 1248 | 156 |
-| Claude Opus, Kurz, small | 17 of 18 | 205 | 212 | 822 | 1802 |
-| Claude Opus, Kurz, everyday | 9 of 12 | 323 | 413 | 1306 | 1881 |
-| Claude Opus, Python, small | 18 of 18 | 215 | 215 | 365 | 95 |
-| Claude Opus, Python, everyday | 12 of 12 | 608 | 608 | 1147 | 156 |
+| Claude Haiku, Kurz, small | 27 of 36 | 135 | 187 | 1507 | 1832 |
+| Claude Haiku, Kurz, everyday | 10 of 24 | 258 | 570 | 4392 | 1945 |
+| Claude Haiku, Python, small | 29 of 36 | 170 | 213 | 927 | 96 |
+| Claude Haiku, Python, everyday | 19 of 24 | 454 | 537 | 2522 | 180 |
+| Claude Sonnet, Kurz, small | 12 of 12 | 121 | 121 | 563 | 1813 |
+| Claude Sonnet, Kurz, everyday | 6 of 8 | 247 | 447 | 1581 | 1898 |
+| Claude Sonnet, Python, small | 12 of 12 | 201 | 201 | 413 | 83 |
+| Claude Sonnet, Python, everyday | 8 of 8 | 452 | 452 | 1039 | 156 |
+| Claude Opus, Kurz, small | 12 of 12 | 129 | 129 | 435 | 1813 |
+| Claude Opus, Kurz, everyday | 6 of 8 | 262 | 333 | 1115 | 1906 |
+| Claude Opus, Python, small | 12 of 12 | 178 | 178 | 323 | 83 |
+| Claude Opus, Python, everyday | 8 of 8 | 569 | 569 | 1144 | 156 |
 
-In total Haiku got 67 of 90 Kurz programs right the first time and 89 of 90 in Python, Sonnet 27 and 29 of 30, and Opus 26 and 30 of 30. After corrections every program worked, in both languages. So the AI makes more mistakes in Kurz, which it only knows from the guide, and it thinks longer.
+In total Haiku got 37 of 60 Kurz programs right the first time and 48 of 60 in Python; Sonnet and Opus got 18 of 20 in Kurz and all 20 in Python. After corrections Sonnet and Opus solved everything in both languages; Haiku failed three times in Kurz, always with one of the two web apps, and never in Python. So the AI makes more mistakes in Kurz, which it only knows from the guide, and mostly it thinks longer.
 
-Some mistakes were only an extra word in the output, in both languages. Those that show something about Kurz:
+Many mistakes were only an extra word in the output, such as `total 24` instead of `24`, in both languages. Those that show something about Kurz:
 
-- `{minutes:02}` fills up with a space instead of a zero, without a message. Sonnet and Opus tried it.
-- `follows[a][b] += 1` stops when `a` is new; all three models expected it to work.
-- `round(x, 2)`, `+` for two lists, `.where(it.trim())`, `.last()` and `name(...):` instead of `name(...) =` were errors, which the message explained.
-- A function could not change a variable of the main program.
-- An empty map that was made with `{}` and then passed to a model could forget that its keys are text, so `name in voters` gave the wrong answer.
+- `request.room` for a route with `:room`; it is `request.values.room`. Haiku and Sonnet tried it.
+- `request.id` is always a whole number. For an address such as `/members/ana` it is 0, without a message, so the program finds nothing. All three of Haiku's failures come from this, and it cost Sonnet two tries.
+- A function that gives a value in some cases but not in others is an error; Haiku and Opus wrote one that changes the stock or refuses.
+- `[true] * 100`, `{"gold": 240}` with a colon, `items.sort()` alone on a line and `1.. by -1` are errors, which the message explains or points to.
 
-All of these were fixed after these runs, so the numbers are from before that.
+None of these are fixed yet.
 
 ### When does Kurz pay off?
 
-Not for writing one program. In everyday programs Sonnet and Opus wrote 92 and 159 tokens more in total with Kurz, because the thinking costs more than the shorter program saves; Haiku wrote 2,206 more. The 1,704 tokens of the guide come on top.
+Not for writing one program. In everyday programs the output with thinking was 1,870 tokens more with Kurz for Haiku and 542 more for Sonnet; for Opus it was about the same, 29 less. The 1,728 tokens of the guide come on top.
 
-The saving is in code that is read again. An everyday program in Kurz is 221 to 273 tokens shorter, so the guide is earned back after reading about seven of them. These are counts of tokens, not prices: output usually costs several times more than input, which makes the thinking weigh more.
+The saving is in code that is read again. An everyday program in Kurz is 171 to 273 tokens shorter, so the guide is earned back after reading 7 to 11 of them. These are counts of tokens, not prices: output usually costs several times more than input, which makes the thinking weigh more.
 
 ## Tokens in programs by the author
 
@@ -126,7 +121,7 @@ Python takes 18.47 s as written, and 13.02 s with its main code in a function. K
 |---|---|---|---|
 | Server | 875 | 1269 | 31% |
 | With the web page | 1327 | 1721 | 23% |
-| With the page and the short Kurz guide | 3017 | 1721 | -75% |
+| With the page and the short Kurz guide | 3055 | 1721 | -78% |
 
 ## The web app
 
@@ -158,5 +153,5 @@ On average, counting each program equally, Kurz takes about as long as C (1% les
 
 - The same author wrote the language, all the tasks and the programs in the other languages, apart from those by an AI.
 - Sonnet and Opus did each task once, so a few programs more or fewer can be luck.
-- The tasks are small, and three of the 12 everyday programs are web apps, which save the most.
+- The tasks are small, and two of the 8 everyday programs are web apps.
 - Everything was measured on one Windows computer.

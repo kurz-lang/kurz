@@ -1,0 +1,25 @@
+model Ticket:
+    id: int
+    title: text
+    tags: [text]
+    hours: float
+    done: bool
+
+tickets := from_json(read("tickets.json"), [Ticket])
+
+groups := {}
+for t in tickets:
+    keys := if t.tags: t.tags else: ["none"]
+    for tag in keys: groups[tag].add(t)
+
+for tag, ts in groups.sort():
+    print("{tag} {ts.length} {ts.where(it.done).length} {ts.map(.hours).sum():.1f}")
+
+open_tickets := tickets.where(not it.done).sort(-it.hours)
+for t in open_tickets:
+    print("#{t.id} {t.title} [{t.tags.join(",")}]")
+
+total := tickets.map(.hours).sum()
+done_hours := tickets.where(it.done).map(.hours).sum()
+share := if total > 0: done_hours / total * 100 else: 0.0
+print("{share:.0f}%")

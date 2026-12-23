@@ -1,0 +1,57 @@
+model Book:
+    title: text
+    copies: int = 0
+
+model Loan:
+    book_id: int
+    member: text
+
+model Who:
+    member: text
+
+model Receipt:
+    book: text
+    member: text
+    left: int
+
+books := table("library.db", Book)
+loans := table("library.db", Loan)
+
+add_book(book: Book) =
+    if book.copies < 1: fail(400, "at least 1 copy is needed")
+    id := books.add(book)
+    books.get(id)
+
+borrow(request, who: Who) =
+    if not books.has(request.id): fail(404, "unknown book")
+    book := books.get(request.id)
+    existing := loans.where("book_id = ? and member = ?", book.id, who.member)
+    if existing: fail(409, "already borrowed by this member")
+    if book.copies < 1: fail(409, "no copies left")
+    book.copies -= 1
+    books.save(book)
+    loans.add(Loan(book.id, who.member))
+    Receipt(book.title, who.member, book.copies)
+
+give_back(request, who: Who) =
+    if not books.has(request.id): fail(404, "unknown book")
+    book := books.get(request.id)
+    existing := loans.where("book_id = ? and member = ?", book.id, who.member)
+    if not existing: fail(404, "this member does not have the book")
+    loans.remove(existing[0].id)
+    book.copies += 1
+    books.save(book)
+    Receipt(book.title, who.member, book.copies)
+
+titles_of(request) =
+    member := request.values["member"]
+    mine := loans.where("member = ?", member)
+    titles := mine.map(l => books.get(l.book_id).title)
+    titles.sort()
+
+serve(8000, {
+    "POST /books" = add_book
+    "POST /books/:id/borrow" = borrow
+    "POST /books/:id/return" = give_back
+    "GET /members/:member" = titles_of
+})

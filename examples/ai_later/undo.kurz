@@ -1,0 +1,26 @@
+doc := ""
+history: [text] = []
+
+append_text(s: text) =
+    history.add(doc)
+    doc += s
+    print(doc)
+
+delete_last(n: int) =
+    history.add(doc)
+    doc = doc[..<max(0, doc.length - n)]
+    print(doc)
+
+undo() =
+    if history:
+        doc = history[-1]
+        history.remove_last()
+    print(doc)
+
+append_text("hello")
+append_text(" world")
+delete_last(3)
+undo()
+append_text("!")
+undo()
+undo()

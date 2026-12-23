@@ -1,0 +1,12 @@
+quicksort(items) =
+    if items.length <= 1: return items.copy()
+    pivot := items[0]
+    rest := items[1..]
+    smaller := rest.where(it < pivot)
+    larger := rest.where(it >= pivot)
+    quicksort(smaller) + [pivot] + quicksort(larger)
+
+numbers := [9, 3, 7, 3, 1, 8, 2]
+words := ["pear", "fig", "apple", "kiwi"]
+print(*quicksort(numbers))
+print(*quicksort(words))

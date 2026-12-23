@@ -1,0 +1,16 @@
+letters :: "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+n := 0
+
+next_ticket() =
+    group := n // 3
+    number := n - group * 3 + 1
+    ticket := "{letters[group]}{number}"
+    n += 1
+    ticket
+
+reset() =
+    n = 0
+
+for i in 1..5: print(next_ticket())
+reset()
+print(next_ticket())

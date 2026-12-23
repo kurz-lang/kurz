@@ -1927,47 +1927,43 @@ int main(void) {
 <tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
 <tr><td>The server</td><td><strong>875</strong></td><td>1269</td><td>31%</td></tr>
 <tr><td>The server and its web page, which is the same in both</td><td><strong>1327</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>3017</td><td><strong>1721</strong></td><td>−75%</td></tr>
+<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>3055</td><td><strong>1721</strong></td><td>−78%</td></tr>
 </table></div>
 <p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it pays off from the fifth program of this size in the same conversation. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
 <h3>Tokens in programs that an AI wrote</h3>
-<p>The fairest comparison we have: 30 tasks, written after the last change to Kurz and its guide and before any AI had tried them. Claude Haiku (three times), Sonnet and Opus (once each) solved them in both languages, so the author of Kurz wrote none of the programs. All of them give the right answers. Comments are not counted. Tokens saved by Kurz against Python:</p>
+<p>The fairest comparison we have: 20 tasks, written before any AI had tried them and before the last improvements to Kurz and its guide, which came from mistakes in other tasks. Claude Haiku (three times), Sonnet and Opus (once each) solved them in both languages, so the author of Kurz wrote none of the programs. Only programs that give the right answers are counted, without comments. Tokens saved by Kurz against Python:</p>
 <div class="scroll"><table>
 <tr><th>Program</th><th>Haiku</th><th>Sonnet</th><th>Opus</th></tr>
-<tr><td>Room bookings, web and SQLite</td><td>73%</td><td>76%</td><td>78%</td></tr>
-<tr><td>Blog, web and SQLite</td><td>56%</td><td>62%</td><td>62%</td></tr>
-<tr><td>Budget report from CSV and JSON</td><td>58%</td><td>41%</td><td>58%</td></tr>
-<tr><td>Library fines with dates</td><td>50%</td><td>45%</td><td>30%</td></tr>
-<tr><td>Polls, web</td><td>34%</td><td>38%</td><td>49%</td></tr>
-<tr><td>Merging contacts in JSON</td><td>42%</td><td>47%</td><td>30%</td></tr>
-<tr><td>Customers and orders in SQLite</td><td>35%</td><td>33%</td><td>46%</td></tr>
-<tr><td>Weekly hours and pay</td><td>33%</td><td>34%</td><td>32%</td></tr>
-<tr><td>Survey results</td><td>18%</td><td>40%</td><td>37%</td></tr>
-<tr><td>Invoice</td><td>21%</td><td>21%</td><td>20%</td></tr>
-<tr><td>Football table</td><td>−2%</td><td>25%</td><td>11%</td></tr>
-<tr><td>Visitor sessions</td><td>10%</td><td>8%</td><td>−6%</td></tr>
-<tr><td><strong>Average of the 12 everyday programs</strong></td><td><strong>36%</strong></td><td><strong>39%</strong></td><td><strong>37%</strong></td></tr>
-<tr><td><strong>Average of the 18 small tasks</strong></td><td><strong>−2%</strong></td><td><strong>−2%</strong></td><td><strong>−9%</strong></td></tr>
+<tr><td>Library loans, web</td><td>60%</td><td>60%</td><td>66%</td></tr>
+<tr><td>Shopping list from recipes in JSON</td><td>35%</td><td>49%</td><td>54%</td></tr>
+<tr><td>Stock with SQLite</td><td>37%</td><td>36%</td><td>52%</td></tr>
+<tr><td>Memberships with dates</td><td>28%</td><td>43%</td><td>44%</td></tr>
+<tr><td>Tickets report from JSON</td><td>25%</td><td>45%</td><td>42%</td></tr>
+<tr><td>Bus timetable from CSV</td><td>41%</td><td>43%</td><td>26%</td></tr>
+<tr><td>Chat rooms, web</td><td>28%</td><td>30%</td><td>37%</td></tr>
+<tr><td>Meter readings from a log</td><td>18%</td><td>21%</td><td>39%</td></tr>
+<tr><td><strong>Average of the 8 everyday programs</strong></td><td><strong>34%</strong></td><td><strong>41%</strong></td><td><strong>45%</strong></td></tr>
+<tr><td><strong>Average of the 12 small tasks</strong></td><td><strong>13%</strong></td><td><strong>29%</strong></td><td><strong>15%</strong></td></tr>
 </table></div>
-<p>Kurz saves a lot where its built-in features do the work: web, databases, JSON, CSV and dates. In small tasks that are only logic, such as a linked list, it saves nothing; there, programs that an AI writes from the guide alone are even slightly longer. The web apps in Python use Flask; with FastAPI they would be shorter. Tokens are counted with OpenAI's o200k_base tokenizer.</p>
+<p>Kurz saves most where its built-in features do the work: web, databases, JSON, CSV and dates. In small tasks it depends on the task: here it saves 13 to 29% on average, but in 30 other tasks that AI models tried before, small tasks that were only logic, such as edit distance or a linked list, came out 2 to 9% longer in Kurz. The web apps in Python use Flask; with FastAPI they would be shorter. Tokens are counted with OpenAI's o200k_base tokenizer.</p>
 <h3 id="ai-test">What an AI spends in practice</h3>
 <p>Finished programs are only part of the cost: an AI also reads the guide, thinks and corrects its mistakes. In these runs, a model that has never seen Kurz gets the <a href="llms.txt">short guide</a> and one task, without any tools. If its program does not compile or shows the wrong thing, it gets the message and may try again. Averages per task, in tokens, here with comments:</p>
 <div class="scroll"><table>
 <tr><th>Model, language and tasks</th><th>Right the first time</th><th>Last program</th><th>All programs written</th><th>Output with thinking</th><th>Read</th></tr>
-<tr><td>Claude Haiku, Kurz, small</td><td>38 of 54</td><td>197</td><td>265</td><td>2223</td><td>1812</td></tr>
-<tr><td>Claude Haiku, Kurz, everyday</td><td>29 of 36</td><td>320</td><td>407</td><td>4374</td><td>1876</td></tr>
-<tr><td>Claude Haiku, Python, small</td><td>53 of 54</td><td>234</td><td>241</td><td>1145</td><td>95</td></tr>
-<tr><td>Claude Haiku, Python, everyday</td><td>36 of 36</td><td>562</td><td>562</td><td>2168</td><td>156</td></tr>
-<tr><td>Claude Sonnet, Kurz, small</td><td>16 of 18</td><td>195</td><td>213</td><td>908</td><td>1804</td></tr>
-<tr><td>Claude Sonnet, Kurz, everyday</td><td>11 of 12</td><td>294</td><td>322</td><td>1340</td><td>1874</td></tr>
-<tr><td>Claude Sonnet, Python, small</td><td>18 of 18</td><td>227</td><td>227</td><td>488</td><td>95</td></tr>
-<tr><td>Claude Sonnet, Python, everyday</td><td>11 of 12</td><td>547</td><td>577</td><td>1248</td><td>156</td></tr>
-<tr><td>Claude Opus, Kurz, small</td><td>17 of 18</td><td>205</td><td>212</td><td>822</td><td>1802</td></tr>
-<tr><td>Claude Opus, Kurz, everyday</td><td>9 of 12</td><td>323</td><td>413</td><td>1306</td><td>1881</td></tr>
-<tr><td>Claude Opus, Python, small</td><td>18 of 18</td><td>215</td><td>215</td><td>365</td><td>95</td></tr>
-<tr><td>Claude Opus, Python, everyday</td><td>12 of 12</td><td>608</td><td>608</td><td>1147</td><td>156</td></tr>
+<tr><td>Claude Haiku, Kurz, small</td><td>27 of 36</td><td>135</td><td>187</td><td>1507</td><td>1832</td></tr>
+<tr><td>Claude Haiku, Kurz, everyday</td><td>10 of 24</td><td>258</td><td>570</td><td>4392</td><td>1945</td></tr>
+<tr><td>Claude Haiku, Python, small</td><td>29 of 36</td><td>170</td><td>213</td><td>927</td><td>96</td></tr>
+<tr><td>Claude Haiku, Python, everyday</td><td>19 of 24</td><td>454</td><td>537</td><td>2522</td><td>180</td></tr>
+<tr><td>Claude Sonnet, Kurz, small</td><td>12 of 12</td><td>121</td><td>121</td><td>563</td><td>1813</td></tr>
+<tr><td>Claude Sonnet, Kurz, everyday</td><td>6 of 8</td><td>247</td><td>447</td><td>1581</td><td>1898</td></tr>
+<tr><td>Claude Sonnet, Python, small</td><td>12 of 12</td><td>201</td><td>201</td><td>413</td><td>83</td></tr>
+<tr><td>Claude Sonnet, Python, everyday</td><td>8 of 8</td><td>452</td><td>452</td><td>1039</td><td>156</td></tr>
+<tr><td>Claude Opus, Kurz, small</td><td>12 of 12</td><td>129</td><td>129</td><td>435</td><td>1813</td></tr>
+<tr><td>Claude Opus, Kurz, everyday</td><td>6 of 8</td><td>262</td><td>333</td><td>1115</td><td>1906</td></tr>
+<tr><td>Claude Opus, Python, small</td><td>12 of 12</td><td>178</td><td>178</td><td>323</td><td>83</td></tr>
+<tr><td>Claude Opus, Python, everyday</td><td>8 of 8</td><td>569</td><td>569</td><td>1144</td><td>156</td></tr>
 </table></div>
-<p>In total Haiku got 67 of 90 Kurz programs right the first time and 89 of 90 in Python, Sonnet 27 and 29 of 30, and Opus 26 and 30 of 30. After corrections every program worked, in both languages. An AI makes more mistakes in Kurz, which it only knows from the guide, and it thinks longer, so writing one new program costs more in total. The saving comes when code is read again: an everyday program is 221 to 273 tokens shorter in Kurz, so the 1,704 tokens of the guide are earned back after reading about seven of them. <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> has the tasks, the test and the mistakes that were made.</p>
+<p>In total Haiku got 37 of 60 Kurz programs right the first time and 48 of 60 in Python; Sonnet and Opus got 18 of 20 in Kurz and all 20 in Python. After corrections Sonnet and Opus solved everything in both languages; Haiku failed three times in Kurz, always with one of the two web apps, and never in Python. An AI makes more mistakes in Kurz, which it only knows from the guide, and mostly it thinks longer, so writing one new program costs more in total. The saving comes when code is read again: an everyday program is 171 to 273 tokens shorter in Kurz, so the 1,728 tokens of the guide are earned back after reading 7 to 11 of them. <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> has the tasks, the test and the mistakes that were made.</p>
 <h3>Tokens against other languages</h3>
 <p>The author of Kurz wrote these small programs in every language, and Kurz was improved with them, so they flatter it: against Python it saves much less in the small tasks above. They are the only ones that also exist in other languages.</p>
 <figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">

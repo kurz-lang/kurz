@@ -1,0 +1,19 @@
+calls := [5, 2, 9, 2, 0]
+pos := 0
+total := 0
+visits := {}
+visits[0] += 1
+for dest in calls:
+    direction := "stay"
+    if dest > pos: direction = "up"
+    elif dest < pos: direction = "down"
+    steps := abs(dest - pos)
+    print("{pos} -> {dest} {direction} {steps}")
+    total += steps
+    visits[dest] += 1
+    pos = dest
+print(total)
+repeated: [int] = []
+for floor in 0..9:
+    if visits.get(floor, 0) > 1: repeated.add(floor)
+print(*repeated)
