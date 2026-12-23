@@ -1370,7 +1370,7 @@ model Parser:
 
 # The .2f in "price:.2f", or ""
 # The format after the last : in "{price:>8.2f}": an optional < > or ^ (left, right, middle), a width, and .2f or +.2f
-# for decimals. {x:5} needs no spaces before the :, so that the end of {if ok: 1 else:5} is not taken for a format.
+# for decimals. A width that starts with 0 fills up with zeros. {if ok: 1 else:5} ends with a value, not with a format.
 number_format(text) =
     if not text.has(":"): return ""
     style := text.split(":")[-1]
@@ -1383,7 +1383,8 @@ number_format(text) =
             return ""
         if parts[2].replace(decimals, "") not in ["", "+"]: return ""
     if parts[1].length > 3 or (parts[1] == "" and decimals == ""): return ""
-    if parts[0] == "" and decimals == "" and text[0..<text.length - style.length - 1].has(" "): return ""
+    value := " {text[0..<text.length - style.length - 1]}"
+    if parts[0] == "" and decimals == "" and [" if ", " else", " try", " catch"].any(value.has(it)): return ""
     style
 
 # "<", "12", ".2f" for "<12.2f"
@@ -1714,6 +1715,8 @@ model Compiler:
     line: int = 0
     uses_models: bool = false                   # whether the support code must know the fields of the models
     kept_types: {text: text} = {}               # variables made with keep, by function and name
+    undecided: bool = false                     # whether m[a][1] = x was seen, where m[a] can still be a list or a map
+    decides: bool = false                       # whether this pass takes such an m[a] for a map: nothing else said more
 
     check_types() =
         for name, item in models:
@@ -1750,7 +1753,9 @@ model Compiler:
         check_types()
         before := ""
         after := "start"
-        while before != after:
+        while before != after or undecided and not decides:
+            decides = before == after
+            undecided = false
             before = after
             done = {}
             used = {}
@@ -2023,20 +2028,37 @@ model Compiler:
         pointers := if is_pointer(item_type(place.type)) or item_type(place.type) == UNKNOWN: 1 else: 0
         call(place.type, "rt_map_list", [place.owner, place.position, whole(pointers)])
 
+    # The map at place, which a map of maps starts when its key is new
+    map_at(place: Place, at) =
+        if place.where != "map" or not is_map(place.type): return take(place, at)
+        type := item_type(place.type)
+        text_keys := if key_type(place.type) == "text": 1 else: 0
+        pointers := if text_keys == 1 or type == UNKNOWN or is_pointer(type): 1 else: 0
+        call(place.type, "rt_map_map", [place.owner, place.position, whole(text_keys), whole(pointers)])
+
+    # The owner of something that is changed. In counts[a][b] += 1, counts[a] starts as an empty map.
+    changed_owner(node: Node) =
+        if node.kind == "field": field_value(node, true)
+        else if node.kind == "index": index_value(node, true)
+        else: expression(node, UNKNOWN)
+
     # Whether a name on its own means a field of the model whose method this is
     is_field(name) = scope.owner != "" and not (name in scope.locals) and models[scope.owner].place(name) >= 0
 
     find_place(target: Node) =
         if target.kind == "name": return field_place(name_value(Node("name", target.line, "self")), target.name, target.line)
-        owner := expression(target.parts[0], UNKNOWN)
+        owner := changed_owner(target.parts[0])
         needs_value(owner, target.line)
         if target.kind == "field":
+            if owner.type == UNKNOWN: decide(target.parts[0], "text", false)
             if not has_text_keys(owner.type): return field_place(owner, target.name, target.line)
             refine(target.parts[0], "\{text: {UNKNOWN}\}")
             return key_place(owner, target.name, target.line)
         position := expression(target.parts[1], UNKNOWN)
         needs_value(position, target.line)
-        if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
+        if owner.type == UNKNOWN:
+            decide(target.parts[0], position.type, position.type == "text")
+            return Place(UNKNOWN, "", owner)
         if is_list(owner.type):
             if not (position.type in ["int", UNKNOWN]):
                 mistake(target.line, "a position in a list is a whole number, not {a(position.type)}")
@@ -2045,6 +2067,13 @@ model Compiler:
             refine(target.parts[0], "\{{position.type}: {UNKNOWN}\}")
             return Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, target.line)))
         mistake(target.line, "{a(owner.type)} has no items that can be changed")
+
+    # In m[a][b] = x, m[a] is a map if b is text. Otherwise it could be a list or a model that is put there further on,
+    # so it is a map only if nothing says so.
+    decide(owner: Node, key, is_sure) =
+        if not (owner.kind in ["index", "field"]) or not (key in ["int", "text"]): return
+        if is_sure or decides: refine(owner, "\{{key}: {UNKNOWN}\}")
+        else: undecided = true
 
     # row.name gives the value for the key "name"
     has_text_keys(type) = is_map(type) and type != "\{\}" and key_type(type) in ["text", UNKNOWN]
@@ -2957,8 +2986,8 @@ model Compiler:
             call("Nothing", "rt_map_set", [result, to_item(values[j * 2]), to_item(convert(values[j * 2 + 1], type))])
         result
 
-    field_value(node: Node) =
-        owner := expression(node.parts[0], UNKNOWN)
+    field_value(node: Node, starts = false) =
+        owner := if starts: changed_owner(node.parts[0]) else: expression(node.parts[0], UNKNOWN)
         needs_value(owner, node.line)
         if node.name == "length":
             if owner.type == "text": return call("int", "rt_text_length", [owner])
@@ -2970,11 +2999,13 @@ model Compiler:
         if owner.type in models:
             if node.name in models[owner.type].methods:
                 mistake(node.line, "\"{node.name}\" is a function; call it with brackets: .{node.name}(...)")
-        if has_text_keys(owner.type): return take(key_place(owner, node.name, node.line), node.line)
+        if has_text_keys(owner.type):
+            place := key_place(owner, node.name, node.line)
+            return if starts: map_at(place, node.line) else: take(place, node.line)
         take(field_place(owner, node.name, node.line), node.line)
 
-    index_value(node: Node) =
-        owner := expression(node.parts[0], UNKNOWN)
+    index_value(node: Node, starts = false) =
+        owner := if starts: changed_owner(node.parts[0]) else: expression(node.parts[0], UNKNOWN)
         if owner.type != "text" and owner.type != UNKNOWN and not is_list(owner.type) and not is_map(owner.type):
             mistake(node.line, "{a(owner.type)} has no items")
         position := expression(node.parts[1], UNKNOWN)
@@ -2982,7 +3013,8 @@ model Compiler:
         if owner.type == UNKNOWN: return unknown()
         if is_map(owner.type):
             refine(node.parts[0], "\{{position.type}: {UNKNOWN}\}")
-            return take(Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, node.line))), node.line)
+            place := Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, node.line)))
+            return if starts: map_at(place, node.line) else: take(place, node.line)
         if not (position.type in ["int", UNKNOWN]):
             mistake(node.line, "a position in {if owner.type == "text": "text" else: "a list"} is a whole number, not {a(position.type)}")
         if owner.type == "text": call_at("text", "rt_text_get", [owner, position], node.line)
@@ -3323,7 +3355,11 @@ model Compiler:
         if parts[1] == "": return shown
         # numbers go to the right and text to the left, unless the format says
         side := if parts[0] == "": (if is_number: ">" else: "<") else: parts[0]
-        call("text", "rt_pad", [shown, whole(int(parts[1])), whole(["<", ">", "^"].find(side))])
+        if parts[1].length > 1 and parts[1].starts_with("0"):
+            number(value, node.line, "a width with zeros, such as :02,")
+            if parts[0] in ["<", "^"]: mistake(node.line, "zeros go in front of a number; leave out the {parts[0]} in :{node.name}")
+            side = "0"
+        call("text", "rt_pad", [shown, whole(int(parts[1])), whole(["<", ">", "^", "0"].find(side))])
 
     # A type as the support code reads it, with @ before the names of models: [@Person]
     shown_type(type) =

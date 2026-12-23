@@ -1,0 +1,34 @@
+# m[k][0] and m[k].n mean a list or a model if one is put there further on
+totals := {}
+for word in "a b a a".split():
+    if word in totals: totals[word][0] += 1
+    else: totals[word] = [1, 0]
+print(totals)
+
+model Player:
+    points: int = 0
+players := {}
+for word in "x y x".split():
+    if word in players: players[word].points += 3
+    else: players[word] = Player()
+print(players)
+
+# and otherwise a map
+grid := {}
+for x in 1..3: grid[x][x * 2] = "p{x}"
+print(grid)
+seen := {}
+seen.Ana.tea += 1
+seen.Ana.tea += 1
+print(seen)
+deep := {}
+deep["a"]["b"]["c"] -= 2.5
+print(deep)
+count(all, key, inner) = all[key][inner] += 1
+all := {}
+count(all, "k", "v")
+count(all, "k", "v")
+print(all)
+try: print(seen["Bo"]["tea"])
+catch problem: print(problem)
+print("Bo" in seen, seen.length)

@@ -1,0 +1,11 @@
+07:05 -005 0017 12345 0003.50 -003.50 002   8|
+1 5
+1:30
+{the = {cat = 2, mat = 1}, cat = {sat = 1, ran = 1}, sat = {on = 1}, on = {the = 1}, mat = {and = 1}, and = {the = 1}}
+2 0
+{a = {1 = ["x", "y"]}, b = {2 = ["z"]}}
+{tea = {green = {2026 = 2.5}, black = {2025 = 1.5}}}
+200 150 2236050
+{Oslo = {tea = 2}, Lima = {cake = 4}}
+error on line 37: there is no key "dog" in this map; .get(key, other) gives another value when it is missing
+exit 1

@@ -1,0 +1,3 @@
+zeros_on_text.kurz, line 2: a width with zeros, such as :02, needs a number, not text
+    print("{name:05}")
+exit 1

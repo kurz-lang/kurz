@@ -1,0 +1,3 @@
+zeros_after.kurz, line 2: zeros go in front of a number; leave out the < in :<05
+    print("{n:<05}")
+exit 1

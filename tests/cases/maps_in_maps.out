@@ -1,0 +1,8 @@
+{a = [3, 0], b = [1, 0]}
+{x = Player(points = 3), y = Player(points = 0)}
+{1 = {2 = "p1"}, 2 = {4 = "p2"}, 3 = {6 = "p3"}}
+{Ana = {tea = 2}}
+{a = {b = {c = -2.5}}}
+{k = {v = 2}}
+there is no key "Bo" in this map; .get(key, other) gives another value when it is missing
+false 1

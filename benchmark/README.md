@@ -81,7 +81,7 @@ Some mistakes were only an extra word in the output, in both languages. Those th
 - `follows[a][b] += 1` stops when `a` is new; all three models expected it to work.
 - `round(x, 2)`, `+` for two lists and `name(...):` instead of `name(...) =` are errors, which the message explained.
 
-They are not fixed in the version that was measured.
+The first two were fixed after these runs, so the numbers are from before that.
 
 ### When does Kurz pay off?
 

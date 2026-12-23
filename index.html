@@ -271,6 +271,7 @@ A plain bracket: { and a quote: "</pre>
 <tr><td><code>{x:.2f}</code></td><td>A number with 2 decimal places (any number of digits works)</td></tr>
 <tr><td><code>{x:+.2f}</code></td><td>The same, always showing + or -</td></tr>
 <tr><td><code>{name:&lt;10}</code> <code>{x:&gt;5}</code> <code>{x:^7}</code></td><td>At least 10, 5 or 7 characters wide, on the left, right or in the middle, as for a table. Without <code>&lt;</code> or <code>&gt;</code>, numbers go to the right and text to the left. It works with decimals too: <code>{price:&gt;8.2f}</code></td></tr>
+<tr><td><code>{n:02}</code> <code>{x:06.2f}</code></td><td>A number with zeros in front, at least 2 or 6 characters wide, such as <code>05</code> and <code>003.50</code>; for a clock, <code>{t // 60}:{t % 60:02}</code></td></tr>
 <tr><td><code>\n</code>, <code>\t</code> and <code>\r</code></td><td>A new line, a tab and a carriage return</td></tr>
 <tr><td><code>\"</code> <code>\\</code> <code>\{</code> <code>\}</code></td><td>The character itself</td></tr>
 </table></div>
@@ -453,6 +454,7 @@ print(user.name, user)</pre>
 <tr><td><code>ages.Ana</code></td><td>The value; stops the program if the key is missing. For a key in a variable, with spaces or signs, or a number, use brackets: <code>ages[name]</code>, <code>ages["full name"]</code>, <code>squares[2]</code>. <code>ages["Ana"]</code> is the same as <code>ages.Ana</code></td></tr>
 <tr><td><code>ages.Ana += 1</code></td><td>Adds to the value. A missing key starts from 0. <code>-=</code> and <code>++</code> work too</td></tr>
 <tr><td><code>groups[key].add(x)</code></td><td>Adds to the list kept under the key. A missing key starts with an empty list, so <code>for word in words: groups[word[0..0]].add(word)</code> groups words by their first letter</td></tr>
+<tr><td><code>sales[shop][item] += 1</code></td><td>Changes a map inside a map. The inner map starts empty if it is missing; reading a missing key still stops the program</td></tr>
 <tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
 <tr><td><code>.remove(key)</code></td><td>Removes the key and gives back whether it was there</td></tr>
 <tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
@@ -2005,7 +2007,6 @@ int main(void) {
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>. Giving one to a list function works: <code>row.map(text)</code>.</li>
-<li>Widths in text fill up with spaces: <code>{n:02}</code> does not add a zero in front.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 </ul>
 

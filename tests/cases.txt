@@ -172,3 +172,7 @@ forgiving
 sort_unused
 bracket_in_text
 sent_no_type
+zeros
+maps_in_maps
+zeros_on_text
+zeros_after
