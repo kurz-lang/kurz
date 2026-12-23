@@ -1,0 +1,35 @@
+model Cache:
+    data: {text: int}
+    order: [text]
+
+CAPACITY :: 3
+cache := Cache({}, [])
+
+touch(key: text) =
+    cache.order = cache.order.where(it != key)
+    cache.order.add(key)
+
+put(key: text, value: int) =
+    if not (key in cache.data) and cache.data.length >= CAPACITY:
+        oldest := cache.order[0]
+        cache.data.remove(oldest)
+        cache.order.remove_at(0)
+    cache.data[key] = value
+    touch(key)
+
+get(key: text) =
+    result := "missing"
+    if key in cache.data:
+        touch(key)
+        result = text(cache.data[key])
+    result
+
+put("a", 1)
+put("b", 2)
+put("c", 3)
+print(get("a"))
+put("d", 4)
+print(get("b"))
+print(get("c"))
+put("e", 5)
+print(cache.data.keys().sort().join(" "))

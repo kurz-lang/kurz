@@ -1,0 +1,11 @@
+arrivals := [0, 2, 3, 10, 11]
+needs := [4, 3, 2, 5, 1]
+free := 0
+total := 0
+for i, arrival in arrivals:
+    start := if free > arrival: free else: arrival
+    wait := start - arrival
+    print("{i + 1} {start} {wait}")
+    total += wait
+    free = start + needs[i]
+print("{total / arrivals.length:.2f}")

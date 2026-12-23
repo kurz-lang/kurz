@@ -1,0 +1,21 @@
+model Item:
+    name: text
+    stock: int = 0
+
+model Buy:
+    name: text
+
+items := [Item("tea", 2), Item("cake", 0)]
+
+buy_item(buy: Buy) =
+    found := items.where(it.name == buy.name)
+    if not found: fail(404, "unknown item")
+    item := found[0]
+    if item.stock <= 0: fail(409, "out of stock")
+    item.stock -= 1
+    item
+
+serve(8000, {
+    "GET /items" = request => items
+    "POST /buy" = buy_item
+})

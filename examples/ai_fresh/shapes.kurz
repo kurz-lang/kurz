@@ -1,0 +1,16 @@
+model Shape:
+    name: text
+    area: float
+
+circle(radius: float) = Shape("circle", PI * radius * radius)
+
+rectangle(width: float, height: float) = Shape("rectangle", width * height)
+
+triangle(a: float, b: float, c: float) =
+    s := (a + b + c) / 2
+    Shape("triangle", sqrt(s * (s - a) * (s - b) * (s - c)))
+
+shapes := [circle(2), rectangle(3, 4), triangle(3, 4, 5)]
+
+for shape in shapes.sort(-it.area):
+    print("{shape.name} {shape.area:.2f}")

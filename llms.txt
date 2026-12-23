@@ -43,7 +43,7 @@ biggest(numbers, start = 0) =                    # the last value is the result;
 ## Built in
 
 - Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .title .split(",") .split() .lines() .characters() .repeat(3) .wrap(30)`, `.any(it in "aeiou")`; `int("4") float("2.5") text(4)`
-- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count() .count(.city) .group(.city)`; `.sort(-it.age)`, and `.max(f)` gives the item. `x in items`, `print(*items)`.
+- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count() .count(.city) .group(.city)`; `.sort(-it.age)` gives a new list, and `.max(f)` gives the item. `x in items`, `print(*items)`.
 - Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`; `ages.Ana`, `ages[name]`, `"Ana" in ages`, `.get(key, other) .remove(key) .keys() .values() .sort()` (by key) `.top(3)` (largest). Keys are text or int, in the order added.
 - `ask("Name? ") arguments() random(1, 6) min max sqrt power abs round floor ceil PI`
 - Files: `read(path) read(path, "")` (if missing) `write(path, text) read_csv(path)` (maps of text) `file_exists delete_file make_folder`

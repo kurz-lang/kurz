@@ -1090,7 +1090,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,650 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a> with 20 tasks, two AI models solved all of them with it.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,700 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a> with 20 tasks, two AI models solved all of them with it.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -1893,7 +1893,7 @@ int main(void) {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,650 tokens, so short talks with an AI can cost more.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,700 tokens, so short talks with an AI can cost more.</li>
 <li>C and Go are still faster in some programs, and they can do several things at once.</li>
 </ul>
 <h3>A web app</h3>
@@ -1949,6 +1949,16 @@ int main(void) {
 <tr><td>Claude Sonnet, Python</td><td>19 of 20</td><td>20</td><td>249</td><td>253</td><td><strong>490</strong></td><td><strong>92</strong></td></tr>
 </table></div>
 <p>So an AI can write Kurz from the guide alone, and the code it writes is 26 to 39% shorter, mistakes included. But it thinks longer about a language it has never seen, and it has to read the guide, so for one small program Kurz still costs more in total. The first version of the guide got 31 of 40 right; the mistakes led to changes in Kurz, its messages and the guide, so these tasks are no longer new to it. A guide of 1,480 tokens did worse than the one of 1,660. The runs vary by a few programs each time. <code>benchmark/ai</code> has the tasks and the test.</p>
+<p>Because those tasks were used to improve Kurz, there are 20 fresh ones too, which it had not been tuned for:</p>
+<div class="scroll"><table>
+<tr><th>Model and language</th><th>Right the first time</th><th>Solved</th><th>Last program</th><th>All programs written</th><th>Output with thinking</th><th>Read</th></tr>
+<tr><td>Claude Haiku, Kurz, before any change</td><td>38 of 60</td><td>59</td><td>169</td><td><strong>239</strong></td><td>2160</td><td>1806</td></tr>
+<tr><td>Claude Haiku, Kurz, after fixes</td><td>41 of 60</td><td>60</td><td>170</td><td><strong>227</strong></td><td>2120</td><td>1804</td></tr>
+<tr><td>Claude Haiku, Python</td><td><strong>54 of 60</strong></td><td>60</td><td>251</td><td>281</td><td><strong>984</strong></td><td><strong>88</strong></td></tr>
+<tr><td>Claude Sonnet, Kurz, after fixes</td><td>20 of 20</td><td>20</td><td>154</td><td><strong>154</strong></td><td>723</td><td>1788</td></tr>
+<tr><td>Claude Sonnet, Python</td><td>20 of 20</td><td>20</td><td>250</td><td>250</td><td><strong>475</strong></td><td><strong>86</strong></td></tr>
+</table></div>
+<p>A small model makes more mistakes in Kurz than in Python, which it knows from training; a stronger one does not. Counting the thinking, writing small programs costs an AI more in Kurz. The saving comes when code is read again: the guide is earned back after reading the Kurz version of about 5,700 tokens of Python, and the extra thinking comes on top.</p>
 <h3>Tokens in many small tasks</h3>
 <p>One program can be lucky, so these are averages. Every task shows the same result in each language.</p>
 <figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">

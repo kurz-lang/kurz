@@ -492,7 +492,7 @@ model Library:
 
 # In words.map(LETTERS.find(it)), it belongs to map, because find does not take a function.
 # These give something new, so on a line of their own they do nothing
-GIVES_NEW :: ["sort", "reverse", "copy", "where", "upper", "lower", "title", "trim", "replace"]
+GIVES_NEW :: ["sort", "reverse", "copy", "upper", "lower", "title", "trim", "replace"]
 
 # These also work without brackets, as .length does
 BARE_LIST :: ["sum", "average", "min", "max", "sort", "reverse", "copy"]

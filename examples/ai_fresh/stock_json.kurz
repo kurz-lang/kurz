@@ -1,0 +1,17 @@
+model Warehouse:
+    city: text
+    items: {text: int}
+
+model Stock:
+    warehouses: [Warehouse]
+
+data := from_json(read("stock.json"), Stock)
+totals: {text: int} = {}
+for w in data.warehouses:
+    for name, n in w.items:
+        totals[name] += n
+for name, n in totals.sort():
+    print("{name} {n}")
+for w in data.warehouses:
+    if not w.items:
+        print("empty: {w.city}")

@@ -1,0 +1,18 @@
+to_binary(number: int) =
+    result := ""
+    rest := number
+    for step in 1..40:
+        if rest > 0:
+            result = text(rest - rest // 2 * 2) + result
+            rest = rest // 2
+    if not result: result = "0"
+    result
+
+from_binary(bits: text) =
+    value := 0
+    for c in bits.characters():
+        value = value * 2 + int(c)
+    value
+
+for n in [0, 5, 64, 1023]: print("{n} = {to_binary(n)}")
+print(from_binary("1011") + from_binary("110"))

@@ -70,7 +70,25 @@ With FastAPI instead of Flask, expenses saves 42%. Writing them showed that `rea
 | Claude Sonnet, Kurz | 20 of 20 | 20 | 155 | 155 | 668 | 1751 |
 | Claude Sonnet, Python | 19 of 20 | 20 | 249 | 253 | 490 | 92 |
 
-The first guide got 31 of 40 right with Haiku. Its mistakes led to changes in Kurz, its messages and the guide, so the tasks are no longer unseen: a new set would be a fairer test. Three tasks were also reworded, for both languages. The code is shorter even with the corrections, but the guide and the longer thinking make a single small program cost more in total.
+The first guide got 31 of 40 right with Haiku. Its mistakes led to changes in Kurz, its messages and the guide, so the tasks are no longer unseen; the next section has new ones. Three tasks were also reworded, for both languages. The code is shorter even with the corrections, but the guide and the longer thinking make a single small program cost more in total.
+
+### Fresh tasks
+
+The tasks above helped to improve Kurz, so they flatter it. `ai/fresh.py` has 20 others, written before any AI had tried them (`test.py ... --fresh`):
+
+| Model and language | Right the first time | Solved | Last program | All programs written | Output with thinking | Read |
+|---|---|---|---|---|---|---|
+| Claude Haiku, Kurz, before any change | 38 of 60 | 59 | 169 | 239 | 2160 | 1806 |
+| Claude Haiku, Kurz, after the fixes | 41 of 60 | 60 | 170 | 227 | 2120 | 1804 |
+| Claude Haiku, Python | 54 of 60 | 60 | 251 | 281 | 984 | 88 |
+| Claude Sonnet, Kurz, after the fixes | 20 of 20 | 20 | 154 | 154 | 723 | 1788 |
+| Claude Sonnet, Python | 20 of 20 | 20 | 250 | 250 | 475 | 86 |
+
+So a small model makes clearly more mistakes in Kurz than in Python, which it knows from training; a stronger one does not. The first run led to fixes in Kurz: a name can be used again after a loop, a `sort` whose result is not used is an error, and some messages are clearer. Two tasks were unclear about what to print, for both languages, and were left as they are. After these runs the guide got three more words, about `sort`, which were not measured.
+
+### When does Kurz pay off?
+
+Not yet for writing alone. With its thinking, Sonnet wrote 723 tokens per small task in Kurz and 475 in Python, so the guide is never earned back by writing: each new program costs about 250 tokens more, although the program itself is 96 tokens shorter. The saving is in code that is read again: every time an AI reads existing code, Kurz is 30% shorter in the everyday programs. The 1,700 tokens of the guide are saved once an AI reads about 5,700 tokens of Python, about 480 lines, as Kurz instead; the extra thinking comes on top. These are counts of tokens, not prices: output usually costs several times more than input, which makes the thinking weigh more.
 
 ## One program in seven languages
 

@@ -1,0 +1,20 @@
+is_prime(n) =
+    if n < 4: return n > 1
+    not (2..floor(sqrt(n))).any(n % it == 0)
+
+primes := (2..100).where(is_prime(it))
+print(primes[0..<10].map(text(it)).join(","))
+
+print((2..<10000).where(is_prime(it)).sum())
+
+m := 360
+parts: [text] = []
+for d in 2..360:
+    e := 0
+    for k in 1..10:
+        if m % d == 0:
+            m = m // d
+            e += 1
+    if e == 1: parts.add(text(d))
+    elif e > 1: parts.add("{d}^{e}")
+print(parts.join(" * "))

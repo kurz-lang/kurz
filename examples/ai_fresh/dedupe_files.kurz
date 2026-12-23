@@ -1,0 +1,18 @@
+make_folder("data")
+write("data/a.txt", "one")
+write("data/b.txt", "two")
+write("data/c.txt", "one")
+
+names := ["a.txt", "b.txt", "c.txt"]
+firsts: {text: text} = {}
+different := 0
+for name in names:
+    content := read("data/" + name)
+    if content in firsts:
+        print("{name} = {firsts[content]}")
+    else:
+        firsts[content] = name
+        different += 1
+
+write("summary.txt", "{names.length} files, {different} different")
+print(read("summary.txt"))

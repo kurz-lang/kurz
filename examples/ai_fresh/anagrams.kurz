@@ -1,0 +1,9 @@
+words := ["listen", "silent", "tea", "enlist", "eat", "stone", "ate", "notes", "dog"]
+groups := {}
+for w in words: groups[w.characters().sort().join("")].add(w)
+
+result := []
+for key, group in groups:
+    if group.length >= 2: result.add(group.sort())
+
+for g in result.sort(it[0]): print(g.join(" "))

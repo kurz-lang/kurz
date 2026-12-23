@@ -1,0 +1,22 @@
+model Entry:
+    subject: text
+    grade: float
+
+rows := read_csv("grades.csv")
+groups := {}
+skipped := 0
+
+for row in rows:
+    try:
+        g := float(row.grade)
+        groups[row.student].add(Entry(row.subject, g))
+    catch problem:
+        skipped += 1
+
+for name in groups.keys().sort():
+    entries := groups[name]
+    avg := entries.map(.grade).average()
+    best := entries.max(.grade)
+    print("{name} {avg:.1f} {best.subject}")
+
+print("skipped {skipped}")

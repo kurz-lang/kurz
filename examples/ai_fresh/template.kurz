@@ -1,0 +1,13 @@
+fill(template: text, values: {text: text}) =
+    parts := template.split("<<")
+    result := parts[0]
+    for part in parts[1..]:
+        stop := part.find(">>")
+        key := part[..<stop]
+        rest := part[(stop + 2)..]
+        result = result + values.get(key, "?") + rest
+    result
+
+amount := 12.5
+values := {name = "Ana", sum = "{amount:.2f}"}
+print(fill("Dear <<name>>, you owe <<sum>> by <<day>>. Bye <<name>>!", values))

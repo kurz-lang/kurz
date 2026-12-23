@@ -1,0 +1,24 @@
+model Meeting:
+    name: text
+    start: int
+    finish: int
+    duration() = finish - start
+
+parse(line: text) =
+    Meeting(line[12..], int(line[..<2]) * 60 + int(line[3..<5]), int(line[6..<8]) * 60 + int(line[9..<11]))
+
+lines := ["09:00-10:30 Plan", "10:00-11:00 Call", "11:00-12:15 Review", "12:00-13:00 Lunch"]
+meetings := lines.map(parse)
+
+n := meetings.length
+for i in 0..<n:
+    for j in (i + 1)..<n:
+        a := meetings[i]
+        b := meetings[j]
+        if a.start < b.finish and b.start < a.finish:
+            print("{a.name} / {b.name}")
+
+total := meetings.map(.duration()).sum()
+mins := total % 60
+mtext := if mins < 10: "0{mins}" else: "{mins}"
+print("{total // 60}:{mtext}")

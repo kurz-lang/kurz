@@ -1,0 +1,23 @@
+LOWER :: "abcdefghijklmnopqrstuvwxyz"
+UPPER :: "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+shift_char(c: text, n: int) =
+    result := c
+    if LOWER.has(c):
+        result = LOWER[(LOWER.find(c) + n % 26 + 26) % 26]
+    elif UPPER.has(c):
+        result = UPPER[(UPPER.find(c) + n % 26 + 26) % 26]
+    result
+
+encode(message: text, n: int) =
+    out := ""
+    for c in message.characters():
+        out = out + shift_char(c, n)
+    out
+
+decode(message: text, n: int) = encode(message, -n)
+
+original := "Hello, World! xyz"
+encoded := encode(original, 3)
+print(encoded)
+print(decode(encoded, 3))
