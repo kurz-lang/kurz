@@ -1,0 +1,12 @@
+nums := [4, 8, 15, 16, 23, 42]
+
+for i in 0..3:
+    avg := (nums[i] + nums[i + 1] + nums[i + 2]) / 3
+    print("{avg:.2f}")
+
+ordered := nums.sort()
+median := (ordered[2] + ordered[3]) / 2
+mean := nums.average()
+variance := nums.map(x => (x - mean) * (x - mean)).average()
+deviation := sqrt(variance)
+print("{median:.3f} {deviation:.3f}")

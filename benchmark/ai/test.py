@@ -40,10 +40,19 @@ TRIES = 4
 def ask(model, prompt):
     command = [shutil.which("claude"), "-p", "--model", model, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
                "--no-session-persistence", "--output-format", "json", "--system-prompt", "You write programs. Answer with one code block that holds the whole program, and nothing else."]
-    done = subprocess.run(command, input=prompt, capture_output=True, text=True, encoding="utf-8", cwd=tempfile.gettempdir(), timeout=400)
-    answer = json.loads(done.stdout)
-    if answer.get("is_error"):
-        raise RuntimeError(answer.get("result"))
+    for again in range(4):  # the service can be busy; that is not a mistake of the AI
+        try:
+            done = subprocess.run(command, input=prompt, capture_output=True, text=True, encoding="utf-8", cwd=tempfile.gettempdir(), timeout=900)
+            answer = json.loads(done.stdout)
+            if not answer.get("is_error"):
+                break
+            trouble = answer.get("result")
+        except (subprocess.TimeoutExpired, ValueError) as problem:
+            trouble = problem
+        print("no answer from the service:", str(trouble)[:200], file=sys.stderr, flush=True)
+        time.sleep(30)
+    else:
+        raise RuntimeError(trouble)
     text = answer["result"]
     block = re.search(r"```\w*\r?\n(.*?)```", text, re.S)
     return (block.group(1) if block else text), answer["usage"]["output_tokens"]

@@ -1,0 +1,27 @@
+model Contact:
+    name: text
+    email: text
+    phone: text = ""
+
+contacts := from_json(read("contacts.json"), [Contact])
+
+merged: [Contact] = []
+seen: {text: int} = {}
+
+for c in contacts:
+    key := c.email.trim().lower()
+    if key in seen:
+        existing := merged[seen[key]]
+        if not existing.phone.trim() and c.phone.trim():
+            existing.phone = c.phone.trim()
+    else:
+        seen[key] = merged.length
+        merged.add(Contact(c.name, key, c.phone.trim()))
+
+write("merged.json", to_json(merged))
+
+result := from_json(read("merged.json"), [Contact])
+for c in result.sort(it.name):
+    phone := if c.phone: c.phone else: "-"
+    print("{c.name} <{c.email}> {phone}")
+print("merged {contacts.length - merged.length}")

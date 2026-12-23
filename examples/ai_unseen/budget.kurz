@@ -1,0 +1,36 @@
+model Expense:
+    category: text
+    amount: float
+    note: text
+
+budget := from_json(read("budget.json"), {text: float})
+rows := read_csv("spent.csv")
+expenses: [Expense] = []
+spent: {text: float} = {}
+for row in rows:
+    if row["date"].starts_with("2026-03"):
+        amount := float(row["amount"])
+        expenses.add(Expense(row["category"], amount, row["note"]))
+        spent[row["category"]] += amount
+
+names: [text] = []
+for k in budget.keys(): names.add(k)
+for k in spent.keys():
+    if not (k in names): names.add(k)
+
+for name in names.sort():
+    s := spent.get(name, 0.0)
+    line := "{name:<10}{s:>9.2f}"
+    if name in budget:
+        limit := budget[name]
+        line = line + " of {limit:.2f}"
+        if s > limit: line = line + " OVER"
+    else:
+        line = line + " no limit"
+    print(line)
+
+total := expenses.map(.amount).sum()
+print("total {total:.2f}")
+if expenses:
+    best := expenses.max(.amount)
+    print("largest: {best.amount:.2f} {best.category} ({best.note})")

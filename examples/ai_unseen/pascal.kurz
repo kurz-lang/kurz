@@ -1,0 +1,7 @@
+row := [1]
+for r in 0..<6:
+    print(row.map(x => text(x)).join(" "))
+    nxt := [1]
+    for i in 1..<row.length: nxt.add(row[i - 1] + row[i])
+    nxt.add(1)
+    row = nxt

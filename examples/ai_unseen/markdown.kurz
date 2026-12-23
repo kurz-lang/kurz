@@ -1,0 +1,28 @@
+bold(s) =
+    parts := s.split("**")
+    result := ""
+    for i, part in parts:
+        if i - i // 2 * 2 == 1: result = result + "<b>" + part + "</b>"
+        else: result = result + part
+    result
+
+markdown(lines) =
+    out := []
+    in_list := false
+    for line in lines:
+        if line.starts_with("- "):
+            if not in_list:
+                out.add("<ul>")
+                in_list = true
+            out.add("<li>" + bold(line[2..]) + "</li>")
+        else:
+            if in_list:
+                out.add("</ul>")
+                in_list = false
+            if line.starts_with("# "): out.add("<h1>" + bold(line[2..]) + "</h1>")
+            elif line: out.add("<p>" + bold(line) + "</p>")
+    if in_list: out.add("</ul>")
+    out.join("\n")
+
+lines := ["# Shop", "", "We sell **good** tea.", "- green", "- **black** and white", "Bye"]
+print(markdown(lines))

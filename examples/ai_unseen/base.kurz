@@ -1,0 +1,35 @@
+DIGITS :: "0123456789abcdef"
+
+to_base(n: int, base: int) =
+    if n == 0: return "0"
+    m := abs(n)
+    out := ""
+    for k in 1..64:
+        if m > 0:
+            r := m - m // base * base
+            out = DIGITS[r..r] + out
+            m = m // base
+    if n < 0: out = "-" + out
+    out
+
+from_base(s: text, base: int) =
+    negative := s.starts_with("-")
+    body := if negative: s[1..] else: s
+    result := 0
+    for c in body.characters():
+        d := -1
+        for i, x in DIGITS[..<base].characters():
+            if x == c: d = i
+        if d < 0: fail("bad digit {c}")
+        result = result * base + d
+    if negative: result = -result
+    result
+
+print(to_base(255, 16))
+print(to_base(100, 7))
+print(to_base(-10, 2))
+print(to_base(0, 3))
+try:
+    print(from_base("zz", 16))
+catch problem:
+    print(problem)

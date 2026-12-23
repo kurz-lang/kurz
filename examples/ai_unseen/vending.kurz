@@ -1,0 +1,31 @@
+prices := {water = 100, juice = 150, nuts = 120}
+stock := {water = 1, juice = 1, nuts = 1}
+wallet := {money = 0}
+
+insert(amount: int) =
+    wallet["money"] += amount
+
+choose(item: text) =
+    if stock[item] == 0:
+        print("sold out")
+    elif wallet["money"] < prices[item]:
+        print("not enough money")
+    else:
+        change := wallet["money"] - prices[item]
+        stock[item] -= 1
+        wallet["money"] = 0
+        print("{item}, change {change}")
+
+refund() =
+    back := wallet["money"]
+    wallet["money"] = 0
+    print("refund {back}")
+
+insert(100)
+choose("juice")
+insert(100)
+choose("juice")
+choose("juice")
+insert(200)
+choose("nuts")
+refund()

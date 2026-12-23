@@ -1,0 +1,53 @@
+model Session:
+    visitor: text
+    start: int
+    end: int
+    pages: [text]
+    key() = "{start + 10000} {visitor}"
+
+minutes(t: text) = int(t[..<2]) * 60 + int(t[3..])
+
+pad(n: int) =
+    if n < 10: "0" + text(n)
+    else: text(n)
+
+fmt(m: int) =
+    h := m // 60
+    mm := m - h * 60
+    pad(h) + ":" + pad(mm)
+
+sessions: [Session] = []
+current: {text: Session} = {}
+counts: {text: int} = {}
+
+for line in read("visits.txt").lines():
+    if line.trim():
+        parts := line.split()
+        v := parts[0]
+        m := minutes(parts[1])
+        p := parts[2]
+        counts[p] += 1
+        if v in current and m - current[v].end <= 30:
+            s := current[v]
+            s.end = m
+            s.pages.add(p)
+        else:
+            s := Session(v, m, m, [p])
+            sessions.add(s)
+            current[v] = s
+
+ordered := sessions.sort(.key())
+for s in ordered:
+    pages := s.pages.join(" ")
+    print("{s.visitor} {fmt(s.start)}-{fmt(s.end)} {pages}")
+
+avg := sessions.map(it.end - it.start).average()
+print("average {avg:.1f}")
+
+best := ""
+bestn := 0
+for page, n in counts:
+    if n > bestn:
+        best = page
+        bestn = n
+print("top {best} {bestn}")

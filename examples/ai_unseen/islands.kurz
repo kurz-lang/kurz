@@ -1,0 +1,22 @@
+rows := ["##..#", "#..##", "..#..", ".###.", "#...#"]
+h := rows.length
+w := rows[0].length
+seen: [int] = []
+
+fill(r, c) =
+    if r < 0 or c < 0 or r >= h or c >= w: return 0
+    if rows[r][c] != "#" or (r * w + c) in seen: return 0
+    seen.add(r * w + c)
+    1 + fill(r + 1, c) + fill(r - 1, c) + fill(r, c + 1) + fill(r, c - 1)
+
+count := 0
+biggest := 0
+for r in 0..<h:
+    for c in 0..<w:
+        size := fill(r, c)
+        if size > 0:
+            count += 1
+            if size > biggest: biggest = size
+
+print(count)
+print(biggest)

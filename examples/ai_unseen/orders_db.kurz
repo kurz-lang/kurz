@@ -1,0 +1,36 @@
+model Customer:
+    name: text
+    city: text
+
+model Order:
+    customer: int
+    date: Time
+    amount: float
+
+customers := table("shop.db", Customer)
+orders := table("shop.db", Order)
+
+if customers.count() == 0:
+    ana := customers.add(Customer("Ana", "Lima"))
+    bo := customers.add(Customer("Bo", "Oslo"))
+    cy := customers.add(Customer("Cy", "Lima"))
+    orders.add(Order(ana, parse_time("2026-01-05 00:00"), 20.5))
+    orders.add(Order(ana, parse_time("2026-02-10 00:00"), 79.5))
+    orders.add(Order(bo, parse_time("2026-01-20 00:00"), 45.0))
+
+totals := {}
+all_orders := orders.all()
+for c in customers.all().sort(.name):
+    mine := all_orders.where(it.customer == c.id)
+    sum := mine.map(.amount).sum()
+    print("{c.name} ({c.city}): {mine.length} orders, {sum:.2f}")
+    totals[c.city] += sum
+
+for city in totals.keys().sort(-totals[it]):
+    print("{city} {totals[city]:.2f}")
+
+cutoff := parse_time("2026-02-01 00:00")
+for o in orders.all():
+    if o.date < cutoff: orders.remove(o.id)
+
+print("{orders.count()} left")

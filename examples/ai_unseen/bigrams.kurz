@@ -1,0 +1,20 @@
+text := "the cat sat on the mat and the cat ran"
+words := text.split()
+follow: {text: {text: int}} = {}
+for i in 0..<(words.length - 1):
+    a := words[i]
+    b := words[i + 1]
+    if not (a in follow): follow[a] = {}
+    follow[a][b] += 1
+
+for w in follow.keys().sort():
+    nexts := follow[w]
+    if nexts.keys().length > 1:
+        parts: [text] = []
+        top := nexts.values().max()
+        names := nexts.keys().sort()
+        for c in top..1 by -1:
+            for k in names:
+                if nexts[k] == c: parts.add("{k} {c}")
+        joined := parts.join(", ")
+        print("{w}: {joined}")

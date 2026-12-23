@@ -1,5 +1,5 @@
-"""A second set of tasks for benchmark/ai/test.py (--fresh). Kurz and its guide were not changed for these before they
-were first measured, so they show better how it does with work that it was not made for."""
+"""A second set of tasks for benchmark/ai/test.py (--set fresh). They helped to improve Kurz, so unseen.py has replaced
+them."""
 
 STOCK = '{"warehouses":[{"city":"Oslo","items":{"bolt":120,"nut":40}},{"city":"Lima","items":{"bolt":15,"gear":7}},{"city":"Cairo","items":{}}]}'
 

@@ -1,0 +1,25 @@
+to_minutes(t: text) =
+    parts := t.trim().split(":")
+    int(parts[0]) * 60 + int(parts[1])
+
+clock(m: int) =
+    h := m // 60
+    r := m - h * 60
+    pad := if r < 10: "0" else: ""
+    "{h}:{pad}{r}"
+
+LIMIT :: 2280
+RATE :: 20.0
+
+totals := {}
+for row in read_csv("times.csv"):
+    worked := to_minutes(row.end) - to_minutes(row.start)
+    if worked > 360: worked = worked - 30
+    totals[row.name] += worked
+
+for name in totals.keys().sort():
+    total := totals[name]
+    ot := if total > LIMIT: total - LIMIT else: 0
+    regular := total - ot
+    pay := (regular + ot * 1.5) / 60 * RATE
+    print("{name} {clock(total)} {clock(ot)} {pay:.2f}")

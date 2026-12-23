@@ -67,13 +67,19 @@ def memory(process):
     return int(status.read_text().split("VmRSS:")[1].split()[0]) / 1024
 
 
-def try_app(command):
+def connect(visitor):
+    """Flask closes every connection, and Windows keeps its port for two minutes: each round has its own address."""
+    address = (f"127.0.0.{visitor}", 0) if os.name == "nt" else None
+    return http.client.HTTPConnection("127.0.0.1", 8000, timeout=10, source_address=address)
+
+
+def try_app(command, visitor):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         process = subprocess.Popen(command, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             while True:
                 try:
-                    connection = http.client.HTTPConnection("127.0.0.1", 8000, timeout=10)
+                    connection = connect(visitor)
                     ask(connection, "GET", "/totals")
                     break
                 except OSError:
@@ -82,7 +88,7 @@ def try_app(command):
                     time.sleep(0.02)
             answers = []
             for step in STEPS:
-                status, text = ask(http.client.HTTPConnection("127.0.0.1", 8000, timeout=10), *step)
+                status, text = ask(connect(visitor), *step)
                 # an incomplete expense gets 400 in two of the apps and 422 in the other
                 answers.append((status if status < 400 or status == 404 else "refused", json.loads(text) if status == 200 else None))
             start = time.perf_counter()
@@ -106,9 +112,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as build:
     commands = {name: [sys.executable, path] for name, path in SOURCES.items()}
     commands["Kurz"] = [source.with_suffix(".exe" if os.name == "nt" else "")]
     results = {name: [] for name in SOURCES}
-    for _ in range(ROUNDS):
-        for name, command in commands.items():
-            results[name].append(try_app(command))
+    for round in range(ROUNDS):
+        for at, (name, command) in enumerate(commands.items()):
+            results[name].append(try_app(command, 2 + round * len(commands) + at))
 
 expected = results["Kurz"][0][0]
 own = tokens(SOURCES["Kurz"])
