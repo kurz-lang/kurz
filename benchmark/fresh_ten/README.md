@@ -1,6 +1,6 @@
 # Ten fresh programs in eight languages
 
-Ten programs that were not in this repository before, from 13 lines to about 190, each in Kurz, C, Rust, Go, Nim, JavaScript, Python and Lua.
+Ten programs that were not in this repository before, from 15 to about 160 lines in Kurz, each in Kurz, C, Rust, Go, Nim, JavaScript, Python and Lua.
 Every language has the same algorithm, input and output, in its normal style, and may use its own standard library.
 Kurz was written without its documentation, only from the compiler's messages. All 80 programs print the same as `expected.txt`.
 
