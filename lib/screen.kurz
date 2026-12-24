@@ -197,10 +197,10 @@ model Area:
     # How far something is: part goes from 0 to 1. Without a label it shows the percentage.
     progress(part: float, label = "", look = "green") =
         done := max(0.0, min(1.0, part)) * width
-        full := floor(done)
+        full := kurz_screen_floor(done)
         Area(x, y, full, height).clear("{look} inverted")
         for line in 0..<height:
-            if full < width: self.write_at(full, line, " ▏▎▍▌▋▊▉"[floor((done - full) * 8)], look)
+            if full < width: self.write_at(full, line, " ▏▎▍▌▋▊▉"[max(0, kurz_screen_floor((done - full) * 8))], look)
         shown := if label: label else: "{max(0.0, min(1.0, part)) * 100:.0f}%"
         self.write_at(kurz_screen_start_of(shown, width, "center"), height // 2, shown)
 
@@ -208,7 +208,7 @@ model Area:
     thin_progress(part: float, label = "", look = "green") =
         shown := if label: label else: "{max(0.0, min(1.0, part)) * 100:.0f}%"
         at := self.write_at(0, 0, "{shown} ")
-        full := at + round(max(0.0, min(1.0, part)) * (width - at))
+        full := at + kurz_screen_round(max(0.0, min(1.0, part)) * (width - at))
         self.write_at(at, 0, "━" * (full - at), look)
         self.write_at(full, 0, "─" * (width - full), "gray")
 
@@ -232,7 +232,7 @@ model Area:
                 if bar.x + wide <= x + width:
                     kurz_screen_column(bar, values[name] / most, look, 2)
                     number := kurz_screen_number(float(values[name]))
-                    high := ceil(values[name] / most * max(0, height - 2))
+                    high := kurz_screen_ceil(values[name] / most * max(0, height - 2))
                     bar.write_at(kurz_screen_start_of(number, wide, "center"), max(0, height - 2 - high), kurz_screen_cut(number, wide))
                     label := kurz_screen_cut(name, wide)
                     bar.write_at(kurz_screen_start_of(label, wide, "center"), height - 1, label)
@@ -346,11 +346,11 @@ model Drawing:
 
     dot(a: float, b: float, look = "") =
         across, down := a / wide, b / high
-        if 0 <= across <= 1 and 0 <= down <= 1 and area.width > 0 and area.height > 0:
-            kurz_screen_dot(area.x * 2 + round(across * (area.width * 2 - 1)), area.y * 4 + round(down * (area.height * 4 - 1)), look)
+        if -0.000001 <= across <= 1.000001 and -0.000001 <= down <= 1.000001 and area.width > 0 and area.height > 0:
+            kurz_screen_dot(area.x * 2 + kurz_screen_round(across * (area.width * 2 - 1)), area.y * 4 + kurz_screen_round(down * (area.height * 4 - 1)), look)
 
     line(a: float, b: float, c: float, d: float, look = "") =
-        steps := min(20000, ceil(max(abs(c - a) / wide * area.width * 2, abs(d - b) / high * area.height * 4)))
+        steps := min(20000, kurz_screen_ceil(max(abs(c - a) / wide * area.width * 2, abs(d - b) / high * area.height * 4)))
         if steps == 0: self.dot(a, b, look)
         else:
             for i in 0..steps: self.dot(a + (c - a) * i / steps, b + (d - b) * i / steps, look)
@@ -363,7 +363,7 @@ model Drawing:
         self.line(a + w, b, a + w, b + h, look)
 
     circle(a: float, b: float, size: float, look = "") =
-        steps := min(5000, 8 + ceil(size * 8 * max(area.width * 2 / wide, area.height * 4 / high)))
+        steps := min(5000, 8 + kurz_screen_ceil(size * 8 * max(area.width * 2 / wide, area.height * 4 / high)))
         for i in 0..<steps: self.dot(a + size * cos(2 * PI * i / steps), b + size * sin(2 * PI * i / steps), look)
 
     points(places, look = "") =
@@ -371,7 +371,7 @@ model Drawing:
 
     # Text at a place in the drawing
     write(a: float, b: float, content: text, look = "") =
-        area.write_at(round(a / wide * (area.width - 1)), round(b / high * (area.height - 1)), content, look)
+        area.write_at(kurz_screen_round(a / wide * (area.width - 1)), kurz_screen_round(b / high * (area.height - 1)), content, look)
 
 # The sizes of "3 * 30%" in this much room
 kurz_screen_sizes(sizes: text, room: int, gap: int): [int] =
@@ -383,7 +383,7 @@ kurz_screen_sizes(sizes: text, room: int, gap: int): [int] =
     for part in parts:
         size, share, small := 0, 0, 0
         if part.matches("\d+"): size = int(part)
-        elif part.matches("\d+%"): size = round(total * int(part.before("%")) / 100)
+        elif part.matches("\d+%"): size = kurz_screen_round(total * int(part.before("%")) / 100)
         elif part.matches("\d*\*"): share = if part == "*": 1 else: int(part.before("*"))
         elif part.matches("\d+\+"): share, small = 1, int(part.before("+"))
         else: fail("\"{part}\" is not a size; use 3, 30%, *, 2* or 10+")
@@ -480,6 +480,11 @@ kurz_screen_wrap(line: text, room: int): [text] =
     if now: lines.add(now)
     lines
 
+# Rounding that does not notice errors in the last digits, so that a picture is the same on every computer
+kurz_screen_round(x: float) = floor(x + 0.500001)
+kurz_screen_floor(x: float) = floor(x + 0.000001)
+kurz_screen_ceil(x: float) = ceil(x - 0.000001)
+
 kurz_screen_most(values: [float]) = if values: values.max() else: 1.0
 
 # A number for the side of a chart, as short as it can be
@@ -487,13 +492,13 @@ kurz_screen_number(x: float) = if abs(x - round(x)) < 0.000001: "{round(x)}" els
 
 # A bar that is this many columns long
 kurz_screen_bar(size: float) =
-    full := max(0, floor(size))
-    "█" * full + " ▏▎▍▌▋▊▉"[max(0, floor((size - full) * 8))].trim()
+    full := max(0, kurz_screen_floor(size))
+    "█" * full + " ▏▎▍▌▋▊▉"[max(0, kurz_screen_floor((size - full) * 8))].trim()
 
 # A standing bar that fills this part of the area, above some free lines
 kurz_screen_column(area: Area, part: float, look: text, free: int) =
     room := max(0, area.height - free)
-    eighths := round(max(0.0, min(1.0, part)) * room * 8)
+    eighths := kurz_screen_round(max(0.0, min(1.0, part)) * room * 8)
     for line in 0..<room:
         here := min(8, eighths - line * 8)
         if here > 0: area.write_at(0, area.height - (if free > 0: 1 else: 0) - 1 - line, "▁▂▃▄▅▆▇█"[here - 1] * area.width, look)

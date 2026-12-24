@@ -20,8 +20,16 @@ shown_by(command: [text], input) =
     shown := read(OUTPUT).replace("\r\n", "\n")
     if code == 0: shown else: "{shown}exit {code}\n"
 
+# The first line that is not as it should be stands on top, as the list of a GitHub test shows only the first lines
 expect(name, shown, wanted) =
-    if shown != wanted: problems.add("{name}\n  wanted: {wanted.trim()}\n  shown:  {shown.trim()}")
+    if shown == wanted: return
+    lines := shown.split("\n")
+    right := wanted.split("\n")
+    i := 0
+    while i < lines.length and i < right.length and lines[i] == right[i]: i++
+    is_there := if i < lines.length: lines[i] else: "(the end)"
+    should_be := if i < right.length: right[i] else: "(the end)"
+    problems.add("{name.replace("\n", " / ")}\n  line {i + 1} is:        {is_there}\n  it should be: {should_be}\n  wanted: {wanted.trim()}\n  shown:  {shown.trim()}")
 
 from_page(text) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 
