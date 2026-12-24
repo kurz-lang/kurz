@@ -1,139 +1,103 @@
 # Benchmarks
 
-How Kurz compares with other languages in tokens and speed. Every program runs, and gives the same answers in each language.
+How Kurz compares with other languages in tokens, speed and memory. Every program runs, and gives the same answers in each language. Everything was measured on 24 December 2026.
 
 | Path | Contents |
 |---|---|
-| `app/` | A web app with a database: [examples/expenses.kurz](../examples/expenses.kurz) and the same app in Python, twice |
-| `store/` | A bigger web app: [examples/store](../examples/store) and the same store with FastAPI |
-| `shop/` | One ordinary program in seven languages: `compare.py` measures size, time, memory and build time |
+| `projects/` | Ten programs in eight languages: `compare.py` checks them and measures time, memory and tokens |
+| `speed/` | Seven small programs for one kind of work each, in Kurz, C, JavaScript and Python: `compare.py` measures them |
 | `mistakes/` | Three common mistakes in the same languages |
-| `new/` | 15 small tasks in Kurz and Python |
-| `tasks/` | Kurz solutions to 20 of the tasks in `draft/tasks/`; 13 of those are also in JavaScript, TypeScript, Java, Go, Nim and C |
-| `real/` | Everyday programs by the author of Kurz, in Kurz and Python; `check.py` tests them |
-| `ai/` | Lets an AI that only has the short guide write programs: `test.py` counts its mistakes and tokens, `sizes.py` compares the programs. `later.py` has the tasks of the results below; `unseen.py`, `tasks.py` and `fresh.py` are older ones that helped to improve Kurz |
-| `speed/` | The programs behind the speed table in the documentation: `compare.py` measures them |
-| `draft/` | The first study, made before Kurz had a compiler, with the solutions in the other languages |
+
+The other folders have programs from earlier studies, whose results are no longer shown.
 
 ## Run them
 
 ```
-pip install tiktoken fastapi sqlmodel uvicorn flask
-python benchmark/check.py
-python benchmark/app/compare.py
-python benchmark/shop/compare.py
-python benchmark/store/compare.py
+pip install tiktoken
+python benchmark/projects/compare.py
 python benchmark/speed/compare.py
-python benchmark/ai/test.py haiku kurz llms.txt --set later   (needs Claude Code, and uses your account)
-python benchmark/ai/test.py haiku python --set later
-python benchmark/ai/sizes.py haiku --set later        (after both)
 ```
 
-All results are from 23 December 2026, with Kurz as it was that day.
+## Ten programs in eight languages
 
-## Tokens in programs that an AI wrote
+| Language | Tokens | Kurz saves | Lines | Time | Memory | Build | Program file |
+|---|---|---|---|---|---|---|---|
+| Kurz | 8890 |  | 800 | 0.93 s | 9 MB | 2.1 s | 28 KB |
+| Python | 8682 | −2% | 824 | 10.00 s | 14 MB | – | – |
+| JavaScript | 10116 | 12% | 908 | 2.82 s | 48 MB | – | – |
+| Lua | 11240 | 21% | 1041 | 5.83 s | 6 MB | – | – |
+| LuaJIT | 11240 | 21% | 1041 | 2.17 s | 8 MB | – | – |
+| Ruby | 8821 | −1% | 851 | 13.68 s | 20 MB | – | – |
+| Perl | 10900 | 18% | 939 | 13.22 s | 12 MB | – | – |
+| C | 16257 | 45% | 1426 | 0.65 s | 6 MB | 1.1 s | 16 KB |
+| Rust | 12749 | 30% | 1246 | 1.02 s | 6 MB | 2.4 s | 867 KB |
 
-The fairest comparison we have: 20 tasks, written before any AI had tried them and before the last improvements to Kurz and its guide, which came from mistakes in other tasks. Claude Haiku (three times), Sonnet and Opus (once each) solved them in both languages, so the author of Kurz wrote none of the programs. `ai/later.py` has the tasks and [examples/ai_later](../examples/ai_later) Sonnet's programs in Kurz. Only programs that give the right answers are counted, without comments, and tokens are those of OpenAI's o200k_base.
+Tokens, lines and time are for all ten together, and memory is the middle one of the ten. Tokens are counted without comments, with OpenAI's o200k_base. Lua and LuaJIT run the same programs.
 
-| Tokens saved by Kurz | Haiku | Sonnet | Opus |
-|---|---|---|---|
-| Library loans, web | 60% | 60% | 66% |
-| Shopping list from recipes in JSON | 35% | 49% | 54% |
-| Stock with SQLite | 37% | 36% | 52% |
-| Memberships with dates | 28% | 43% | 44% |
-| Tickets report from JSON | 25% | 45% | 42% |
-| Bus timetable from CSV | 41% | 43% | 26% |
-| Chat rooms, web | 28% | 30% | 37% |
-| Meter readings from a log | 18% | 21% | 39% |
-| **Average of the 8 everyday programs** | **34%** | **41%** | **45%** |
-| **Average of the 12 small tasks** | **13%** | **29%** | **15%** |
+Kurz is about as fast as Rust here, and about as short as Python: it takes 2% more tokens than Python and 1% more than Ruby. The Rust programs were not tuned; small changes to three of them saved about 0.1 seconds, which makes it a tie. Without the time to start, Kurz takes about twice as long as C.
 
-Kurz saves most where its built-in features do the work: web, databases, JSON, CSV and dates. In small tasks it depends on the task: here it saves 13 to 29% on average, but in 30 other tasks that AI models tried before, small tasks that were only logic, such as edit distance or a linked list, came out 2 to 9% longer in Kurz. The web apps in Python use Flask; with FastAPI they would be shorter (see [the web app](#the-web-app)).
+### Time in milliseconds
 
-## What an AI spends in practice
+| Program | Kurz | Python | JavaScript | Lua | LuaJIT | Ruby | Perl | C | Rust |
+|---|---|---|---|---|---|---|---|---|---|
+| Log analyzer | 176 | 569 | 397 | 472 | 274 | 860 | 624 | 126 | 88 |
+| Template engine | 109 | 567 | 330 | 358 | 134 | 1205 | 700 | 120 | 100 |
+| Chess engine | 79 | 1809 | 241 | 1004 | 201 | 1508 | 2116 | 47 | 54 |
+| Sudoku solver | 92 | 1039 | 450 | 878 | 553 | 1984 | 1936 | 62 | 123 |
+| Text comparison | 72 | 433 | 209 | 213 | 98 | 894 | 705 | 45 | 61 |
+| Spell checker | 117 | 2051 | 264 | 1376 | 368 | 1852 | 2621 | 58 | 121 |
+| Lisp interpreter | 110 | 967 | 233 | 550 | 214 | 1327 | 1872 | 58 | 282 |
+| Order book | 49 | 712 | 260 | 255 | 134 | 939 | 690 | 44 | 60 |
+| Big numbers | 69 | 848 | 198 | 348 | 101 | 1198 | 813 | 48 | 69 |
+| Neural network | 58 | 1005 | 241 | 373 | 94 | 1910 | 1144 | 42 | 64 |
+| **Together** | **931** | **9999** | **2825** | **5829** | **2171** | **13678** | **13223** | **650** | **1021** |
 
-The same runs, with everything that they cost. The AI gets the short guide (for Kurz) and one task, without tools, and may correct its program up to three times from the messages it gets. Averages per task, in tokens, here with comments:
+### Tokens
 
-| Model, language and tasks | Right the first time | Last program | All programs written | Output with thinking | Read |
-|---|---|---|---|---|---|
-| Claude Haiku, Kurz, small | 27 of 36 | 135 | 187 | 1507 | 1832 |
-| Claude Haiku, Kurz, everyday | 10 of 24 | 258 | 570 | 4392 | 1945 |
-| Claude Haiku, Python, small | 29 of 36 | 170 | 213 | 927 | 96 |
-| Claude Haiku, Python, everyday | 19 of 24 | 454 | 537 | 2522 | 180 |
-| Claude Sonnet, Kurz, small | 12 of 12 | 121 | 121 | 563 | 1813 |
-| Claude Sonnet, Kurz, everyday | 6 of 8 | 247 | 447 | 1581 | 1898 |
-| Claude Sonnet, Python, small | 12 of 12 | 201 | 201 | 413 | 83 |
-| Claude Sonnet, Python, everyday | 8 of 8 | 452 | 452 | 1039 | 156 |
-| Claude Opus, Kurz, small | 12 of 12 | 129 | 129 | 435 | 1813 |
-| Claude Opus, Kurz, everyday | 6 of 8 | 262 | 333 | 1115 | 1906 |
-| Claude Opus, Python, small | 12 of 12 | 178 | 178 | 323 | 83 |
-| Claude Opus, Python, everyday | 8 of 8 | 569 | 569 | 1144 | 156 |
+| Program | Kurz | Python | JavaScript | Lua | Ruby | Perl | C | Rust |
+|---|---|---|---|---|---|---|---|---|
+| Log analyzer | 599 | 648 | 910 | 973 | 651 | 794 | 1584 | 1002 |
+| Template engine | 1233 | 1061 | 1178 | 1376 | 1100 | 1222 | 2737 | 1852 |
+| Chess engine | 1548 | 1491 | 1689 | 1908 | 1511 | 1826 | 1933 | 1986 |
+| Sudoku solver | 567 | 588 | 737 | 764 | 572 | 841 | 841 | 849 |
+| Text comparison | 666 | 693 | 766 | 877 | 684 | 919 | 1316 | 915 |
+| Spell checker | 634 | 637 | 846 | 1008 | 673 | 803 | 1447 | 968 |
+| Lisp interpreter | 1004 | 796 | 836 | 951 | 741 | 1054 | 2133 | 1452 |
+| Order book | 988 | 1074 | 1242 | 1240 | 1214 | 1302 | 1453 | 1349 |
+| Big numbers | 902 | 873 | 1043 | 1114 | 828 | 1144 | 1644 | 1215 |
+| Neural network | 749 | 821 | 869 | 1029 | 847 | 995 | 1169 | 1161 |
+| **Together** | **8890** | **8682** | **10116** | **11240** | **8821** | **10900** | **16257** | **12749** |
 
-In total Haiku got 37 of 60 Kurz programs right the first time and 48 of 60 in Python; Sonnet and Opus got 18 of 20 in Kurz and all 20 in Python. After corrections Sonnet and Opus solved everything in both languages; Haiku failed three times in Kurz, always with one of the two web apps, and never in Python. So the AI makes more mistakes in Kurz, which it only knows from the guide, and mostly it thinks longer.
+### Most memory used, in MB
 
-Many mistakes were only an extra word in the output, such as `total 24` instead of `24`, in both languages. Those that show something about Kurz:
+| Program | Kurz | Python | JavaScript | Lua | LuaJIT | Ruby | Perl | C | Rust |
+|---|---|---|---|---|---|---|---|---|---|
+| Log analyzer | 19 | 16 | 61 | 7 | 9 | 21 | 28 | 6 | 9 |
+| Template engine | 9 | 14 | 48 | 6 | 7 | 21 | 12 | 5 | 6 |
+| Chess engine | 8 | 13 | 46 | 6 | 7 | 18 | 12 | 5 | 6 |
+| Sudoku solver | 8 | 13 | 46 | 5 | 9 | 19 | 11 | 5 | 6 |
+| Text comparison | 14 | 28 | 74 | 28 | 28 | 33 | 68 | 12 | 13 |
+| Spell checker | 11 | 18 | 59 | 17 | 16 | 29 | 22 | 8 | 10 |
+| Lisp interpreter | 8 | 14 | 47 | 6 | 7 | 19 | 12 | 12 | 6 |
+| Order book | 8 | 26 | 54 | 15 | 16 | 33 | 33 | 6 | 7 |
+| Big numbers | 9 | 13 | 45 | 6 | 7 | 20 | 12 | 5 | 6 |
+| Neural network | 8 | 13 | 46 | 6 | 7 | 18 | 11 | 5 | 6 |
 
-- `request.room` for a route with `:room`; it is `request.values.room`. Haiku and Sonnet tried it.
-- `request.id` is always a whole number. For an address such as `/members/ana` it is 0, without a message, so the program finds nothing. All three of Haiku's failures come from this, and it cost Sonnet two tries.
-- A function that gives a value in some cases but not in others is an error; Haiku and Opus wrote one that changes the stock or refuses.
-- `[true] * 100`, `{"gold": 240}` with a colon, `items.sort()` alone on a line and `1.. by -1` are errors, which the message explains or points to.
+## Right the first time
 
-None of these are fixed yet.
+How many of the ten programs built and showed the right result on the first try of the AI that wrote them. After corrections all of them worked. Python is not in the list: its programs were written first, to find the right results.
 
-### When does Kurz pay off?
-
-Not for writing one program. In everyday programs the output with thinking was 1,870 tokens more with Kurz for Haiku and 542 more for Sonnet; for Opus it was about the same, 29 less. The 1,728 tokens of the guide come on top.
-
-The saving is in code that is read again. An everyday program in Kurz is 171 to 273 tokens shorter, so the guide is earned back after reading 7 to 11 of them. These are counts of tokens, not prices: output usually costs several times more than input, which makes the thinking weigh more.
-
-## Tokens in programs by the author
-
-The author of Kurz wrote these small programs in every language, and Kurz was improved with them, so they flatter it: compare the first line with the small tasks above. They are the only ones that also exist in other languages than Python.
-
-| Tasks | Compared with | Tokens saved |
+| Language | Right the first time | What went wrong |
 |---|---|---|
-| 15 tasks | Python | 18% |
-| 20 tasks | Python | 16% |
-| 13 of those 20 | JavaScript | 32% |
-| | Nim | 33% |
-| | TypeScript | 37% |
-| | Java | 49% |
-| | Go | 52% |
-| | C | 59% |
+| JavaScript | 10 of 10 |  |
+| Ruby | 10 of 10 |  |
+| Perl | 10 of 10 |  |
+| C | 10 of 10 |  |
+| Lua | 9 of 10 | One wrong result, from `a and b or c` when b is false |
+| Rust | 8 of 10 | Two mistakes about how long values live |
+| Kurz | 5 of 10 | Four result types, which Kurz does not have, among other mistakes; in the Lisp interpreter also a value that can be `nothing` in a list |
 
-## One program in seven languages
-
-| Language | Tokens | Kurz saves | Time | Memory |
-|---|---|---|---|---|
-| Kurz | 526 |  | 0.35 s | 8 MB |
-| C | 1048 | 50% | 0.28 s | 4 MB |
-| Go | 703 | 25% | 0.37 s | 6 MB |
-| Nim | 637 | 17% | 0.40 s | 4 MB |
-| Java | 808 | 35% | 0.79 s | 118 MB |
-| TypeScript | 702 | 25% | 0.84 s | 54 MB |
-| Python | 571 | 8% | 13.02 s | 15 MB |
-
-Python takes 18.47 s as written, and 13.02 s with its main code in a function. Kurz's program file is 16 KB; C's is 74 KB, Go's 2527 KB and Nim's 204 KB.
-
-## A bigger web app
-
-| | Kurz | Python | Kurz saves |
-|---|---|---|---|
-| Server | 875 | 1269 | 31% |
-| With the web page | 1327 | 1721 | 23% |
-| With the page and the short Kurz guide | 3055 | 1721 | -78% |
-
-## The web app
-
-| App | Tokens | Kurz saves | Requests per second | Memory |
-|---|---|---|---|---|
-| Kurz | 252 | | 1848 | 18 MB |
-| Python, FastAPI and SQLModel | 439 | 43% | 429 | 83 MB |
-| Python, Flask and sqlite3 | 555 | 55% | 130 | 55 MB |
-
-One visitor asked 3000 times for the totals on one Windows computer; each number is the middle of three rounds. Flask ran on its built-in server, which is meant for development.
-
-## Speed
+## Speed in seven kinds of work
 
 Seconds, the fastest of seven runs (three for Python), with the most memory used:
 
@@ -147,11 +111,13 @@ Seconds, the fastest of seven runs (three for Python), with the most memory used
 | objects | 0.09 s, 14 MB | 0.30 s, 6 MB | 0.21 s, 56 MB | 1.90 s, 17 MB |
 | text | 0.16 s, 42 MB | 0.11 s, 9 MB | 0.60 s, 165 MB | 0.66 s, 61 MB |
 
-Measured on 24 December 2026 with the newest Kurz; everything else on this page is from the version before it. On average, counting each program except `sort` equally, Kurz takes 12% less time than C, 2.6 times less than JavaScript and 19 times less than Python. `sort` is left out because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general `qsort`.
+Measured on 24 December 2026. On average, counting each program except `sort` equally, Kurz takes 12% less time than C, 2.6 times less than JavaScript and 19 times less than Python. `sort` is left out because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general `qsort`.
 
 ## Limits
 
-- The same author wrote the language, all the tasks and the programs in the other languages, apart from those by an AI.
-- Sonnet and Opus did each task once, so a few programs more or fewer can be luck.
-- The tasks are small, and two of the 8 everyday programs are web apps.
-- Everything was measured on one Windows computer.
+- One AI wrote all ten programs in every language, and it had also worked on Kurz itself.
+- The programs are 60 to 180 lines long in most languages and run for a short time, so starting is over a third of Kurz's total.
+- Ruby came without its faster engine (JIT), and Perl was the version that comes with Git.
+- Big numbers are worked out by hand in every language, even where they are built in. The Lisp interpreter in C never frees memory.
+- The web, databases, JSON and dates, which are built into Kurz, are not in these programs.
+- Everything was measured on one Windows computer with two cores.

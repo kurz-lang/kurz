@@ -1,0 +1,138 @@
+# A template engine: {{ value|filter }}, {% for x in list %}, {% if value %}, {% else %}, {% end %}
+
+# What a template can show: a text, a list or named fields
+model Value:
+    content: text = ""
+    list: [Value] = []
+    fields: {text: Value} = {}
+
+model Part:
+    kind: text                 # text, value or tag
+    content: text
+
+model Node:
+    kind: text                 # text, value, for or if
+    content: text = ""         # the text, or the name of the variable in a loop
+    path: [text] = []
+    filters: [text] = []
+    body: [Node] = []
+    other: [Node] = []
+
+position(source: text, part: text) =
+    found := source.find(part)
+    if found < 0: source.length else: found
+
+split_parts(source: text) =
+    parts: [Part] = []
+    left := source
+    while left:
+        start := min(position(left, "\{\{"), position(left, "\{%"))
+        if start > 0: parts.add(Part("text", left[..<start]))
+        left = left[start..]
+        if left:
+            is_value := left[1] == "\{"
+            end := position(left, if is_value: "}}" else: "%}")
+            parts.add(Part(if is_value: "value" else: "tag", left[2..<end].trim()))
+            left = left[end + 2..]
+    parts
+
+model Parser:
+    parts: [Part]
+    pos: int = 0
+
+    # The nodes up to an else, an end, or the end of the template
+    block() =
+        nodes: [Node] = []
+        while pos < parts.length:
+            part := parts[pos]
+            if part.kind == "tag" and part.content in ["else", "end"]: break
+            pos++
+            if part.kind == "text": nodes.add(Node("text", part.content))
+            elif part.kind == "value":
+                pieces := part.content.split("|")
+                nodes.add(Node("value", path = pieces[0].split("."), filters = pieces[1..]))
+            else:
+                words := part.content.split()
+                body := block()
+                other: [Node] = []
+                if parts[pos].content == "else":
+                    pos++
+                    other = block()
+                pos++
+                if words[0] == "for": nodes.add(Node("for", words[1], words[3].split("."), body = body))
+                elif words[0] == "if": nodes.add(Node("if", path = words[1].split("."), body = body, other = other))
+                else: fail("unknown tag {part.content}")
+        nodes
+
+look_up(path: [text], scopes: [{text: Value}]) =
+    for i in scopes.length - 1..0 by -1:
+        if path[0] in scopes[i]:
+            value := scopes[i][path[0]]
+            for name in path[1..]: value = value.fields.get(name, Value())
+            return value
+    Value()
+
+escape(source: text) = source.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+filtered(name: text, content: text) =
+    match name:
+        "upper": content.upper()
+        "escape": escape(content)
+        "money": "{int(content) // 100}.{int(content) % 100:02}"
+        else: fail("unknown filter {name}")
+
+render(nodes: [Node], scopes: [{text: Value}], out: [text]) =
+    for node in nodes:
+        if node.kind == "text": out.add(node.content)
+        elif node.kind == "value":
+            content := look_up(node.path, scopes).content
+            for name in node.filters: content = filtered(name, content)
+            out.add(content)
+        elif node.kind == "for":
+            for i, item in look_up(node.path, scopes).list:
+                render(node.body, scopes + [{(node.content) = item, index = Value("{i + 1}")}], out)
+        else:
+            value := look_up(node.path, scopes)
+            is_true := value.list.length > 0 or value.content not in ["", "0"]
+            render(if is_true: node.body else: node.other, scopes, out)
+
+model Random:
+    state: int
+    below(limit: int) =
+        state = state * 16807 % 2147483647
+        state % limit
+
+NAMES :: ["Tea & cake", "Lamp", "Chair <new>", "Blue pen", "Desk", "Cup", "Map", "Radio"]
+TAGS :: ["new", "sale", "eco", "gift"]
+
+make_product(numbers: Random) =
+    Value(fields = {
+        name = Value(NAMES[numbers.below(NAMES.length)])
+        price = Value("{numbers.below(9000) + 100}")
+        stock = Value("{numbers.below(5)}")
+        tags = Value(list = (1..numbers.below(3)).map(x => Value(TAGS[numbers.below(TAGS.length)])))
+    })
+
+make_shop(numbers: Random, sections: int, products: int) =
+    {
+        title = Value("Shop {numbers.below(1000)}")
+        owner = Value("Ana")
+        sections = Value(list = (0..<sections).map(i => Value(fields = {
+            name = Value("Part <{i}>")
+            products = Value(list = (1..numbers.below(products)).map(x => make_product(numbers)))
+        })))
+    }
+
+template := Parser(split_parts(read(arguments()[0]))).block()
+fill(data: {text: Value}) =
+    out: [text] = []
+    render(template, [data], out)
+    out.join("")
+
+print(fill(make_shop(Random(7), 3, 4)))
+size, sum := 0, 0
+for seed in 1..60:
+    html := fill(make_shop(Random(seed), 20, 30))
+    size += html.length
+    for byte in html.bytes(): sum = (sum * 31 + byte) % 1000000007
+print("60 pages, {size} letters, check {sum}")

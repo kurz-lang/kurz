@@ -109,7 +109,7 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <header><div class="wide">
 <div>
 <h1>Kurz documentation</h1>
-<p>Kurz is a small, readable programming language designed to use fewer AI tokens. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
+<p>Kurz is a small, readable programming language, about as short as Python. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
 <p>The compiler is written in Kurz itself. <strong>It is at an early stage:</strong> names and rules can still change.</p>
 <div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/examples">See examples</a><a href="#results">Compare</a></div>
 </div>
@@ -1138,7 +1138,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,900 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a> with 30 tasks, three AI models solved all of them with it, some after corrections.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,900 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a>, an AI got 5 of 10 longer programs right the first time, and all of them after corrections.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -1189,740 +1189,687 @@ no: "2.5" is not a whole number</pre>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer: the <a href="#speed">speed in seven kinds of work</a> on 24 December 2026 with the newest Kurz, and the rest a day earlier with the version before it. You can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
-<h3>One program in seven languages</h3>
-<p>A small shop works through 5 million orders, then prints its sales. Each version is written in the usual style of its language, with the same steps, and shows the same result. Lower is better everywhere.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 December 2026, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
+<h3>Ten programs in eight languages</h3>
+<p>From a chess engine to a small Lisp: each program is written in the usual style of its language, with the same steps and only what comes with the language, and shows the same result. The Lua programs ran in both Lua and LuaJIT. Lower is better everywhere.</p>
 <div class="charts">
-<figure><figcaption>Tokens</figcaption><div class="bars">
-<span>Kurz</span><i class="us" style="width:50.2%"></i><span>526</span>
-<span>Python</span><i style="width:54.5%"></i><span>571</span>
-<span>Nim</span><i style="width:60.8%"></i><span>637</span>
-<span>TypeScript</span><i style="width:67.0%"></i><span>702</span>
-<span>Go</span><i style="width:67.1%"></i><span>703</span>
-<span>Java</span><i style="width:77.1%"></i><span>808</span>
-<span>C</span><i style="width:100.0%"></i><span>1048</span>
+<figure><figcaption>Tokens, all ten</figcaption><div class="bars">
+<span>Python</span><i style="width:53.4%"></i><span>8682</span>
+<span>Ruby</span><i style="width:54.3%"></i><span>8821</span>
+<span>Kurz</span><i class="us" style="width:54.7%"></i><span>8890</span>
+<span>JavaScript</span><i style="width:62.2%"></i><span>10116</span>
+<span>Perl</span><i style="width:67.0%"></i><span>10900</span>
+<span>Lua</span><i style="width:69.1%"></i><span>11240</span>
+<span>Rust</span><i style="width:78.4%"></i><span>12749</span>
+<span>C</span><i style="width:100.0%"></i><span>16257</span>
 </div></figure>
-<figure><figcaption>Seconds to run</figcaption><div class="bars">
-<span>C</span><i style="width:2.2%"></i><span>0.28</span>
-<span>Kurz</span><i class="us" style="width:2.7%"></i><span>0.35</span>
-<span>Go</span><i style="width:2.8%"></i><span>0.37</span>
-<span>Nim</span><i style="width:3.1%"></i><span>0.40</span>
-<span>Java</span><i style="width:6.1%"></i><span>0.79</span>
-<span>TypeScript</span><i style="width:6.5%"></i><span>0.84</span>
-<span>Python</span><i style="width:100.0%"></i><span>13.02</span>
+<figure><figcaption>Seconds to run all ten</figcaption><div class="bars">
+<span>C</span><i style="width:4.8%"></i><span>0.65</span>
+<span>Kurz</span><i class="us" style="width:6.8%"></i><span>0.93</span>
+<span>Rust</span><i style="width:7.5%"></i><span>1.02</span>
+<span>LuaJIT</span><i style="width:15.9%"></i><span>2.17</span>
+<span>JavaScript</span><i style="width:20.7%"></i><span>2.82</span>
+<span>Lua</span><i style="width:42.6%"></i><span>5.83</span>
+<span>Python</span><i style="width:73.1%"></i><span>10.00</span>
+<span>Perl</span><i style="width:96.7%"></i><span>13.22</span>
+<span>Ruby</span><i style="width:100.0%"></i><span>13.68</span>
 </div></figure>
-<figure><figcaption>Memory in MB</figcaption><div class="bars">
-<span>C</span><i style="width:3.4%"></i><span>4</span>
-<span>Nim</span><i style="width:3.4%"></i><span>4</span>
-<span>Go</span><i style="width:5.1%"></i><span>6</span>
-<span>Kurz</span><i class="us" style="width:6.8%"></i><span>8</span>
-<span>Python</span><i style="width:12.7%"></i><span>15</span>
-<span>TypeScript</span><i style="width:45.8%"></i><span>54</span>
-<span>Java</span><i style="width:100.0%"></i><span>118</span>
+<figure><figcaption>Memory in MB, the middle one</figcaption><div class="bars">
+<span>C</span><i style="width:11.9%"></i><span>6</span>
+<span>Lua</span><i style="width:12.1%"></i><span>6</span>
+<span>Rust</span><i style="width:13.2%"></i><span>6</span>
+<span>LuaJIT</span><i style="width:16.5%"></i><span>8</span>
+<span>Kurz</span><i class="us" style="width:18.0%"></i><span>9</span>
+<span>Perl</span><i style="width:25.1%"></i><span>12</span>
+<span>Python</span><i style="width:29.5%"></i><span>14</span>
+<span>Ruby</span><i style="width:42.4%"></i><span>20</span>
+<span>JavaScript</span><i style="width:100.0%"></i><span>48</span>
 </div></figure>
 </div>
 <div class="scroll"><table>
 <tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Lines</th><th>Time</th><th>Memory</th><th>Build</th><th>Program file</th></tr>
-<tr class="us"><td>Kurz</td><td>526</td><td></td><td>63</td><td>0.35 s</td><td>8 MB</td><td>1.14 s</td><td>16 KB</td></tr>
-<tr><td>C</td><td>1048</td><td>50%</td><td>111</td><td>0.28 s</td><td>4 MB</td><td>0.77 s</td><td>74 KB</td></tr>
-<tr><td>Go</td><td>703</td><td>25%</td><td>91</td><td>0.37 s</td><td>6 MB</td><td>2.40 s</td><td>2527 KB</td></tr>
-<tr><td>Nim</td><td>637</td><td>17%</td><td>69</td><td>0.40 s</td><td>4 MB</td><td>4.72 s</td><td>204 KB</td></tr>
-<tr><td>Java</td><td>808</td><td>35%</td><td>97</td><td>0.79 s</td><td>118 MB</td><td>1.95 s</td><td>–</td></tr>
-<tr><td>TypeScript</td><td>702</td><td>25%</td><td>81</td><td>0.84 s</td><td>54 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Python</td><td>571</td><td>8%</td><td>69</td><td>13.02 s</td><td>15 MB</td><td>–</td><td>–</td></tr>
+<tr class="us"><td>Kurz</td><td>8890</td><td></td><td>800</td><td>0.93 s</td><td>9 MB</td><td>2.1 s</td><td>28 KB</td></tr>
+<tr><td>Python</td><td>8682</td><td>−2%</td><td>824</td><td>10.00 s</td><td>14 MB</td><td>–</td><td>–</td></tr>
+<tr><td>JavaScript</td><td>10116</td><td>12%</td><td>908</td><td>2.82 s</td><td>48 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Lua</td><td>11240</td><td>21%</td><td>1041</td><td>5.83 s</td><td>6 MB</td><td>–</td><td>–</td></tr>
+<tr><td>LuaJIT</td><td>11240</td><td>21%</td><td>1041</td><td>2.17 s</td><td>8 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Ruby</td><td>8821</td><td>−1%</td><td>851</td><td>13.68 s</td><td>20 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Perl</td><td>10900</td><td>18%</td><td>939</td><td>13.22 s</td><td>12 MB</td><td>–</td><td>–</td></tr>
+<tr><td>C</td><td>16257</td><td>45%</td><td>1426</td><td>0.65 s</td><td>6 MB</td><td>1.1 s</td><td>16 KB</td></tr>
+<tr><td>Rust</td><td>12749</td><td>30%</td><td>1246</td><td>1.02 s</td><td>6 MB</td><td>2.4 s</td><td>867 KB</td></tr>
 </table></div>
-<p>Python is faster when the main code is inside a function, so this is that time; as written here, it took 18.47 seconds. <code>kurz run</code>, which compiles the program each time, took 0.65 seconds and 26 MB. Times are the middle of five runs.</p>
+<p><strong>Kurz is about as fast as Rust here, and about as short as Python.</strong> It takes 2% more tokens than Python and 1% more than Ruby. The Rust programs were not tuned; small changes to three of them saved about 0.1 seconds, which makes it a tie. Without the time to start, Kurz takes about twice as long as C. Tokens are counted without comments, with OpenAI's o200k_base tokenizer.</p>
+<h3>Each program</h3>
+<p>Time in milliseconds, including the time to start, which is about 37 for Kurz.</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>LuaJIT</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
+<tr><td>Log analyzer</td><td><strong>176</strong></td><td>569</td><td>397</td><td>472</td><td>274</td><td>860</td><td>624</td><td>126</td><td>88</td></tr>
+<tr><td>Template engine</td><td><strong>109</strong></td><td>567</td><td>330</td><td>358</td><td>134</td><td>1205</td><td>700</td><td>120</td><td>100</td></tr>
+<tr><td>Chess engine</td><td><strong>79</strong></td><td>1809</td><td>241</td><td>1004</td><td>201</td><td>1508</td><td>2116</td><td>47</td><td>54</td></tr>
+<tr><td>Sudoku solver</td><td><strong>92</strong></td><td>1039</td><td>450</td><td>878</td><td>553</td><td>1984</td><td>1936</td><td>62</td><td>123</td></tr>
+<tr><td>Text comparison</td><td><strong>72</strong></td><td>433</td><td>209</td><td>213</td><td>98</td><td>894</td><td>705</td><td>45</td><td>61</td></tr>
+<tr><td>Spell checker</td><td><strong>117</strong></td><td>2051</td><td>264</td><td>1376</td><td>368</td><td>1852</td><td>2621</td><td>58</td><td>121</td></tr>
+<tr><td>Lisp interpreter</td><td><strong>110</strong></td><td>967</td><td>233</td><td>550</td><td>214</td><td>1327</td><td>1872</td><td>58</td><td>282</td></tr>
+<tr><td>Order book</td><td><strong>49</strong></td><td>712</td><td>260</td><td>255</td><td>134</td><td>939</td><td>690</td><td>44</td><td>60</td></tr>
+<tr><td>Big numbers</td><td><strong>69</strong></td><td>848</td><td>198</td><td>348</td><td>101</td><td>1198</td><td>813</td><td>48</td><td>69</td></tr>
+<tr><td>Neural network</td><td><strong>58</strong></td><td>1005</td><td>241</td><td>373</td><td>94</td><td>1910</td><td>1144</td><td>42</td><td>64</td></tr>
+<tr><td><strong>Together</strong></td><td><strong>931</strong></td><td><strong>9999</strong></td><td><strong>2825</strong></td><td><strong>5829</strong></td><td><strong>2171</strong></td><td><strong>13678</strong></td><td><strong>13223</strong></td><td><strong>650</strong></td><td><strong>1021</strong></td></tr>
+</table></div>
+<p>Tokens. Kurz does best in the neural network, the log analyzer and the order book, and worst where values of different kinds share one place, as in the Lisp interpreter and the template engine.</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
+<tr><td>Log analyzer</td><td><strong>599</strong></td><td>648</td><td>910</td><td>973</td><td>651</td><td>794</td><td>1584</td><td>1002</td></tr>
+<tr><td>Template engine</td><td><strong>1233</strong></td><td>1061</td><td>1178</td><td>1376</td><td>1100</td><td>1222</td><td>2737</td><td>1852</td></tr>
+<tr><td>Chess engine</td><td><strong>1548</strong></td><td>1491</td><td>1689</td><td>1908</td><td>1511</td><td>1826</td><td>1933</td><td>1986</td></tr>
+<tr><td>Sudoku solver</td><td><strong>567</strong></td><td>588</td><td>737</td><td>764</td><td>572</td><td>841</td><td>841</td><td>849</td></tr>
+<tr><td>Text comparison</td><td><strong>666</strong></td><td>693</td><td>766</td><td>877</td><td>684</td><td>919</td><td>1316</td><td>915</td></tr>
+<tr><td>Spell checker</td><td><strong>634</strong></td><td>637</td><td>846</td><td>1008</td><td>673</td><td>803</td><td>1447</td><td>968</td></tr>
+<tr><td>Lisp interpreter</td><td><strong>1004</strong></td><td>796</td><td>836</td><td>951</td><td>741</td><td>1054</td><td>2133</td><td>1452</td></tr>
+<tr><td>Order book</td><td><strong>988</strong></td><td>1074</td><td>1242</td><td>1240</td><td>1214</td><td>1302</td><td>1453</td><td>1349</td></tr>
+<tr><td>Big numbers</td><td><strong>902</strong></td><td>873</td><td>1043</td><td>1114</td><td>828</td><td>1144</td><td>1644</td><td>1215</td></tr>
+<tr><td>Neural network</td><td><strong>749</strong></td><td>821</td><td>869</td><td>1029</td><td>847</td><td>995</td><td>1169</td><td>1161</td></tr>
+<tr><td><strong>Together</strong></td><td><strong>8890</strong></td><td><strong>8682</strong></td><td><strong>10116</strong></td><td><strong>11240</strong></td><td><strong>8821</strong></td><td><strong>10900</strong></td><td><strong>16257</strong></td><td><strong>12749</strong></td></tr>
+</table></div>
+<p>The most memory each used, in MB.</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>LuaJIT</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
+<tr><td>Log analyzer</td><td><strong>19</strong></td><td>16</td><td>61</td><td>7</td><td>9</td><td>21</td><td>28</td><td>6</td><td>9</td></tr>
+<tr><td>Template engine</td><td><strong>9</strong></td><td>14</td><td>48</td><td>6</td><td>7</td><td>21</td><td>12</td><td>5</td><td>6</td></tr>
+<tr><td>Chess engine</td><td><strong>8</strong></td><td>13</td><td>46</td><td>6</td><td>7</td><td>18</td><td>12</td><td>5</td><td>6</td></tr>
+<tr><td>Sudoku solver</td><td><strong>8</strong></td><td>13</td><td>46</td><td>5</td><td>9</td><td>19</td><td>11</td><td>5</td><td>6</td></tr>
+<tr><td>Text comparison</td><td><strong>14</strong></td><td>28</td><td>74</td><td>28</td><td>28</td><td>33</td><td>68</td><td>12</td><td>13</td></tr>
+<tr><td>Spell checker</td><td><strong>11</strong></td><td>18</td><td>59</td><td>17</td><td>16</td><td>29</td><td>22</td><td>8</td><td>10</td></tr>
+<tr><td>Lisp interpreter</td><td><strong>8</strong></td><td>14</td><td>47</td><td>6</td><td>7</td><td>19</td><td>12</td><td>12</td><td>6</td></tr>
+<tr><td>Order book</td><td><strong>8</strong></td><td>26</td><td>54</td><td>15</td><td>16</td><td>33</td><td>33</td><td>6</td><td>7</td></tr>
+<tr><td>Big numbers</td><td><strong>9</strong></td><td>13</td><td>45</td><td>6</td><td>7</td><td>20</td><td>12</td><td>5</td><td>6</td></tr>
+<tr><td>Neural network</td><td><strong>8</strong></td><td>13</td><td>46</td><td>6</td><td>7</td><td>18</td><td>11</td><td>5</td><td>6</td></tr>
+</table></div>
+<p>Times are the middle of five runs on a Windows computer with two cores, in random order. Ruby came without its faster engine (JIT) and takes almost half a second to start. Big numbers are worked out by hand in every language, even where they are built in, and the Lisp interpreter in C never frees memory. An AI wrote all the programs, and it had also worked on Kurz itself. <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark/projects"><code>benchmark/projects</code></a> has them, with a script that checks and measures them.</p>
 <h3>See the code</h3>
-<p>The whole shop program, side by side.</p>
+<p>The whole sudoku solver, side by side, without comments.</p>
 <div class="versus">
-<div><b>Kurz, 526 tokens</b><pre class="plan" tabindex="0">model Product:
-    name: text
-    price: int
-    stock: int = 500
-    sold: int = 0
-    revenue: int = 0
+<div><b>Kurz, 567 tokens</b><pre class="plan" tabindex="0">model Sudoku:
+    cells: [int]
+    rows: [[bool]]
+    columns: [[bool]]
+    boxes: [[bool]]
+    tries: int = 0
+    solution: text = ""
 
-model Customer:
-    name: text
-    city: text
-    spent: int = 0
+    put(cell: int, digit: int, is_there: bool) =
+        row, column := cell // 9, cell % 9
+        cells[cell] = if is_there: digit else: 0
+        rows[row][digit] = is_there
+        columns[column][digit] = is_there
+        boxes[row // 3 * 3 + column // 3][digit] = is_there
 
-# The next number in a fixed series that looks random
-next_number(seed) = seed * 16807 % 2147483647
+    possible(cell: int) =
+        row, column := cell // 9, cell % 9
+        in_row, in_column, in_box := rows[row], columns[column], boxes[row // 3 * 3 + column // 3]
+        (1..9).where(not (in_row[it] or in_column[it] or in_box[it]))
 
-# Orders of 100.00 or more get 10% off. Prices are in cents.
-order_total(price, amount) =
-    total := price * amount
-    if total &gt;= 10000:
-        total = total * 90 // 100
-    total
+    solve() =
+        best_cell := -1
+        best: [int] = []
+        for cell in 0..80:
+            if cells[cell] == 0:
+                digits := possible(cell)
+                if best_cell &lt; 0 or digits.length &lt; best.length:
+                    best_cell = cell
+                    best = digits
+                    if digits.length &lt; 2: break
+        if best_cell &lt; 0:
+            solution = cells.join("")
+            return 1
+        found := 0
+        for digit in best:
+            tries++
+            put(best_cell, digit, true)
+            found += solve()
+            put(best_cell, digit, false)
+            if found &gt; 1: break
+        found
 
-money(cents) = "{cents / 100:.2f}"
+empty_table() = (1..9).map(x =&gt; [false] * 10)
 
-make_customers(count) =
-    cities := ["Lahore", "Oslo", "Lima", "Cairo"]
-    customers := []
-    for i in 0..&lt;count:
-        customers.add(Customer("Customer {i}", cities[i % cities.length]))
-    customers
-
-products := [
-    Product("Lamp", 2599),
-    Product("Chair", 4950),
-    Product("Desk", 12900),
-    Product("Mug", 799),
-    Product("Clock", 1825)
-]
-customers := make_customers(1000)
-city_totals := {}
-refused := 0
-seed := 42
-
-for i in 1..5000000:
-    seed = next_number(seed)
-    customer := customers[seed % customers.length]
-    seed = next_number(seed)
-    product := products[seed % products.length]
-    seed = next_number(seed)
-    amount := seed % 5 + 1
-
-    if product.stock &lt; amount:
-        refused += 1
-        product.stock += 500
-    else:
-        total := order_total(product.price, amount)
-        product.stock -= amount
-        product.sold += amount
-        product.revenue += total
-        customer.spent += total
-        city_totals[customer.city] += total
-
-print("Products")
-for product in products.sort(-it.revenue):
-    print("{product.name}: {product.sold} sold, {money(product.revenue)}")
-
-print("Cities")
-for city, total in city_totals.sort():
-    print("{city}: {money(total)}")
-
-print("Best customers")
-for customer in customers.sort(-it.spent)[..2]:
-    print("{customer.name} from {customer.city}: {money(customer.spent)}")
-
-print("Refused orders: {refused}")</pre></div>
-<div><select id="other" aria-label="Language to compare with"><option value="0">Python, 571 tokens</option><option value="1">TypeScript, 702 tokens</option><option value="2">Go, 703 tokens</option><option value="3">Nim, 637 tokens</option><option value="4">Java, 808 tokens</option><option value="5">C, 1048 tokens</option></select>
-<div class="other"><pre class="other-code" tabindex="0">from collections import defaultdict
-from dataclasses import dataclass
+total := 0
+for i, line in read(arguments()[0]).lines():
+    sudoku := Sudoku([0] * 81, empty_table(), empty_table(), empty_table())
+    for cell, c in line:
+        if c != "0": sudoku.put(cell, int(c), true)
+    found := sudoku.solve()
+    total += sudoku.tries
+    if i == 0:
+        for row in 0..8:
+            if row in [3, 6]: print("------+-------+------")
+            digits := sudoku.solution[row * 9..&lt;row * 9 + 9].characters()
+            print(digits.chunks(3).map(.join(" ")).join(" | "))
+    print("{i + 1:&gt;2} {sudoku.solution} {if found == 1: "one solution" else: "more solutions"}, {sudoku.tries} tries")
+print("{total} tries")</pre></div>
+<div><select id="other" aria-label="Language to compare with"><option value="0">Python, 588 tokens</option><option value="1">JavaScript, 737 tokens</option><option value="2">Lua, 764 tokens</option><option value="3">Ruby, 572 tokens</option><option value="4">Perl, 841 tokens</option><option value="5">C, 841 tokens</option><option value="6">Rust, 849 tokens</option></select>
+<div class="other"><pre class="other-code" tabindex="0">import sys
 
 
-@dataclass
-class Product:
-    name: str
-    price: int
-    stock: int = 500
-    sold: int = 0
-    revenue: int = 0
+class Sudoku:
+    def __init__(self, text):
+        self.cells = [0] * 81
+        self.rows, self.columns, self.boxes = ([[False] * 10 for _ in range(9)] for _ in range(3))
+        self.tries = 0
+        self.solution = ""
+        for i, c in enumerate(text):
+            if c != "0":
+                self.put(i, int(c), True)
+
+    def put(self, cell, digit, is_there):
+        row, column = divmod(cell, 9)
+        self.cells[cell] = digit if is_there else 0
+        self.rows[row][digit] = self.columns[column][digit] = self.boxes[row // 3 * 3 + column // 3][digit] = is_there
+
+    def possible(self, cell):
+        row, column = divmod(cell, 9)
+        in_row, in_column, in_box = self.rows[row], self.columns[column], self.boxes[row // 3 * 3 + column // 3]
+        return [d for d in range(1, 10) if not (in_row[d] or in_column[d] or in_box[d])]
+
+    def solve(self):
+        best_cell, best = -1, []
+        for cell in range(81):
+            if self.cells[cell] == 0:
+                digits = self.possible(cell)
+                if best_cell &lt; 0 or len(digits) &lt; len(best):
+                    best_cell, best = cell, digits
+                    if len(digits) &lt; 2:
+                        break
+        if best_cell &lt; 0:
+            self.solution = "".join(map(str, self.cells))
+            return 1
+        found = 0
+        for digit in best:
+            self.tries += 1
+            self.put(best_cell, digit, True)
+            found += self.solve()
+            self.put(best_cell, digit, False)
+            if found &gt; 1:
+                break
+        return found
 
 
-@dataclass
-class Customer:
-    name: str
-    city: str
-    spent: int = 0
+total = 0
+for number, line in enumerate(open(sys.argv[1]), 1):
+    sudoku = Sudoku(line.strip())
+    found = sudoku.solve()
+    total += sudoku.tries
+    if number == 1:
+        for row in range(9):
+            if row in (3, 6):
+                print("------+-------+------")
+            digits = sudoku.solution[row * 9 : row * 9 + 9]
+            print(" | ".join(" ".join(digits[i : i + 3]) for i in (0, 3, 6)))
+    print(f"{number:&gt;2} {sudoku.solution} {'one solution' if found == 1 else 'more solutions'}, {sudoku.tries} tries")
+print(f"{total} tries")</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">const fs = require("fs");
 
+const table = () =&gt; Array.from({ length: 9 }, () =&gt; Array(10).fill(false));
+const place = (cell) =&gt; {
+  const [row, column] = [Math.floor(cell / 9), cell % 9];
+  return [row, column, Math.floor(row / 3) * 3 + Math.floor(column / 3)];
+};
 
-# The next number in a fixed series that looks random
-def next_number(seed):
-    return seed * 16807 % 2147483647
-
-
-# Orders of 100.00 or more get 10% off. Prices are in cents.
-def order_total(price, amount):
-    total = price * amount
-    if total &gt;= 10000:
-        total = total * 90 // 100
-    return total
-
-
-def money(cents):
-    return f"{cents / 100:.2f}"
-
-
-def make_customers(count):
-    cities = ["Lahore", "Oslo", "Lima", "Cairo"]
-    customers = []
-    for i in range(count):
-        customers.append(Customer(f"Customer {i}", cities[i % len(cities)]))
-    return customers
-
-
-products = [
-    Product("Lamp", 2599),
-    Product("Chair", 4950),
-    Product("Desk", 12900),
-    Product("Mug", 799),
-    Product("Clock", 1825),
-]
-customers = make_customers(1000)
-city_totals = defaultdict(int)
-refused = 0
-seed = 42
-
-for _ in range(5000000):
-    seed = next_number(seed)
-    customer = customers[seed % len(customers)]
-    seed = next_number(seed)
-    product = products[seed % len(products)]
-    seed = next_number(seed)
-    amount = seed % 5 + 1
-
-    if product.stock &lt; amount:
-        refused += 1
-        product.stock += 500
-    else:
-        total = order_total(product.price, amount)
-        product.stock -= amount
-        product.sold += amount
-        product.revenue += total
-        customer.spent += total
-        city_totals[customer.city] += total
-
-print("Products")
-for product in sorted(products, key=lambda x: -x.revenue):
-    print(f"{product.name}: {product.sold} sold, {money(product.revenue)}")
-
-print("Cities")
-for city, total in sorted(city_totals.items()):
-    print(f"{city}: {money(total)}")
-
-print("Best customers")
-for customer in sorted(customers, key=lambda x: -x.spent)[:3]:
-    print(f"{customer.name} from {customer.city}: {money(customer.spent)}")
-
-print(f"Refused orders: {refused}")</pre></div>
-<div class="other" hidden><pre class="other-code" tabindex="0">interface Product {
-  name: string;
-  price: number;
-  stock: number;
-  sold: number;
-  revenue: number;
-}
-
-interface Customer {
-  name: string;
-  city: string;
-  spent: number;
-}
-
-function newProduct(name: string, price: number): Product {
-  return { name, price, stock: 500, sold: 0, revenue: 0 };
-}
-
-// The next number in a fixed series that looks random
-function nextNumber(seed: number): number {
-  return (seed * 16807) % 2147483647;
-}
-
-// Orders of 100.00 or more get 10% off. Prices are in cents.
-function orderTotal(price: number, amount: number): number {
-  let total = price * amount;
-  if (total &gt;= 10000) {
-    total = Math.floor((total * 90) / 100);
+class Sudoku {
+  constructor(text) {
+    this.cells = Array(81).fill(0);
+    [this.rows, this.columns, this.boxes] = [table(), table(), table()];
+    this.tries = 0;
+    [...text].forEach((c, cell) =&gt; {
+      if (c !== "0") this.put(cell, Number(c), true);
+    });
   }
-  return total;
-}
 
-function money(cents: number): string {
-  return (cents / 100).toFixed(2);
-}
-
-function makeCustomers(count: number): Customer[] {
-  const cities = ["Lahore", "Oslo", "Lima", "Cairo"];
-  const customers: Customer[] = [];
-  for (let i = 0; i &lt; count; i++) {
-    customers.push({ name: `Customer ${i}`, city: cities[i % cities.length], spent: 0 });
+  put(cell, digit, isThere) {
+    const [row, column, box] = place(cell);
+    this.cells[cell] = isThere ? digit : 0;
+    this.rows[row][digit] = this.columns[column][digit] = this.boxes[box][digit] = isThere;
   }
-  return customers;
-}
 
-const products = [
-  newProduct("Lamp", 2599),
-  newProduct("Chair", 4950),
-  newProduct("Desk", 12900),
-  newProduct("Mug", 799),
-  newProduct("Clock", 1825),
-];
-const customers = makeCustomers(1000);
-const cityTotals = new Map&lt;string, number&gt;();
-let refused = 0;
-let seed = 42;
+  possible(cell) {
+    const [row, column, box] = place(cell);
+    const [inRow, inColumn, inBox] = [this.rows[row], this.columns[column], this.boxes[box]];
+    const digits = [];
+    for (let d = 1; d &lt;= 9; d++) if (!(inRow[d] || inColumn[d] || inBox[d])) digits.push(d);
+    return digits;
+  }
 
-for (let i = 0; i &lt; 5000000; i++) {
-  seed = nextNumber(seed);
-  const customer = customers[seed % customers.length];
-  seed = nextNumber(seed);
-  const product = products[seed % products.length];
-  seed = nextNumber(seed);
-  const amount = (seed % 5) + 1;
-
-  if (product.stock &lt; amount) {
-    refused += 1;
-    product.stock += 500;
-  } else {
-    const total = orderTotal(product.price, amount);
-    product.stock -= amount;
-    product.sold += amount;
-    product.revenue += total;
-    customer.spent += total;
-    cityTotals.set(customer.city, (cityTotals.get(customer.city) ?? 0) + total);
+  solve() {
+    let [bestCell, best] = [-1, []];
+    for (let cell = 0; cell &lt; 81; cell++) {
+      if (this.cells[cell] !== 0) continue;
+      const digits = this.possible(cell);
+      if (bestCell &lt; 0 || digits.length &lt; best.length) {
+        [bestCell, best] = [cell, digits];
+        if (digits.length &lt; 2) break;
+      }
+    }
+    if (bestCell &lt; 0) {
+      this.solution = this.cells.join("");
+      return 1;
+    }
+    let found = 0;
+    for (const digit of best) {
+      this.tries++;
+      this.put(bestCell, digit, true);
+      found += this.solve();
+      this.put(bestCell, digit, false);
+      if (found &gt; 1) break;
+    }
+    return found;
   }
 }
 
-console.log("Products");
-for (const product of products.toSorted((a, b) =&gt; b.revenue - a.revenue)) {
-  console.log(`${product.name}: ${product.sold} sold, ${money(product.revenue)}`);
-}
-
-console.log("Cities");
-for (const [city, total] of [...cityTotals].sort()) {
-  console.log(`${city}: ${money(total)}`);
-}
-
-console.log("Best customers");
-for (const customer of customers.toSorted((a, b) =&gt; b.spent - a.spent).slice(0, 3)) {
-  console.log(`${customer.name} from ${customer.city}: ${money(customer.spent)}`);
-}
-
-console.log(`Refused orders: ${refused}`);</pre></div>
-<div class="other" hidden><pre class="other-code" tabindex="0">package main
-
-import (
-    "fmt"
-    "maps"
-    "slices"
-)
-
-type Product struct {
-    Name    string
-    Price   int
-    Stock   int
-    Sold    int
-    Revenue int
-}
-
-type Customer struct {
-    Name  string
-    City  string
-    Spent int
-}
-
-func newProduct(name string, price int) *Product {
-    return &amp;Product{Name: name, Price: price, Stock: 500}
-}
-
-// The next number in a fixed series that looks random
-func nextNumber(seed int) int {
-    return seed * 16807 % 2147483647
-}
-
-// Orders of 100.00 or more get 10% off. Prices are in cents.
-func orderTotal(price, amount int) int {
-    total := price * amount
-    if total &gt;= 10000 {
-        total = total * 90 / 100
+let total = 0;
+fs.readFileSync(process.argv[2], "utf8").trim().split("\n").forEach((line, i) =&gt; {
+  const sudoku = new Sudoku(line);
+  const found = sudoku.solve();
+  total += sudoku.tries;
+  if (i === 0) {
+    for (let row = 0; row &lt; 9; row++) {
+      if (row === 3 || row === 6) console.log("------+-------+------");
+      const digits = [...sudoku.solution.slice(row * 9, row * 9 + 9)];
+      console.log([0, 3, 6].map((k) =&gt; digits.slice(k, k + 3).join(" ")).join(" | "));
     }
-    return total
-}
+  }
+  const result = found === 1 ? "one solution" : "more solutions";
+  console.log(`${String(i + 1).padStart(2)} ${sudoku.solution} ${result}, ${sudoku.tries} tries`);
+});
+console.log(`${total} tries`);</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">local floor = math.floor
 
-func money(cents int) string {
-    return fmt.Sprintf("%.2f", float64(cents)/100)
-}
+local function empty_table()
+  local result = {}
+  for i = 0, 8 do result[i] = {} end
+  return result
+end
 
-func makeCustomers(count int) []*Customer {
-    cities := []string{"Lahore", "Oslo", "Lima", "Cairo"}
-    customers := []*Customer{}
-    for i := range count {
-        customers = append(customers, &amp;Customer{Name: fmt.Sprintf("Customer %d", i), City: cities[i%len(cities)]})
+local Sudoku = {}
+Sudoku.__index = Sudoku
+
+function Sudoku.new(text)
+  local self = setmetatable({ cells = {}, rows = empty_table(), columns = empty_table(), boxes = empty_table(), tries = 0 }, Sudoku)
+  for cell = 0, 80 do
+    local digit = tonumber(text:sub(cell + 1, cell + 1))
+    self.cells[cell] = 0
+    if digit &gt; 0 then self:put(cell, digit, true) end
+  end
+  return self
+end
+
+local function place(cell)
+  local row, column = floor(cell / 9), cell % 9
+  return row, column, floor(row / 3) * 3 + floor(column / 3)
+end
+
+function Sudoku:put(cell, digit, is_there)
+  local row, column, box = place(cell)
+  self.cells[cell] = is_there and digit or 0
+  self.rows[row][digit], self.columns[column][digit], self.boxes[box][digit] = is_there, is_there, is_there
+end
+
+function Sudoku:possible(cell)
+  local row, column, box = place(cell)
+  local in_row, in_column, in_box = self.rows[row], self.columns[column], self.boxes[box]
+  local digits = {}
+  for d = 1, 9 do
+    if not (in_row[d] or in_column[d] or in_box[d]) then digits[#digits + 1] = d end
+  end
+  return digits
+end
+
+function Sudoku:solve()
+  local best_cell, best
+  for cell = 0, 80 do
+    if self.cells[cell] == 0 then
+      local digits = self:possible(cell)
+      if not best or #digits &lt; #best then
+        best_cell, best = cell, digits
+        if #digits &lt; 2 then break end
+      end
+    end
+  end
+  if not best then
+    self.solution = self.cells[0] .. table.concat(self.cells)
+    return 1
+  end
+  local found = 0
+  for _, digit in ipairs(best) do
+    self.tries = self.tries + 1
+    self:put(best_cell, digit, true)
+    found = found + self:solve()
+    self:put(best_cell, digit, false)
+    if found &gt; 1 then break end
+  end
+  return found
+end
+
+local total, number = 0, 0
+for line in io.lines(arg[1]) do
+  number = number + 1
+  local sudoku = Sudoku.new(line)
+  local found = sudoku:solve()
+  total = total + sudoku.tries
+  if number == 1 then
+    for row = 0, 8 do
+      if row == 3 or row == 6 then print("------+-------+------") end
+      local digits = sudoku.solution:sub(row * 9 + 1, row * 9 + 9)
+      print((digits:gsub("(.)(.)(.)", "%1 %2 %3 | "):sub(1, -4)))
+    end
+  end
+  print(("%2d %s %s, %d tries"):format(number, sudoku.solution, found == 1 and "one solution" or "more solutions", sudoku.tries))
+end
+print(total .. " tries")</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">class Sudoku
+  attr_reader :solution, :tries
+
+  def initialize(text)
+    @cells = [0] * 81
+    @rows, @columns, @boxes = Array.new(3) { Array.new(9) { [false] * 10 } }
+    @tries = 0
+    text.each_char.with_index { |c, cell| put(cell, c.to_i, true) if c != "0" }
+  end
+
+  def put(cell, digit, is_there)
+    row, column = cell.divmod(9)
+    @cells[cell] = is_there ? digit : 0
+    @rows[row][digit] = @columns[column][digit] = @boxes[row / 3 * 3 + column / 3][digit] = is_there
+  end
+
+  def possible(cell)
+    row, column = cell.divmod(9)
+    in_row, in_column, in_box = @rows[row], @columns[column], @boxes[row / 3 * 3 + column / 3]
+    (1..9).reject { |d| in_row[d] || in_column[d] || in_box[d] }
+  end
+
+  def solve
+    best_cell = best = nil
+    81.times do |cell|
+      next if @cells[cell] != 0
+      digits = possible(cell)
+      if !best || digits.size &lt; best.size
+        best_cell, best = cell, digits
+        break if digits.size &lt; 2
+      end
+    end
+    unless best
+      @solution = @cells.join
+      return 1
+    end
+    found = 0
+    best.each do |digit|
+      @tries += 1
+      put(best_cell, digit, true)
+      found += solve
+      put(best_cell, digit, false)
+      break if found &gt; 1
+    end
+    found
+  end
+end
+
+total = 0
+File.foreach(ARGV[0], chomp: true).with_index(1) do |line, number|
+  sudoku = Sudoku.new(line)
+  found = sudoku.solve
+  total += sudoku.tries
+  if number == 1
+    sudoku.solution.chars.each_slice(9).with_index do |digits, row|
+      puts "------+-------+------" if row == 3 || row == 6
+      puts digits.each_slice(3).map { |three| three.join(" ") }.join(" | ")
+    end
+  end
+  puts format("%2d %s %s, %d tries", number, sudoku.solution, found == 1 ? "one solution" : "more solutions", sudoku.tries)
+end
+puts "#{total} tries"</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">package Sudoku;
+use strict;
+use warnings;
+
+my @PLACES = map { my ($row, $column) = (int($_ / 9), $_ % 9); [$row, $column, int($row / 3) * 3 + int($column / 3)] } 0 .. 80;
+
+sub new {
+    my ($class, $text) = @_;
+    my $self = bless {cells =&gt; [(0) x 81], tries =&gt; 0}, $class;
+    $self-&gt;{$_} = [map { [] } 1 .. 9] for qw(rows columns boxes);
+    my @digits = split //, $text;
+    for my $cell (0 .. 80) {
+        $self-&gt;put($cell, $digits[$cell], 1) if $digits[$cell];
     }
-    return customers
+    return $self;
 }
 
-func main() {
-    products := []*Product{
-        newProduct("Lamp", 2599),
-        newProduct("Chair", 4950),
-        newProduct("Desk", 12900),
-        newProduct("Mug", 799),
-        newProduct("Clock", 1825),
-    }
-    customers := makeCustomers(1000)
-    cityTotals := map[string]int{}
-    refused := 0
-    seed := 42
+sub put {
+    my ($self, $cell, $digit, $is_there) = @_;
+    my ($row, $column, $box) = @{$PLACES[$cell]};
+    $self-&gt;{cells}[$cell] = $is_there ? $digit : 0;
+    $self-&gt;{rows}[$row][$digit] = $self-&gt;{columns}[$column][$digit] = $self-&gt;{boxes}[$box][$digit] = $is_there;
+}
 
-    for range 5000000 {
-        seed = nextNumber(seed)
-        customer := customers[seed%len(customers)]
-        seed = nextNumber(seed)
-        product := products[seed%len(products)]
-        seed = nextNumber(seed)
-        amount := seed%5 + 1
+sub possible {
+    my ($self, $cell) = @_;
+    my ($row, $column, $box) = @{$PLACES[$cell]};
+    my ($in_row, $in_column, $in_box) = ($self-&gt;{rows}[$row], $self-&gt;{columns}[$column], $self-&gt;{boxes}[$box]);
+    return grep { !($in_row-&gt;[$_] || $in_column-&gt;[$_] || $in_box-&gt;[$_]) } 1 .. 9;
+}
 
-        if product.Stock &lt; amount {
-            refused++
-            product.Stock += 500
-        } else {
-            total := orderTotal(product.Price, amount)
-            product.Stock -= amount
-            product.Sold += amount
-            product.Revenue += total
-            customer.Spent += total
-            cityTotals[customer.City] += total
+sub solve {
+    my ($self) = @_;
+    my ($best_cell, @best);
+    for my $cell (0 .. 80) {
+        next if $self-&gt;{cells}[$cell];
+        my @digits = $self-&gt;possible($cell);
+        if (!defined $best_cell || @digits &lt; @best) {
+            ($best_cell, @best) = ($cell, @digits);
+            last if @digits &lt; 2;
         }
     }
-
-    fmt.Println("Products")
-    slices.SortFunc(products, func(a, b *Product) int { return b.Revenue - a.Revenue })
-    for _, product := range products {
-        fmt.Printf("%s: %d sold, %s\n", product.Name, product.Sold, money(product.Revenue))
+    if (!defined $best_cell) {
+        $self-&gt;{solution} = join '', @{$self-&gt;{cells}};
+        return 1;
     }
-
-    fmt.Println("Cities")
-    for _, city := range slices.Sorted(maps.Keys(cityTotals)) {
-        fmt.Printf("%s: %s\n", city, money(cityTotals[city]))
+    my $found = 0;
+    for my $digit (@best) {
+        $self-&gt;{tries}++;
+        $self-&gt;put($best_cell, $digit, 1);
+        $found += $self-&gt;solve;
+        $self-&gt;put($best_cell, $digit, 0);
+        last if $found &gt; 1;
     }
+    return $found;
+}
 
-    fmt.Println("Best customers")
-    slices.SortStableFunc(customers, func(a, b *Customer) int { return b.Spent - a.Spent })
-    for _, customer := range customers[:3] {
-        fmt.Printf("%s from %s: %s\n", customer.Name, customer.City, money(customer.Spent))
-    }
+package main;
 
-    fmt.Printf("Refused orders: %d\n", refused)
-}</pre></div>
-<div class="other" hidden><pre class="other-code" tabindex="0">import std/[algorithm, strformat, tables]
-
-type
-  Product = ref object
-    name: string
-    price: int
-    stock = 500
-    sold: int
-    revenue: int
-
-  Customer = ref object
-    name: string
-    city: string
-    spent: int
-
-# The next number in a fixed series that looks random
-proc nextNumber(seed: int): int =
-  seed * 16807 mod 2147483647
-
-# Orders of 100.00 or more get 10% off. Prices are in cents.
-proc orderTotal(price, amount: int): int =
-  result = price * amount
-  if result &gt;= 10000:
-    result = result * 90 div 100
-
-proc money(cents: int): string =
-  &amp;"{cents / 100:.2f}"
-
-proc makeCustomers(count: int): seq[Customer] =
-  let cities = ["Lahore", "Oslo", "Lima", "Cairo"]
-  for i in 0 ..&lt; count:
-    result.add(Customer(name: &amp;"Customer {i}", city: cities[i mod cities.len]))
-
-proc main() =
-  let products = @[
-    Product(name: "Lamp", price: 2599),
-    Product(name: "Chair", price: 4950),
-    Product(name: "Desk", price: 12900),
-    Product(name: "Mug", price: 799),
-    Product(name: "Clock", price: 1825)
-  ]
-  let customers = makeCustomers(1000)
-  var cityTotals: Table[string, int]
-  var refused = 0
-  var seed = 42
-
-  for _ in 1 .. 5000000:
-    seed = nextNumber(seed)
-    let customer = customers[seed mod customers.len]
-    seed = nextNumber(seed)
-    let product = products[seed mod products.len]
-    seed = nextNumber(seed)
-    let amount = seed mod 5 + 1
-
-    if product.stock &lt; amount:
-      refused += 1
-      product.stock += 500
-    else:
-      let total = orderTotal(product.price, amount)
-      product.stock -= amount
-      product.sold += amount
-      product.revenue += total
-      customer.spent += total
-      cityTotals.mgetOrPut(customer.city, 0) += total
-
-  echo "Products"
-  for product in products.sortedByIt(-it.revenue):
-    echo &amp;"{product.name}: {product.sold} sold, {money(product.revenue)}"
-
-  echo "Cities"
-  var cities: seq[string]
-  for city in cityTotals.keys:
-    cities.add(city)
-  for city in cities.sorted:
-    echo &amp;"{city}: {money(cityTotals[city])}"
-
-  echo "Best customers"
-  for customer in customers.sortedByIt(-it.spent)[0 .. 2]:
-    echo &amp;"{customer.name} from {customer.city}: {money(customer.spent)}"
-
-  echo &amp;"Refused orders: {refused}"
-
-main()</pre></div>
-<div class="other" hidden><pre class="other-code" tabindex="0">import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-
-public class Shop {
-    static class Product {
-        String name;
-        long price;
-        long stock = 500;
-        long sold = 0;
-        long revenue = 0;
-
-        Product(String name, long price) {
-            this.name = name;
-            this.price = price;
+my ($total, $number) = (0, 0);
+open my $file, '&lt;', $ARGV[0] or die "cannot open $ARGV[0]";
+while (my $line = &lt;$file&gt;) {
+    $line =~ s/\s+$//;
+    my $sudoku = Sudoku-&gt;new($line);
+    my $found = $sudoku-&gt;solve;
+    $total += $sudoku-&gt;{tries};
+    if (++$number == 1) {
+        my $row = 0;
+        for my $digits ($sudoku-&gt;{solution} =~ /.{9}/g) {
+            print "------+-------+------\n" if $row == 3 || $row == 6;
+            print join(' | ', map { join ' ', split // } $digits =~ /.{3}/g), "\n";
+            $row++;
         }
     }
-
-    static class Customer {
-        String name;
-        String city;
-        long spent = 0;
-
-        Customer(String name, String city) {
-            this.name = name;
-            this.city = city;
-        }
-    }
-
-    // The next number in a fixed series that looks random
-    static long nextNumber(long seed) {
-        return seed * 16807 % 2147483647;
-    }
-
-    // Orders of 100.00 or more get 10% off. Prices are in cents.
-    static long orderTotal(long price, long amount) {
-        long total = price * amount;
-        if (total &gt;= 10000) {
-            total = total * 90 / 100;
-        }
-        return total;
-    }
-
-    static String money(long cents) {
-        return String.format("%.2f", cents / 100.0);
-    }
-
-    static List&lt;Customer&gt; makeCustomers(int count) {
-        String[] cities = {"Lahore", "Oslo", "Lima", "Cairo"};
-        List&lt;Customer&gt; customers = new ArrayList&lt;&gt;();
-        for (int i = 0; i &lt; count; i++) {
-            customers.add(new Customer("Customer " + i, cities[i % cities.length]));
-        }
-        return customers;
-    }
-
-    public static void main(String[] args) {
-        List&lt;Product&gt; products = new ArrayList&lt;&gt;(List.of(
-            new Product("Lamp", 2599),
-            new Product("Chair", 4950),
-            new Product("Desk", 12900),
-            new Product("Mug", 799),
-            new Product("Clock", 1825)
-        ));
-        List&lt;Customer&gt; customers = makeCustomers(1000);
-        Map&lt;String, Long&gt; cityTotals = new TreeMap&lt;&gt;();
-        long refused = 0;
-        long seed = 42;
-
-        for (int i = 0; i &lt; 5000000; i++) {
-            seed = nextNumber(seed);
-            Customer customer = customers.get((int) (seed % customers.size()));
-            seed = nextNumber(seed);
-            Product product = products.get((int) (seed % products.size()));
-            seed = nextNumber(seed);
-            long amount = seed % 5 + 1;
-
-            if (product.stock &lt; amount) {
-                refused += 1;
-                product.stock += 500;
-            } else {
-                long total = orderTotal(product.price, amount);
-                product.stock -= amount;
-                product.sold += amount;
-                product.revenue += total;
-                customer.spent += total;
-                cityTotals.merge(customer.city, total, Long::sum);
-            }
-        }
-
-        System.out.println("Products");
-        products.sort(Comparator.comparingLong(x -&gt; -x.revenue));
-        for (Product product : products) {
-            System.out.println(product.name + ": " + product.sold + " sold, " + money(product.revenue));
-        }
-
-        System.out.println("Cities");
-        for (Map.Entry&lt;String, Long&gt; entry : cityTotals.entrySet()) {
-            System.out.println(entry.getKey() + ": " + money(entry.getValue()));
-        }
-
-        System.out.println("Best customers");
-        customers.sort(Comparator.comparingLong(x -&gt; -x.spent));
-        for (Customer customer : customers.subList(0, 3)) {
-            System.out.println(customer.name + " from " + customer.city + ": " + money(customer.spent));
-        }
-
-        System.out.println("Refused orders: " + refused);
-    }
-}</pre></div>
-<div class="other" hidden><pre class="other-code" tabindex="0">#include &lt;stdint.h&gt;
+    my $result = $found == 1 ? 'one solution' : 'more solutions';
+    printf "%2d %s %s, %d tries\n", $number, $sudoku-&gt;{solution}, $result, $sudoku-&gt;{tries};
+}
+print "$total tries\n";</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">#include &lt;stdbool.h&gt;
 #include &lt;stdio.h&gt;
-#include &lt;stdlib.h&gt;
 #include &lt;string.h&gt;
 
-#define PRODUCTS 5
-#define CUSTOMERS 1000
-#define CITIES 4
-
 typedef struct {
-    const char *name;
-    int64_t price;
-    int64_t stock;
-    int64_t sold;
-    int64_t revenue;
-} Product;
+    int cells[81];
+    bool rows[9][10], columns[9][10], boxes[9][10];
+    int tries;
+    char solution[82];
+} Sudoku;
 
-typedef struct {
-    char name[32];
-    const char *city;
-    int64_t spent;
-} Customer;
-
-typedef struct {
-    const char *name;
-    int64_t total;
-} City;
-
-// The next number in a fixed series that looks random
-static int64_t next_number(int64_t seed) {
-    return seed * 16807 % 2147483647;
+static void put(Sudoku *sudoku, int cell, int digit, bool is_there) {
+    int row = cell / 9, column = cell % 9;
+    sudoku-&gt;cells[cell] = is_there ? digit : 0;
+    sudoku-&gt;rows[row][digit] = sudoku-&gt;columns[column][digit] = sudoku-&gt;boxes[row / 3 * 3 + column / 3][digit] = is_there;
 }
 
-// Orders of 100.00 or more get 10% off. Prices are in cents.
-static int64_t order_total(int64_t price, int64_t amount) {
-    int64_t total = price * amount;
-    if (total &gt;= 10000) {
-        total = total * 90 / 100;
+static int find_possible(const Sudoku *sudoku, int cell, int digits[9]) {
+    int row = cell / 9, column = cell % 9, length = 0;
+    const bool *in_row = sudoku-&gt;rows[row], *in_column = sudoku-&gt;columns[column], *in_box = sudoku-&gt;boxes[row / 3 * 3 + column / 3];
+    for (int d = 1; d &lt; 10; d++) {
+        if (!(in_row[d] || in_column[d] || in_box[d])) digits[length++] = d;
     }
-    return total;
+    return length;
 }
 
-static double money(int64_t cents) {
-    return cents / 100.0;
-}
-
-static City *find_city(City *cities, const char *name) {
-    for (int i = 0; i &lt; CITIES; i++) {
-        if (strcmp(cities[i].name, name) == 0) {
-            return &amp;cities[i];
+static int solve(Sudoku *sudoku) {
+    int best_cell = -1, best[9], best_length = 10;
+    for (int cell = 0; cell &lt; 81 &amp;&amp; best_length &gt; 1; cell++) {
+        if (sudoku-&gt;cells[cell]) continue;
+        int digits[9], length = find_possible(sudoku, cell, digits);
+        if (length &lt; best_length) {
+            best_cell = cell;
+            best_length = length;
+            memcpy(best, digits, sizeof best);
         }
     }
-    return NULL;
-}
-
-static int by_revenue(const void *a, const void *b) {
-    const Product *first = a, *second = b;
-    return (second-&gt;revenue &gt; first-&gt;revenue) - (second-&gt;revenue &lt; first-&gt;revenue);
-}
-
-static int by_spent(const void *a, const void *b) {
-    const Customer *first = a, *second = b;
-    return (second-&gt;spent &gt; first-&gt;spent) - (second-&gt;spent &lt; first-&gt;spent);
-}
-
-static int by_name(const void *a, const void *b) {
-    const City *first = a, *second = b;
-    return strcmp(first-&gt;name, second-&gt;name);
-}
-
-int main(void) {
-    Product products[PRODUCTS] = {
-        {"Lamp", 2599, 500},
-        {"Chair", 4950, 500},
-        {"Desk", 12900, 500},
-        {"Mug", 799, 500},
-        {"Clock", 1825, 500},
-    };
-    City cities[CITIES] = {{"Lahore", 0}, {"Oslo", 0}, {"Lima", 0}, {"Cairo", 0}};
-    static Customer customers[CUSTOMERS];
-    for (int i = 0; i &lt; CUSTOMERS; i++) {
-        snprintf(customers[i].name, sizeof customers[i].name, "Customer %d", i);
-        customers[i].city = cities[i % CITIES].name;
+    if (best_cell &lt; 0) {
+        for (int i = 0; i &lt; 81; i++) sudoku-&gt;solution[i] = (char)('0' + sudoku-&gt;cells[i]);
+        return 1;
     }
-    int64_t refused = 0;
-    int64_t seed = 42;
+    int found = 0;
+    for (int i = 0; i &lt; best_length &amp;&amp; found &lt; 2; i++) {
+        sudoku-&gt;tries++;
+        put(sudoku, best_cell, best[i], true);
+        found += solve(sudoku);
+        put(sudoku, best_cell, best[i], false);
+    }
+    return found;
+}
 
-    for (int i = 0; i &lt; 5000000; i++) {
-        seed = next_number(seed);
-        Customer *customer = &amp;customers[seed % CUSTOMERS];
-        seed = next_number(seed);
-        Product *product = &amp;products[seed % PRODUCTS];
-        seed = next_number(seed);
-        int64_t amount = seed % 5 + 1;
-
-        if (product-&gt;stock &lt; amount) {
-            refused++;
-            product-&gt;stock += 500;
-        } else {
-            int64_t total = order_total(product-&gt;price, amount);
-            product-&gt;stock -= amount;
-            product-&gt;sold += amount;
-            product-&gt;revenue += total;
-            customer-&gt;spent += total;
-            find_city(cities, customer-&gt;city)-&gt;total += total;
+int main(int count, char **arguments) {
+    FILE *file = count &gt; 1 ? fopen(arguments[1], "r") : NULL;
+    if (!file) return 1;
+    char line[128];
+    int total = 0;
+    for (int number = 1; fgets(line, sizeof line, file); number++) {
+        Sudoku sudoku = {0};
+        for (int cell = 0; cell &lt; 81; cell++) {
+            if (line[cell] != '0') put(&amp;sudoku, cell, line[cell] - '0', true);
         }
+        int found = solve(&amp;sudoku);
+        total += sudoku.tries;
+        if (number == 1) {
+            for (int row = 0; row &lt; 9; row++) {
+                if (row == 3 || row == 6) puts("------+-------+------");
+                const char *d = sudoku.solution + row * 9;
+                printf("%c %c %c | %c %c %c | %c %c %c\n", d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]);
+            }
+        }
+        printf("%2d %s %s, %d tries\n", number, sudoku.solution, found == 1 ? "one solution" : "more solutions", sudoku.tries);
     }
-
-    printf("Products\n");
-    qsort(products, PRODUCTS, sizeof products[0], by_revenue);
-    for (int i = 0; i &lt; PRODUCTS; i++) {
-        printf("%s: %lld sold, %.2f\n", products[i].name, (long long)products[i].sold, money(products[i].revenue));
-    }
-
-    printf("Cities\n");
-    qsort(cities, CITIES, sizeof cities[0], by_name);
-    for (int i = 0; i &lt; CITIES; i++) {
-        printf("%s: %.2f\n", cities[i].name, money(cities[i].total));
-    }
-
-    printf("Best customers\n");
-    qsort(customers, CUSTOMERS, sizeof customers[0], by_spent);
-    for (int i = 0; i &lt; 3; i++) {
-        printf("%s from %s: %.2f\n", customers[i].name, customers[i].city, money(customers[i].spent));
-    }
-
-    printf("Refused orders: %lld\n", (long long)refused);
+    fclose(file);
+    printf("%d tries\n", total);
     return 0;
+}</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">type Table = [[bool; 10]; 9];
+
+struct Sudoku {
+    cells: [usize; 81],
+    rows: Table,
+    columns: Table,
+    boxes: Table,
+    tries: u32,
+    solution: String,
+}
+
+impl Sudoku {
+    fn new(text: &amp;str) -&gt; Sudoku {
+        let empty = [[false; 10]; 9];
+        let mut sudoku = Sudoku { cells: [0; 81], rows: empty, columns: empty, boxes: empty, tries: 0, solution: String::new() };
+        for (cell, c) in text.chars().enumerate() {
+            if c != '0' {
+                sudoku.put(cell, c.to_digit(10).unwrap() as usize, true);
+            }
+        }
+        sudoku
+    }
+
+    fn put(&amp;mut self, cell: usize, digit: usize, is_there: bool) {
+        let (row, column) = (cell / 9, cell % 9);
+        self.cells[cell] = if is_there { digit } else { 0 };
+        self.rows[row][digit] = is_there;
+        self.columns[column][digit] = is_there;
+        self.boxes[row / 3 * 3 + column / 3][digit] = is_there;
+    }
+
+    fn possible(&amp;self, cell: usize) -&gt; Vec&lt;usize&gt; {
+        let (row, column) = (cell / 9, cell % 9);
+        let (in_row, in_column, in_box) = (&amp;self.rows[row], &amp;self.columns[column], &amp;self.boxes[row / 3 * 3 + column / 3]);
+        (1..10).filter(|&amp;d| !(in_row[d] || in_column[d] || in_box[d])).collect()
+    }
+
+    fn solve(&amp;mut self) -&gt; u32 {
+        let mut best: Option&lt;(usize, Vec&lt;usize&gt;)&gt; = None;
+        for cell in 0..81 {
+            if self.cells[cell] == 0 {
+                let digits = self.possible(cell);
+                if best.as_ref().is_none_or(|(_, least)| digits.len() &lt; least.len()) {
+                    let is_enough = digits.len() &lt; 2;
+                    best = Some((cell, digits));
+                    if is_enough {
+                        break;
+                    }
+                }
+            }
+        }
+        let Some((cell, digits)) = best else {
+            self.solution = self.cells.iter().map(usize::to_string).collect();
+            return 1;
+        };
+        let mut found = 0;
+        for digit in digits {
+            self.tries += 1;
+            self.put(cell, digit, true);
+            found += self.solve();
+            self.put(cell, digit, false);
+            if found &gt; 1 {
+                break;
+            }
+        }
+        found
+    }
+}
+
+fn main() {
+    let puzzles = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();
+    let mut total = 0;
+    for (i, line) in puzzles.lines().enumerate() {
+        let mut sudoku = Sudoku::new(line);
+        let found = sudoku.solve();
+        total += sudoku.tries;
+        if i == 0 {
+            for row in 0..9 {
+                if row == 3 || row == 6 {
+                    println!("------+-------+------");
+                }
+                let digits: Vec&lt;&amp;str&gt; = (row * 9..row * 9 + 9).map(|k| &amp;sudoku.solution[k..k + 1]).collect();
+                let parts: Vec&lt;String&gt; = digits.chunks(3).map(|three| three.join(" ")).collect();
+                println!("{}", parts.join(" | "));
+            }
+        }
+        let result = if found == 1 { "one solution" } else { "more solutions" };
+        println!("{:&gt;2} {} {result}, {} tries", i + 1, sudoku.solution, sudoku.tries);
+    }
+    println!("{total} tries");
 }</pre></div>
 </div>
 </div>
@@ -1932,93 +1879,32 @@ int main(void) {
 <tr><th>Language</th><th>A wrong name in a line that rarely runs</th><th>A position after the end of a list</th><th>A number that gets too large</th></tr>
 <tr class="us"><td>Kurz</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✓ Stops and shows the line</td></tr>
 <tr><td>C</td><td>✓ Found before it runs</td><td>✗ Goes on with a wrong value</td><td>✗ Goes on with a wrong number</td></tr>
-<tr><td>Go</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✗ Goes on with a wrong number</td></tr>
-<tr><td>Nim</td><td>✓ Found before it runs</td><td>✓ Stops</td><td>✓ Stops</td></tr>
-<tr><td>Java</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✗ Goes on with a wrong number</td></tr>
-<tr><td>TypeScript, run by Node</td><td>✗ Not found; a separate check with <code>tsc</code> finds it</td><td>✗ Goes on with <code>undefined</code></td><td>✗ Large numbers lose their last digits</td></tr>
+<tr><td>Rust</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✗ Goes on with a wrong number; without <code>-O</code> it stops and shows the line</td></tr>
+<tr><td>Perl</td><td>✓ Found before it runs, with <code>use strict</code></td><td>✗ Goes on with nothing; <code>use warnings</code> shows the line</td><td>✗ Large numbers lose their last digits</td></tr>
 <tr><td>Python</td><td>✗ Only found when the line runs</td><td>✓ Stops and shows the line</td><td>✓ Correct: numbers can have any size</td></tr>
+<tr><td>Ruby</td><td>✗ Only found when the line runs</td><td>✗ Goes on with <code>nil</code></td><td>✓ Correct: numbers can have any size</td></tr>
+<tr><td>JavaScript</td><td>✗ Only found when the line runs</td><td>✗ Goes on with <code>undefined</code></td><td>✗ Large numbers lose their last digits</td></tr>
+<tr><td>Lua</td><td>✗ Not found: the name is <code>nil</code></td><td>✗ Goes on with <code>nil</code></td><td>✗ Goes on with a wrong number; LuaJIT loses the last digits</td></tr>
 </table></div>
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,900 tokens, so short talks with an AI cost more, and they make <a href="#ai-test">more mistakes</a> in Kurz.</li>
-<li>C and Go are still faster in some programs, and they can do several things at once.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,900 tokens, and they make <a href="#ai-test">more mistakes</a> in Kurz.</li>
+<li>C is still faster in most programs, and C, Rust and Lua need less memory. C and Rust can also do several things at once.</li>
 </ul>
-<h3>A web app</h3>
-<p><a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/expenses.kurz"><code>examples/expenses.kurz</code></a> is a server that keeps shared expenses in a database and answers with JSON. Two versions in Python give the same answers.</p>
-<div class="charts">
-<figure><figcaption>Tokens, lower is better</figcaption><div class="bars">
-<span>Kurz</span><i class="us" style="width:45.4%"></i><span>252</span>
-<span>FastAPI</span><i style="width:79.1%"></i><span>439</span>
-<span>Flask</span><i style="width:100.0%"></i><span>555</span>
-</div></figure>
-<figure><figcaption>Requests per second, higher is better</figcaption><div class="bars">
-<span>Kurz</span><i class="us" style="width:100.0%"></i><span>1848</span>
-<span>FastAPI</span><i style="width:23.2%"></i><span>429</span>
-<span>Flask</span><i style="width:7.0%"></i><span>130</span>
-</div></figure>
-<figure><figcaption>Memory in MB, lower is better</figcaption><div class="bars">
-<span>Kurz</span><i class="us" style="width:21.7%"></i><span>18</span>
-<span>Flask</span><i style="width:66.3%"></i><span>55</span>
-<span>FastAPI</span><i style="width:100.0%"></i><span>83</span>
-</div></figure>
-</div>
-<p>Kurz is 43% shorter than the version with FastAPI and SQLModel, and 55% shorter than the one with Flask and <code>sqlite3</code>. One visitor asked 3000 times for the totals. Flask ran on its built-in server, which is meant for development.</p>
-<h3>A bigger app</h3>
-<p><a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/examples/store"><code>examples/store</code></a> is an online store with products, customers, orders, stock, a sales report and a web page. The same store with FastAPI and SQLModel gives the same answers to 30 requests.</p>
+<h3 id="ai-test">Right the first time</h3>
+<p>How many of the ten programs built and showed the right result on the first try of the AI that wrote them. Python is not in the list: its programs were written first, to find the right results.</p>
 <div class="scroll"><table>
-<tr><th>What an AI writes or reads</th><th>Kurz</th><th>Python</th><th>Kurz saves</th></tr>
-<tr><td>The server</td><td><strong>875</strong></td><td>1269</td><td>31%</td></tr>
-<tr><td>The server and its web page, which is the same in both</td><td><strong>1327</strong></td><td>1721</td><td>23%</td></tr>
-<tr><td>Also the short Kurz guide, for an AI that does not know Kurz</td><td>3055</td><td><strong>1721</strong></td><td>−78%</td></tr>
+<tr><th>Language</th><th>Right the first time</th><th>What went wrong</th></tr>
+<tr><td>JavaScript</td><td>10 of 10</td><td></td></tr>
+<tr><td>Ruby</td><td>10 of 10</td><td></td></tr>
+<tr><td>Perl</td><td>10 of 10</td><td></td></tr>
+<tr><td>C</td><td>10 of 10</td><td></td></tr>
+<tr><td>Lua</td><td>9 of 10</td><td>One wrong result, from <code>a and b or c</code> when b is false</td></tr>
+<tr><td>Rust</td><td>8 of 10</td><td>Two mistakes about how long values live</td></tr>
+<tr class="us"><td>Kurz</td><td>5 of 10</td><td>Four result types, which Kurz does not have, among other mistakes; in the Lisp interpreter also a value that can be <code>nothing</code> in a list</td></tr>
 </table></div>
-<p>The saving is smaller than in the small app, because a bigger app has more of its own rules, which take about as many words in any language. The guide is read once per conversation, so it pays off from the fifth program of this size in the same conversation. An AI tool that uses the <a href="#ai">search</a> reads only the parts it needs instead.</p>
-<h3>Tokens in programs that an AI wrote</h3>
-<p>The fairest comparison we have: 20 tasks, written before any AI had tried them and before the last improvements to Kurz and its guide, which came from mistakes in other tasks. Claude Haiku (three times), Sonnet and Opus (once each) solved them in both languages, so the author of Kurz wrote none of the programs. Only programs that give the right answers are counted, without comments. Tokens saved by Kurz against Python:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Haiku</th><th>Sonnet</th><th>Opus</th></tr>
-<tr><td>Library loans, web</td><td>60%</td><td>60%</td><td>66%</td></tr>
-<tr><td>Shopping list from recipes in JSON</td><td>35%</td><td>49%</td><td>54%</td></tr>
-<tr><td>Stock with SQLite</td><td>37%</td><td>36%</td><td>52%</td></tr>
-<tr><td>Memberships with dates</td><td>28%</td><td>43%</td><td>44%</td></tr>
-<tr><td>Tickets report from JSON</td><td>25%</td><td>45%</td><td>42%</td></tr>
-<tr><td>Bus timetable from CSV</td><td>41%</td><td>43%</td><td>26%</td></tr>
-<tr><td>Chat rooms, web</td><td>28%</td><td>30%</td><td>37%</td></tr>
-<tr><td>Meter readings from a log</td><td>18%</td><td>21%</td><td>39%</td></tr>
-<tr><td><strong>Average of the 8 everyday programs</strong></td><td><strong>34%</strong></td><td><strong>41%</strong></td><td><strong>45%</strong></td></tr>
-<tr><td><strong>Average of the 12 small tasks</strong></td><td><strong>13%</strong></td><td><strong>29%</strong></td><td><strong>15%</strong></td></tr>
-</table></div>
-<p>Kurz saves most where its built-in features do the work: web, databases, JSON, CSV and dates. In small tasks it depends on the task: here it saves 13 to 29% on average, but in 30 other tasks that AI models tried before, small tasks that were only logic, such as edit distance or a linked list, came out 2 to 9% longer in Kurz. The web apps in Python use Flask; with FastAPI they would be shorter. Tokens are counted with OpenAI's o200k_base tokenizer.</p>
-<h3 id="ai-test">What an AI spends in practice</h3>
-<p>Finished programs are only part of the cost: an AI also reads the guide, thinks and corrects its mistakes. In these runs, a model that has never seen Kurz gets the <a href="llms.txt">short guide</a> and one task, without any tools. If its program does not compile or shows the wrong thing, it gets the message and may try again. Averages per task, in tokens, here with comments:</p>
-<div class="scroll"><table>
-<tr><th>Model, language and tasks</th><th>Right the first time</th><th>Last program</th><th>All programs written</th><th>Output with thinking</th><th>Read</th></tr>
-<tr><td>Claude Haiku, Kurz, small</td><td>27 of 36</td><td>135</td><td>187</td><td>1507</td><td>1832</td></tr>
-<tr><td>Claude Haiku, Kurz, everyday</td><td>10 of 24</td><td>258</td><td>570</td><td>4392</td><td>1945</td></tr>
-<tr><td>Claude Haiku, Python, small</td><td>29 of 36</td><td>170</td><td>213</td><td>927</td><td>96</td></tr>
-<tr><td>Claude Haiku, Python, everyday</td><td>19 of 24</td><td>454</td><td>537</td><td>2522</td><td>180</td></tr>
-<tr><td>Claude Sonnet, Kurz, small</td><td>12 of 12</td><td>121</td><td>121</td><td>563</td><td>1813</td></tr>
-<tr><td>Claude Sonnet, Kurz, everyday</td><td>6 of 8</td><td>247</td><td>447</td><td>1581</td><td>1898</td></tr>
-<tr><td>Claude Sonnet, Python, small</td><td>12 of 12</td><td>201</td><td>201</td><td>413</td><td>83</td></tr>
-<tr><td>Claude Sonnet, Python, everyday</td><td>8 of 8</td><td>452</td><td>452</td><td>1039</td><td>156</td></tr>
-<tr><td>Claude Opus, Kurz, small</td><td>12 of 12</td><td>129</td><td>129</td><td>435</td><td>1813</td></tr>
-<tr><td>Claude Opus, Kurz, everyday</td><td>6 of 8</td><td>262</td><td>333</td><td>1115</td><td>1906</td></tr>
-<tr><td>Claude Opus, Python, small</td><td>12 of 12</td><td>178</td><td>178</td><td>323</td><td>83</td></tr>
-<tr><td>Claude Opus, Python, everyday</td><td>8 of 8</td><td>569</td><td>569</td><td>1144</td><td>156</td></tr>
-</table></div>
-<p>In total Haiku got 37 of 60 Kurz programs right the first time and 48 of 60 in Python; Sonnet and Opus got 18 of 20 in Kurz and all 20 in Python. After corrections Sonnet and Opus solved everything in both languages; Haiku failed three times in Kurz, always with one of the two web apps, and never in Python. An AI makes more mistakes in Kurz, which it only knows from the guide, and mostly it thinks longer, so writing one new program costs more in total. The saving comes when code is read again: an everyday program is 171 to 273 tokens shorter in Kurz, so the 1,728 tokens of the guide are earned back after reading 7 to 11 of them. <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> has the tasks, the test and the mistakes that were made.</p>
-<h3>Tokens against other languages</h3>
-<p>The author of Kurz wrote these small programs in every language, and Kurz was improved with them, so they flatter it: against Python it saves much less in the small tasks above. They are the only ones that also exist in other languages.</p>
-<figure><figcaption>Tokens saved by Kurz, average per task</figcaption><div class="bars one">
-<span>against Python, 15 tasks</span><i style="width:18%"></i><span>18%</span>
-<span>against Python, 20 tasks</span><i style="width:16%"></i><span>16%</span>
-<span>against JavaScript, 13 of those</span><i style="width:32%"></i><span>32%</span>
-<span>against Nim, 13 of those</span><i style="width:33%"></i><span>33%</span>
-<span>against TypeScript, 13 of those</span><i style="width:37%"></i><span>37%</span>
-<span>against Java, 13 of those</span><i style="width:49%"></i><span>49%</span>
-<span>against Go, 13 of those</span><i style="width:52%"></i><span>52%</span>
-<span>against C, 13 of those</span><i style="width:59%"></i><span>59%</span>
-</div></figure>
+<p>After corrections all of them worked. Kurz loses here: an AI knows it only from the guide. So one new program costs more in Kurz, and since these programs are not shorter than in Python, nothing earns that back; the gain over Python is speed and memory.</p>
 <h3 id="speed">Speed in seven kinds of work</h3>
 <p><strong>On average, Kurz is about as fast as C:</strong> counting six kinds of work equally, without sorting, it takes 12% less time. The range goes from 3.3 times faster than C, with many small objects, to 1.5 times slower, with matrix maths. On average it is 2.6 times as fast as JavaScript and 19 times as fast as Python.</p>
 <p>Sorting is left out of these averages because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general <code>qsort</code>.</p>

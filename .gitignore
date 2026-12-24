@@ -13,3 +13,4 @@ node_modules/
 /vscode/kurz/
 /vscode/LICENSE
 .vscode-test/
+/benchmark/projects/log_analyzer/input.txt

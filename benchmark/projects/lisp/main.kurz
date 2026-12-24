@@ -1,0 +1,120 @@
+# A small Lisp: numbers, true and false, symbols, lists, functions that remember their variables
+NUMBER, BOOL, SYMBOL, LIST, FUNCTION, BUILT_IN :: 0..5
+
+model Value:
+    kind: int
+    number: int = 0            # also 1 for true
+    name: text = ""
+    first: Value or nothing = nothing          # the empty list has no first and no rest
+    rest: Value or nothing = nothing
+    function: Function or nothing = nothing
+
+model Scope:
+    values: {text: Value} = {}
+    outer: Scope or nothing = nothing
+
+    look_up(name: text) =
+        if name in values: return values[name]
+        if not outer: fail("{name} is not defined")
+        outer.look_up(name)
+
+model Function:
+    names: [text]
+    body: Value
+    scope: Scope
+
+    # The scope for a call
+    with(inputs: [Value]) =
+        inner := Scope(outer = scope)
+        for i, name in names: inner.values[name] = inputs[i]
+        inner
+
+EMPTY :: Value(LIST)
+
+pair(first: Value, rest: Value) = Value(LIST, first = first, rest = rest)
+number(value: int) = Value(NUMBER, value)
+truth(value: bool) = Value(BOOL, int(value))
+
+present(value: Value) = value                # for a value that is not nothing
+
+items(list: Value) =
+    result: [Value] = []
+    at := list
+    while at.first:
+        result.add(present(at.first))
+        at = present(at.rest)
+    result
+
+make_list(values: [Value]) =
+    result := EMPTY
+    for value in values.reverse(): result = pair(value, result)
+    result
+
+model Parser:
+    tokens: [text]
+    pos: int = 0
+
+    value() =
+        token := tokens[pos]
+        pos++
+        if token == "(":
+            values: [Value] = []
+            while tokens[pos] != ")": values.add(value())
+            pos++
+            return make_list(values)
+        if token in ["true", "false"]: truth(token == "true")
+        elif token.all(it in "0123456789"): number(int(token))
+        else: Value(SYMBOL, name = token)
+
+call_built_in(name: text, inputs: [Value]) =
+    match name:
+        "+": number(inputs[0].number + inputs[1].number)
+        "-": number(inputs[0].number - inputs[1].number)
+        "*": number(inputs[0].number * inputs[1].number)
+        "/": number(inputs[0].number // inputs[1].number)
+        "mod": number(inputs[0].number % inputs[1].number)
+        "<": truth(inputs[0].number < inputs[1].number)
+        "=": truth(inputs[0].number == inputs[1].number)
+        "not": truth(inputs[0].number == 0)
+        "cons": pair(inputs[0], inputs[1])
+        "first": present(inputs[0].first)
+        "rest": present(inputs[0].rest)
+        "empty?": truth(not inputs[0].first)
+        else: make_list(inputs)
+
+evaluate(start: Value, outside: Scope) =
+    code, scope := start, outside
+    while true:                # a call in the last place goes round again instead of deeper
+        if code.kind == SYMBOL: return scope.look_up(code.name)
+        if code.kind != LIST: return code
+        parts := items(code)
+        match parts[0].name:
+            "quote": return parts[1]
+            "if":
+                code = parts[if evaluate(parts[1], scope).number != 0: 2 else: 3]
+                continue
+            "define":
+                scope.values[parts[1].name] = evaluate(parts[2], scope)
+                return EMPTY
+            "lambda": return Value(FUNCTION, function = Function(items(parts[1]).map(.name), parts[2], scope))
+        called := evaluate(parts[0], scope)
+        inputs := parts[1..].map(evaluate(it, scope))
+        if called.kind == BUILT_IN: return call_built_in(called.name, inputs)
+        code = called.function.body
+        scope = called.function.with(inputs)
+    EMPTY
+
+show(value: Value) =
+    match value.kind:
+        LIST: "({items(value).map(show).join(" ")})"
+        BOOL: if value.number == 1: "true" else: "false"
+        NUMBER: text(value.number)
+        else: value.name
+
+parser := Parser(read(arguments()[0]).replace("(", " ( ").replace(")", " ) ").split())
+top_scope := Scope()
+for name in "+ - * / mod < = not cons first rest empty? list".split(): top_scope.values[name] = Value(BUILT_IN, name = name)
+while parser.pos < parser.tokens.length:
+    code := parser.value()
+    result := evaluate(code, top_scope)
+    if not (code.first and code.first.name == "define"): print(show(result))

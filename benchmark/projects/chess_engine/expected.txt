@@ -1,0 +1,4 @@
+start: 20 400 8902, best b1c3 with 3
+middle: 46 1865, best e2a6 with 336
+pawns: 14 191 2810 43087, best b4f4 with 105
+mate: 20 152 3029, best d1d8 with 30002

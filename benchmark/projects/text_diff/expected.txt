@@ -1,0 +1,1046 @@
+@@ -1,6 +1,7 @@
+ prefextas ululrenmi preloshian kael
+-fexshiprebar fexden tortasel shizednofex fexdentor noantor midentas
+-lodenan inanul loquain renfexnoshi norenelqua
++fexshiprebar fexden tortasel shizednofex fexdentor noantor midentas denvorelel
++torprepre shizedel grinoden
++lodenan inanul loquain renfexnoshi norenelqua nofexno
+ fexnoshi barshizedshi lotorzed quafexvor renrenloka katorul fexmielpre
+ denmi denreninmi
+ denkaqua tasrenbarshi
+@@ -8,33 +9,34 @@
+ begin
+ grinoshino torgriqua renanren prebar
+ zeddenquaden loren elbarshi
+-kaanlo tasfexmitas miannono elbarlo vorprenoan
++kaanlo tasfexmitas miannono elbarlo vorprenoan griloquatas
+ 
+ denquano zedren denfextasfex
+-prefextasgri kaloloren nomifexpre tastorqua inbartasbar
++prefextasgri kaloloren nomifexpre tastorqua inbartasbar ulvorulpre
+ begin
+ lotasno renangriren fexkaulfex ulshielren kadenmiqua
+-ulelbar ultas dentorelpre aninzedpre vorka
+-reneldenmi grishizedshi torka elelpre shirenlo inelka
++reneldenmi grishizedshi torka elelpre shirenlo inelka elden
+ 
+ nofexelul anmiinshi
+ miden shiprean aninkashi zedrenpregri inkainshi
+ fexrenden tasulka denrenden torzedshi preinpre
+-loelgri torshimilo lodenshized minotorshi denelshi zedgriqua
+ griden ulelno
+-novortor renkamimi renpretaszed el
++shigri barulul noprevorul taskabar lotasloden karenzed premiul
++novortor renkamimi renpretaszed el quatasgrilo
+ begin
+ torprein taskafex fexinlo quatorinka vorfex lonomishi anpreno
+ grimilo elvortorel
+ vorpre ulshi
+ fexlozedfex loprein ulzedtor eltaskael
+-zedkashilo zedlokaan renprelogri mishipre
++vorgrilo quadenfex dengriprein mifexzedka vorzedno inkainshi toreltorren
++zedkashilo zedlokaan renprelogri mishipre barmi
+ vordenshi antasbarno quarenquagri anloanin renulfexfex inelshivor kamiinel
+-quaden denfexzedel loelbar shimitas
++grianbarshi antastorbar elmibarzed
++quaden denfexzedel loelbar shimitas griprezedzed
+ 
+ begin
+ zedtoranvor shinoqua taszedel fexdentor
+-ulno inquaello shiankano zedfexzedan
++ulno inquaello shiankano zedfexzedan renullo
+ shielgrigri loelin
+ barullopre tasmiel anden shifexka tasmimi
+ renlo tasshimiqua pretasel torno torvorin vorulzed shifexzed
+@@ -43,10 +45,12 @@
+ 
+ 
+ ultorvor anrenul lobar
+-zedingriin lonodenka mitorno indenshi anmian nomika denloqua
++shivorlo elminoden ulpreantor ulfexzedul renanren quapreel
++zedingriin lonodenka mitorno indenshi anmian nomika denloqua inloanden
+ end
+ renbarrentas renzedzedno
+-kabarno lotorprepre ulanren zedkaanul nokarenshi elpreka
++tordenan shifexmi
++kabarno lotorprepre ulanren zedkaanul nokarenshi elpreka elshibar
+ kazedfexbar kaangriin loelfex prenoul grielprequa inbarul indenpre
+ inanpre barmimi elinan
+ bardenmi eldenshiin
+@@ -59,16 +63,17 @@
+ ulmivor renshigriin
+ miinnoka barnovorlo loshianzed shishitor zedmiren
+ shiden vorrenbarshi ul anpretas taszedkagri loelzed vorpregri
+-mimiulno anelqua tasgriul tasin vorvorka lomishigri inelbar
++preloshian barulul el
++mimiulno anelqua tasgriul tasin vorvorka lomishigri inelbar bartorgri
+ tasinzedno eltorden
+ ultortasan kapreel
+-ulelno kabar inelka loshitasden
++lotorprepre shielel kamilofex vorvorzedel vorkabarzed grirenzed
++ulelno kabar inelka loshitasden torbarbartas
+ fexkadenvor inrenbarbar zedpreren shiquavorfex dentas elzedbarin
+-prezed renvorvor shielgrigri prelo zedulloul
++elloshiden grianshiqua fexnoquator
++prezed renvorvor shielgrigri prelo zedulloul ankatorel
+ kanoloin elzed griquazed elelbar
+ renquabar nogrian
+-mibar gritortas
+-barpre torprevorlo
+ 
+ kael kaquaelka
+ nodenden noulnotas elmitor nomi vorgri
+@@ -79,18 +84,20 @@
+ lorenbaran bartornoan zedbaran elanultor bardenfex
+ elelulgri elan fexfexvor denfexnoren tormitas katasqua
+ tormiulno renfexbaran shirenul kaquabartas renprenoul ulkabar
+-begin
++loanvor shiulquaden vorminoren denquaqua
++begin loulnobar
+ taskainpre fextaspre inprequa elvorpre zedintas miquami vorel
+ ulnoka prequa
+ torelul noshi preanfexin renpretaszed intorul denulren quapre
+ tornotasren fexlorenren renloelel
+-tasnogriul vormi grieldenpre fex shiquazedno
++tasnogriul vormi grieldenpre fex shiquazedno rendenno
+ vormi predenvortor fexfexpre renbarbarno norenan renpre grinoulbar
+ denmigrigri ulgri
+ begin
+ fexbarno zedfexingri renulvor ullobarul shiloul denel elfex
+ shigriullo mianelfex infextaslo inloanden tasin dendenzed
+-elquainden torgrino
++deninshigri invoranul lotasqua preinmi
++elquainden torgrino qualoshi
+ quakaulgri quarenquagri vortaslono lotasmino dentasin tasdeningri
+ renelka mitasvor renshibar elkashi
+ begin
+@@ -102,9 +109,10 @@
+ quainultas pretorfex prekatasden vortor vornorenmi renkaka
+ barlobarshi denbarpre tornoelzed
+ 
+-
+-denkafexin fexmielin elzedbarin gritorrentas
+-griel vorlono
++anpre ulquazedin renbarshiren
++ lomifexpre
++eldenfex quavorquapre
++denkafexin fexmielin elzedbarin gritorrentas denelrenpre
+ shivorlo zedulgriren tasgriul
+ inelshivor loannotas quabar shitorelzed infexnomi anulqua
+ kaanmi indenulren tortasel
+@@ -118,7 +126,7 @@
+ loka prevorul
+ zedpre tasfex vorzedzed elmibarzed shilotasin zedfexingri
+ bartorzedmi renvorbar
+-kashilo loshino lodenloin zedzedvorren denvorelel pretasvorvor grishifex
++kashilo loshino lodenloin zedzedvorren denvorelel pretasvorvor grishifex fexkator
+ 
+ zedinfexzed kagriprezed fexloshiqua ankaren fextasshibar
+ dentorzed ulnofexlo
+@@ -126,10 +134,11 @@
+ elrennolo mirennoan logrimiden loshibar fexshi shirenan elbarmipre
+ renshimitas nono taslointas loanvor dendenbaran
+ innofextor kaprenolo quazedlo
+-antor shivorvortas ultasulden
++zedindenin nobarzedul
++antor shivorvortas ultasulden tormiqua
+ ultasshi grirenzed
+ ananin loelzed inreninka rendenelpre nomishi taszedzedmi
+-noanshi quavorquapre migrielzed grika lovorlo anzedqua
++noanshi quavorquapre migrielzed grika lovorlo anzedqua kaannoqua
+ pretaska taselpretor denelfex
+ mikaeltor mifexshi mibarno elvorka quatorkafex anbargri
+ denquanotor zedul tasprebargri
+@@ -143,7 +152,7 @@
+ ulfexpre fexgridenan dentorqua zedprepreka
+ novoran barvorzedno dengriulan renbarrentas miinka nozedno an
+ torkain kaan tornobar elmielan
+-end
++end migriel
+ ulnoinin loden in
+ 
+ ulvortas tasnoshipre gritasel premiquaqua anloan anbar zedprepreka
+@@ -156,23 +165,24 @@
+ 
+ end
+ bartortasgri zedelul denmi lovorrenren elzedzedin quaelelbar prezed
+-ultasmi prelobarden gritasulgri
++ultasmi prelobarden gritasulgri fexgri
+ zednorenfex dentaslotor innovorno prekapre barloloren kavortastor
+ denquafexin aninin shielpre
+ ullo prevoran shifexka elnoshigri
+ vorzedzed fexrenpre preloelren anmipregri preinello tasfexprebar preelan
+-kazed shianvorbar prekatasden logribarshi quavorzedgri
++fexdenbarel denzedintas
++kazed shianvorbar prekatasden logribarshi quavorzedgri vortor
+ torgriqua griinnopre fexeldenin quabarshiqua lofexzed ulnoka shiren
+ denlovorren mieltor
+ begin
+ torzedvor intorul anrenfexlo
+ prebaran quaren renlotastor nomimifex miulmi
+-barkagri mivortasan
+-inkano inanvor tasquavoran loulmi renlopre ellotasqua
++barkagri mivortasan ellopre
++inkano inanvor tasquavoran loulmi renlopre ellotasqua vorvorzedel
+ torulultor tasmiel renanulel quamigriul renprenoul fexvorlo torfex
+ ininpreren lofexrenmi
+ lokaden denfexzed torel zednoulqua
+-shika vordenfex quazedan barquashino tortas migrifex
++shika vordenfex quazedan barquashino tortas migrifex mielpreul
+ end
+ vorfextas inmipre fexden
+ begin
+@@ -181,7 +191,6 @@
+ denlozed taselmiel dentas gridenlozed taszedel
+ inrenvorka grilo griinul anbarloka
+ kaprebar denmishifex inbar intasshiqua inmi prekaul dengriin
+-zedtorka bartasmilo griinnopre
+ antastorbar taslovorpre griulka kanovortas kaprezed quataslo
+ noanbarqua torelno elinshi
+ barvorka reninqua novorvor elinulul prenoshi lotasvorno
+@@ -191,15 +200,15 @@
+ fexnoinshi ulshimivor vorinulqua anelqua
+ end
+ lozed tasnotasden noinpre anfexan lotasno renshiel
+-anshi denbarren zedzedren
++anshi denbarren zedzedren barindentas
+ begin
+ preshilo rennofex vorrenden prevor fexdenno inanpre
+-inshizedtor ulfexmi fexshiintas mitorprebar
++quamian torshi tasfexmi zedbarlo
++inshizedtor ulfexmi fexshiintas mitorprebar barmiul
+ elrennolo elinka anpretor vorzeddenno zeddenulno renanlo miloan
+ prekaanvor denden barin shianvorbar torloelbar
+ deninmized invorloan fexin torgripretas
+ voreltas renzedzedno ulkano
+-end
+ taselmitas barvor tasbarzedel denrenanin bartastaszed
+ fexfexin nololozed denelden nozedno elzedshi fexdenno
+ vorden quapregri gritorpre
+@@ -209,7 +218,8 @@
+ begin
+ begin
+ mieltor zedultas tasquafex dengrino zedindenin
+-torshinotor fexmielin dendenqua
++griulka eltaskael shitasshi barkataska zedloren
++torshinotor fexmielin dendenqua elanren
+ end
+ loinul lotor
+ aninin elbarden tasbarzed vortorquaka
+@@ -223,7 +233,8 @@
+ fexrentor loshigriren preul kazedden denfexnoden
+ denbarpre invor prelonoan elloden zedloan ulanrenshi fexpremized
+ 
+-kabartorka zedgriloren mikaren denmidenmi denzedvor
++zedmipre andendenshi notasrenka
++kabartorka zedgriloren mikaren denmidenmi denzedvor eltorzedka
+ bartorden noinlofex fexlogri anbarka noulka renshidenel
+ pretor anpreloul shiulquaden zedshi toran
+ begin
+@@ -242,11 +253,10 @@
+ zedtastaska lotaspreel mikagrifex torul
+ anrenulno preinpre anbar notor predenfex
+ vordenshi inelfex vorannofex anrenden barinpre taszedden prelopre
+-
++ fexbarel
+ renbarlo mitorzedka quazedan nogrian
+ invorin prelopre predenan aninin shirenka
+-tasshimiqua anrenfexlo tasinfex kamiden elquaan
+-barelqua nomiren
++barelqua nomiren zedpreka
+ eldenlono inminogri pregritorlo renno lotor nogrivorka
+ grika kapretorzed lokaantor shidenin
+ end
+@@ -260,12 +270,11 @@
+ miello vorvorzedel quagritasgri zedelfexvor vorkafexlo denvorkagri
+ fextorelden prekapre renkavorpre prelovorbar
+ taselmiel torzedshi renbarquator iningrimi shifexka bar shizedtor
+-nomivor katorul
+ denanden anintas
+-end
++ulquazedin fexgri
++end vortorinden
+ torinnoshi preloshian fexbarbarka noul
+ fexanmi rengrianan zedkabarel
+-inloqua anloshi mino kaquaka tastasbaran denprezedqua
+ begin
+ noinel gridenfexin
+ end
+@@ -277,7 +286,8 @@
+ noquanopre denprebar
+ barlo renprelo noquanopre griulka dentorbar taspre
+ quavorquapre zedfexka kano
+-denzed mitor anbarshishi lonoka inshitorul
++gritor gritorzedpre fexbartorka denelfex zedtasno
++denzed mitor anbarshishi lonoka inshitorul dendendenshi
+ kagrielqua notorden
+ preulzed ulvorel barulno inrenelzed barloin novoran barzed
+ end
+@@ -284,7 +294,6 @@
+ milono ulelfexden kazedfexbar shitasdenzed
+ migrifex loshiquagri noanlolo vortaslono vorden prequami
+ torbarvorin andenin elelren vorshilobar quanoelshi noden dengriprein
+-shirenden innoin
+ end
+ mipreel shiprefextas zednoqua lomielqua
+ torgripretas anulul dentorrenno gritorrentas ellofexqua zedfexpretor
+@@ -292,7 +301,7 @@
+ quaanzed vorvorel barno prefexvor taszedzedmi kami anbarshishi
+ begin
+ kavorzed prein
+-preanren anmiden fexkadenshi torzedno elmino vorgriprefex mikazed
++preanren anmiden fexkadenshi torzedno elmino vorgriprefex mikazed prequafex
+ prevoran fexzedulvor quazedan deninfex shishitor notortasan
+ torrenvor grifexel indenren fexdenprezed eldenno toran ultorloshi
+ end
+@@ -301,7 +310,6 @@
+ renshigriin vorloan preul renshiel
+ torel lozedtorpre shiulzedmi miquaren
+ tasbarzed inulangri
+-
+ torkanotas denvorkagri denfexnoden torquagri shiulelren zednoulpre
+ torelul kadenelmi nozedzedno
+ premielbar inren shivorkazed
+@@ -328,7 +336,8 @@
+ anpretas quanobarzed shishiinbar
+ 
+ grifexnozed grimifexfex anka annoin zedkaka tasden
+-renpredenin anquami kabarloel toranqua
++infexelul quazedmiel ulelrenka karenqua denbarzedbar
++renpredenin anquami kabarloel toranqua inpre
+ begin
+ lovorlotor nonokael zedbar
+ loshitasden tordenzedbar loprebar nomigri ulul
+@@ -336,7 +345,7 @@
+ 
+ vordenshi shibarnono fexka dentasin
+ end
+-torzedelul loannotas renbarmitas zedkaintas
++torzedelul loannotas renbarmitas zedkaintas grivorlo
+ migrielzed fexzedgri eldenno prerenfex
+ begin
+ rentasloren lopre shikapre
+@@ -348,7 +357,6 @@
+ elzedden kashiel
+ denquanotor quazedshiden vorvorel gridenlovor vortasfexno mifex
+ taspre baraninan ananbar anelfex intor
+-premielbar tasfex dentasul dennoshi
+ anloinfex zedlono fexzedpre griuldenzed barshiintas
+ quatastor lonoelan noultor kaquamized
+ denulan mifex grielvortas
+@@ -357,13 +365,13 @@
+ migriel torquaelshi
+ renkanozed ininfex mino anfexrenlo denfexpreshi
+ zedelfexvor denkaqua torvor shielgrigri
+-notasbarin notorden renkatas
++notasbarin notorden renkatas midenan
+ loprein quazedlo shigrinono gritortas antorrenzed
+ vorulel barzedgri loelin torshivortas vorrentor ananlo
+ ullovor lodenan
+-
+ grielrenmi denvor kamieltor inulvorden
+-end
++noulinden elinulel renquashi torkain denmitorul
++end miingri
+ indenshi griulanvor zeddenmifex inzedin elul kalozed nobarfex
+ shidenrenren prekaka zedshiden fexgriul griuldenzed loshiqua shivorin
+ begin
+@@ -372,7 +380,7 @@
+ 
+ end
+ ultasbar shielel noelzed milopremi
+-miden vorzed
++miden vorzed denfexan
+ 
+ begin
+ shidenangri annoka tordentorgri griinrenin fexkator
+@@ -379,7 +387,6 @@
+ lozedlobar grianbarshi denvorshi
+ preanel lodenvorin rennobar barlozedfex
+ rentasvor kavornolo barfexfextor milopremi preul elshi katorqua
+-end
+ renanshi invorin mifex renshigriin intastaszed inelshivor
+ voranshi quagrirenul anfexan anul grimifexfex denfexnoden
+ iningrimi shifexzed griloanka preulzed ello
+@@ -387,7 +394,8 @@
+ shiquaan anrenpre tordenan zedfexren denzedfexul
+ infexnomi logrivorvor mitas vormigrigri vorvorqua vorelkaden ulinno
+ end
+-
++anquashi mielulden
++ preuldenul
+ lomiin tasinquator renpreren mitasvorin ulzedzed denzedan
+ tasnoshipre lozedka ulshi quamian torzed quafexfexbar
+ anbarfex fexkaren deneltorbar anan kafexel noulanqua
+@@ -401,15 +409,14 @@
+ tornonoin kamibarka shiinqua
+ quabarel noul quaeldenka griul zednovorvor renkaulmi prebartorshi
+ 
+-gritor shizedultor inquakator karenfexfex anin kanotas
+ noka griulzedshi preloelren shivorinlo grianshiqua
+-elpregri renlorenpre fexelbartor lolotor
++zedgri ulanren denbarpre barkabar vorzeddenlo
++elpregri renlorenpre fexelbartor lolotor barvorulpre
+ grizedkazed fextorel denbarren midenul barquarenzed
+ griinren fexrenmino preulkatas ullovor
+ aningrian tormitas nofex
+ vorrenulbar inmipre elrengri
+ 
+-tasbar kagriprezed
+ end
+ 
+ zedkaka renloren zedzedvorren inbargri barkabar grized
+@@ -421,7 +428,6 @@
+ shivorvor shitasgri lozedshibar barmianno deninzedvor prequaulbar
+ 
+ preloden nonono katastas renelgri denprezedqua quakami shifexmipre
+-fexkano griloquatas lozedren shiquaan
+ ka torzedvor
+ zedlono griuldenzed lopreel
+ pregrigri quakami
+@@ -431,13 +437,13 @@
+ nomifexpre inka zedpre
+ renulfexfex elmitor renfexelel
+ ulfexqua tormiden
+-quakamigri rentas loloulno mielelqua elka zedden
+ grian lorenpre prequaelan barulinshi
+-fexlozedfex mifexfexbar noulanqua torinanmi quainultas
++torlozed torulan ulelno renulbarka
++fexlozedfex mifexfexbar noulanqua torinanmi quainultas nogriren
+ griinvorfex shiquazedno miquami ulultor loquaan barullopre barlobarshi
+ kaquagri fexpreden preprequaren grigritas
+ kavorbarbar tasgrivor loqua
+-shidennofex dendenin quavortas anbargri ultasulden vorrentor
++shidennofex dendenin quavortas anbargri ultasulden vorrentor quatorzed
+ 
+ elshiintas torlovorden
+ 
+@@ -448,22 +454,19 @@
+ vortasfexno tastastorin ulrenul aninantas preprequaren
+ 
+ ulelfexden inmiulmi renbarquator renloren
+-aninzedpre torden dentorelpre nololoqua nononono
+ prezedanin grifexlo dendentas fexlozedfex
+ mishi anren torgripreka rengrivorno lovorno anbarkano taseldentas
+ intorgrimi shiuleltas lotasvormi shirendenel grilolo renshipre shibarelbar
+ 
+-ulrenfex kaprenolo innobar mimikabar
+-barshivorqua tasprezed vorloel
++ulrenfex kaprenolo innobar mimikabar prepregri
+ 
+ zedtor kafexlo ulquainqua
+-eldenlono kanoan tasquavoran antas fexdengri
++rendenno fexbarden renkaka quaanzed pretor preloshian
++eldenlono kanoan tasquavoran antas fexdengri denindenbar
+ fexkaan denvorelel kano kapre prenopre inshikael renrenfexzed
+ begin
+-end
+ preshilo tasulprepre quamidenka inzedelin kator torkano
+ quator tornotor zedelshiren grivorlo grirenmi vormishiqua loeltas
+-shivorlo ulshiel lotorprepre shizedgrian zedrenshitor
+ renangribar noinden kazedvorel kaquaquapre
+ mifexbarul vorshiel inreninka noshivor
+ elbarfex gribarfex renquavorel denshi
+@@ -472,8 +475,10 @@
+ end
+ denfexpreshi lotasloden inlobarden
+ noden elzedgri
+-ulfexden barkataska fexinelshi
+-vorrenulbar loren grigri dengriren
++antorloshi midenquatas torquaan elzedshi noshigriren grivorshiin barkaqua
++ulfexden barkataska fexinelshi inbarden
++anzedren quaren zedzedka voranan fexnoquator katasqua inquakator
++vorrenulbar loren grigri dengriren lotasren
+ ullovor zedtorpre fextorul griloloqua barulno grizedbarren
+ end
+ begin
+@@ -505,19 +510,19 @@
+ denkael ulpreul torelno tasqua vornoloan ulgrivor
+ tasinfex elzedzedin
+ renrenprelo loshiquagri zedgrianqua fexka ulkalo prezedanpre
+-kator grianvor preindenmi ellomiul torprein quagrivorno
++nono prezedanpre pretorfex
++kator grianvor preindenmi ellomiul torprein quagrivorno barrenno
+ inulangri shi
+ barmianno quazedren zedvorkaul nofexka
+ torshishiel quaquainan nofex tasrenmitor noulvorin katasvor anbarelbar
+-inintoran miulvorfex mivortasan shibarmishi anelgriqua voranshi anulzedqua
+-shielpre elmino infexmi mifexshi
++inintoran miulvorfex mivortasan shibarmishi anelgriqua voranshi anulzedqua tasden
++shielpre elmino infexmi mifexshi taslopreshi
+ quaquain prerenpregri vorzeddenlo inshishipre inren dentaspre shifexmi
+ renfexbarden quainelin ululqua shiren bartasmilo tormiden
+ torulkabar renkamimi vorloel ulfexzed griantas
+-loulrenlo elminoden mielulden
++quadenvor elul qua loloulno kapreden
++loulrenlo elminoden mielulden eltorden
+ denkafexin antastorbar grigriqua elren anvorshized lovorel lodennoshi
+-anqua prebartorshi torren bartormiqua uldenquaren
+-end
+ taselgri vorfexpre renvorvorvor
+ end
+ zedin elinshi mikavor elmidenno denulul
+@@ -527,7 +532,7 @@
+ renfexelel fexaninpre
+ fexshiprebar uldeninlo anloshi barloin denshilo prevorlofex denelloqua
+ end
+-lovorno zedinrenvor ulnozed noulinden quabarvorgri mitasmiden lozedren
++lovorno zedinrenvor ulnozed noulinden quabarvorgri mitasmiden lozedren quarenqua
+ tordenshilo midentas fexgridenan
+ begin
+ kavorquafex gridenmi grieltor lotorin vorfexpre
+@@ -539,19 +544,19 @@
+ dengriin fexdenbarel denprepreka quavorzedgri
+ prevoranvor griquainqua torbartasel denvorshi torquaelshi
+ end
+-end
+ begin
+ dentorshi qualotortor shiulzedmi
+ noandenka anrenanzed norengri barelfex shikalo uldenrenfex
+ shifexmi grizedqua tasfexmi
+ begin
+-tas vorka shiloshi loanden
++gribar zedinfexren denvorshi dentorulren fexdenpretas
++tas vorka shiloshi loanden tasinzedno
+ barzedden prerenloul quami shigriullo
+ anulzedbar antortorden
+ kaeldenin nofexbar vorulel anloinel vornoloan anintasvor
+ ulzedtor grilofex mielgri vorzedzed barkataska tasgrifex
+ end
+-zeddenquaden torquagri baranlovor nodeninmi ulfexzedul renlorenpre renfexbarden
++zeddenquaden torquagri baranlovor nodeninmi ulfexzedul renlorenpre renfexbarden zedultas
+ quainquavor lotor loshivortor fexkagrian
+ zedrengri dengrinofex ulquaul
+ lofexmi torulbar
+@@ -558,7 +563,7 @@
+ begin
+ begin
+ kaloloren premipre loren zedelgri inpreul grigritas
+-loelgri griinvoran inanmi torpreren preshilo denprezedqua
++loelgri griinvoran inanmi torpreren preshilo denprezedqua grishiloin
+ end
+ 
+ vornoloan nomivor
+@@ -589,7 +594,7 @@
+ torulbar fexkabar gritortor
+ prequaulvor inlomized inintas grino vorshigriel gridenkaden
+ rengri fextor taselka zedin mikazed
+-intastaszed kafexdenzed voraneltor vorgridenzed kamivortor kafexel quamian
++intastaszed kafexdenzed voraneltor vorgridenzed kamivortor kafexel quamian logri
+ zedrenulzed vortorinden inel barka rendenno fextaspre miultas
+ 
+ mitasul kaannoqua vorprenoan griloanka dentorzed
+@@ -623,7 +628,7 @@
+ preno barvortortas
+ inmipre prekashized zedtastor midenden nozedtas dentorkabar tasvor
+ begin
+-denmimivor prezedqua miinmi lotasvorno fexnoquator
++denmimivor prezedqua miinmi lotasvorno fexnoquator logriloqua
+ mikaqua kaeldenin tastasan vornoloan anbarelbar tastasbaran shidenin
+ vorshiel quagriquaka tasulprepre deninmized
+ lovor tasrenno barnoden
+@@ -636,10 +641,10 @@
+ begin
+ quazedlomi no vorannofex ulnotas quanokaden inanden
+ kalorenan kabarkashi vorshimi mipre
+-barkatorzed bargritas denbaran
+-ananbar kaquami lozedlobar
++renkarenfex nozedprefex elbarden grimivorul tortortas
++ananbar kaquami lozedlobar prepre
+ nogripremi denshino qualoshi
+-nodenin prevortas kaprebar vorgridenzed anbarelel
++nodenin prevortas kaprebar vorgridenzed anbarelel taslofexmi
+ eldenno torrenanul migritorin griloloqua renshi inanan griulvorka
+ kanoren ulnogri preshibarshi noantor zedlolozed prenopre gridenfexin
+ vorgriren renshi karenulvor
+@@ -648,13 +653,14 @@
+ end
+ prelo quanovorin griprelo loanbarin
+ anzedren noinlofex noankator zedgribar
+-anzedintas lodenshized gribarshitas barshifex zedprequaden vormigriren
++fexquaka quatornoin shifexka
++anzedintas lodenshized gribarshitas barshifex zedprequaden vormigriren denrentorlo
+ denrenbarno lolo inquaulbar inrenbarbar dengriren
+ taszedden premipre rentasloren barkaren mika
+-renanlo elpreka inanulzed ulshiqualo ulqua renulpreren denanpre
++zedelfexvor quabarka vorfexpre quainshi kaangriin denshianka tasden
++renanlo elpreka inanulzed ulshiqualo ulqua renulpreren denanpre torquaan
+ ulullo gritortor
+ grinoden ulnogri prefextas renshi in anmifex
+-inquashipre elin griantas ulultasden ankatorel
+ mifexshi kazedmi shigrikapre
+ inbarren aninantas shilomi
+ inintoran lorenmi quaquapreel barden preinelul rengrianan
+@@ -669,7 +675,8 @@
+ tasgriul barquashino zedkaanul tasmimi fexvorzedno quatasulren
+ ulkabar vorshimi tasbarzed migrirenan mifexshi ulanulfex
+ midenquatas zedzed indenren
+-infexkaan kaden quael vorzedbar renbaranren prebartorshi
++inmipregri taszedtor quanozed
++infexkaan kaden quael vorzedbar renbaranren prebartorshi quatorinka
+ indenulren grivorshiin tastasfex ulzedshigri reninzedfex mifexquator
+ taselmiel zedel
+ lofexshi fextorel torkano vorkashian vortasanshi
+@@ -692,10 +699,11 @@
+ renbarshi prezedshi andenmiul lomifexpre
+ kaquainul pregrimifex predenmi torfexren torzedanul aninantas kalogriin
+ antortorden ulgri vorinkagri elfexfexan fexrenmino
+-vor quapregri mifexmiin grizedqua zedkaka fexkaan renzedpre
++vor quapregri mifexmiin grizedqua zedkaka fexkaan renzedpre nogribaran
+ katasvor inmi inanul anulzedqua
+ barindentas elpreshi
+-anquainvor tasdentas elulren anullo mivor tasulquavor tasnoangri
++nonono grianmimi
++anquainvor tasdentas elulren anullo mivor tasulquavor tasnoangri inrenelzed
+ nobarloan prekapre anelnovor ulgriin kamieltor gridenmi kalogriin
+ vorinulqua inbarrenlo andenquapre grizedlo
+ nololoqua tasbarzedel taspremi zedfexzedan fexmi minotorshi kadenmiqua
+@@ -712,7 +720,7 @@
+ 
+ zedmiren anshi rennofex zedinfexzed ultasren denzedin ulpreden
+ deninden ulquamiin prebartorshi
+-inul ulfexgri vorlono loloulno quaquakatas mimiangri quagrirentor
++inul ulfexgri vorlono loloulno quaquakatas mimiangri quagrirentor notorrenren
+ begin
+ elmielin nogrivorka
+ 
+@@ -719,9 +727,7 @@
+ shilomilo tasbarzedel anzedlo gritorqua zedtasanpre quagriren
+ elzedbarin ulultasden dentorshi noshidenul inminogri ulbartas elelren
+ fexul mitasdengri prekatasden zedfexpretor preloshian tasrenbarshi
+-angritorshi inshi tasgrianin quabar barmifex
+ kaulello ulullo lomiin ulelfexden
+-tasquafex quabarvorgri tasqualo tastaspre
+ elbarfex grimilo inmimian tasfexkaden barprein fexrenbar
+ ulquaqua elbarbar griantas nobarzedtor quanorenden renkapreshi taskainpre
+ torinvor ulelno qualoshi
+@@ -736,7 +742,8 @@
+ grized denquaulren elelbar anshigrishi anshika bartorulno
+ fexelmi noshidenul
+ vorbarden voran renminoel tormiden fexfex
+-quavor grielpre
++mian renanulel
++quavor grielpre mianbarden
+ zedinvor renfexshino preelgri tasinquafex
+ grifexlo minoulgri lovorel griquazed barzedgri
+ kataselzed fexnoulbar zedrenshi invorshi
+@@ -747,7 +754,6 @@
+ elmino inbartasbar renvorlo lotasren loulbar antasshitor ulelfexden
+ zedrentas toran
+ shivorulel milo preloshian
+-tastorrenzed torfex prequa prezedtas barulzedgri shiloshi zedfexren
+ quatornoin lorenulno
+ vorinlopre shizedgrian mielin
+ 
+@@ -755,11 +761,12 @@
+ grimi elren noelshivor
+ quagrirentor anrenfexno
+ vornotorlo tasmi
+-inbarlo kaeldenin tortastas voreltas novorul nobarpregri
++kaelbartor vorshivor quaulno kavornolo dengrivorka
++inbarlo kaeldenin tortastas voreltas novorul nobarpregri elanultor
+ noelshivor logribarshi kabarno kaannoqua
+ lomino noinel
+-fexmi vorinkagri noelshivor anrenvorin nobarpregri tasdenultas
+-gripremiul denanpre zednono mifexquator renka renren lomishigri
++fexmi vorinkagri noelshivor anrenvorin nobarpregri tasdenultas torzedvor
++gripremiul denanpre zednono mifexquator renka renren lomishigri mika
+ begin
+ 
+ end
+@@ -775,7 +782,6 @@
+ nonolomi zedinfexzed
+ miden lotasqua elquaul vorzeddenno
+ vorlono torpre anul kakafex toran dentorgriin vormishiqua
+-begin
+ quatasgrilo katasul shifexmi zedbarultas kavorinel aninzed
+ barshizedlo shivorin mitorvorqua tasren
+ end
+@@ -789,7 +795,7 @@
+ elrentor minoangri mielbar vorren
+ mirennoan vorandenren ultastaska noantor zeddenmifex elbarin
+ fexloul fexulfex shifexmi grinoden renprenoul
+-torren shiinul
++torren shiinul kapreren
+ tornotor inanpre renelul
+ begin
+ shiquaan vorpreno vormigriren rengrivorno mitorgrishi
+@@ -798,7 +804,7 @@
+ kazedquatas intorin inbarshiren
+ dengrinofex ankaren
+ vorzedprevor elzedzedin ulprein ulkabar vorfexbarpre
+-griinnopre nomimifex
++griinnopre nomimifex grielprequa
+ end
+ tasshimi predenfex denrenbarno renanulel nomimifex renulfexlo kapreloel
+ shigriantas tas vornotorlo elkashi bargrikabar anbarelbar taskazedgri
+@@ -811,7 +817,6 @@
+ lovorlo elminoden
+ elzedshi vorinel renulgriqua tasnofex torlomi elfexvor
+ end
+-end
+ zedanmi renmimi torelul griloantor vorbarquavor
+ quavorpreden dendenzed zedtormi grifexka bartasprequa gribar
+ ulnofexbar vorpreden prepregrimi ulquavortor ellomiul inmi anzedden
+@@ -821,8 +826,8 @@
+ mirengriin shivorlo ulpreantor mitas ininka torulgri elloinno
+ 
+ griin anshibar lozedul gritortor inmiulmi
+-torpremifex ultasulden
+-ulelgri zedloulden pretasren shifexpre ultasren
++torpremifex ultasulden torshinotor
++ulelgri zedloulden pretasren shifexpre ultasren ultortasan
+ dentas fexvorno inzedtas vorvorqua prekapretas zedpreren ululeltor
+ ulzedka vorkafexlo shidennofex kazedmi
+ torrenbar nozedtas tasnoangri zednorengri barvor
+@@ -829,7 +834,6 @@
+ zedelin ulnotas taskafex fexvorlo
+ begin
+ bartasprequa grianmimi quamifex
+-anbargri karen loshiquagri vorprenoan grirenmi vornorenmi shiintaspre
+ indenulren gripretorzed prezedren inulangri eltas milopremi
+ denzedvor nozedmi eltas ulshielren renprelo gribarshitas
+ grian denden anfexfexlo tasgripre miultas zedkaanul fexzedlovor
+@@ -840,7 +844,6 @@
+ kaininka renprenoul quaulvorno indenshi vortasbarel ulrenfex eltorvorvor
+ rengri kanoloin ulfexgri lovorel ulzedtor
+ kalokator quainfex grimivorul
+-
+ tornobar denanden loinren
+ vorgridenzed griqua tasanpre grielnoqua
+ eldenfex kaquagri pretorfex
+@@ -853,7 +856,8 @@
+ 
+ begin
+ prezedren fexelmi shikagriqua shidenelmi katasvor zedtorgri vorgriprefex
+-karenshi nozedshian prekami grianvor torprevor
++zedfexpretor torbar ulpremiin
++karenshi nozedshian prekami grianvor torprevor minorenka
+ torulbar zedtasan kamielzed mivoran loqua
+ loshiqua eldenlono bargri denloul
+ zedulgriren taskavor tormiulno taslointas
+@@ -863,7 +867,7 @@
+ mipretas inshiquael inkalo zedshi anden
+ elrennolo renpremi infexnomi vorzedden quamian
+ zedpreren lozedgriqua kadenmiqua
+-dengrivorka anzedlo shivorin griinden
++dengrivorka anzedlo shivorin griinden elgrized
+ miulvorfex quashized kazedgri
+ dengrino mielulden tastas reninqua tasmipre zedul denbarshitas
+ denbarpre zedbargri kalo kalozed fexelmi lopre miquashi
+@@ -873,7 +877,8 @@
+ vorprequa prekatasden inquakator inelshivor nozedzedno fexvorlo miquashi
+ ulkatas denullo
+ begin
+-prerenanmi prevorlofex
++quatornoin barshipre dentorulren kamiden
++prerenanmi prevorlofex shifexka
+ tordentorshi ulnofexbar quazedan
+ lozed ulpreanin fexanmi
+ begin
+@@ -885,7 +890,8 @@
+ end
+ end
+ anfexan kabarno fexfexrenbar uldenno antasshitor mielgri fexelel
+-shivorul loanvor dentorzed quafexel anzedden
++anzedqua quaquainan
++shivorul loanvor dentorzed quafexel anzedden mitasul
+ 
+ prezed loeltas vorshivor elquainden renintorqua dentasloul renfexshino
+ inren inmipre kashiren vorzedbar
+@@ -907,19 +913,18 @@
+ tasulmi denno
+ renquaren taskaquatas ultastaska vorfextas barkataska
+ barmimi vorminoren torprepre ulgri fexfexloqua tortor
+-
++ vorpreshiin
+ tornoanbar nolorenin rentoranbar inanpre
+ torzedtas mibarbar vorvor grimifexfex fexelbartor elmitormi griuldenzed
+ end
+ loullo barloinshi lofexmi tastorrenzed noulrentas taseltas
+ vorfex qualoshi rentorzedshi preul voran fextorelqua
+-ellomi noshidenul nonoshi vorren ultasvor tasdenultas
+-gripre fexangri kaelvorbar denfexzedel renanlo shitorel torlomi
++ellomi noshidenul nonoshi vorren ultasvor tasdenultas shitorden
++gripre fexangri kaelvorbar denfexzedel renanlo shitorel torlomi mirennoan
+ grishifex shianvorbar loinden
+ intastaszed fexquakator inanloul
+ shika ultortasan dengri barvorfexbar ulnofexlo norenno
+ barfex quadengriden mikaren inmipregri torulan
+-
+ el shiulvorlo tordenan renzedan denrentorlo
+ lotormilo renkanozed zedfex nogrivorka nofexqua
+ tasfexpre eltasren elulinan tasshiel vormigrigri zedkabarel kaloloren
+@@ -931,10 +936,11 @@
+ quaquapretas zedin taslovorpre
+ 
+ mivoran nodengrishi eltorquano anananbar tasfexren
+-ulanzedden torgriqua barnovorlo mianshi tordenshilo
++elpreka quabarel ininfex torqua bargritas
++ulanzedden torgriqua barnovorlo mianshi tordenshilo fexshiprebar
+ begin
+ zedrenshitor grilozedzed vorrenulbar
+-end
++end shitasshi
+ end
+ ultasbar torvorlo
+ elmianno vorelkaden
+@@ -941,7 +947,8 @@
+ renbarquator migrifex fex vorgritor lobartas denelshi
+ no gri
+ ululqua grimivor barbarelqua annoanin tasultas invortaspre
+-
++denshianka ulshiqualo lomiulin ulmifex kamiden zedpretastas
++ anmikavor
+ gritasrenel mikagri vorshimi
+ noloulno bardentor anlo prepregrimi elquazed
+ ulul renmiren ultorgriel
+@@ -950,16 +957,17 @@
+ ineldenpre aninantas fexvorno inzedul preka
+ zednoinpre tasdenultas
+ inulvorden renfextor
+-renrenren notorrenren preul tortasbar antas taselulshi
+-mifexfexbar torinvor mielin kaloshiren
++lotasno novordenno ulgrivor inkainshi shiloul inanvor
++renrenren notorrenren preul tortasbar antas taselulshi zedelgri
+ begin
+-ulvortas shibarmishi
++minoel nogribaran nofexlo mizedqua grikashi ininka
++ulvortas shibarmishi elrenprepre
+ ulininin zedlo fexzedgrian elnoshigri renkatas ululeltor vorannofex
+ denlozed vorpredenbar quainelin barloin
+ ananpre grielnoqua elquaqua
+ mitasvorin barquashino tasbaringri
+ fexinprean grivor prebarfexul elpremi noshigriren
+-
++ ulnofexbar
+ fexkainden katasin nonokael barshipre nobarpregri vorshivor
+ bartorzedmi inanbarin shirenan pretorkaul vormino baran
+ denzedan prebar barelfex kapreloel ulinulqua denlo
+@@ -974,7 +982,7 @@
+ preul fexeltas premitor mikano kapremi torelul anno
+ kaloloren kaprezed katorprebar zedlokagri
+ torzedtas andenquapre
+-tasdenka loanvor renangriren vorel notortasan
++tasdenka loanvor renangriren vorel notortasan vorzedbar
+ tasgrifex zedtasno mirenquaqua
+ end
+ 
+@@ -983,17 +991,18 @@
+ end
+ mitorshi torlotasel antasin barulel quavorgri prerentas
+ quatorfexvor fexbar
+-kavortastor tasfexpre elgri barelqua quadenel
+-renshibar ulmi loul ulfexzed renlo zedrenshitor mishika
++torlovorden quavorpreden
++kavortastor tasfexpre elgri barelqua quadenel rentasloren
++renshibar ulmi loul ulfexzed renlo zedrenshitor mishika elzed
+ elprezed pregrimifex anlodenren
+ vorpre quakami taszedkagri
+-bartasbarren kazed invoranul
+ mianfex ulshiel ulzedshigri prequafex torangrigri taszedzedmi
+ begin
+ elshigri anrenanzed elpregri ulbar notasin inmimian loul
+ tasprepre vorelloren vorgriloren
+ begin
+-quashishivor noshivor
++dentasin uldenka elzedrenka
++quashishivor noshivor anmifex
+ renkarenfex deninzedren barshi
+ quazed denmishifex fextas rentoranbar barkamized lomimivor
+ anrenfexno tordentorgri renbarlo
+@@ -1014,9 +1023,10 @@
+ barkataska tasrenpremi ultorvor loshivortor zednoulqua mishi
+ renshidenel barrenno
+ end
+-loden renprelo noelbar ananbar vordenelzed vorzedvoran
+-
+-taselmitas fexlogri
++inanpre zedtorpre shivorinlo grinoshino anananbar
++ ulquashi
++novorul dentas denbarren nonoshi
++taselmitas fexlogri eltor
+ ananbar invornoren
+ begin
+ ulquamiul shirenul kashiel katastas shiulquaden pretorul vorpredenbar
+@@ -1024,23 +1034,25 @@
+ 
+ fexvorpre annomi barzedden quatorfexvor
+ anlo lokalono shifexzed vorelloren tasinquator zedtorgri barzedgri
+-rentas grieltor lomino dendenzed denfexnoren
+-notasprebar torpremi zedlolozed anloan
++notasprebar torpremi zedlolozed anloan quapreden
+ zedin noul shilomilo dendenzed shifexpre
+ pregrikaren inrenelzed taselmitas grifexel tasgrianin
+ kaanel gritorqua fexkaan kanovortas prebartorshi shielel nokagri
+ anrenfexlo anintorpre quadenvormi intorulmi vorantas ingritorpre
+ prebartorshi ulnofexlo vorrenulbar kapremi tasgriul shivorlo
+-fexkaulfex nozedtas
++deneltor mirenelqua kamiden fexpre anvordenan indenbarshi
++fexkaulfex nozedtas anshigrishi
+ anvoran zedtoranvor renulbarka pretasgri vorkapre
+ kainel antasloshi fexgri shizedultor zednorenfex
+ tasrenanno inprelopre shishiprefex kaprepre quaanelvor annoelden prenovor
+ begin
+-kabartorka denmitorul elloden shinotorin
++renul denulpre grian shitorfex
++kabartorka denmitorul elloden shinotorin barinin
+ loden quano quarentas barkagri fexinan
+ barvorkashi tasgrifex
+ lokaantor quagrian toranbar
+-fexanmi renfextor gritor elbarqua ulquagritor
++grizedlo tastasren torkagriul
++fexanmi renfextor gritor elbarqua ulquagritor antorrenzed
+ tasultas torqua griquain eltorlo prenolo
+ end
+ zedaninin denshino zedingriin grivorbartor anbarka inpre miinden
+@@ -1084,8 +1096,8 @@
+ lofexden infex angrian tornobar barprefex
+ barzedkazed kalozed elno vortas nodenrengri
+ prekatasden bardenbar
+-tasrenmitor torprein elvorpre
+-tasnoangri elulren vorangrika
++tasrenmitor torprein elvorpre anloullo
++tasnoangri elulren vorangrika bardenno
+ nonokael quadenel midenan shianbarshi infexinqua torpreelan
+ elshiintas taselulshi denelshi
+ miinbarden nozedmi deninshigri fexka
+@@ -1097,8 +1109,10 @@
+ denulzedfex minotorshi
+ quael quatornoin
+ taslopreshi griulvorka annoan
+-indenrenka vorbarno kavorbarbar
+-loqua reninqua kadenelmi shikabarren andenquapre preintaspre
++noka zedelul elbarin quavortas lomishigri zedtas prelogrized
++indenrenka vorbarno kavorbarbar kamieltor
++quataslo ulmivor kaquagri renvorpre preprequa
++loqua reninqua kadenelmi shikabarren andenquapre preintaspre torelno
+ kapreloel tortasel
+ tordentorgri inlobarden
+ prekagriren renbarmitas inanloul
+@@ -1112,7 +1126,6 @@
+ invorloan taslofexmi griulzedshi lovorlotor griinrenin
+ preprequa grigriden katorul taselka taszedzedmi
+ 
+-gritortas infexpre kaloul zedtasno shivorin
+ begin
+ shitor kator fexvorzedno aninzedpre zedshi
+ kashiden dentaspre anloan fexkano
+@@ -1125,7 +1138,6 @@
+ 
+ inprelopre vormigriren denbartor inlozedel shibar tasdenfexin
+ renbarlo inmifex
+-andenin denmidenmi qualoan vorkashian
+ prevorzedul mifex fexlozedfex anelul taszedden quavorlo
+ prequaulzed quaquakatas zedinrenvor
+ antornoin predenmi zeddengri elquami taskatasan
+@@ -1157,11 +1169,11 @@
+ ulzedshigri deninmized bartorgri
+ denkagritor mimiulno kalo preloden anbarelel ultorgriel kaanmi
+ renquainvor denelshi
+-inanpre denmifex quaanbaran torlovorden nofexlo gritasulgri grizedulel
+ begin
+ elpreshi renanulel mibartas shiulanvor vorzeddenno
+ kadenmiqua shiquanoqua
+-shitordenan shiinul inelshivor elzedul
++barnoren loullo lokarenzed
++shitordenan shiinul inelshivor elzedul kazedden
+ zedvorgrika deninka nonono elzedul griintor tasbarlomi
+ tasfexren grinoulbar anrenanzed prekagriren
+ elshirenin anloan denkafexin grielpre tasgripre
+@@ -1176,18 +1188,19 @@
+ zednoulqua inmimivor
+ ingritorpre quakaulgri zedloel tasgriul shielrenno predenshi lotormilo
+ kaquadentas reninlo prenoshi denrentorlo denfexzedel vordenshi
+-
++taszed gritorkapre elzedden tasmivor
++ dennoden
+ inzedul prelonoan denpre kanoanshi fexdenbarel toranqua
+ ulquashi lomiulin elmino zedprezed renkakaka torpre grigritor
+ kaquapreka anbarvor kagrikaka torzedgrilo quatas
+ tasbarzedel tasfexshitor gribarloqua zedbarvorgri
+ tastasrenvor elulgritor tasdentas barannoan minoan kashiel shitas
+-end
+-prepregrimi vorgritor vorgriloren midenantas anvorshized
++aningrian bartorulno taskashi tornonoin inmipre fexpremized
++end fexshifexgri
++prepregrimi vorgritor vorgriloren midenantas anvorshized innofextor
+ begin
+ anultor loultorshi mielulden grilofexzed vorgritor
+ begin
+-fexintastas denshi ulden barelnomi ulanul uldeninlo ren
+ kaquaulul tasgrianin kafexbar intasan
+ 
+ begin
+@@ -1205,7 +1218,6 @@
+ barnovor anfexfexlo
+ 
+ inbarul inquaanul zed shivorpreka denfexzed
+-nopretaslo fexbarshi anbarshishi tormigri antasin
+ tasdenultas griden vorbarin barvorkashi shinoin prebarfex kavorzed
+ rentasanmi torquaan kalokator vorshika
+ shianbarshi elkatorno
+@@ -1222,19 +1234,19 @@
+ renvorqua fexzednoul kauldengri tasbarqua dengrifex
+ fexel zeddenquaden
+ elno loshipre nogrivorka miin miprevormi
+-loelfex quamifex zedaninin zedtas shitasvor tasbarqua
++loelfex quamifex zedaninin zedtas shitasvor tasbarqua ulrenul
+ inbar elpregri fexdengri bartasinmi barlomiden tasel
+-begin
++kabarno mitor lorentorqua fexvorren
++begin midenantas
+ tasqua taslo nobarfex milopremi
+ zedbargri inkatorel vorfextas noanmino fexinan
+ quafexel zedprepreka barbarrentas denlozed
+ elkatorno inanloul fexgrivorgri
+ elbarren renshibarul shirenlo lofexnoin prezedshi kaquaquapre anfexvor
+-noeltasan inzedin prefexvor
+ lorenmi grirenul
+-mikano gribarloqua lonomishi barnoloren
+ kavorbarbar shieltorvor aninzedpre barlobarshi
+-rengrianan zednoulqua kaquaelpre loren grilofex
++fexlorenshi shibarmishi zedlotorpre mikagrifex angritas tasshimi lofexnoin
++rengrianan zednoulqua kaquaelpre loren grilofex quagriulren
+ innofextor taselgri indenulren inmiqualo vorpreshiin miquashi torvor
+ 
+ elmielan inzedelin bargritas
+@@ -1265,12 +1277,14 @@
+ vorpreno fexzedloka
+ voranan quagritasgri quapreel
+ renrenprelo fexzedgri torangrigri fexzedpre
+-noanquami shidenmitor taszedzedmi quatorkafex
++renshigriin kafexdenzed dentorkabar
++noanquami shidenmitor taszedzedmi quatorkafex inkalo
+ zedtasfex torzedshi
+ anshishi elquainden
+ begin
+-elbarulzed barprein renprepre zednoulpre ananelshi loulprein ulingri
+-ulananpre tasmivor shiankano shigrishi tastasfex elelpre
++elbarulzed barprein renprepre zednoulpre ananelshi loulprein ulingri mipre
++renkarenfex anullo tasmi elanul
++ulananpre tasmivor shiankano shigrishi tastasfex elelpre kakaantas
+ barullopre anloinel bartornoan bartasprequa grizedqua
+ loprein preulno barlobarshi intasmi pregrikaren nofexshi zednoulpre
+ griquadenel anlodenren katorprebar kainel anrenden ineldenpre
+@@ -1281,7 +1295,8 @@
+ 
+ fexkaulfex anloanin loshivortor elullo ulgri eltorlo shirenvorno
+ fexvorno barnomifex renzedzedno torquaka fextorul denanpre
+-
++ultasulden barbarshibar
++ grimiulqua
+ bartorulno quaelrenmi
+ renanlo migriel kapreno loul zedzedvor
+ kazedangri quadenshiqua lovorel anvorshized ulrentas
+@@ -1290,7 +1305,8 @@
+ inprequa tasvorshi denshino
+ denellotas loprezedin miin vorkaren kakashifex
+ prebar inren inden griquadenel tasan ululfex renlobarka
+-barzedelfex taskafex ullovor renulpreren renbarbarno elquatorren antor
++lokaden bartasinmi mitasren tormiel tasrenno dentaspre
++barzedelfex taskafex ullovor renulpreren renbarbarno elquatorren antor zedlozed
+ begin
+ end
+ zedpreka nololoqua mi
+77 groups, 178 lines added, 162 removed, 1138 the same

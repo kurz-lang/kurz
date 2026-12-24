@@ -1,0 +1,14 @@
+<h1>{{ title|upper }}</h1>
+{% for s in sections %}
+<h2>{{ index }}. {{ s.name|escape }}</h2>
+{% if s.products %}
+<ul>
+{% for p in s.products %}
+<li>{{ p.name|escape|upper }} {{ p.price|money }}{% if p.stock %} ({{ p.stock }} left){% else %} SOLD OUT{% end %}{% for t in p.tags %} #{{ t }}{% end %}</li>
+{% end %}
+</ul>
+{% else %}
+<p>Nothing in {{ s.name|escape }}</p>
+{% end %}
+{% end %}
+<p>{{ missing }}by {{ owner }}</p>

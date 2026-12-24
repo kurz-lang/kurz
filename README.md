@@ -3,7 +3,7 @@
 [![Tests](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml/badge.svg)](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml)
 [![VS Code extension](https://img.shields.io/visual-studio-marketplace/v/Mewton1.kurz-lang?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang)
 
-Kurz is a small, readable programming language that uses few AI tokens and runs as fast native code.
+Kurz is a small, readable programming language that is as short as Python and runs as fast native code.
 
 ```
 model Item:
@@ -28,9 +28,9 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in 8 [everyday programs](benchmark/README.md#tokens-in-programs-that-an-ai-wrote) that AI models wrote in both languages, Kurz was 34–45% shorter than Python on average. In small tasks it depends: 13–29% shorter in the latest test, but 2–9% longer in an earlier one. An AI also has to read the 1,900-token guide, mostly thinks longer and makes more mistakes than in Python, so one new program [costs more in total](benchmark/README.md#when-does-kurz-pay-off); the saving comes from code that is read again and again.
-- **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run about as fast as C, from 3.3 times faster to 1.5 times slower, and 19 times as fast as Python. (Sorting is not counted, because Kurz has a special way to do it.)
-- **Small in memory:** in the same tests, programs needed 4 to 42 MB: close to C in most, and less than Python in all of them. Memory is freed for you.
+- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz was about as short as Python and Ruby, 12% shorter than JavaScript, 30% shorter than Rust and 45% shorter than C. An AI also has to read the 1,900-token guide.
+- **Fast:** programs become machine code through LLVM. The same ten programs took about as long as in Rust, 1.4 times as long as in C, and 11 times less than in Python. In seven [small speed tests](https://theabdullahsaleem.github.io/kurz/#speed), Kurz is about as fast as C.
+- **Small in memory:** half of the ten programs needed less than 9 MB, against 14 MB in Python and 48 MB in JavaScript. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 
@@ -85,7 +85,7 @@ cd kurz
 | [ai/](examples/ai) | 20 small programs that an AI wrote from the short guide |
 | [ai_fresh/](examples/ai_fresh) | 20 more, for other tasks |
 | [ai_unseen/](examples/ai_unseen) | 30 more, for harder tasks |
-| [ai_later/](examples/ai_later) | The 20 programs by an AI from the latest [test](benchmark/README.md#what-an-ai-spends-in-practice) |
+| [ai_later/](examples/ai_later) | 20 programs by an AI, among them web apps and reports |
 | [store/](examples/store) | An online store with products, customers, orders and a web page |
 | [linking.kurz](examples/linking.kurz) | A tour of many features at once; the tests build it to check Kurz's own linker |
 
@@ -93,7 +93,7 @@ cd kurz
 
 AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,900 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
-We [tested this](benchmark/README.md#what-an-ai-spends-in-practice) with 20 new tasks. From the short guide alone, Claude Haiku got 37 of 60 Kurz programs right the first time and 48 of 60 in Python; Sonnet and Opus got 18 of 20 in Kurz and all 20 in Python. After corrections Sonnet and Opus solved everything in both languages; Haiku failed three times in Kurz, always with one of the two web apps, and never in Python.
+We [tested this](benchmark/README.md#right-the-first-time) with ten longer programs. An AI with the guide got 5 of 10 Kurz programs right the first time, against 8 to 10 in the other languages, and all of them after corrections.
 
 ## What is in this folder
 
