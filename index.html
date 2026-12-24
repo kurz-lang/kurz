@@ -975,8 +975,10 @@ up/down: choose   enter: stop</pre>
 <tr><td><code>screen()</code></td><td>A new, empty picture of the whole terminal, as an <code>Area</code></td></tr>
 <tr><td><code>read_key()</code></td><td>Shows the picture and waits for a key: <code>"a"</code> <code>"enter"</code> <code>"escape"</code> <code>"space"</code> <code>"up"</code> <code>"page_down"</code> <code>"f1"</code> <code>"ctrl+s"</code>, or <code>"resize"</code> if the window changed. <code>read_key(0.5)</code> waits half a second at most, then gives <code>""</code></td></tr>
 <tr><td><code>move(chosen, key, count)</code></td><td>The number of the chosen item after an arrow key, page up or down, home or end</td></tr>
-<tr><td><code>edit(content, key)</code></td><td>What a text field holds after a key</td></tr>
-<tr><td><code>use_mouse()</code></td><td><code>read_key()</code> also gives <code>"click"</code>, <code>"right_click"</code>, <code>"scroll_up"</code> and <code>"scroll_down"</code>; <code>area.is_clicked()</code>, <code>.mouse_row()</code> and <code>.mouse_column()</code> tell where</td></tr>
+<tr><td><code>edit(content, key)</code></td><td>What a simple text field holds after a key: letters are added at the end</td></tr>
+<tr><td><code>TextField("start")</code></td><td>A text field with a cursor that can go anywhere: <code>field.press(key)</code> changes it, <code>area.show_field(field)</code> shows it, and <code>field.content</code> is the text</td></tr>
+<tr><td><code>move_tab(chosen, key, count)</code></td><td>The same for tabs: left, right, tab and shift+tab, around the ends</td></tr>
+<tr><td><code>use_mouse()</code></td><td><code>read_key()</code> also gives <code>"click"</code>, <code>"right_click"</code>, <code>"scroll_up"</code> and <code>"scroll_down"</code>; <code>area.is_clicked()</code>, <code>.mouse_row()</code> and <code>.mouse_column()</code> tell where, and <code>area.clicked_item(first, count)</code> which item of a list (<code>first</code> is what <code>.list</code> gave)</td></tr>
 <tr><td><code>close_screen()</code></td><td>Gives the terminal back, for a program that goes on with <code>print</code></td></tr>
 <tr><td><code>test_screen(40, 10, "down enter")</code></td><td>A screen that nobody sees, with these keys, for tests; <code>screen_text()</code> is what is on it</td></tr>
 </table></div>
@@ -987,6 +989,7 @@ up/down: choose   enter: stop</pre>
 <tr><td><code>.write(text, look, align, scroll)</code></td><td>Text that goes on in the next line when it is too long. <code>.write_at(column, line, text)</code> puts it in one place, and <code>.write_parts([("Hi ", ""), ("Ana", "bold")])</code> gives each part its own look</td></tr>
 <tr><td><code>.box("Title", look, border, footer)</code></td><td>A box, which gives the area inside it. Borders: <code>"plain"</code> <code>"round"</code> <code>"double"</code> <code>"thick"</code></td></tr>
 <tr><td><code>.list(items, chosen, mark = "&gt; ")</code></td><td>A list that scrolls to the chosen item</td></tr>
+<tr><td><code>.checklist(items, ticked, chosen)</code></td><td>A list with a box to tick in front of each item; <code>ticked</code> is a list of <code>true</code> and <code>false</code></td></tr>
 <tr><td><code>.table(rows, titles, widths, chosen)</code></td><td>Columns with titles, and a chosen row</td></tr>
 <tr><td><code>.tabs(names, chosen)</code> <code>.input(text, hint = "")</code></td><td>A row of tabs, and a text field (<code>secret = true</code> hides the letters)</td></tr>
 <tr><td><code>.progress(0.4)</code> <code>.thin_progress(0.4)</code></td><td>How much is done, from 0 to 1</td></tr>
@@ -994,6 +997,23 @@ up/down: choose   enter: stop</pre>
 <tr><td><code>.chart({price = points})</code></td><td>Lines through points <code>(x, y)</code>, with both axes; <code>dots = true</code> for only the points</td></tr>
 <tr><td><code>.drawing(100, 50)</code></td><td>A canvas with <code>.dot</code> <code>.line</code> <code>.box</code> <code>.circle</code> <code>.points</code> and <code>.write</code></td></tr>
 <tr><td><code>.calendar(today())</code> <code>.scroll_bar(at, total)</code></td><td>A month, and a scroll bar at the right edge</td></tr>
+<tr><td><code>.key_help({q = "quit"})</code> <code>.spinner(step, "working")</code></td><td>What the keys do, for the last line, and a sign that turns while <code>step</code> goes up</td></tr>
+</table></div>
+<h3 id="questions">Ready-made questions</h3>
+<p>A program that uses <code>screen()</code> can ask something in one line. The question comes up in the middle, on top of the picture, and the program goes on with the answer.</p>
+<pre class="run">test_screen(44, 5, "T e a enter down enter y")      # leave this line out to use the terminal
+screen().write("My shop")
+name := ask_text("What do you want?")
+size := ask_choice("Size", ["small", "large"])
+if ask_yes("Order it?"): print(name, size)</pre>
+<pre class="out">Tea 1</pre>
+<div class="scroll"><table>
+<tr><th>Question</th><th>What it gives</th></tr>
+<tr><td><code>ask_text("Name", start = "", secret = false, hint = "")</code></td><td>What was typed; <code>start</code> after escape</td></tr>
+<tr><td><code>ask_yes("Delete it?")</code></td><td><code>true</code> or <code>false</code>; arrows and enter, or just y and n</td></tr>
+<tr><td><code>ask_choice("Sort by", items, chosen = 0)</code></td><td>The number of the item, or -1 after escape. A letter goes to the next item that starts with it</td></tr>
+<tr><td><code>ask_form("New person", {Name = "", Town = "Rome"})</code></td><td>A map with the same names and what was typed, or an empty map after escape</td></tr>
+<tr><td><code>show_message("Saved")</code></td><td>Nothing: it waits for a key</td></tr>
 </table></div>
 <p>A look is a few words: <code>"bold red"</code>, <code>"white on blue"</code>, <code>"light green"</code>, <code>"underlined"</code>, <code>"inverted"</code> or <code>"#ff8800"</code>. The terminal gets its old text back when the program ends, also after an error or Ctrl+C. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/tasks.kurz"><code>examples/tasks.kurz</code></a> is a whole program, and all of it is written in Kurz in <code>lib/screen.kurz</code>.</p>
 
@@ -1267,7 +1287,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,390 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a>, an AI got 5 of 10 longer programs right the first time, and all of them after corrections.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,390 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#fresh">our test</a>, an AI got 5 of 10 longer programs right the first time, and all of them after corrections.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -1319,101 +1339,53 @@ no: "2.5" is not a whole number</pre>
 
 <h2 id="results">Comparison</h2>
 <p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 December 2026, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
-<h3>Ten programs in eight languages</h3>
-<p>From a chess engine to a small Lisp: each program is written in the usual style of its language, with the same steps and only what comes with the language, and shows the same result. The Lua programs ran in both Lua and LuaJIT. Lower is better everywhere.</p>
-<div class="charts">
-<figure><figcaption>Tokens, all ten</figcaption><div class="bars">
-<span>Kurz</span><i class="us" style="width:48.4%"></i><span>7862</span>
-<span>Python</span><i style="width:52.8%"></i><span>8581</span>
-<span>Ruby</span><i style="width:53.9%"></i><span>8766</span>
-<span>JavaScript</span><i style="width:61.4%"></i><span>9986</span>
-<span>Perl</span><i style="width:66.9%"></i><span>10873</span>
-<span>Lua</span><i style="width:69.1%"></i><span>11240</span>
-<span>Rust</span><i style="width:78.4%"></i><span>12749</span>
-<span>C</span><i style="width:100.0%"></i><span>16257</span>
-</div></figure>
-<figure><figcaption>Seconds to run all ten</figcaption><div class="bars">
-<span>C</span><i style="width:3.6%"></i><span>0.40</span>
-<span>Kurz</span><i class="us" style="width:5.0%"></i><span>0.56</span>
-<span>Rust</span><i style="width:5.8%"></i><span>0.65</span>
-<span>LuaJIT</span><i style="width:14.2%"></i><span>1.58</span>
-<span>JavaScript</span><i style="width:19.7%"></i><span>2.20</span>
-<span>Lua</span><i style="width:38.0%"></i><span>4.25</span>
-<span>Python</span><i style="width:65.9%"></i><span>7.37</span>
-<span>Perl</span><i style="width:88.6%"></i><span>9.91</span>
-<span>Ruby</span><i style="width:100.0%"></i><span>11.19</span>
-</div></figure>
-<figure><figcaption>Memory in MB, the middle one</figcaption><div class="bars">
-<span>C</span><i style="width:10.7%"></i><span>5</span>
-<span>Lua</span><i style="width:10.7%"></i><span>5</span>
-<span>Rust</span><i style="width:11.8%"></i><span>6</span>
-<span>LuaJIT</span><i style="width:15.8%"></i><span>7</span>
-<span>Kurz</span><i class="us" style="width:16.9%"></i><span>8</span>
-<span>Perl</span><i style="width:23.3%"></i><span>11</span>
-<span>Python</span><i style="width:29.6%"></i><span>14</span>
-<span>Ruby</span><i style="width:41.1%"></i><span>19</span>
-<span>JavaScript</span><i style="width:100.0%"></i><span>47</span>
-</div></figure>
-</div>
+<h3 id="fresh">Ten programs in eight languages</h3>
+<p>An AI wrote the same ten programs in each language, in its usual style and with only what comes with it. It did not get the Kurz guide or any documentation, only the compiler and its messages. So the Kurz programs do not use its newest forms, such as tuples and models without types. Nim and Go are the languages closest to Kurz.</p>
 <div class="scroll"><table>
-<tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Lines</th><th>Time</th><th>Memory</th><th>Build</th><th>Program file</th></tr>
-<tr class="us"><td>Kurz</td><td>7862</td><td></td><td>704</td><td>0.56 s</td><td>8 MB</td><td>2.1 s</td><td>28 KB</td></tr>
-<tr><td>Python</td><td>8581</td><td>8%</td><td>810</td><td>7.37 s</td><td>14 MB</td><td>–</td><td>–</td></tr>
-<tr><td>JavaScript</td><td>9986</td><td>21%</td><td>896</td><td>2.20 s</td><td>47 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Lua</td><td>11240</td><td>30%</td><td>1041</td><td>4.25 s</td><td>5 MB</td><td>–</td><td>–</td></tr>
-<tr><td>LuaJIT</td><td>11240</td><td>30%</td><td>1041</td><td>1.58 s</td><td>7 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Ruby</td><td>8766</td><td>10%</td><td>845</td><td>11.19 s</td><td>19 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Perl</td><td>10873</td><td>28%</td><td>937</td><td>9.91 s</td><td>11 MB</td><td>–</td><td>–</td></tr>
-<tr><td>C</td><td>16257</td><td>52%</td><td>1426</td><td>0.40 s</td><td>5 MB</td><td>1.1 s</td><td>16 KB</td></tr>
-<tr><td>Rust</td><td>12749</td><td>38%</td><td>1246</td><td>0.65 s</td><td>6 MB</td><td>2.4 s</td><td>867 KB</td></tr>
+<tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Time</th><th>Memory</th><th>Right the first time</th></tr>
+<tr class="us"><td>Kurz</td><td>5536</td><td></td><td>2.38 s</td><td>14 MB</td><td>5 of 10</td></tr>
+<tr><td>Python</td><td>5113</td><td>−8%</td><td>35.22 s</td><td>25 MB</td><td>–</td></tr>
+<tr><td>JavaScript</td><td>6077</td><td>9%</td><td>6.24 s</td><td>66 MB</td><td>10 of 10</td></tr>
+<tr><td>Lua</td><td>7033</td><td>21%</td><td>22.48 s</td><td>20 MB</td><td>10 of 10</td></tr>
+<tr><td>Nim</td><td>5437</td><td>−2%</td><td>2.57 s</td><td>11 MB</td><td>10 of 10</td></tr>
+<tr><td>Go</td><td>6692</td><td>17%</td><td>2.14 s</td><td>17 MB</td><td>10 of 10</td></tr>
+<tr><td>C</td><td>9194</td><td>40%</td><td>1.98 s</td><td>7 MB</td><td>9 of 10</td></tr>
+<tr><td>Rust</td><td>7105</td><td>22%</td><td>2.91 s</td><td>8 MB</td><td>10 of 10</td></tr>
 </table></div>
-<p><strong>Kurz is about as fast as Rust here, and the shortest of the eight.</strong> It takes 8% fewer tokens than Python and 10% fewer than Ruby. The Kurz programs use its newest forms (tuples, patterns and models without types), which were added after these programs had been measured; the others could already use theirs, and got the same improvements where they had not. The Rust programs were not tuned; small changes to three of them saved about 0.1 seconds, which makes it a tie. Without the time to start, Kurz takes about 1.5 times as long as C. Tokens are counted without comments, with OpenAI's o200k_base tokenizer.</p>
-<h3>Each program</h3>
-<p>Time in milliseconds, including the time to start, which is about 15 for Kurz.</p>
+<p>Tokens and time are for all ten together, and memory is the middle one.</p>
+<p><strong>Kurz is not the shortest here:</strong> it takes 8% more tokens than Python and 2% more than Nim, but 9% fewer than JavaScript, 17% fewer than Go, 22% fewer than Rust and 40% fewer than C. Counting all ten programs equally, it is about as fast as Nim, Rust and Go, takes 1.8 times as long as C, and is 2.4 times as fast as JavaScript, 10 times as fast as Lua and 13 times as fast as Python.</p>
+<p>Tokens of each program:</p>
 <div class="scroll"><table>
-<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>LuaJIT</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
-<tr><td>Log analyzer</td><td><strong>64</strong></td><td>423</td><td>359</td><td>379</td><td>199</td><td>699</td><td>594</td><td>81</td><td>61</td></tr>
-<tr><td>Template engine</td><td><strong>57</strong></td><td>451</td><td>250</td><td>283</td><td>96</td><td>1033</td><td>441</td><td>85</td><td>77</td></tr>
-<tr><td>Chess engine</td><td><strong>62</strong></td><td>1129</td><td>219</td><td>787</td><td>122</td><td>1261</td><td>1658</td><td>29</td><td>35</td></tr>
-<tr><td>Sudoku solver</td><td><strong>61</strong></td><td>892</td><td>243</td><td>737</td><td>464</td><td>1638</td><td>1527</td><td>42</td><td>93</td></tr>
-<tr><td>Text comparison</td><td><strong>34</strong></td><td>320</td><td>171</td><td>151</td><td>60</td><td>620</td><td>441</td><td>26</td><td>30</td></tr>
-<tr><td>Spell checker</td><td><strong>104</strong></td><td>1416</td><td>238</td><td>755</td><td>268</td><td>1546</td><td>1657</td><td>37</td><td>72</td></tr>
-<tr><td>Lisp interpreter</td><td><strong>74</strong></td><td>798</td><td>186</td><td>443</td><td>167</td><td>1157</td><td>1530</td><td>31</td><td>171</td></tr>
-<tr><td>Order book</td><td><strong>29</strong></td><td>537</td><td>187</td><td>157</td><td>72</td><td>838</td><td>586</td><td>22</td><td>34</td></tr>
-<tr><td>Big numbers</td><td><strong>41</strong></td><td>653</td><td>162</td><td>222</td><td>68</td><td>964</td><td>555</td><td>26</td><td>33</td></tr>
-<tr><td>Neural network</td><td><strong>34</strong></td><td>753</td><td>182</td><td>339</td><td>68</td><td>1430</td><td>927</td><td>23</td><td>37</td></tr>
-<tr><td><strong>Together</strong></td><td><strong>559</strong></td><td><strong>7372</strong></td><td><strong>2199</strong></td><td><strong>4253</strong></td><td><strong>1583</strong></td><td><strong>11185</strong></td><td><strong>9915</strong></td><td><strong>403</strong></td><td><strong>645</strong></td></tr>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Nim</th><th>Go</th><th>C</th><th>Rust</th></tr>
+<tr><td>Collatz numbers</td><td><strong>103</strong></td><td>115</td><td>126</td><td>128</td><td>118</td><td>132</td><td>145</td><td>132</td></tr>
+<tr><td>Look and say</td><td><strong>120</strong></td><td>114</td><td>135</td><td>172</td><td>118</td><td>162</td><td>247</td><td>179</td></tr>
+<tr><td>Mandelbrot set</td><td><strong>201</strong></td><td>188</td><td>212</td><td>240</td><td>205</td><td>212</td><td>239</td><td>272</td></tr>
+<tr><td>Heat in a plate</td><td><strong>224</strong></td><td>217</td><td>288</td><td>327</td><td>240</td><td>322</td><td>371</td><td>285</td></tr>
+<tr><td>Huffman coding</td><td><strong>580</strong></td><td>483</td><td>612</td><td>678</td><td>521</td><td>756</td><td>1033</td><td>689</td></tr>
+<tr><td>JSON reader</td><td><strong>1020</strong></td><td>1074</td><td>1011</td><td>1305</td><td>1142</td><td>1159</td><td>1815</td><td>1397</td></tr>
+<tr><td>Cheapest road</td><td><strong>686</strong></td><td>444</td><td>760</td><td>810</td><td>461</td><td>739</td><td>919</td><td>595</td></tr>
+<tr><td>Autocomplete</td><td><strong>455</strong></td><td>427</td><td>486</td><td>592</td><td>465</td><td>566</td><td>912</td><td>674</td></tr>
+<tr><td>Spreadsheet</td><td><strong>935</strong></td><td>987</td><td>1088</td><td>1260</td><td>1043</td><td>1250</td><td>1705</td><td>1421</td></tr>
+<tr><td>Airport simulation</td><td><strong>1212</strong></td><td>1064</td><td>1359</td><td>1521</td><td>1124</td><td>1394</td><td>1808</td><td>1461</td></tr>
+<tr class="us"><td>Together</td><td>5536</td><td>5113</td><td>6077</td><td>7033</td><td>5437</td><td>6692</td><td>9194</td><td>7105</td></tr>
 </table></div>
-<p>Tokens. Kurz does best in the log analyzer, the order book and the neural network. It gains little where values of different kinds share one place, as in the Lisp interpreter and the template engine.</p>
+<p>Time in milliseconds:</p>
 <div class="scroll"><table>
-<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
-<tr><td>Log analyzer</td><td><strong>539</strong></td><td>648</td><td>910</td><td>973</td><td>651</td><td>794</td><td>1584</td><td>1002</td></tr>
-<tr><td>Template engine</td><td><strong>942</strong></td><td>961</td><td>1048</td><td>1376</td><td>1045</td><td>1195</td><td>2737</td><td>1852</td></tr>
-<tr><td>Chess engine</td><td><strong>1406</strong></td><td>1491</td><td>1689</td><td>1908</td><td>1511</td><td>1826</td><td>1933</td><td>1986</td></tr>
-<tr><td>Sudoku solver</td><td><strong>538</strong></td><td>588</td><td>737</td><td>764</td><td>572</td><td>841</td><td>841</td><td>849</td></tr>
-<tr><td>Text comparison</td><td><strong>620</strong></td><td>693</td><td>766</td><td>877</td><td>684</td><td>919</td><td>1316</td><td>915</td></tr>
-<tr><td>Spell checker</td><td><strong>574</strong></td><td>637</td><td>846</td><td>1008</td><td>673</td><td>803</td><td>1447</td><td>968</td></tr>
-<tr><td>Lisp interpreter</td><td><strong>799</strong></td><td>795</td><td>836</td><td>951</td><td>741</td><td>1054</td><td>2133</td><td>1452</td></tr>
-<tr><td>Order book</td><td><strong>899</strong></td><td>1074</td><td>1242</td><td>1240</td><td>1214</td><td>1302</td><td>1453</td><td>1349</td></tr>
-<tr><td>Big numbers</td><td><strong>845</strong></td><td>873</td><td>1043</td><td>1114</td><td>828</td><td>1144</td><td>1644</td><td>1215</td></tr>
-<tr><td>Neural network</td><td><strong>700</strong></td><td>821</td><td>869</td><td>1029</td><td>847</td><td>995</td><td>1169</td><td>1161</td></tr>
-<tr><td><strong>Together</strong></td><td><strong>7862</strong></td><td><strong>8581</strong></td><td><strong>9986</strong></td><td><strong>11240</strong></td><td><strong>8766</strong></td><td><strong>10873</strong></td><td><strong>16257</strong></td><td><strong>12749</strong></td></tr>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Nim</th><th>Go</th><th>C</th><th>Rust</th></tr>
+<tr><td>Collatz numbers</td><td><strong>267</strong></td><td>10152</td><td>824</td><td>4096</td><td>193</td><td>201</td><td>127</td><td>107</td></tr>
+<tr><td>Look and say</td><td><strong>176</strong></td><td>1747</td><td>389</td><td>1393</td><td>124</td><td>70</td><td>25</td><td>230</td></tr>
+<tr><td>Mandelbrot set</td><td><strong>85</strong></td><td>3536</td><td>187</td><td>735</td><td>85</td><td>97</td><td>81</td><td>88</td></tr>
+<tr><td>Heat in a plate</td><td><strong>123</strong></td><td>6563</td><td>267</td><td>1795</td><td>105</td><td>92</td><td>48</td><td>105</td></tr>
+<tr><td>Huffman coding</td><td><strong>195</strong></td><td>1536</td><td>797</td><td>1451</td><td>158</td><td>157</td><td>54</td><td>130</td></tr>
+<tr><td>JSON reader</td><td><strong>349</strong></td><td>1936</td><td>676</td><td>3629</td><td>236</td><td>256</td><td>304</td><td>458</td></tr>
+<tr><td>Cheapest road</td><td><strong>141</strong></td><td>1819</td><td>285</td><td>1710</td><td>166</td><td>233</td><td>85</td><td>137</td></tr>
+<tr><td>Autocomplete</td><td><strong>214</strong></td><td>873</td><td>333</td><td>915</td><td>398</td><td>220</td><td>144</td><td>212</td></tr>
+<tr><td>Spreadsheet</td><td><strong>728</strong></td><td>5901</td><td>2160</td><td>4805</td><td>924</td><td>588</td><td>1054</td><td>1347</td></tr>
+<tr><td>Airport simulation</td><td><strong>102</strong></td><td>1155</td><td>318</td><td>1948</td><td>181</td><td>221</td><td>62</td><td>97</td></tr>
+<tr class="us"><td>Together</td><td>2381</td><td>35219</td><td>6235</td><td>22478</td><td>2569</td><td>2135</td><td>1984</td><td>2910</td></tr>
 </table></div>
-<p>The most memory each used, in MB.</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>LuaJIT</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
-<tr><td>Log analyzer</td><td><strong>12</strong></td><td>15</td><td>59</td><td>6</td><td>8</td><td>19</td><td>27</td><td>5</td><td>8</td></tr>
-<tr><td>Template engine</td><td><strong>8</strong></td><td>14</td><td>48</td><td>5</td><td>6</td><td>20</td><td>11</td><td>5</td><td>6</td></tr>
-<tr><td>Chess engine</td><td><strong>7</strong></td><td>12</td><td>45</td><td>5</td><td>6</td><td>17</td><td>10</td><td>4</td><td>5</td></tr>
-<tr><td>Sudoku solver</td><td><strong>7</strong></td><td>12</td><td>45</td><td>5</td><td>9</td><td>18</td><td>10</td><td>4</td><td>5</td></tr>
-<tr><td>Text comparison</td><td><strong>13</strong></td><td>27</td><td>73</td><td>27</td><td>27</td><td>32</td><td>67</td><td>11</td><td>12</td></tr>
-<tr><td>Spell checker</td><td><strong>10</strong></td><td>19</td><td>58</td><td>16</td><td>16</td><td>28</td><td>21</td><td>7</td><td>8</td></tr>
-<tr><td>Lisp interpreter</td><td><strong>8</strong></td><td>14</td><td>46</td><td>5</td><td>6</td><td>18</td><td>11</td><td>11</td><td>5</td></tr>
-<tr><td>Order book</td><td><strong>7</strong></td><td>25</td><td>53</td><td>15</td><td>16</td><td>32</td><td>32</td><td>5</td><td>7</td></tr>
-<tr><td>Big numbers</td><td><strong>8</strong></td><td>12</td><td>43</td><td>5</td><td>6</td><td>19</td><td>11</td><td>4</td><td>5</td></tr>
-<tr><td>Neural network</td><td><strong>7</strong></td><td>12</td><td>45</td><td>5</td><td>6</td><td>17</td><td>10</td><td>4</td><td>5</td></tr>
-</table></div>
-<p>Times are the middle of five runs on a Windows computer with two cores, in random order. Ruby came without its faster engine (JIT) and takes almost half a second to start. Big numbers are worked out by hand in every language, even where they are built in, and the Lisp interpreter in C never frees memory. An AI wrote all the programs, and it had also worked on Kurz itself. <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark/projects"><code>benchmark/projects</code></a> has them, with a script that checks and measures them.</p>
+<p>Five Kurz programs did not work at first: three used the name <code>random</code>, which Kurz already has, one had the names of a loop the wrong way round, and one was far too slow. That one added to a long text with <code>+=</code>, which copies the whole text each time: 120,000 letters took about 5 seconds, and 0.2 seconds with a list and <code>join</code>. Kurz still does this. The C program used a function that Windows does not have. Python is not counted, because its programs were written first.</p>
+<p>Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs are in <code>benchmark/fresh_ten</code>.</p>
 <h3>See the code</h3>
 <p>The whole sudoku solver, side by side, without comments.</p>
 <div class="versus">
@@ -2011,154 +1983,9 @@ fn main() {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,390 tokens, and they make <a href="#ai-test">more mistakes</a> in Kurz.</li>
-<li>C is still faster in most programs, and C, Rust and Lua need less memory. C and Rust can also do several things at once.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,390 tokens, and they make <a href="#fresh">more mistakes</a> in Kurz.</li>
+<li>C is still faster in most programs, and C, Rust and Nim need less memory. Python and Nim programs can be shorter. C and Rust can also do several things at once.</li>
 </ul>
-<h3 id="ai-test">Right the first time</h3>
-<p>How many of the ten programs built and showed the right result on the first try of the AI that wrote them. Python is not in the list: its programs were written first, to find the right results.</p>
-<div class="scroll"><table>
-<tr><th>Language</th><th>Right the first time</th><th>What went wrong</th></tr>
-<tr><td>JavaScript</td><td>10 of 10</td><td></td></tr>
-<tr><td>Ruby</td><td>10 of 10</td><td></td></tr>
-<tr><td>Perl</td><td>10 of 10</td><td></td></tr>
-<tr><td>C</td><td>10 of 10</td><td></td></tr>
-<tr><td>Lua</td><td>9 of 10</td><td>One wrong result, from <code>a and b or c</code> when b is false</td></tr>
-<tr><td>Rust</td><td>8 of 10</td><td>Two mistakes about how long values live</td></tr>
-<tr class="us"><td>Kurz</td><td>5 of 10</td><td>Four result types, which Kurz did not have yet, among other mistakes; in the Lisp interpreter also a value that can be <code>nothing</code> in a list</td></tr>
-</table></div>
-<p>After corrections all of them worked. Kurz loses here: an AI knows it only from the guide. So one new program costs more in Kurz, reading the guide costs about as many tokens as Kurz saves in 19 such programs. If you write only a few, the gain over Python is speed and memory.</p>
-<h3 id="drawn">Ten more, drawn at random</h3>
-<p>To see whether Kurz does well only in programs that led to its newest forms, ten tasks were drawn at random from thirty ideas, with rules written before any code: no task is swapped, Kurz is not changed for them, and every result is shown.</p>
-<div class="scroll"><table>
-<tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Time</th><th>Memory</th><th>Right the first time</th></tr>
-<tr class="us"><td>Kurz</td><td>9014</td><td></td><td>0.93 s</td><td>9 MB</td><td>5 of 10</td></tr>
-<tr><td>Python</td><td>9539</td><td>6%</td><td>7.07 s</td><td>17 MB</td><td>–</td></tr>
-<tr><td>JavaScript</td><td>10883</td><td>17%</td><td>8.53 s</td><td>54 MB</td><td>10 of 10</td></tr>
-<tr><td>Lua</td><td>12731</td><td>29%</td><td>6.13 s</td><td>12 MB</td><td>8 of 10</td></tr>
-<tr><td>LuaJIT</td><td>12731</td><td>29%</td><td>3.07 s</td><td>12 MB</td><td>9 of 10</td></tr>
-<tr><td>Ruby</td><td>9173</td><td>2%</td><td>13.77 s</td><td>29 MB</td><td>10 of 10</td></tr>
-<tr><td>Perl</td><td>12122</td><td>26%</td><td>13.78 s</td><td>17 MB</td><td>8 of 10</td></tr>
-<tr><td>C</td><td>17736</td><td>49%</td><td>0.65 s</td><td>6 MB</td><td>10 of 10</td></tr>
-<tr><td>Rust</td><td>14135</td><td>36%</td><td>1.12 s</td><td>7 MB</td><td>10 of 10</td></tr>
-</table></div>
-<p><strong>Kurz is still the shortest, but by less than in the first ten:</strong> 5.5% fewer tokens than Python and 1.7% fewer than Ruby. It is shorter than Python in eight of the ten. It loses where another language has the work built in: Python and Ruby come with fractions and a CSV reader, while Kurz has to write them. It ran 7.6 times as fast as Python, about as fast as Rust, and took 1.4 times as long as C.</p>
-<p>Tokens of each program:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
-<tr><td>Bank ledger</td><td><strong>674</strong></td><td>810</td><td>881</td><td>981</td><td>753</td><td>986</td><td>1277</td><td>1121</td></tr>
-<tr><td>Elevators in a building</td><td><strong>695</strong></td><td>823</td><td>864</td><td>1010</td><td>764</td><td>1031</td><td>1229</td><td>1043</td></tr>
-<tr><td>Word ladder</td><td><strong>607</strong></td><td>659</td><td>769</td><td>916</td><td>657</td><td>802</td><td>1768</td><td>1064</td></tr>
-<tr><td>Payslips and tax</td><td><strong>777</strong></td><td>912</td><td>972</td><td>1047</td><td>841</td><td>1052</td><td>1375</td><td>1209</td></tr>
-<tr><td>School timetable</td><td><strong>734</strong></td><td>833</td><td>869</td><td>1078</td><td>755</td><td>905</td><td>1420</td><td>1117</td></tr>
-<tr><td>INI and CSV reader</td><td><strong>1057</strong></td><td>937</td><td>1149</td><td>1395</td><td>1006</td><td>1218</td><td>2296</td><td>1562</td></tr>
-<tr><td>Command line parser</td><td><strong>1067</strong></td><td>1149</td><td>1335</td><td>1445</td><td>1123</td><td>1393</td><td>2129</td><td>1550</td></tr>
-<tr><td>Matrices with fractions</td><td><strong>979</strong></td><td>741</td><td>1060</td><td>1372</td><td>784</td><td>1365</td><td>1766</td><td>1570</td></tr>
-<tr><td>Type checker</td><td><strong>1588</strong></td><td>1757</td><td>1899</td><td>2263</td><td>1641</td><td>2244</td><td>2975</td><td>2674</td></tr>
-<tr><td>Stock report</td><td><strong>836</strong></td><td>918</td><td>1085</td><td>1224</td><td>849</td><td>1126</td><td>1501</td><td>1225</td></tr>
-<tr class="us"><td>Together</td><td>9014</td><td>9539</td><td>10883</td><td>12731</td><td>9173</td><td>12122</td><td>17736</td><td>14135</td></tr>
-</table></div>
-<p>Time in milliseconds:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>LuaJIT</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
-<tr><td>Bank ledger</td><td><strong>116</strong></td><td>1013</td><td>2304</td><td>764</td><td>389</td><td>1978</td><td>1161</td><td>157</td><td>170</td></tr>
-<tr><td>Elevators in a building</td><td><strong>58</strong></td><td>654</td><td>259</td><td>467</td><td>212</td><td>1013</td><td>1105</td><td>32</td><td>52</td></tr>
-<tr><td>Word ladder</td><td><strong>105</strong></td><td>302</td><td>296</td><td>331</td><td>186</td><td>894</td><td>985</td><td>41</td><td>134</td></tr>
-<tr><td>Payslips and tax</td><td><strong>66</strong></td><td>666</td><td>351</td><td>501</td><td>304</td><td>1020</td><td>1025</td><td>70</td><td>69</td></tr>
-<tr><td>School timetable</td><td><strong>71</strong></td><td>281</td><td>186</td><td>256</td><td>129</td><td>801</td><td>770</td><td>19</td><td>72</td></tr>
-<tr><td>INI and CSV reader</td><td><strong>164</strong></td><td>649</td><td>480</td><td>683</td><td>330</td><td>1935</td><td>1253</td><td>92</td><td>176</td></tr>
-<tr><td>Command line parser</td><td><strong>163</strong></td><td>1131</td><td>3636</td><td>1574</td><td>863</td><td>3080</td><td>2888</td><td>81</td><td>287</td></tr>
-<tr><td>Matrices with fractions</td><td><strong>52</strong></td><td>791</td><td>199</td><td>466</td><td>209</td><td>754</td><td>982</td><td>37</td><td>42</td></tr>
-<tr><td>Type checker</td><td><strong>93</strong></td><td>655</td><td>637</td><td>673</td><td>397</td><td>1310</td><td>2737</td><td>94</td><td>76</td></tr>
-<tr><td>Stock report</td><td><strong>41</strong></td><td>924</td><td>177</td><td>415</td><td>55</td><td>987</td><td>873</td><td>27</td><td>38</td></tr>
-<tr class="us"><td>Together</td><td>930</td><td>7066</td><td>8525</td><td>6130</td><td>3074</td><td>13772</td><td>13779</td><td>648</td><td>1116</td></tr>
-</table></div>
-<p>Five Kurz programs were wrong at first. Three ended a function with <code>a, b</code>, which needs <code>return a, b</code>; the others had mistakes with tuples in a loop, the type of an empty list, <code>it</code> inside <code>it</code>, and a name used twice. Two Lua programs (one of them only in Lua itself) and two Perl programs also needed a correction. Python is not counted, because its programs were written first.</p>
-<h3 id="fresh">Ten more, without the guide</h3>
-<p>Written later on 24 December 2026 in a test with a different rule: the AI did not get the Kurz guide or any documentation, only the compiler and its messages. So the Kurz programs do not use its newest forms, such as tuples and models without types. Nim and Go are here for the first time, as the languages closest to Kurz.</p>
-<div class="scroll"><table>
-<tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Time</th><th>Memory</th><th>Right the first time</th></tr>
-<tr class="us"><td>Kurz</td><td>5536</td><td></td><td>2.38 s</td><td>14 MB</td><td>5 of 10</td></tr>
-<tr><td>Python</td><td>5113</td><td>−8%</td><td>35.22 s</td><td>25 MB</td><td>–</td></tr>
-<tr><td>JavaScript</td><td>6077</td><td>9%</td><td>6.24 s</td><td>66 MB</td><td>10 of 10</td></tr>
-<tr><td>Lua</td><td>7033</td><td>21%</td><td>22.48 s</td><td>20 MB</td><td>10 of 10</td></tr>
-<tr><td>Nim</td><td>5437</td><td>−2%</td><td>2.57 s</td><td>11 MB</td><td>10 of 10</td></tr>
-<tr><td>Go</td><td>6692</td><td>17%</td><td>2.14 s</td><td>17 MB</td><td>10 of 10</td></tr>
-<tr><td>C</td><td>9194</td><td>40%</td><td>1.98 s</td><td>7 MB</td><td>9 of 10</td></tr>
-<tr><td>Rust</td><td>7105</td><td>22%</td><td>2.91 s</td><td>8 MB</td><td>10 of 10</td></tr>
-</table></div>
-<p>Tokens and time are for all ten together, and memory is the middle one.</p>
-<p><strong>Kurz is not the shortest here:</strong> it takes 8% more tokens than Python and 2% more than Nim, but 9% fewer than JavaScript, 17% fewer than Go, 22% fewer than Rust and 40% fewer than C. Counting all ten programs equally, it is about as fast as Nim, Rust and Go, takes 1.8 times as long as C, and is 2.4 times as fast as JavaScript, 10 times as fast as Lua and 13 times as fast as Python.</p>
-<p>Tokens of each program:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Nim</th><th>Go</th><th>C</th><th>Rust</th></tr>
-<tr><td>Collatz numbers</td><td><strong>103</strong></td><td>115</td><td>126</td><td>128</td><td>118</td><td>132</td><td>145</td><td>132</td></tr>
-<tr><td>Look and say</td><td><strong>120</strong></td><td>114</td><td>135</td><td>172</td><td>118</td><td>162</td><td>247</td><td>179</td></tr>
-<tr><td>Mandelbrot set</td><td><strong>201</strong></td><td>188</td><td>212</td><td>240</td><td>205</td><td>212</td><td>239</td><td>272</td></tr>
-<tr><td>Heat in a plate</td><td><strong>224</strong></td><td>217</td><td>288</td><td>327</td><td>240</td><td>322</td><td>371</td><td>285</td></tr>
-<tr><td>Huffman coding</td><td><strong>580</strong></td><td>483</td><td>612</td><td>678</td><td>521</td><td>756</td><td>1033</td><td>689</td></tr>
-<tr><td>JSON reader</td><td><strong>1020</strong></td><td>1074</td><td>1011</td><td>1305</td><td>1142</td><td>1159</td><td>1815</td><td>1397</td></tr>
-<tr><td>Cheapest road</td><td><strong>686</strong></td><td>444</td><td>760</td><td>810</td><td>461</td><td>739</td><td>919</td><td>595</td></tr>
-<tr><td>Autocomplete</td><td><strong>455</strong></td><td>427</td><td>486</td><td>592</td><td>465</td><td>566</td><td>912</td><td>674</td></tr>
-<tr><td>Spreadsheet</td><td><strong>935</strong></td><td>987</td><td>1088</td><td>1260</td><td>1043</td><td>1250</td><td>1705</td><td>1421</td></tr>
-<tr><td>Airport simulation</td><td><strong>1212</strong></td><td>1064</td><td>1359</td><td>1521</td><td>1124</td><td>1394</td><td>1808</td><td>1461</td></tr>
-<tr class="us"><td>Together</td><td>5536</td><td>5113</td><td>6077</td><td>7033</td><td>5437</td><td>6692</td><td>9194</td><td>7105</td></tr>
-</table></div>
-<p>Time in milliseconds:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Nim</th><th>Go</th><th>C</th><th>Rust</th></tr>
-<tr><td>Collatz numbers</td><td><strong>267</strong></td><td>10152</td><td>824</td><td>4096</td><td>193</td><td>201</td><td>127</td><td>107</td></tr>
-<tr><td>Look and say</td><td><strong>176</strong></td><td>1747</td><td>389</td><td>1393</td><td>124</td><td>70</td><td>25</td><td>230</td></tr>
-<tr><td>Mandelbrot set</td><td><strong>85</strong></td><td>3536</td><td>187</td><td>735</td><td>85</td><td>97</td><td>81</td><td>88</td></tr>
-<tr><td>Heat in a plate</td><td><strong>123</strong></td><td>6563</td><td>267</td><td>1795</td><td>105</td><td>92</td><td>48</td><td>105</td></tr>
-<tr><td>Huffman coding</td><td><strong>195</strong></td><td>1536</td><td>797</td><td>1451</td><td>158</td><td>157</td><td>54</td><td>130</td></tr>
-<tr><td>JSON reader</td><td><strong>349</strong></td><td>1936</td><td>676</td><td>3629</td><td>236</td><td>256</td><td>304</td><td>458</td></tr>
-<tr><td>Cheapest road</td><td><strong>141</strong></td><td>1819</td><td>285</td><td>1710</td><td>166</td><td>233</td><td>85</td><td>137</td></tr>
-<tr><td>Autocomplete</td><td><strong>214</strong></td><td>873</td><td>333</td><td>915</td><td>398</td><td>220</td><td>144</td><td>212</td></tr>
-<tr><td>Spreadsheet</td><td><strong>728</strong></td><td>5901</td><td>2160</td><td>4805</td><td>924</td><td>588</td><td>1054</td><td>1347</td></tr>
-<tr><td>Airport simulation</td><td><strong>102</strong></td><td>1155</td><td>318</td><td>1948</td><td>181</td><td>221</td><td>62</td><td>97</td></tr>
-<tr class="us"><td>Together</td><td>2381</td><td>35219</td><td>6235</td><td>22478</td><td>2569</td><td>2135</td><td>1984</td><td>2910</td></tr>
-</table></div>
-<p>Five Kurz programs did not work at first: three used the name <code>random</code>, which Kurz already has, one had the names of a loop the wrong way round, and one was far too slow. That one added to a long text with <code>+=</code>, which copies the whole text each time: 120,000 letters took about 5 seconds, and 0.2 seconds with a list and <code>join</code>. Kurz still does this. The C program used a function that Windows does not have. Python is not counted, because its programs were written first.</p>
-<p>Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs are in <code>benchmark/fresh_ten</code>.</p>
-<h3 id="six">Six newer programs</h3>
-<p>Written after Kurz got <a href="#cases">models of several kinds</a>, and changed to its newest forms later. They take 11% fewer tokens than Python together, and run about 14 times as fast.</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Tokens, Kurz</th><th>Python</th><th>Milliseconds, Kurz</th><th>Python</th><th>MB, Kurz</th><th>Python</th></tr>
-<tr><td>Work plan</td><td><strong>605</strong></td><td>651</td><td><strong>16</strong></td><td>128</td><td><strong>4.3</strong></td><td>15.1</td></tr>
-<tr><td>Expenses report</td><td><strong>622</strong></td><td>763</td><td><strong>16</strong></td><td>137</td><td><strong>4.4</strong></td><td>14.9</td></tr>
-<tr><td>Markdown to HTML</td><td><strong>672</strong></td><td>678</td><td><strong>34</strong></td><td>152</td><td><strong>6.8</strong></td><td>13.0</td></tr>
-<tr><td>Shortest way through a maze</td><td><strong>643</strong></td><td>667</td><td><strong>58</strong></td><td>413</td><td><strong>14.7</strong></td><td>27.0</td></tr>
-<tr><td>Text patterns (regex)</td><td><strong>766</strong></td><td>889</td><td><strong>18</strong></td><td>141</td><td><strong>6.1</strong></td><td>15.2</td></tr>
-<tr><td>Small language with its own machine</td><td><strong>1083</strong></td><td>1295</td><td><strong>49</strong></td><td>1594</td><td><strong>4.4</strong></td><td>15.5</td></tr>
-<tr class="us"><td>Together</td><td>4391</td><td>4943</td><td>191</td><td>2565</td><td></td><td></td></tr>
-</table></div>
-<p>Three of the six Kurz programs were right the first time. Of the other three, two found faults in the compiler, which are corrected, and two had a mistake by the AI (one had both). The guide's tokens are not in the table, and these six programs do not save enough to earn them back. Six short programs written after the newest forms, in <code>benchmark/everyday</code>, take 15% fewer tokens than in Python. The same AI improved Kurz and wrote the programs, so it knew the language better than an AI that only has the guide. <code>benchmark/six/compare.py</code> runs them again.</p>
-<h3 id="speed">Speed in seven kinds of work</h3>
-<p><strong>On average, Kurz is about as fast as C:</strong> counting six kinds of work equally, without sorting, it takes 16% less time. The range goes from about 4 times faster than C, with many small objects, to 1.6 times slower, with matrix maths. On average it is 2.9 times as fast as JavaScript and 20 times as fast as Python.</p>
-<p>Sorting is left out of these averages because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general <code>qsort</code>.</p>
-<p>Seconds, with the same method in each language. Lower is better.</p>
-<div class="scroll"><table>
-<tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>0.42</strong></td><td>0.47</td><td>0.56</td><td>13.29</td></tr>
-<tr><td>Function calls</td><td><strong>0.21</strong></td><td>0.18</td><td>0.72</td><td>10.89</td></tr>
-<tr><td>Matrix maths</td><td><strong>0.08</strong></td><td>0.05</td><td>0.22</td><td>3.13</td></tr>
-<tr><td>Sorting</td><td><strong>0.03</strong></td><td>0.21</td><td>0.64</td><td>1.30</td></tr>
-<tr><td>Counting with a map</td><td><strong>0.38</strong></td><td>0.46</td><td>1.06</td><td>2.42</td></tr>
-<tr><td>Many small objects</td><td><strong>0.07</strong></td><td>0.27</td><td>0.18</td><td>1.72</td></tr>
-<tr><td>Text</td><td><strong>0.09</strong></td><td>0.09</td><td>0.55</td><td>0.61</td></tr>
-</table></div>
-<p>The most memory each used, in MB. Lower is better.</p>
-<div class="scroll"><table>
-<tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>4</strong></td><td>4</td><td>38</td><td>11</td></tr>
-<tr><td>Function calls</td><td><strong>4</strong></td><td>4</td><td>37</td><td>11</td></tr>
-<tr><td>Matrix maths</td><td><strong>7</strong></td><td>6</td><td>41</td><td>18</td></tr>
-<tr><td>Sorting</td><td><strong>15</strong></td><td>12</td><td>93</td><td>62</td></tr>
-<tr><td>Counting with a map</td><td><strong>10</strong></td><td>10</td><td>60</td><td>17</td></tr>
-<tr><td>Many small objects</td><td><strong>10</strong></td><td>6</td><td>56</td><td>17</td></tr>
-<tr><td>Text</td><td><strong>18</strong></td><td>9</td><td>165</td><td>61</td></tr>
-</table></div>
-<p>Each time is the fastest of seven runs on one Windows computer (three for Python), including the time to start; the programs took turns, so that anything else the computer did slowed all of them alike. <code>benchmark/speed/compare.py</code> runs them again. <code>kurz run</code> also compiles the program, which added 0.2 to 0.5 seconds. Kurz checks every sum, position and piece of memory, which C does not; that is part of the difference where C is faster. Other programs and computers will give other numbers.</p>
 
 <h2 id="limits">Current limits</h2>
 <ul>

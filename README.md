@@ -28,9 +28,9 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz was the shortest: 8% shorter than Python, 10% than Ruby, 21% than JavaScript, 38% than Rust and 52% than C. In ten more, [drawn at random](benchmark/README.md#ten-more-drawn-at-random), it was 5.5% shorter than Python and 1.7% than Ruby. In a third ten, [written without the guide](benchmark/README.md#ten-more-without-the-guide), it was 8% longer than Python and 2% than Nim, but 17% shorter than Go. An AI also has to read the 1,390-token guide.
-- **Fast:** programs become machine code through LLVM. The same ten programs took about as long as in Rust, 1.4 times as long as in C, and 13 times less than in Python. In seven [small speed tests](https://theabdullahsaleem.github.io/kurz/#speed), Kurz is about as fast as C.
-- **Small in memory:** half of the ten programs needed less than 8 MB, against 14 MB in Python and 47 MB in JavaScript. Memory is freed for you.
+- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz took 40% fewer tokens than C, 22% fewer than Rust, 17% fewer than Go and 9% fewer than JavaScript, but 8% more than Python and 2% more than Nim.
+- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 13 times as fast as in Python, and took 1.8 times as long as in C.
+- **Small in memory:** the middle one of the ten needed 14 MB, against 25 MB in Python and 66 MB in JavaScript. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** menus, tables and charts in the terminal, JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 
@@ -94,7 +94,7 @@ cd kurz
 
 AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,390 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
-We [tested this](benchmark/README.md#right-the-first-time) with ten longer programs. An AI with the guide got 5 of 10 Kurz programs right the first time, against 8 to 10 in the other languages, and all of them after corrections.
+We [tested](benchmark/README.md#ten-programs-in-eight-languages) how well it goes without the guide: an AI that only had the compiler and its messages got 5 of 10 Kurz programs right the first time, against 9 or 10 in the other languages, and all of them after corrections.
 
 ## What is in this folder
 

@@ -1,0 +1,56 @@
+nams
+old
+false false true
+2 -1 -1
+{Name = "Ana", Town = "RomX"} {}
+true
+
+
+                  ╭ Sort by ─────────────╮
+                  │  name                │
+                  │  born                │
+                  │  town                │
+                  ╰──────────────────────╯
+
+
+
+
+  ╭ Person ──────────────────────────────────────────────╮
+  │ Name  Anaa                                           │
+  │                                                      │
+  │ Town  Rome                                           │
+  ╰ tab: next   enter: ok   escape: cancel ──────────────╯
+
+
+true héllo 4
+true héllo 3
+true hélo 3
+true hélüo 4
+true hélüo 0
+true Xhélüo 1
+true Xhélüo 2
+true Xh élüo 3
+true Xh élüo 7
+true Xh élüo! 8
+false Xh élüo! 8
+[] 0
+1
+56789
+q quit   up/down choose
+[ ] milk
+[x] bread
+[x] jam
+⠸ working
+0 2 1 0
+99995 49998 1
+d
+e
+f
+g
+
+2
+a   b
+5   6
+7   8
+9   10
+11  12

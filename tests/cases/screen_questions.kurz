@@ -1,0 +1,41 @@
+# The ready-made questions, the text field with a cursor, and the smaller helpers
+test_screen(60, 9, "n a m e s left backspace enter x y escape   right enter n Y   g enter down up escape   A n a tab backspace X enter escape   z")
+screen().write("behind")
+print(ask_text("Name?"))
+print(ask_text("Again", "old"))
+print(ask_yes("Really?"), ask_yes("Really?"), ask_yes("Really?"))
+fruit := ["apple", "banana", "grape"]
+print(ask_choice("Fruit", fruit), ask_choice("Fruit", fruit, 1), ask_choice("None", [""][1..]))
+print(ask_form("Person", {Name = "", Town = "Rome"}), ask_form("Person", {Name = ""}))
+show_message("Saved.\nAll of it.", "Done")
+print(screen_text() == "behind" + "\n" * 8)
+
+# What they look like
+test_screen(60, 9, "b q")
+place := try: ask_choice("Sort by", ["name", "born", "town"]) catch: -1
+print(screen_text())
+test_screen(60, 9, "a")
+answer := try: ask_form("Person", {Name = "Ana", Town = "Rome"}) catch: {Name = ""}
+print(screen_text())
+
+field := TextField("héllo", 5)
+for key in ["left", "left", "delete", "ü", "home", "X", "right", "space", "end", "!", "up"]: print(field.press(key), field.content, field.at)
+field.press("ctrl+u")
+print("[{field.content}]", field.at)
+
+test_screen(30, 6)
+a, b, c, d := screen().rows("1 1 3 1")
+long := TextField("0123456789", 10)
+a.columns("6")[0].show_field(long)
+b.key_help({q = "quit", "up/down" = "choose"})
+print(c.checklist(["tea", "milk", "bread", "jam"], [true, false, true, true], 3))
+d.spinner(3, "working")
+print(screen_text())
+print(move_tab(2, "right", 3), move_tab(0, "left", 3), move_tab(1, "a", 3), move_tab(0, "tab", 0))
+
+# Long lists, also with items of several lines
+test_screen(20, 5)
+print(screen().list((1..100000), 99999), screen().list((1..100000), 50000), screen().list(["a\nb\nc", "d", "e\nf", "g"], 2))
+print(screen_text())
+print(screen().table([[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12]], ["a", "b"], chosen = 4))
+print(screen_text())

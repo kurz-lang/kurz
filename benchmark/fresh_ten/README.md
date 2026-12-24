@@ -17,7 +17,7 @@ Measured on 2026-12-24 on Windows 11, plugged in. Best of 5 runs (Python and Lua
 | C | 9194 | 40% | 1.98 s | 7 MB | 9 of 10 |
 | Rust | 7105 | 22% | 2.91 s | 8 MB | 10 of 10 |
 
-Memory is the middle one of the ten. More tables are in [the overview](../README.md#ten-more-without-the-guide).
+Memory is the middle one of the ten. More tables are in [the overview](../README.md#ten-programs-in-eight-languages).
 
 GCC 16.2 -O2, Rust 1.100.1 -O, Go 1.27.5, Nim 2.4.4 -d:release, Node 24.18.1, Python 3.14.6, Lua 5.4.9 (not LuaJIT).
 Mojo is missing: it has no Windows version.

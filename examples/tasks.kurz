@@ -1,48 +1,34 @@
-# A to-do list that fills the terminal: up and down choose, space ticks, a adds, d deletes, q leaves.
+# A to-do list that fills the terminal: up and down choose, space ticks, a adds, e changes, d deletes, q leaves.
 # It keeps the list in tasks.txt.
 PLACE :: "tasks.txt"
 
 model Task(title, is_done = false)
 
 tasks := read(PLACE, "").lines().where(it).map(Task(it[2..], it[0] == "x"))
-chosen, new, is_adding := 0, "", false
+chosen := 0
 
-show() =
+while true:
     top, middle, bottom := screen().rows("1 * 1")
     top.write(" My tasks", "bold white on blue")
     done := tasks.count(.is_done)
     left, right := middle.columns("* 34")
-    left.box("Tasks", border = "round").list(tasks.map("[{if it.is_done: "x" else: " "}] {it.title}"), chosen)
+    left.box("Tasks", border = "round").checklist(tasks.map(it.title), tasks.map(it.is_done), chosen)
     today_box, progress_box := right.rows("10 *")
     today_box.box("Today").calendar(today())
     if tasks: progress_box.box("Done").rows("1 *")[0].progress(done / tasks.length, "{done} of {tasks.length}")
-    bottom.write("up/down: choose   space: tick   a: add   d: delete   q: leave", "gray")
-    if is_adding:
-        question := middle.middle(50, 3)
-        question.clear()
-        question.box("New task", "yellow").input(new, hint = "write it, then press enter")
+    bottom.key_help({"up/down" = "choose", space = "tick", a = "add", e = "change", d = "delete", q = "leave"})
 
-while true:
-    show()
     key := read_key()
-    if is_adding:
-        match key:
-            "enter":
-                if new: tasks.add(Task(new))
-                is_adding = false
-            "escape": is_adding = false
-            else: new = edit(new, key)
-        continue
     if key == "q": break
-    match key:
-        "a":
-            new = ""
-            is_adding = true
-        "space":
-            if tasks: tasks[chosen].is_done = not tasks[chosen].is_done
-        "d":
-            if tasks: tasks.pop(chosen)
-        else: chosen = move(chosen, key, tasks.length)
+    if key == "a":
+        title := ask_text("New task", hint = "write it, then press enter")
+        if title: tasks.add(Task(title))
+    elif tasks:
+        match key:
+            "space": tasks[chosen].is_done = not tasks[chosen].is_done
+            "e": tasks[chosen].title = ask_text("Change the task", tasks[chosen].title)
+            "d": if ask_yes("Delete \"{tasks[chosen].title}\"?"): tasks.pop(chosen)
+            else: chosen = move(chosen, key, tasks.length)
     chosen = max(0, min(chosen, tasks.length - 1))
 
 write(PLACE, tasks.map("{if it.is_done: "x" else: "-"} {it.title}").join("\n"))
