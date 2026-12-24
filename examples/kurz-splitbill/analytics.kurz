@@ -1,0 +1,44 @@
+# Spending Analytics & Leaderboard helpers for Kurz Split-Bill
+use "models.kurz"
+
+model CategoryTotal:
+    group_name: text
+    total_spent: float
+    bill_count: int
+
+# Total amount across all recorded bills
+total_all_expenses(items: [Expense]) =
+    items.sum(.amount)
+
+# Average cost per bill
+average_bill_amount(items: [Expense]) =
+    if items.length == 0: 0.0 else: round(total_all_expenses(items) / items.length, 2)
+
+# Summarize spending and count per group/category
+summarize_by_group(items: [Expense]) =
+    grouped := items.group(.group_name)
+    stats: [CategoryTotal] = []
+    for g_name, g_items in grouped:
+        stats.add(CategoryTotal(g_name, round(g_items.sum(.amount), 2), g_items.length))
+    stats.sort(-it.total_spent)
+
+# Summarize how much each payer has paid upfront
+top_payers(items: [Expense]) =
+    totals: {text: float} = {}
+    for item in items:
+        if item.paid_by not in totals: totals[item.paid_by] = 0.0
+        totals[item.paid_by] = round(totals[item.paid_by] + item.amount, 2)
+    totals.top(5)
+
+# Built-in unit tests
+test "summarize_by_group ranks highest spending categories":
+    sample := [
+        Expense("Restaurant", "Biryani", 2400.0, "Shayan", "Shayan, Ali", false, "2026-12-24"),
+        Expense("Cafes", "Latte", 600.0, "Ali", "Shayan, Ali", false, "2026-12-24"),
+        Expense("Restaurant", "BBQ", 1600.0, "Shayan", "Shayan, Ali", false, "2026-12-24")
+    ]
+    summary := summarize_by_group(sample)
+    check(summary[0].group_name == "Restaurant")
+    check(summary[0].total_spent == 4000.0)
+    check(summary[0].bill_count == 2)
+    check(average_bill_amount(sample) == 1533.33)

@@ -1,0 +1,59 @@
+# Smart debt simplification ("Who pays whom") for Kurz Split-Bill
+use "models.kurz"
+
+model Transfer:
+    from_user: text
+    to_user: text
+    amount: float
+
+# Turn net balances into minimum person-to-person payment steps
+simplify_debts(items: [Expense]) =
+    balances := calculate_balances(items)
+    debtors: [text] = []
+    debt_amounts: [float] = []
+    creditors: [text] = []
+    credit_amounts: [float] = []
+
+    for person, net in balances:
+        rounded := round(net, 2)
+        if rounded < -0.01:
+            debtors.add(person)
+            debt_amounts.add(-rounded)
+        elif rounded > 0.01:
+            creditors.add(person)
+            credit_amounts.add(rounded)
+
+    transfers: [Transfer] = []
+    d := 0
+    c := 0
+    while d < debtors.length and c < creditors.length:
+        owe := debt_amounts[d]
+        owed := credit_amounts[c]
+        pay := round(min(owe, owed), 2)
+
+        if pay > 0.01:
+            transfers.add(Transfer(debtors[d], creditors[c], pay))
+
+        debt_amounts[d] = round(owe - pay, 2)
+        credit_amounts[c] = round(owed - pay, 2)
+
+        if debt_amounts[d] <= 0.01: d++
+        if credit_amounts[c] <= 0.01: c++
+
+    transfers
+
+# Format a transfer instruction cleanly
+format_transfer(t: Transfer) =
+    "{t.from_user} pays {t.to_user} {t.amount:.2f}"
+
+# Unit tests for debt simplification
+test "simplify_debts produces exact payment steps":
+    sample := [
+        Expense("Restaurant", "Biryani", 300.0, "Shayan", "Shayan, Abdullah, Ali", false, "2026-12-24"),
+        Expense("Restaurant", "Drinks", 150.0, "Abdullah", "Shayan, Abdullah, Ali", false, "2026-12-24")
+    ]
+    steps := simplify_debts(sample)
+    check(steps.length == 1)
+    check(steps[0].from_user == "Ali")
+    check(steps[0].to_user == "Shayan")
+    check(steps[0].amount == 150.0)

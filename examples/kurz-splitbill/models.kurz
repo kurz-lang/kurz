@@ -1,0 +1,63 @@
+# Database models and split calculations for kurz Split-Bill
+
+model User:
+    name: text
+    password: text
+    session: text = ""
+
+model Expense:
+    group_name: text
+    title: text
+    amount:float
+    paid_by: text
+    members: text
+    settled: bool = false
+    created_at: text
+    check(amount > 0, "Amount must be greater than zero")
+
+users_table() = table("splitbill.db", User)
+expenses_table() = table("splitbill.db", Expense)
+
+# Clean comma-seperated members name into a list
+parse_members(raw: text) =
+    raw.split(",").map(it.trim()).where(it.length > 0)
+
+# Calculate each person's share rounded to 2 decimal places
+split_share(amount:float, count: int) =
+    if count <= 0: 0.0 else: round(amount / count, 2)
+        
+# Calculate net balance for every person (positive = owed money, negative = owes money)
+calculate_balances(items: [Expense]) =
+    balances: {text: float} = {}
+    for item in items:
+        if item.settled: continue
+        people := parse_members(item.members)
+        if not people: continue
+        share := split_share(item.amount, people.length)
+
+        if item.paid_by not in balances: balances[item.paid_by] = 0.0
+        balances[item.paid_by] += item.amount
+
+        for person in people:
+            if person not in balances: balances[person] = 0.0
+            balances[person] -= share
+    balances
+
+# Built-in kurz unit tests
+test "parse_members trims whitspace":
+    result := parse_members("Shayan, Abdullah, Ali, ")
+    check(result == ["Shayan", "Abdullah", "Ali"])
+
+test "split_share divides evenly":
+    check(split_share(300.0, 3) == 100.0)
+    check(split_share(100.0, 3) == 33.33)
+
+test "calculate_balances tracks who owes whom":
+    sample := [
+        Expense("Trip", "Dinner", 300.0, "Shayan" ,"Shayan, Abdullah, Ali", false, "2026-12-23"),
+        Expense("Trip", "Snacks", 150.0, "Abdullah", "Shayan, Abdullah, Ali", false, "2026-12-21")
+    ]
+    bal := calculate_balances(sample)
+    check(round(bal.Shayan, 2) == 150.0)
+    check(round(bal.Abdullah, 2) == 0.0)
+    check(round(bal.Ali, 2) == -150.0)
