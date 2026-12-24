@@ -1,0 +1,44 @@
+# An address book that fills the terminal, made of controls that work together: tab goes from one to the next, and the
+# mouse works too. It keeps the people in people.json.
+PLACE :: "people.json"
+
+model Person(name: text, town: text, group: text, notes: text)
+
+GROUPS :: ["friends", "family", "work"]
+people := from_json(read(PLACE, "[]"), [Person])
+chosen, message := 0, ""
+name, town, notes, group := TextField(), TextField(), TextBox(), 0
+ui, theme := Controls(), Theme()
+
+# A control of your own is a function that gets ui and an area
+labelled(area, label) =
+    left, right := area.columns("8 *")
+    left.write(label, theme.muted)
+    right
+
+use_mouse()
+while ui.next():
+    top, middle, bottom := screen().rows("1 * 1")
+    top.write(" Address book", "bold white on blue")
+    left, right := middle.columns("20-40 *", 1)
+    chosen = ui.list(left.box("People", border = "round"), people.map("{it.name}, {it.town}"), chosen)
+    a, b, c, d, e := right.box("New", border = "round").pad(left = 1, right = 1).rows("1 1 1 4+ 1")
+    ui.field(labelled(a, "Name"), name)
+    ui.field(labelled(b, "Town"), town)
+    group = ui.select(labelled(c, "Group"), GROUPS, group)
+    ui.text_box(labelled(d, "Notes"), notes, hint = "several lines")
+    add, remove, leave := e.columns("8 11 *", 1)
+    if ui.button(add, "Add"):
+        if name.content:
+            people.add(Person(name.content, town.content, GROUPS[group], notes.content))
+            message = "{name.content} was added"
+            name, town, notes = TextField(), TextField(), TextBox()
+            ui.go_to(1)
+        else: message = "Write a name first"
+    if ui.button(remove, "Remove") and people:
+        if ask_yes("Remove {people[chosen].name}?"): people.pop(chosen)
+    if ui.button(leave, "Leave") or ui.key == "escape": break
+    bottom.write(if message: message else: "tab: next   enter: press   escape: leave", theme.muted)
+
+write(PLACE, to_json(people))
+print("{people.length} people")

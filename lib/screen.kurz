@@ -200,18 +200,294 @@ model TextField:
         else: return false
         true
 
+# A text of several lines that is being typed: box.press(key) and area.show_box(box). box.content is the text.
+model TextBox:
+    content: text = ""
+    at: int = 0                                    # the cursor is before this letter
+    wide: int = 40                                 # as it was shown last
+    top: int = 0
+
+    # As in a TextField. Enter starts a new line, and up and down go to another one.
+    press(key: text): bool =
+        if key in ["up", "down", "home", "end"]:
+            lines := kurz_screen_box_lines(content.characters(), wide)
+            now := kurz_screen_box_line(lines, at)
+            column := at - lines[now][0]
+            if key == "home": column = 0
+            elif key == "end": column = 1000000
+            elif key == "up": now--
+            else: now++
+            if now < 0 or now >= lines.length: return false
+            (first, last) := lines[now]
+            if now + 1 < lines.length and lines[now + 1][0] == last: last--      # there the cursor is on the next line
+            at = max(first, min(first + column, last))
+            return true
+        field := TextField(content, at)
+        if key == "enter":
+            now := max(0, min(at, content.length))
+            field = TextField(content[..<now] + "\n" + content[now..], now + 1)
+        elif not field.press(key): return false
+        content = field.content
+        at = field.at
+        true
+
+# Where a part of a longer page is: area.scroll(view, 40)
+model ScrollView:
+    at: int = 0
+
+    press(key: text): bool =
+        old := at
+        if key == "scroll_up": at -= 3
+        elif key == "scroll_down": at += 3
+        elif key == "page_up": at -= 10
+        elif key == "page_down": at += 10
+        at = max(0, at)
+        at != old
+
+# Folders in folders: TreeView([TreeItem("fruit", [TreeItem("apple"), TreeItem("pear")])])
+model TreeItem:
+    label: text
+    children: [TreeItem] = []
+    is_open: bool = false
+
+model TreeView:
+    items: [TreeItem]
+    chosen: int = 0                                # the number of a line that can be seen
+
+    # The items that can be seen, each with how deep it is
+    lines(): [(TreeItem, int)] =
+        found: [(TreeItem, int)] := []
+        kurz_screen_tree(items, 0, found)
+        found
+
+    item(): TreeItem = self.lines()[chosen][0]
+
+    # Up and down choose, right opens, left closes or goes to the folder around it, enter and space do either
+    press(key: text): bool =
+        lines := self.lines()
+        if not lines: return false
+        chosen = max(0, min(chosen, lines.length - 1))
+        (now, depth) := lines[chosen]
+        old := chosen
+        if key in ["enter", "space"] and now.children: now.is_open = not now.is_open
+        elif key == "right" and now.children and not now.is_open: now.is_open = true
+        elif key == "left" and now.children and now.is_open: now.is_open = false
+        elif key == "left":
+            while chosen > 0 and lines[chosen][1] >= max(1, depth): chosen--
+            return chosen != old
+        else:
+            chosen = move(chosen, key, lines.length)
+            return chosen != old
+        true
+
+# Looks with a meaning, for a whole program: theme := Theme(accent = "green"), then top.write("Shop", theme.title)
+model Theme:
+    title: text = "bold"
+    text_look: text = ""
+    muted: text = "gray"
+    accent: text = "cyan"
+    good: text = "green"
+    bad: text = "red"
+    field: text = "underlined"
+    chosen: text = "inverted"
+
+# Buttons, fields and lists that work together. Tab, shift+tab, up, down and the mouse go from one to the next, and each
+# gets the keys while it is active:
+#
+#     ui, name := Controls(), TextField()
+#     while ui.next():
+#         a, b := screen().rows("1 1")
+#         ui.field(a, name, hint = "your name")
+#         if ui.button(b, "Save"): break
+#         if ui.key == "escape": break
+#
+# ui.next() shows the picture and waits for a key or the mouse. ui.key is that key, or "" once one of them has used it.
+# A control of your own is a function that gets ui and an area, and draws others on parts of it.
+model Controls:
+    theme: Theme = Theme()
+    focus: int = 0                                 # the number of the active one, in the order they are drawn
+    key: text = ""
+    areas: [Area] = []                             # of those that were drawn in this picture
+    is_started: bool = false
+    is_again: bool = false                         # something changed, so the picture is drawn once more before waiting
+    has_moved: bool = true                         # another one is active, so it has to be scrolled into view
+    question: int = -1                             # the select that has its list open
+    answers: [text] = []
+    answer: int = -1
+    view: ScrollView = ScrollView()
+    has_view: bool = false
+
+    # Always true: a program ends its loop with break. next(0.1) waits a tenth of a second at most, for things that move.
+    next(seconds: float = -1): bool =
+        if not is_started:
+            is_started = true
+            return true
+        if question >= 0 and answers:
+            answer = ask_choice("", answers, max(0, answer))
+            answers = []
+            is_again = true
+        else: question = -1
+        count := areas.length
+        if count > 0:
+            if focus >= count: self.go_to(count - 1)
+            elif key in ["tab", "down"]: self.go_to((focus + 1) % count)
+            elif key in ["shift+tab", "up"]: self.go_to((focus + count - 1) % count)
+        if has_view and view.press(key): is_again = true
+        key = ""
+        if not is_again:
+            key = read_key(seconds)
+            if key in ["click", "scroll_up", "scroll_down"]:
+                for i, area in areas:
+                    if area.is_clicked() and i != focus:
+                        focus = i
+                        has_moved = true
+        is_again = false
+        has_view = false
+        areas = []
+        true
+
+    # Makes another one active
+    go_to(number: int) =
+        focus = number
+        has_moved = true
+        is_again = true
+
+    # Says that the key was used, so that nothing else gets it
+    use_key() =
+        key = ""
+        is_again = true
+
+    # For a control of your own that uses keys: whether it is the active one
+    is_active(area: Area): bool =
+        areas.add(area)
+        if areas.length - 1 != focus: return false
+        if has_moved and has_view:
+            if area.y < area.from_line:
+                view.at -= area.from_line - area.y
+                is_again = true
+            elif area.y + area.height > area.to_line:
+                view.at += min(area.y + area.height - area.to_line, area.y - area.from_line)
+                is_again = true
+        has_moved = false
+        true
+
+    # True once when it is pressed with enter, space or the mouse
+    button(area: Area, label: text): bool =
+        active := self.is_active(area)
+        shown := kurz_screen_cut("[ {label} ]", area.width)
+        area.write_at(0, 0, shown, if active: theme.chosen else: theme.accent)
+        is_pressed := active and (key in ["enter", "space"] or key == "click" and area.is_clicked())
+        if is_pressed: self.use_key()
+        is_pressed
+
+    # Gives whether it is ticked now: wants_news = ui.checkbox(area, "News", wants_news)
+    checkbox(area: Area, label: text, is_ticked: bool): bool =
+        active := self.is_active(area)
+        now := is_ticked
+        if active and (key in ["enter", "space"] or key == "click" and area.is_clicked()):
+            now = not now
+            self.use_key()
+        area.write_at(0, 0, kurz_screen_cut("[{if now: "x" else: " "}] {label}", area.width), if active: theme.chosen else: theme.text_look)
+        now
+
+    # A TextField. Gives whether enter was pressed in it.
+    field(area: Area, content: TextField, hint = "", secret = false): bool =
+        active := self.is_active(area)
+        is_done := active and key == "enter"
+        if is_done or active and content.press(key): self.use_key()
+        area.show_field(content, theme.field, secret, hint, active)
+        is_done
+
+    # A TextBox, for several lines
+    text_box(area: Area, content: TextBox, hint = "") =
+        active := self.is_active(area)
+        if active and content.press(key): self.use_key()
+        area.show_box(content, theme.text_look, hint, active)
+
+    # One of several, in one line. Left and right change it, enter opens the whole list. Gives the number of the chosen
+    # one: size = ui.select(area, ["small", "large"], size)
+    select(area: Area, items, chosen: int): int =
+        active := self.is_active(area)
+        now := max(0, min(chosen, items.length - 1))
+        if active and question == focus and not answers:
+            if answer >= 0: now = answer
+            question = -1
+        elif active and items:
+            if key in ["left", "right"]:
+                now = max(0, min(items.length - 1, now + (if key == "left": -1 else: 1)))
+                self.use_key()
+            elif key in ["enter", "space"] or key == "click" and area.is_clicked():
+                question = focus
+                answers = items.map(text(it))
+                answer = now
+                key = ""
+        shown := if items: text(items[now]) else: ""
+        area.write_at(0, 0, kurz_screen_cut("{shown} ▾", area.width), if active: theme.chosen else: theme.text_look)
+        now
+
+    # A list. Gives the number of the chosen item: chosen = ui.list(area, tasks, chosen)
+    list(area: Area, items, chosen: int): int =
+        active := self.is_active(area)
+        now := max(0, min(chosen, items.length - 1))
+        if active and items:
+            next := move(now, key, items.length)
+            if key == "click": next = max(now, 0)
+            if next != now:
+                now = next
+                self.use_key()
+        first := area.list(items, if items: now else: -1, theme.text_look, if active: theme.chosen else: theme.accent)
+        if active and key == "click":
+            clicked := area.clicked_item(first, items.length)
+            if clicked >= 0:
+                now = clicked
+                self.use_key()
+        now
+
+    # Tabs, which left and right change: page = ui.tabs(area, ["Home", "Files"], page)
+    tabs(area: Area, names: [text], chosen: int): int =
+        active := self.is_active(area)
+        now := chosen
+        if active and key in ["left", "right"]:
+            now = move_tab(chosen, key, names.length)
+            self.use_key()
+        area.tabs(names, now, theme.muted, if active: theme.chosen else: theme.accent)
+        now
+
+    # A TreeView; tree.item() is the chosen one
+    tree(area: Area, content: TreeView) =
+        active := self.is_active(area)
+        if active and key != "click" and content.press(key): self.use_key()
+        first := area.show_tree(content, theme.text_look, if active: theme.chosen else: theme.accent)
+        if active and key == "click":
+            clicked := area.clicked_item(first, content.lines().length)
+            if clicked >= 0:
+                content.chosen = clicked
+                content.press("enter")
+                self.use_key()
+
+    # As area.scroll(view, high), which also keeps the active control in view
+    scroll(area: Area, content: ScrollView, high: int): Area =
+        view = content
+        has_view = true
+        area.scroll(content, high)
+
 # A part of the screen. Everything drawn on it stays inside.
 model Area:
     x, y, width, height: int
+    from_line: int = 0                             # inside .scroll(), only these lines of the screen are drawn on
+    to_line: int = 1000000
+
+    # Another area on the same part of the screen
+    part(left: int, top: int, wide: int, high: int) = Area(left, top, wide, high, from_line, to_line)
 
     # Splits it from top to bottom, or from left to right. The sizes are lines or columns "3", parts of the whole
     # "30%", or "*" for what is left: "3 * 1" is a top of 3 lines, a middle and a bottom of 1. "2* *" gives the first
-    # twice as much as the second, and "10+" takes what is left but at least 10.
+    # twice as much as the second, "10+" takes what is left but at least 10, and "10-30" from 10 to 30.
     rows(sizes: text, gap = 0): [Area] =
         areas := []
         at := y
         for size in kurz_screen_sizes(sizes, height, gap):
-            areas.add(Area(x, at, width, size))
+            areas.add(self.part(x, at, width, size))
             at += size + gap
         areas
 
@@ -219,25 +495,66 @@ model Area:
         areas := []
         at := x
         for size in kurz_screen_sizes(sizes, width, gap):
-            areas.add(Area(at, y, size, height))
+            areas.add(self.part(at, y, size, height))
             at += size + gap
         areas
 
     # The same area without this much on each side: shrink(1), or shrink(2, 1) for 2 columns and 1 line
     shrink(across = 1, down = -1) =
         lines := if down < 0: across else: down
-        Area(x + min(across, width // 2), y + min(lines, height // 2), max(0, width - 2 * across), max(0, height - 2 * lines))
+        self.part(x + min(across, width // 2), y + min(lines, height // 2), max(0, width - 2 * across), max(0, height - 2 * lines))
 
     # An area of this size in the middle, such as for a question on top of the rest: clear() it first
     middle(wide: int, high: int) =
         w, h := min(wide, width), min(high, height)
-        Area(x + (width - w) // 2, y + (height - h) // 2, w, h)
+        self.part(x + (width - w) // 2, y + (height - h) // 2, w, h)
+
+    # An area of this size at a side or in a corner: "left", "right", "top", "bottom", "top right"; the rest is centered
+    place(wide: int, high: int, at = "") =
+        inner := self.middle(wide, high)
+        if at.has("left"): inner.x = x
+        if at.has("right"): inner.x = x + width - inner.width
+        if at.has("top"): inner.y = y
+        if at.has("bottom"): inner.y = y + height - inner.height
+        inner
+
+    # The area without this much on each side
+    pad(left = 0, top = 0, right = 0, bottom = 0) =
+        self.part(x + min(left, width), y + min(top, height), max(0, width - left - right), max(0, height - top - bottom))
+
+    # An empty box in the middle, on top of what is there. Gives the area inside it, of this size.
+    dialog(title: text, wide: int, high: int, look = "", footer = "") =
+        outside := self.middle(wide + 4, high + 2)
+        outside.clear()
+        outside.box(title, look, "round", footer).shrink(1, 0)
+
+    # A window on an area that is higher than this one: draw on what it gives as if there was room for all of it. view
+    # is a ScrollView, which remembers the place. A scroll bar comes up when it is needed.
+    scroll(view: ScrollView, high: int) =
+        view.at = max(0, min(view.at, high - height))
+        is_long := high > height
+        if is_long: self.scroll_bar(view.at, high - height + 1)
+        Area(x, y - view.at, max(0, if is_long: width - 2 else: width), max(high, height), max(from_line, y), min(to_line, y + height))
+
+    # What is on it, as text, for tests
+    shown(): text =
+        lines := []
+        for i, line in screen_text().split("\n"):
+            if y <= i < y + height:
+                kept, at := "", 0
+                for letter in line.characters():
+                    if x <= at < x + width: kept += letter
+                    at += kurz_screen_columns(letter)
+                lines.add(kept.replace_all(" +$", ""))
+        lines.join("\n")
 
     # Empties it, and gives it a color with a look such as "on blue"
-    clear(look = "") = kurz_screen_fill(x, y, width, height, look)
+    clear(look = "") =
+        top := max(y, from_line)
+        kurz_screen_fill(x, top, width, min(y + height, to_line) - top, look)
 
     # Whether the last click was in it. mouse_row() is its line, counted from 0.
-    is_clicked() = 0 <= kurz_screen_mouse_x() - x and kurz_screen_mouse_x() < x + width and 0 <= kurz_screen_mouse_y() - y and kurz_screen_mouse_y() < y + height
+    is_clicked() = from_line <= kurz_screen_mouse_y() and kurz_screen_mouse_y() < to_line and 0 <= kurz_screen_mouse_x() - x and kurz_screen_mouse_x() < x + width and 0 <= kurz_screen_mouse_y() - y and kurz_screen_mouse_y() < y + height
     mouse_row() = kurz_screen_mouse_y() - y
     mouse_column() = kurz_screen_mouse_x() - x
 
@@ -249,7 +566,7 @@ model Area:
 
     # One line of text at a place, without wrapping. Gives the column after it.
     write_at(column: int, line: int, content: text, look = "") =
-        if line < 0 or line >= height: column
+        if line < 0 or line >= height or y + line < from_line or y + line >= to_line: column
         else:
             shown, at := content, column
             while at < 0 and shown:                # what is left of the area is not shown
@@ -295,7 +612,7 @@ model Area:
                 self.write_at(1 + kurz_screen_start_of(shown, width - 2, align), line, shown, look)
         a, b := if left: 1 else: 0, if top or title: 1 else: 0
         c, d := if right: 1 else: 0, if bottom or footer: 1 else: 0
-        Area(x + min(a, width), y + min(b, height), max(0, width - a - c), max(0, height - b - d))
+        self.part(x + min(a, width), y + min(b, height), max(0, width - a - c), max(0, height - b - d))
 
     # A list, with the chosen item marked. It scrolls by itself, so that the chosen one can always be seen. An item can
     # have several lines. Gives the number of the first item shown.
@@ -306,7 +623,7 @@ model Area:
         for i in first..<items.length:
             if line >= height: break
             shown := text(items[i])
-            if i == chosen: Area(x, y + line, width, min(kurz_screen_lines(shown), height - line)).clear("{look} {chosen_look}")
+            if i == chosen: self.part(x, y + line, width, min(kurz_screen_lines(shown), height - line)).clear("{look} {chosen_look}")
             for part in if shown: shown.lines() else: [""]:
                 self.write_at(0, line, (if i == chosen: mark else: space) + part, if i == chosen: chosen_look else: look)
                 line++
@@ -318,7 +635,7 @@ model Area:
         first := kurz_screen_first_line(items.length, chosen, height)
         for line in 0..<min(height, items.length - first):
             i := first + line
-            if i == chosen: Area(x, y + line, width, 1).clear("{look} {chosen_look}")
+            if i == chosen: self.part(x, y + line, width, 1).clear("{look} {chosen_look}")
             self.write_at(0, line, "{if i < ticked.length and ticked[i]: "[x]" else: "[ ]"} {items[i]}", if i == chosen: chosen_look else: look)
         first
 
@@ -345,15 +662,15 @@ model Area:
             sizes = kurz_screen_fit(rows, [titles, footer], count, width - gap * (count - 1)).join(" ")
         top := if titles: 1 else: 0
         bottom := if footer: 1 else: 0
-        body := Area(x, y + top, width, max(0, height - top - bottom))
+        body := self.part(x, y + top, width, max(0, height - top - bottom))
         first := kurz_screen_first_line(rows.length, chosen, body.height)
         for line in 0..<min(body.height, rows.length - first):
-            if first + line == chosen: Area(x, body.y + line, width, 1).clear(chosen_look)
+            if first + line == chosen: self.part(x, body.y + line, width, 1).clear(chosen_look)
         for i, column in self.columns(sizes, gap):
             if i < titles.length: column.write_at(0, 0, kurz_screen_cut(titles[i], column.width), title_look)
             for line in 0..<min(body.height, rows.length - first):
                 row := rows[first + line]
-                part := Area(column.x, body.y + line, column.width, 1)
+                part := self.part(column.x, body.y + line, column.width, 1)
                 marked := i == chosen_column and (chosen < 0 or first + line == chosen)
                 if marked: part.clear("{chosen_look} {if chosen >= 0: "underlined" else: ""}")
                 if i < row.length: part.write_at(0, 0, kurz_screen_cut(text(row[i]), column.width), if marked: "" else: look)
@@ -371,7 +688,7 @@ model Area:
     progress(part: float, label = "", look = "green") =
         done := max(0.0, min(1.0, part)) * width
         full := kurz_screen_floor(done)
-        Area(x, y, full, height).clear("{look} inverted")
+        self.part(x, y, full, height).clear("{look} inverted")
         for line in 0..<height:
             if full < width: self.write_at(full, line, " ▏▎▍▌▋▊▉"[max(0, kurz_screen_floor((done - full) * 8))], look)
         shown := if label: label else: "{max(0.0, min(1.0, part)) * 100:.0f}%"
@@ -401,7 +718,7 @@ model Area:
         else:
             wide := max(1, (width + gap) // max(1, values.length) - gap)
             for i, name in values.keys():
-                bar := Area(x + i * (wide + gap), y, wide, height)
+                bar := self.part(x + i * (wide + gap), y, wide, height)
                 if bar.x + wide <= x + width:
                     kurz_screen_column(bar, values[name] / most, look, 2)
                     number := kurz_screen_number(float(values[name]))
@@ -421,13 +738,13 @@ model Area:
             count += group.length
             for kind in group.keys():
                 if kind not in kinds: kinds.add(kind)
-        chart := Area(x, y + 1, width, max(0, height - 1))
+        chart := self.part(x, y + 1, width, max(0, height - 1))
         wide := max(1, (width - gap * (groups.length - 1)) // max(1, count))
         at := 0
         for name, group in groups:
             for i, kind in kinds:
                 if kind in group:
-                    if at + wide <= width: kurz_screen_column(Area(x + at, chart.y, wide, chart.height), group[kind] / most, looks[i % looks.length], 1)
+                    if at + wide <= width: kurz_screen_column(self.part(x + at, chart.y, wide, chart.height), group[kind] / most, looks[i % looks.length], 1)
                     at += wide
             size := wide * group.length
             label := kurz_screen_cut(name, size)
@@ -440,7 +757,7 @@ model Area:
         shown := values.map(float(it))
         if shown.length > width: shown = shown[shown.length - width..]
         most := if top > 0.0: top else: max(kurz_screen_most(shown), 0.000001)
-        for i, value in shown: kurz_screen_column(Area(x + i, y, 1, height), value / most, look, 0)
+        for i, value in shown: kurz_screen_column(self.part(x + i, y, 1, height), value / most, look, 0)
 
     # Lines through points: chart({warm = [(0, 3), (1, 5)], cold = [(0, 1), (1, 2)]}). dots = true shows only the
     # points. across and up are the first and last number of each side, such as [0, 100]; without them, all points fit.
@@ -457,7 +774,7 @@ model Area:
         if high <= low: high = low + 1
         names := [kurz_screen_number(high), kurz_screen_number(low)]
         wide := names.map(it.length).max()
-        plot := Area(x + wide + 1, y, max(1, width - wide - 1), max(1, height - 2))
+        plot := self.part(x + wide + 1, y, max(1, width - wide - 1), max(1, height - 2))
         self.write_at(wide - names[0].length, 0, names[0], "gray")
         self.write_at(wide - names[1].length, plot.height - 1, names[1], "gray")
         for line in 0..<plot.height: self.write_at(wide, line, "│", "gray")
@@ -510,7 +827,7 @@ model Area:
         while kurz_screen_columns(shown) >= width and shown: shown = shown[1..]
         end := self.write_at(0, 0, shown, look)
         if not content: self.write_at(0, 0, kurz_screen_cut(hint, width), "gray")
-        kurz_screen_cursor(x + min(end, width - 1), y)
+        self.cursor_at(end, 0)
 
     # A TextField, with its cursor. A long text moves along, so that the cursor can always be seen.
     show_field(field: TextField, look = "underlined", secret = false, hint = "", is_active = true) =
@@ -521,10 +838,43 @@ model Area:
         while start > 0 and used + kurz_screen_columns(letters[start - 1]) < width:
             start--
             used += kurz_screen_columns(letters[start])
-        Area(x, y, width, 1).clear(look)
+        self.part(x, y, width, 1).clear(look)
         self.write_at(0, 0, shown[start..], look)
         if not shown: self.write_at(0, 0, kurz_screen_cut(hint, width), "gray")
-        if is_active: kurz_screen_cursor(x + min(used, width - 1), y)
+        if is_active: self.cursor_at(used, 0)
+
+    # Shows the cursor of the terminal here
+    cursor_at(column: int, line: int) =
+        if from_line <= y + line < to_line and 0 <= line < height: kurz_screen_cursor(x + max(0, min(column, width - 1)), y + line)
+
+    # A TextBox: a text of several lines to type in. Long lines go on in the next one.
+    show_box(box: TextBox, look = "", hint = "", is_active = true) =
+        box.wide = max(1, width - 1)
+        letters := box.content.characters()
+        lines := kurz_screen_box_lines(letters, box.wide)
+        now := kurz_screen_box_line(lines, box.at)
+        box.top = max(now - height + 1, min(box.top, now))
+        self.clear(look)
+        if not letters: self.write_at(0, 0, kurz_screen_cut(hint, width), "gray")
+        for line in 0..<min(height, lines.length - box.top):
+            (first, last) := lines[box.top + line]
+            self.write_at(0, line, letters[first..<last].join(""), look)
+        if lines.length > height: self.scroll_bar(now, lines.length)
+        if is_active:
+            start := lines[now][0]
+            self.cursor_at(letters[start..<max(start, min(box.at, letters.length))].sum(kurz_screen_columns(it)), now - box.top)
+
+    # A TreeView, with ▸ before what can be opened and ▾ before what is open. Gives the number of the first line shown.
+    show_tree(tree: TreeView, look = "", chosen_look = "inverted") =
+        lines := tree.lines()
+        first := kurz_screen_first_line(lines.length, tree.chosen, height)
+        for line in 0..<min(height, lines.length - first):
+            (item, depth) := lines[first + line]
+            is_chosen := first + line == tree.chosen
+            sign := if not item.children: " " elif item.is_open: "▾" else: "▸"
+            if is_chosen: self.part(x, y + line, width, 1).clear("{look} {chosen_look}")
+            self.write_at(depth * 2, line, "{sign} {item.label}", if is_chosen: chosen_look else: look)
+        first
 
 # Shapes on an area, made of small dots. Get one with area.drawing(100, 50).
 model Drawing:
@@ -534,7 +884,9 @@ model Drawing:
     dot(a: float, b: float, look = "") =
         across, down := a / wide, b / high
         if -0.000001 <= across <= 1.000001 and -0.000001 <= down <= 1.000001 and area.width > 0 and area.height > 0:
-            kurz_screen_dot(area.x * 2 + kurz_screen_round(across * (area.width * 2 - 1)), area.y * 4 + kurz_screen_round(down * (area.height * 4 - 1)), look)
+            line := area.y * 4 + kurz_screen_round(down * (area.height * 4 - 1))
+            if area.from_line * 4 <= line < area.to_line * 4:
+                kurz_screen_dot(area.x * 2 + kurz_screen_round(across * (area.width * 2 - 1)), line, look)
 
     line(a: float, b: float, c: float, d: float, look = "") =
         steps := min(20000, kurz_screen_ceil(max(abs(c - a) / wide * area.width * 2, abs(d - b) / high * area.height * 4)))
@@ -566,24 +918,34 @@ kurz_screen_sizes(sizes: text, room: int, gap: int): [int] =
     if not parts: fail("write the sizes, such as \"3 * 1\"")
     total := max(0, room - gap * (parts.length - 1))
     left := total
-    found, shares, least := [], [], []
+    found, shares, least, most := [], [], [], []
     for part in parts:
-        size, share, small := 0, 0, 0
+        size, share, small, large := 0, 0, 0, 1000000
         if part.matches("\d+"): size = int(part)
         elif part.matches("\d+%"): size = kurz_screen_round(total * int(part.before("%")) / 100)
         elif part.matches("\d*\*"): share = if part == "*": 1 else: int(part.before("*"))
         elif part.matches("\d+\+"): share, small = 1, int(part.before("+"))
-        else: fail("\"{part}\" is not a size; use 3, 30%, *, 2* or 10+")
+        elif part.matches("\d+-\d+"): share, small, large = 1, int(part.before("-")), int(part.after("-"))
+        else: fail("\"{part}\" is not a size; use 3, 30%, *, 2*, 10+ or 10-30")
         size = min(size, left)
         left -= size
         found.add(size)
         shares.add(share)
         least.add(small)
-    # those that need more than their share get it first
+        most.add(large)
+    # those that need less or more than their share get it first
     changed := true
     while changed:
         changed = false
         whole := shares.sum()
+        for i, share in shares:
+            if share > 0 and most[i] * whole < left * share:
+                found[i] = most[i]
+                left -= found[i]
+                shares[i] = 0
+                changed = true
+                break
+        if changed: continue
         for i, share in shares:
             if share > 0 and least[i] * whole > left * share:
                 found[i] = min(least[i], left)
@@ -617,6 +979,37 @@ kurz_screen_fit(rows, others: [[text]], count: int, room: int): [int] =
         if same == 1 and next == 1 and sizes[widest] == most: break
     sizes
 
+kurz_screen_tree(items: [TreeItem], depth: int, found: [(TreeItem, int)]) =
+    for item in items:
+        found.add((item, depth))
+        if item.is_open: kurz_screen_tree(item.children, depth + 1, found)
+
+# Where each line of a text box starts and ends, when it is this wide
+kurz_screen_box_lines(letters: [text], wide: int): [(int, int)] =
+    lines: [(int, int)] := []
+    start, used, space := 0, 0, -1
+    for i, letter in letters:
+        if letter == "\n":
+            lines.add((start, i))
+            start, used, space = i + 1, 0, -1
+            continue
+        size := kurz_screen_columns(letter)
+        if used + size > wide and i > start:
+            end := if space >= start: space + 1 else: i
+            lines.add((start, end))
+            start, space = end, -1
+            used = letters[start..<i].sum(kurz_screen_columns(it))
+        if letter == " ": space = i
+        used += size
+    lines.add((start, letters.length))
+    lines
+
+# The line that has the cursor
+kurz_screen_box_line(lines: [(int, int)], at: int): int =
+    now := 0
+    while now + 1 < lines.length and lines[now + 1][0] <= at: now++
+    now
+
 # How many lines an item of a list has
 kurz_screen_lines(item: text) = if "\n" in item: max(1, item.lines().length) else: 1
 
@@ -649,9 +1042,7 @@ kurz_screen_first_line(count: int, chosen: int, room: int) =
 # A box in the middle of the whole screen, on top of the picture, with this much room inside
 kurz_screen_popup(wide: int, high: int, title: text, footer: text) =
     if kurz_screen_width() == 0: kurz_screen_start()
-    area := Area(0, 0, kurz_screen_width(), kurz_screen_height()).middle(wide, high + 2)
-    area.clear()
-    area.box(title, border = "round", footer = footer).shrink(1, 0)
+    Area(0, 0, kurz_screen_width(), kurz_screen_height()).dialog(title, wide - 4, high, footer = footer)
 
 kurz_screen_popup_close(inside: Area) = Area(inside.x - 2, inside.y - 1, inside.width + 4, inside.height + 2).clear()
 

@@ -90,9 +90,22 @@ while true:
 
 - Keys: `"a" "enter" "escape" "space" "tab" "backspace" "up" "left" "f1" "ctrl+s" "alt+x" "shift+tab" "resize"`. After `use_mouse()` also `"click" "right_click" "scroll_up" "scroll_down"`, with `area.is_clicked() .mouse_row() .mouse_column() .clicked_item(first, count)`.
 - Questions on top of the picture, in one line each, in a program that uses `screen()`: `ask_text("Name", start = "")` (gives `start` after escape), `ask_yes("Delete it?")`, `ask_choice("Sort by", items)` (a number, -1 after escape), `ask_form("Person", {Name = "", Town = ""})` (a map, empty after escape), `show_message("Saved")`.
+- Controls that work together (tab, arrows and the mouse go between them; each call draws one and gives what happened):
+
+```kurz
+ui, name, wants_news, size := Controls(), TextField(), false, 0
+while ui.next():                                      # always true; end with break
+    a, b, c, d := screen().rows("1 1 1 1")
+    ui.field(a, name, hint = "your name")
+    wants_news = ui.checkbox(b, "News", wants_news)
+    size = ui.select(c, ["small", "large"], size)
+    if ui.button(d, "Save") or ui.key == "escape": break
+```
+
+- Also `ui.text_box(area, box)` with `box := TextBox()` and `box.content`, `chosen = ui.list(area, items, chosen)`, `page = ui.tabs(area, names, page)`, `ui.tree(area, tree)` with `TreeView([TreeItem("fruit", [TreeItem("apple")])])` and `tree.item()`, `ui.scroll(area, view, 40)`, `ui.go_to(0)`. `ui.key` is the key no control used. `Controls(Theme(accent = "green"))`: a `Theme` has the looks `title text_look muted accent good bad field chosen`. A control of your own is a function of `ui` and an area.
 - `TextField("start")` is a field with a cursor: `field.press(key)`, `area.show_field(field)`, `field.content`. `move_tab(chosen, key, count)` is `move` for tabs.
-- An `Area` has `.x .y .width .height`, `.rows("3 * 1", gap)`, `.columns("30% 2* *", gap)`, `.shrink()`, `.middle(40, 10)`, `.clear()`. Drawing: `.write(text, look, align, scroll) .write_at(column, line, text, look) .write_parts([(text, look)]) .box(title, look, border, footer)` (gives the area inside; borders plain, round, double, thick) `.list(items, chosen) .checklist(items, ticked, chosen) .key_help({q = "quit"}) .spinner(step, label) .table(rows, titles, widths, chosen, footer = [...]) .tabs(names, chosen) .input(text, hint = "", secret = false) .progress(part, label) .thin_progress(part) .bars({Ana = 3}, across = true) .bar_groups(map) .small_bars(numbers) .chart({price = [(x, y)]}, dots = false) .calendar(today()) .scroll_bar(at, total)`; `.drawing(100, 50)` gives a canvas with `.dot .line .box .circle .points .write`.
-- Looks: `"bold red" "white on blue" "light green" "#ff8800" "underlined" "inverted"`. `close_screen()` goes back to `print`. In tests: `test_screen(40, 10, "down enter")` gives those keys, and `screen_text()` is what is shown.
+- An `Area` has `.x .y .width .height`, `.rows("3 * 1", gap)`, `.columns("30% 2* *", gap)`, `.shrink()`, `.pad(left = 1, top = 1)`, `.middle(40, 10)`, `.place(20, 5, "top right")`, `.dialog("Title", 30, 5)` (an empty box on top; gives its inside), `.scroll(view, 40)` (a window on 40 lines, with `view := ScrollView()`), `.clear()`. Sizes: `3`, `30%`, `*`, `2*`, `10+` (at least), `10-30` (from, to). Drawing: `.write(text, look, align, scroll) .write_at(column, line, text, look) .write_parts([(text, look)]) .box(title, look, border, footer)` (gives the area inside; borders plain, round, double, thick) `.list(items, chosen) .checklist(items, ticked, chosen) .key_help({q = "quit"}) .spinner(step, label) .table(rows, titles, widths, chosen, footer = [...]) .tabs(names, chosen) .input(text, hint = "", secret = false) .progress(part, label) .thin_progress(part) .bars({Ana = 3}, across = true) .bar_groups(map) .small_bars(numbers) .chart({price = [(x, y)]}, dots = false) .calendar(today()) .scroll_bar(at, total)`; `.drawing(100, 50)` gives a canvas with `.dot .line .box .circle .points .write`.
+- Looks: `"bold red" "white on blue" "light green" "#ff8800" "underlined" "inverted"`. `close_screen()` goes back to `print`. In tests: `test_screen(40, 10, "down enter")` gives those keys, `screen_text()` is what is shown, and `area.shown()` what is on one area.
 
 ## JSON and tables
 

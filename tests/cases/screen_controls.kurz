@@ -1,0 +1,70 @@
+# Controls that work together, the views they show, and areas that scroll
+person(ui, area, name, wants_news) =              # a control of your own, made of others
+    a, b := area.rows("1 1")
+    ui.field(a, name, hint = "name")
+    ui.checkbox(b, "News", wants_news)
+
+test_screen(40, 12, "A n a tab space tab right right left tab down down tab right down tab enter q")
+ui, name, news, size, chosen, saved := Controls(), TextField(), false, 0, 0, 0
+tree := TreeView([TreeItem("fruit", [TreeItem("apple"), TreeItem("pear")]), TreeItem("tea")])
+while ui.next():
+    a, b, c, d, e := screen().rows("2 1 3 3 1")
+    news = person(ui, a, name, news)
+    size = ui.select(b, ["small", "middle", "large"], size)
+    chosen = ui.list(c, ["one", "two", "three", "four"], chosen)
+    ui.tree(d, tree)
+    if ui.button(e, "Save"): saved++
+    if ui.key == "q": break
+print(name.content, news, size, chosen, tree.item().label, saved, ui.focus)
+print(screen_text())
+
+# The open list of a select, and tabs
+test_screen(30, 7, "enter down enter tab right right q")
+ui = Controls(Theme(accent = "green"))
+page := 0
+while ui.next():
+    a, b := screen().rows("1 1")
+    size = ui.select(a, ["small", "middle", "large"], size)
+    page = ui.tabs(b, ["Home", "Files", "Help"], page)
+    if ui.key == "q": break
+print(size, page)
+
+# A page that is higher than its window: the active control is scrolled into view
+test_screen(16, 5, "tab tab tab tab tab tab x page_up y")
+ui = Controls()
+view := ScrollView()
+while ui.next():
+    page_area := ui.scroll(screen(), view, 10)
+    for i, line in page_area.rows("1 1 1 1 1 1 1 1 1 1"): ui.button(line, "Number {i}")
+    if ui.key == "x": print(view.at, screen_text())
+    if ui.key == "y": break
+print(view.at, ui.focus)
+
+# Text of several lines
+box := TextBox()
+for key in "o n e space t w o enter t h r e e up up".split(): box.press(key)
+print(box.content, box.at)
+test_screen(9, 3)
+long := TextBox("the quick brown fox\njumps", 25)
+screen().show_box(long)
+print(screen_text(), long.press("up"), long.at, long.press("home"), long.at, long.press("down"), long.press("down"), long.press("end"), long.at)
+
+# Places and sizes
+area := Area(0, 0, 100, 40)
+for at in ["", "left", "top right", "bottom"]:
+    corner := area.place(20, 10, at)
+    print(corner.x, corner.y)
+padded := area.pad(1, 2, 3, 4)
+print(padded.x, padded.y, padded.width, padded.height, area.columns("10-30 *").map(.width), area.columns("10-30 80").map(.width), area.columns("5-10 5-20").map(.width))
+
+# What one part shows, and a drawing that stays inside its window
+test_screen(20, 5)
+left, right := screen().columns("8 *", 2)
+left.dialog("Hi", 4, 1).write("日本")
+right.write("some words")
+print(left.shown())
+print("[{right.shown().trim()}]")
+half := screen().rows("2 *")[0].scroll(ScrollView(3), 8)
+half.box("Tall")
+half.drawing(10, 10).line(0, 0, 10, 10)
+print(screen_text())

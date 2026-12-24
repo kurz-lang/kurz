@@ -984,7 +984,10 @@ up/down: choose   enter: stop</pre>
 </table></div>
 <div class="scroll"><table>
 <tr><th>Area</th><th>What it does</th></tr>
-<tr><td><code>.rows("3 * 1")</code> <code>.columns("30% *", gap = 1)</code></td><td>Splits it: a number of lines or letters, a part in percent, and <code>*</code> for the rest (<code>2*</code> takes twice as much)</td></tr>
+<tr><td><code>.rows("3 * 1")</code> <code>.columns("30% *", gap = 1)</code></td><td>Splits it: a number of lines or letters, a part in percent, <code>*</code> for the rest (<code>2*</code> takes twice as much), <code>10+</code> for the rest but at least 10, and <code>10-30</code> for 10 to 30</td></tr>
+<tr><td><code>.pad(left = 1, top = 1)</code> <code>.place(20, 5, "top right")</code></td><td>Room at some of the sides (also <code>right</code> and <code>bottom</code>), and an area of this size at a side or in a corner</td></tr>
+<tr><td><code>.dialog("Title", 30, 5)</code></td><td>An empty box in the middle, on top of what is there, which gives the area of this size inside it</td></tr>
+<tr><td><code>.scroll(view, 40)</code></td><td>A window on an area of 40 lines: draw on what it gives as if all of it fits. <code>view := ScrollView()</code> remembers the place, and <code>view.press(key)</code> moves it</td></tr>
 <tr><td><code>.shrink()</code> <code>.middle(40, 10)</code> <code>.clear()</code></td><td>The area without its edge, an area in the middle for a message, and an empty one</td></tr>
 <tr><td><code>.write(text, look, align, scroll)</code></td><td>Text that goes on in the next line when it is too long. <code>.write_at(column, line, text)</code> puts it in one place, and <code>.write_parts([("Hi ", ""), ("Ana", "bold")])</code> gives each part its own look</td></tr>
 <tr><td><code>.box("Title", look, border, footer)</code></td><td>A box, which gives the area inside it. Borders: <code>"plain"</code> <code>"round"</code> <code>"double"</code> <code>"thick"</code></td></tr>
@@ -1015,6 +1018,39 @@ if ask_yes("Order it?"): print(name, size)</pre>
 <tr><td><code>ask_form("New person", {Name = "", Town = "Rome"})</code></td><td>A map with the same names and what was typed, or an empty map after escape</td></tr>
 <tr><td><code>show_message("Saved")</code></td><td>Nothing: it waits for a key</td></tr>
 </table></div>
+<h3 id="controls">Buttons, fields and lists together</h3>
+<p><code>Controls</code> knows which one is active and gives it the keys. Tab, shift+tab, up, down and the mouse go to another one. There is nothing to set up: each control is one call that draws it and gives back what happened.</p>
+<pre class="run">test_screen(34, 4, "B o tab space tab right tab enter")      # leave this line out to use the terminal
+ui, name := Controls(), TextField()
+wants_news, size := false, 0
+while ui.next():
+    a, b, c, d := screen().rows("1 1 1 1")
+    ui.field(a, name, hint = "your name")
+    wants_news = ui.checkbox(b, "Send me news", wants_news)
+    size = ui.select(c, ["small", "large"], size)
+    if ui.button(d, "Order") or ui.key == "escape": break
+print(name.content, wants_news, size)
+print(screen_text())</pre>
+<pre class="out">Bo true 1
+Bo
+[x] Send me news
+large ▾
+[ Order ]</pre>
+<div class="scroll"><table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td><code>ui.next()</code></td><td>Shows the picture and waits for a key. It is always true, so the loop ends with <code>break</code>. <code>ui.next(0.1)</code> waits a tenth of a second at most. <code>ui.key</code> is the key, or <code>""</code> if a control used it</td></tr>
+<tr><td><code>ui.button(area, "Save")</code></td><td><code>true</code> when it is pressed with enter, space or the mouse</td></tr>
+<tr><td><code>ui.field(area, field, hint, secret)</code></td><td>A <code>TextField</code>; <code>true</code> when enter is pressed in it</td></tr>
+<tr><td><code>ui.text_box(area, box, hint)</code></td><td>Several lines of text, in a <code>TextBox("start")</code>; <code>box.content</code> is the text</td></tr>
+<tr><td><code>on = ui.checkbox(area, "News", on)</code></td><td>A box to tick</td></tr>
+<tr><td><code>size = ui.select(area, items, size)</code></td><td>One of several in one line: left and right change it, enter opens the list</td></tr>
+<tr><td><code>chosen = ui.list(area, items, chosen)</code> <code>page = ui.tabs(area, names, page)</code></td><td>A list and a row of tabs, which give the number of the chosen one</td></tr>
+<tr><td><code>ui.tree(area, tree)</code></td><td>Items in items: <code>tree := TreeView([TreeItem("fruit", [TreeItem("apple")])])</code>. Left and right close and open them, and <code>tree.item()</code> is the chosen one</td></tr>
+<tr><td><code>ui.scroll(area, view, 40)</code></td><td>As <code>area.scroll</code>, and keeps the active control in view. One in each picture</td></tr>
+<tr><td><code>ui.go_to(0)</code> <code>ui.is_active(area)</code> <code>ui.use_key()</code></td><td>Makes a control active, by its number in the order they are drawn. The other two are for controls of your own that use keys</td></tr>
+</table></div>
+<p>A bigger control is a function that gets <code>ui</code> and an area, and draws others on parts of it. For colors with a meaning, make a <code>Theme(accent = "green", chosen = "black on green")</code>: <code>Controls(theme)</code> uses it, and so can you, as in <code>area.write("Saved", theme.good)</code>. It has <code>title</code>, <code>text_look</code>, <code>muted</code>, <code>accent</code>, <code>good</code>, <code>bad</code>, <code>field</code> and <code>chosen</code>.</p>
+<p>To test a program, give <code>test_screen</code> the keys, and look at one part with <code>area.shown()</code>. Mouse clicks cannot be tested this way yet. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/address_book.kurz"><code>examples/address_book.kurz</code></a> uses most of this.</p>
 <p>A look is a few words: <code>"bold red"</code>, <code>"white on blue"</code>, <code>"light green"</code>, <code>"underlined"</code>, <code>"inverted"</code> or <code>"#ff8800"</code>. The terminal gets its old text back when the program ends, also after an error or Ctrl+C. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/tasks.kurz"><code>examples/tasks.kurz</code></a> is a whole program, and all of it is written in Kurz in <code>lib/screen.kurz</code>.</p>
 
 <h2 id="json">JSON</h2>
