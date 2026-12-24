@@ -1,5 +1,6 @@
 model Node:
     next: Node or nothing = nothing
 a := Node(Node())
-items := [a]
-items[0] = a.next
+items: [Node] = [a]
+many: [Node or nothing] = [a, nothing]
+items = many

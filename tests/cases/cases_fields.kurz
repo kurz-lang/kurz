@@ -1,0 +1,4 @@
+model Shape:
+    name: text
+    Circle(radius: float)
+print(1)

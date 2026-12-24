@@ -119,4 +119,5 @@ def main():
         print(f"| **{name}** | {' | '.join(form.format(median(x) if title.startswith('Memory') else sum(x)) for x in total)} |")
 
 
-main()
+if __name__ == "__main__":
+    main()

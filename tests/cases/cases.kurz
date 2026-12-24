@@ -1,0 +1,63 @@
+# Models with several kinds of value
+model Color:
+    Red, Green, Blue
+    is_warm() = self == Red
+
+model Shape:
+    Circle(radius: float)
+    Box(width: float, height: float, color: Color = Blue)
+    Group(name: text, items: [Shape])
+    Empty
+
+    area(): float =
+        match self:
+            Circle(r): 3.0 * r * r
+            Box(w, h, _): w * h
+            Group(_, items): items.sum(.area())
+            Empty: 0
+
+shapes := [Circle(1.0), Box(2, 3), Empty, Group("two", [Box(1, 1, Red), Empty])]
+for shape in shapes: print(shape, shape.area())
+print(shapes[1] == Box(2, 3), shapes[1] == Box(2, 4), shapes[2] == Empty, shapes[0] == Empty)
+if shapes[0] is Circle: print(shapes[0].radius)
+print(shapes[0] is not Box, shapes.count(it is Empty), Shape.Circle(2.0))
+
+describe(shape: Shape) =
+    match shape:
+        Box(_, _, Red): "red box"
+        Box(w, _, _): "box {w}"
+        Group("two", _): "a pair"
+        Circle, Empty: "round or empty"
+        _: "other"
+
+print(shapes.map(describe), describe(Box(1, 1, Red)), describe(Group("x", [])))
+print(Red.is_warm(), [Red, Blue], Green in [Red, Blue])
+counts := {}
+for color in [Red, Blue, Red]: counts["{color}"] += 1
+print(counts)
+size := match shapes[1]:
+    Box(w, _, _): w * 10
+    else: 0.0
+print(size)
+box := shapes[1]
+box.width = 9
+print(box, shapes[1].area())
+
+model Tree:
+    Leaf
+    Branch(left: Tree, item: int, right: Tree)
+    insert(new: int): Tree =
+        match self:
+            Leaf: Branch(Leaf, new, Leaf)
+            Branch(l, item, r):
+                if new < item: return Branch(l.insert(new), item, r)
+                Branch(l, item, r.insert(new))
+    all(): [int] =
+        match self:
+            Leaf: []
+            Branch(l, item, r): l.all() + [item] + r.all()
+
+tree := Leaf
+for i in [5, 2, 8, 1]: tree = tree.insert(i)
+print(tree.all())
+print(shapes[0].width)

@@ -1,0 +1,36 @@
+# Kurz for JSON, databases and the web
+
+> Read llms.txt first; this adds to it.
+
+```kurz
+model User:
+    name: text
+    age: int = 0                          # a Time field is text in JSON: "2026-12-21"
+
+people := from_json(read("people.json"), [User])
+write("copy.json", to_json(people))
+users := table("app.db", User)            # SQLite, or "postgres://..."; adds the field id
+id := users.add(User("Ana", 30))
+ana := users.get(id)
+ana.age += 1
+users.save(ana)
+adults := users.where("age > ? order by name limit 10", 18)   # also .all() .has(id) .remove(id) .count() .unique("name")
+
+add_user(user: User) =                    # the JSON that was sent
+    if not user.name: fail(422, "a name is needed")
+    users.add(user)
+    user
+
+serve(8000, {
+    "GET /users/:id" = request => users.get(request.id)     # 404 if missing
+    "POST /users" = add_user
+    "GET /" = request => page("<h1>Hello {escape_html(request.query.get("name", ""))}</h1>")
+})
+```
+
+A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back a value (as JSON), text, `page(html)`, `file(path)`, `redirect(url)` or `Response(status, text)`; the last four can have `.cookie(name, value)`: `Response(200, to_json(user)).cookie("session", secret())`. `request` has `.id .values .query .headers .text .cookies .form .files`. Also `"GET /files/*path"`, `"EVERY 1 hour" = request => ...`, `fetch(url)` and `send("POST", url, text)` (`.status .text`), `hash_password(p) check_password(p, saved) environment("KEY")`.
+
+- `read_csv(path)` gives maps of text; `read(path, "")` if a file can be missing; `delete_file make_folder`.
+- Times: `now("Asia/Tokyo") t.convert("Europe/Oslo", "UTC") .weekday()` ("Monday") `.month .day .hour`, compared with `<`.
+- `check(price >= 0)` as a line in a model is a rule: it stops anything that would break it.
+- `use "bank.kurz"` uses another file.

@@ -1,0 +1,51 @@
+DATA :: "2026-01-05,Rent,home,850.00
+2026-01-09,Tea shop,food,12.40
+2026-01-17,Train ticket,travel,58.90
+2026-02-05,Rent,home,850.00
+2026-02-11,Market,food,64.15
+2026-02-14,Dinner,food,71.00
+2026-02-20,refund,travel,-20.00
+2026-03-05,Rent,home,870.00
+bad line
+2026-03-09,Market,food,abc
+2026-03-19,Flight,travel,240.50
+2026-03-28,Tea shop,food,9.80"
+LIMITS :: {food = 100, travel = 80, home = 900}
+
+model Expense:
+    date: text
+    title: text
+    kind: text
+    amount: float
+
+expenses: [Expense] = []
+problems: [text] = []
+for i, line in DATA.lines():
+    parts := line.split(",")
+    if parts.length != 4: problems.add("line {i + 1}: {parts.length} parts instead of 4")
+    else:
+        try: expenses.add(Expense(parts[0], parts[1], parts[2], float(parts[3])))
+        catch: problems.add("line {i + 1}: {parts[3]} is not a number")
+
+months := expenses.group(.date[..<7]).sort()
+kinds := expenses.map(.kind).unique().sort()
+total_of(group: [Expense], kind: text) = group.where(it.kind == kind).sum(.amount)
+
+print("Month   {kinds.map("{it:>10}").join("")}     total")
+for month, group in months:
+    print("{month} {kinds.map("{total_of(group, it):>10.2f}").join("")}{group.sum(.amount):>10.2f}")
+print()
+for month, group in months:
+    for kind, limit in LIMITS:
+        over := total_of(group, kind) - limit
+        if over > 0: print("{month}: {kind} is {over:.2f} over its limit of {limit}")
+print()
+totals := {}
+for expense in expenses: totals[expense.kind] += expense.amount
+for kind, total in totals.top(3):
+    print("{kind:<8}{total:>9.2f} {"#".repeat(round(total / totals.values().max() * 30))}")
+print()
+for title, group in expenses.group(.title).sort():
+    if group.length > 1: print("{title}: {group.length} times, {group.average(.amount):.2f} on average, last on {group[-1].date}")
+print("Largest: {expenses.sort(-it.amount)[..<3].map("{it.title} ({it.amount:.2f})").join(", ")}")
+print(problems.join("\n"))

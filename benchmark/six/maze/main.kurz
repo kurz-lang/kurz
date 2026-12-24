@@ -1,0 +1,59 @@
+model Random:
+    state: int
+    below(limit) =
+        state = state * 16807 % 2147483647
+        state % limit
+
+# Walls are 0. Other places cost 1 to 9 to enter.
+make_maze(size: int, numbers: Random) =
+    costs := (1..size).map(x => [0] * size)
+    costs[1][1] = 1
+    stack := [[1, 1]]
+    while stack:
+        y, x := stack[-1]
+        options: [[int]] = []
+        for [dy, dx] in [[-2, 0], [0, 2], [2, 0], [0, -2]]:
+            if y + dy in 1..<size and x + dx in 1..<size:
+                if costs[y + dy][x + dx] == 0: options.add([dy, dx])
+        if not options:
+            stack.remove_last()
+            continue
+        dy, dx := options[numbers.below(options.length)]
+        costs[y + dy // 2][x + dx // 2] = numbers.below(9) + 1
+        costs[y + dy][x + dx] = numbers.below(9) + 1
+        stack.add([y + dy, x + dx])
+    for i in 1..size * 2:                  # more than one way
+        y, x := numbers.below(size - 2) + 1, numbers.below(size - 2) + 1
+        if costs[y][x] == 0: costs[y][x] = 5
+    costs
+
+# Places are numbers: y * size + x
+shortest(costs: [[int]], start: int, goal: int) =
+    size := costs.length
+    distances := {(start) = 0}
+    came_from := {}
+    waiting := [(distance = 0, place = start)]
+    while waiting:
+        now := waiting.heap_pop()
+        if now.place == goal: break
+        if now.distance > distances[now.place]: continue
+        for step in [-size, 1, size, -1]:
+            near := now.place + step
+            cost := costs[near // size][near % size]
+            distance := now.distance + cost
+            if cost > 0 and distance < distances.get(near, 1000000000):
+                distances[near] = distance
+                came_from[near] = now.place
+                waiting.heap_push((distance = distance, place = near))
+    path := [goal]
+    while path[-1] != start: path.add(came_from[path[-1]])
+    (distance = distances[goal], path = path)
+
+costs := make_maze(21, Random(5))
+found := shortest(costs, 22, 19 * 21 + 19)
+for y, row in costs:
+    print((0..<21).map(x => if y * 21 + x in found.path: "*" elif row[x] > 0: "." else: "#").join(""))
+print("distance {found.distance}, {found.path.length} steps")
+costs = make_maze(401, Random(9))
+found = shortest(costs, 402, 399 * 401 + 399)
+print("distance {found.distance}, {found.path.length} steps")

@@ -1,0 +1,3 @@
+cases_json.kurz, line 5: S has cases, so it cannot be JSON; use a model with fields for that
+    print(to_json(s))
+exit 1

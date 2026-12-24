@@ -934,6 +934,28 @@ int64_t rt_text_has(Text text, Text part) {
     return find_text(text, part) != NULL;
 }
 
+/* Whether there is something in the text, and all of it is 0 to 9, letters (also é and 日) or spaces and new lines */
+int64_t rt_is_digit(Text text) {
+    if (!*text) return false;
+    for (; *text; text++)
+        if (*text < '0' || *text > '9') return false;
+    return true;
+}
+
+int64_t rt_is_letter(Text text) {
+    if (!*text) return false;
+    for (; *text; text++)
+        if (!((*text | 32) >= 'a' && (*text | 32) <= 'z') && !(*text & 0x80)) return false;
+    return true;
+}
+
+int64_t rt_is_space(Text text) {
+    if (!*text) return false;
+    for (; *text; text++)
+        if (*text != ' ' && !(*text >= '\t' && *text <= '\r')) return false;
+    return true;
+}
+
 int64_t rt_starts_with(Text text, Text part) {
     return strncmp(text, part, strlen(part)) == 0;
 }
@@ -2062,6 +2084,18 @@ static bool is_name_letter(char c) {
     return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || (unsigned char)c >= 0x80;
 }
 
+/* A model with cases has the line "@Shape<tab>#", then one for each case: "@Shape#0<tab>Circle<tab>radius<tab>float".
+   The first place of such a value holds the number of its case. */
+static Text case_line(Text type, size_t length, int64_t number) {
+    char start[32];
+    size_t size = write_int(start + 1, number) + 1;
+    start[0] = '#';
+    start[size++] = '\t';
+    for (Text found = model_shapes; (found = strstr(found, "\n@")); found += 2)
+        if (!strncmp(found + 2, type, length) && !strncmp(found + 2 + length, start, size)) return found + 2 + length + size;
+    return NULL;
+}
+
 static void show_model(List *parts, int64_t item, Text type) {
     size_t length = 0;
     while (is_name_letter(type[length])) length++;
@@ -2075,7 +2109,18 @@ static void show_model(List *parts, int64_t item, Text type) {
         found += 2;
     }
     bool is_record = length > 2 && type[0] == '_' && type[1] == '_'; /* (distance = 0, node = "A") has no name */
-    if (!is_record) rt_list_add(parts, (int64_t)text_part(type, length));
+    int64_t *slots = (int64_t *)item;
+    bool has_cases = found && item && found[3 + length] == '#';
+    Text at = found ? found + 3 + length : NULL;
+    if (has_cases) {
+        at = case_line(type, length, *slots++);
+        size_t name = strcspn(at, "\t\n");
+        rt_list_add(parts, (int64_t)text_part(at, name));
+        at += name;
+        if (*at++ != '\t') return; /* a case without fields */
+    } else if (!is_record) {
+        rt_list_add(parts, (int64_t)text_part(type, length));
+    }
     bool shown_already = false;                     /* an item that holds itself */
     for (int i = 0; i < model_depth; i++) shown_already |= model_stack[i] == item;
     if (!found || shown_already || model_depth >= 9) {
@@ -2084,8 +2129,6 @@ static void show_model(List *parts, int64_t item, Text type) {
     }
     model_stack[model_depth++] = item;
     rt_list_add(parts, (int64_t)"(");
-    Text at = found + 3 + length;
-    int64_t *slots = (int64_t *)item;
     for (int64_t j = 0; *at && *at != '\n'; j++) {
         Text name_end = strchr(at, '\t'), field_type = name_end + 1, type_end = field_type;
         while (*type_end && *type_end != '\t' && *type_end != '\n') type_end++;
@@ -2159,13 +2202,14 @@ static bool same(int64_t a, int64_t b, Text type, Pair earlier);
 typedef struct Fields {
     Text type, shapes;
     Text *types;
-    int64_t count; /* -1: there is no such model */
+    int64_t count; /* -1: there is no such model, -2: it has cases */
+    int64_t number; /* of the case, or -1 */
 } Fields;
 
-static Fields *fields_of(Text type) {
+static Fields *fields_of(Text type, int64_t number) {
     static Fields found_before[64];
-    Fields *fields = &found_before[((uintptr_t)type ^ (uintptr_t)type >> 6) % 64];
-    if (fields->type == type && fields->shapes == model_shapes) return fields;
+    Fields *fields = &found_before[((uintptr_t)type ^ (uintptr_t)type >> 6 ^ (uintptr_t)(number + 1) * 5) % 64];
+    if (fields->type == type && fields->shapes == model_shapes && fields->number == number) return fields;
     size_t length = 0;
     while (is_name_letter(type[length])) length++;
     Text found = model_shapes;
@@ -2174,9 +2218,15 @@ static Fields *fields_of(Text type) {
         found += 2;
     }
     free(fields->types);
-    *fields = (Fields){type, model_shapes, NULL, found ? 0 : -1};
-    if (!found) return fields;
-    Text at = found + 3 + length, end = at + strcspn(at, "\n");
+    *fields = (Fields){type, model_shapes, NULL, !found ? -1 : number < 0 && found[3 + length] == '#' ? -2 : 0, number};
+    if (fields->count) return fields;
+    Text at = found + 3 + length;
+    if (number >= 0) {
+        at = case_line(type, length, number);
+        at += strcspn(at, "\t\n");
+        if (*at == '\t') at++;
+    }
+    Text end = at + strcspn(at, "\n");
     for (Text c = at; c < end; c++) fields->count += *c == '\t'; /* one before each type and one between fields */
     fields->count = (fields->count + 1) / 2;
     fields->types = malloc((size_t)(fields->count + 1) * sizeof *fields->types);
@@ -2189,9 +2239,14 @@ static Fields *fields_of(Text type) {
 }
 
 static bool same_model(int64_t a, int64_t b, Text type, Pair earlier) {
-    Fields fields = *fields_of(type); /* a copy, as another model can take its place */
-    if (fields.count < 0) return false;
+    Fields fields = *fields_of(type, -1); /* a copy, as another model can take its place */
     int64_t *first = (int64_t *)a, *second = (int64_t *)b;
+    if (fields.count == -2) {
+        if (*first != *second) return false;
+        fields = *fields_of(type, *first);
+        first++, second++;
+    }
+    if (fields.count < 0) return false;
     for (int64_t j = 0; j < fields.count; j++) {
         char kind = *fields.types[j];
         if (kind == 'b') {

@@ -1,0 +1,3 @@
+print("12".is_digit(), "1a".is_digit(), "".is_digit(), "-1".is_digit(), "٣".is_digit())
+print("ab".is_letter(), "é日".is_letter(), "a1".is_letter(), "".is_letter(), "a b".is_letter())
+print(" \n\t".is_space(), " a".is_space(), "".is_space())

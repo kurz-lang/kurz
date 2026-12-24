@@ -1,0 +1,63 @@
+# Plans tasks that depend on each other, one after another, on work days.
+model Task:
+    name: text
+    days: int
+    needs: [text] = []
+    person: text = "Ana"
+
+TASKS :: [
+    Task("design", 3),
+    Task("texts", 2, person = "Bo"),
+    Task("database", 4, ["design"]),
+    Task("pages", 5, ["design", "texts"], "Bo"),
+    Task("payments", 3, ["database"]),
+    Task("testing", 2, ["pages", "payments"], "Cy"),
+    Task("launch", 1, ["testing"])
+]
+
+in_order(tasks: [Task]) =
+    by_name := tasks.by(.name)
+    done := {}
+    order: [Task] = []
+    visit(task: Task, path: [text]) =
+        if task.name in path: fail("a circle: {(path + [task.name]).join(" -> ")}")
+        if task.name in done: return
+        for need in task.needs:
+            if need not in by_name: fail("{task.name} needs {need}, which does not exist")
+            visit(by_name[need], path + [task.name])
+        done.add(task.name)
+        order.add(task)
+    for task in tasks: visit(task, [])
+    order
+
+next_work_day(day: Time) =
+    result := day
+    while result.weekday() in ["Saturday", "Sunday"]: result = result.add_days(1)
+    result
+
+plan(tasks: [Task], start: Time) =
+    free, ends := {}, {}
+    result := []
+    for task in in_order(tasks):
+        day := free.get(task.person, start)
+        for need in task.needs: day = max(day, ends[need])
+        first := next_work_day(day)
+        last := first
+        for i in 1..<task.days: last = next_work_day(last.add_days(1))
+        free[task.person] = last.add_days(1)
+        ends[task.name] = last.add_days(1)
+        result.add((task = task, first = first, last = last))
+    result
+
+start := parse_time("2026-12-21")
+rows := plan(TASKS, start)
+for row in rows:
+    width := row.first.days_until(row.last) + 1
+    chart := ".".repeat(start.days_until(row.first)) + "#".repeat(width)
+    print("{row.task.name:<10}{row.task.person:<5}{row.first.date()} to {row.last.date()} {chart}")
+finish := rows.map(.last).max()
+print("finished on {finish.date()}, after {start.days_until(finish) + 1} days")
+for person, tasks in TASKS.group(.person).sort(): print("{person}: {tasks.sum(.days)} days of work")
+for bad in [[Task("a", 1, ["b"]), Task("b", 1, ["a"])], [Task("a", 1, ["x"])]]:
+    try: plan(bad, start)
+    catch problem: print("cannot plan: {problem}")

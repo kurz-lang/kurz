@@ -89,7 +89,7 @@ tool(name, description, inputs, required) =
     object([pair("name", quoted(name)), pair("description", quoted(description)), pair("inputSchema", schema)])
 
 TOOLS := [
-    tool("kurz_guide", "The short guide to the Kurz programming language. Read it once before writing Kurz code.", "\{\}", "[]"),
+    tool("kurz_guide", "The short guide to the Kurz programming language. Read it once before writing Kurz code. For JSON, databases and the web, also use kurz_search.", "\{\}", "[]"),
     tool(
         "kurz_search", "Finds lines about a function, method, keyword or topic in the whole Kurz guide, which has more than the short one.",
         object([pair("query", object([pair("type", quoted("string")), pair("description", quoted("such as: sort, or: read file"))]))]),

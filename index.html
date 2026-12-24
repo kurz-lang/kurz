@@ -291,6 +291,7 @@ Zoë Jones true</pre>
 <tr><th>On a text</th><th>What it gives</th></tr>
 <tr><td><code>.length</code></td><td>The number of characters</td></tr>
 <tr><td><code>.has(part)</code> <code>.starts_with(part)</code> <code>.ends_with(part)</code></td><td>True or false</td></tr>
+<tr><td><code>.is_digit()</code> <code>.is_letter()</code> <code>.is_space()</code></td><td>Whether there is something in the text and all of it is 0 to 9, letters, or spaces and line ends. Every character that is not plain ASCII, such as é, counts as a letter</td></tr>
 <tr><td><code>.find(part)</code></td><td>The position of the first match, or -1</td></tr>
 <tr><td><code>.replace(old, new)</code></td><td>A copy with every match replaced</td></tr>
 <tr><td><code>.trim()</code></td><td>A copy without spaces at the ends</td></tr>
@@ -348,7 +349,7 @@ missing := ""
 if names and not missing: print("ready")</pre>
 <pre class="out">ready</pre>
 
-<p><code>match</code> picks the first case that fits. A case is one or more values, a range or a comparison. Like <code>if</code>, it can also give a value.</p>
+<p><code>match</code> picks the first case that fits. A case is one or more values, a range or a comparison. Like <code>if</code>, it can also give a value. It works with <a href="#cases">models of several kinds</a> too.</p>
 <pre class="run">for n in [0, 2, 7, 40]:
     size := match n:
         0: "none"
@@ -644,7 +645,7 @@ print("start at {Point(1, 2)}")</pre>
 <pre class="out">Point(x = 3, y = 4) [Point(x = 0, y = 0)]
 start at Point(x = 1, y = 2)</pre>
 <p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
-<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and so does giving nothing to an input written as <code>Item</code>.</p>
+<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and so does giving nothing to an input, a field or a list written as <code>Item</code>.</p>
 <pre class="run">model Item:
     name: text
     next: Item or nothing
@@ -677,6 +678,39 @@ print(account.balance)</pre>
 50</pre>
 <p>Rules are checked when a model is made, also from JSON; when one of its fields is set from outside; and when one of its functions, called from outside, has ended. Inside its own functions a rule may be broken on the way. If a rule is broken, the fields get their old values back, and the program stops with the message unless <code>try</code> catches it.</p>
 <p>Two things a rule does not see: a list or map in a field that is changed directly, as in <code>order.items.add(x)</code>, so change those in a function of the model; and a function that stops halfway with another error, which leaves the changes that it made. A list or map that was changed itself also stays changed.</p>
+<h3 id="cases">Several kinds of value</h3>
+<p>When a value is one of several kinds, write each kind on a line of its own, with what it holds in brackets. <code>match</code> finds the kind and gives names to what is in it; <code>_</code> stands for a part that is not needed. If a <code>match</code> leaves out a kind, the compiler says which.</p>
+<pre class="run">model Shape:
+    Circle(radius: float)
+    Box(width: float, height: float)
+    Empty
+
+area(shape: Shape) =
+    match shape:
+        Circle(r): PI * r * r
+        Box(w, h): w * h
+        Empty: 0.0
+
+shapes := [Box(2, 3), Circle(1), Empty]
+for shape in shapes: print("{shape}: {area(shape):.2f}")
+print(shapes.count(it is Box), shapes[1] is not Empty)
+if shapes[0] is Box: print(shapes[0].width)</pre>
+<pre class="out">Box(width = 2.0, height = 3.0): 6.00
+Circle(radius = 1.0): 3.14
+Empty: 0.00
+1 true
+2.0</pre>
+<p>Kinds that hold nothing can share a line. Such a model can also have functions, and a pattern can look inside a value: <code>Box(_, 0.0): "flat"</code>. Using a field of another kind stops the program with a message.</p>
+<pre class="run">model Light:
+    Red, Yellow, Green
+    next() =
+        match self:
+            Red: Green
+            Yellow: Red
+            Green: Yellow
+
+print(Red.next(), Green.next() == Yellow, Red in [Yellow, Green])</pre>
+<pre class="out">Green true false</pre>
 <h3>Comparing</h3>
 <p>Lists, maps and models are equal if they hold the same. The order of the keys in a map does not matter.</p>
 <pre class="run">model Point:
@@ -1139,7 +1173,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,900 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a>, an AI got 5 of 10 longer programs right the first time, and all of them after corrections.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,250 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a>, an AI got 5 of 10 longer programs right the first time, and all of them after corrections.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -1174,7 +1208,7 @@ no: "2.5" is not a whole number</pre>
 <tr><td><code>compiler/support/</code></td><td><code>runtime.c</code> translated to LLVM code for each system, so that running programs needs no Clang</td></tr>
 <tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Download LLVM. With <code>clang</code> after them, they download Clang, which only builds for other systems, on Intel Macs and of programs with their own C files need</td></tr>
 <tr><td><code>vscode/</code></td><td>The VS Code extension</td></tr>
-<tr><td><code>llms.txt</code>, <code>llms-full.txt</code></td><td>The language in one short file for AI, and all of it</td></tr>
+<tr><td><code>llms.txt</code>, <code>llms-web.txt</code>, <code>llms-full.txt</code></td><td>The language in one short file for AI, what it needs for JSON, databases and the web, and all of it</td></tr>
 <tr><td><code>mcp.kurz</code></td><td>Lets AI tools search that file</td></tr>
 <tr><td><code>raycast/</code></td><td>Searches this page from Raycast</td></tr>
 <tr><td><code>examples/</code></td><td>Programs to try</td></tr>
@@ -1890,7 +1924,7 @@ fn main() {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,900 tokens, and they make <a href="#ai-test">more mistakes</a> in Kurz.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,250 tokens, and they make <a href="#ai-test">more mistakes</a> in Kurz.</li>
 <li>C is still faster in most programs, and C, Rust and Lua need less memory. C and Rust can also do several things at once.</li>
 </ul>
 <h3 id="ai-test">Right the first time</h3>
@@ -1906,6 +1940,19 @@ fn main() {
 <tr class="us"><td>Kurz</td><td>5 of 10</td><td>Four result types, which Kurz did not have yet, among other mistakes; in the Lisp interpreter also a value that can be <code>nothing</code> in a list</td></tr>
 </table></div>
 <p>After corrections all of them worked. Kurz loses here: an AI knows it only from the guide. So one new program costs more in Kurz, and since these programs are not shorter than in Python, nothing earns that back; the gain over Python is speed and memory.</p>
+<h3 id="six">Six newer programs</h3>
+<p>Written after Kurz got <a href="#cases">models of several kinds</a>, for tasks that Kurz was not made shorter for. They take 5% fewer tokens than Python together, more in two of the six, and run about 12 times as fast.</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Tokens, Kurz</th><th>Python</th><th>Milliseconds, Kurz</th><th>Python</th><th>MB, Kurz</th><th>Python</th></tr>
+<tr><td>Work plan</td><td><strong>639</strong></td><td>651</td><td><strong>22</strong></td><td>189</td><td><strong>4.4</strong></td><td>15.1</td></tr>
+<tr><td>Expenses report</td><td><strong>647</strong></td><td>763</td><td><strong>22</strong></td><td>214</td><td><strong>4.4</strong></td><td>14.9</td></tr>
+<tr><td>Markdown to HTML</td><td><strong>743</strong></td><td>678</td><td><strong>76</strong></td><td>194</td><td><strong>6.9</strong></td><td>13.0</td></tr>
+<tr><td>Shortest way through a maze</td><td><strong>675</strong></td><td>667</td><td><strong>114</strong></td><td>635</td><td><strong>14.7</strong></td><td>27.0</td></tr>
+<tr><td>Text patterns (regex)</td><td><strong>810</strong></td><td>889</td><td><strong>28</strong></td><td>180</td><td><strong>6.1</strong></td><td>15.2</td></tr>
+<tr><td>Small language with its own machine</td><td><strong>1178</strong></td><td>1295</td><td><strong>70</strong></td><td>2473</td><td><strong>4.3</strong></td><td>15.3</td></tr>
+<tr class="us"><td>Together</td><td>4692</td><td>4943</td><td>333</td><td>3885</td><td></td><td></td></tr>
+</table></div>
+<p>Three of the six Kurz programs were right the first time. Of the other three, two found faults in the compiler, which are corrected, and two had a mistake by the AI (one had both). The guide's tokens are not in the table, and these programs do not save enough to earn them back. The same AI improved Kurz and wrote the programs, so it knew the language better than an AI that only has the guide. <code>benchmark/six/compare.py</code> runs them again.</p>
 <h3 id="speed">Speed in seven kinds of work</h3>
 <p><strong>On average, Kurz is about as fast as C:</strong> counting six kinds of work equally, without sorting, it takes 12% less time. The range goes from 3.3 times faster than C, with many small objects, to 1.5 times slower, with matrix maths. On average it is 2.6 times as fast as JavaScript and 19 times as fast as Python.</p>
 <p>Sorting is left out of these averages because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general <code>qsort</code>.</p>
@@ -1938,7 +1985,8 @@ fn main() {
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>. Giving one to a list function works: <code>row.map(text)</code>.</li>
 <li>A program cannot do several things at once.</li>
-<li>A value that can be <code>nothing</code> cannot go into a list of plain items, even after a test. Give it to a function that needs the plain item first, or make a list with the type <code>[Item or nothing]</code>.</li>
+<li>A <a href="#cases">model of several kinds</a> cannot be read from or written as JSON, or be saved in a table.</li>
+<li>The cases of a <code>match</code> cannot be inside brackets; give the <code>match</code> a name first, or put it in a function.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 </ul>
 

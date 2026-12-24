@@ -1,0 +1,5 @@
+model S:
+    A(x: int)
+    B
+s := A(1)
+print(to_json(s))

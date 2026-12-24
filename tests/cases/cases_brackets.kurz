@@ -1,0 +1,6 @@
+model S:
+    A(x: int)
+    B
+print([A(1)].map(s => match s:
+    A(x): x
+    B: 0))

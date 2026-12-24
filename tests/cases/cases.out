@@ -1,0 +1,15 @@
+Circle(radius = 1.0) 3.0
+Box(width = 2.0, height = 3.0, color = Blue) 6.0
+Empty 0.0
+Group(name = "two", items = [Box(width = 1.0, height = 1.0, color = Red), Empty]) 1.0
+true false true false
+1.0
+true 1 Circle(radius = 2.0)
+["round or empty", "box 2.0", "round or empty", "a pair"] red box other
+true [Red, Blue] false
+{Red = 2, Blue = 1}
+20.0
+Box(width = 9.0, height = 3.0, color = Blue) 27.0
+[1, 2, 5, 8]
+error on line 63: only Box has "width", and this Shape is something else
+exit 1

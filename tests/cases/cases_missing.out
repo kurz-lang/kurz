@@ -1,0 +1,3 @@
+cases_missing.kurz, line 7: this match leaves out Box; add it, or else:
+    Circle(r): r * r
+exit 1

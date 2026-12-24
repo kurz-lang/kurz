@@ -1,0 +1,9 @@
+model Shape:
+    Circle(radius: float)
+    Box(width: float, height: float)
+    Empty
+area(shape: Shape) =
+    match shape:
+        Circle(r): r * r
+        Empty: 0.0
+print(area(Empty))

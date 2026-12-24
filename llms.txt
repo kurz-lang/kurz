@@ -1,6 +1,6 @@
 # Kurz
 
-> A compiled language that looks like Python but is not: use only what is here. All of it: llms-full.txt
+> A compiled language that looks like Python but is not: use only what is here. JSON, databases and web servers: llms-web.txt. Everything: llms-full.txt
 
 ```kurz
 model Item:
@@ -8,75 +8,44 @@ model Item:
     price: float
     count: int = 1
     total() = price * count                      # fields by name, no self
-    check(price >= 0)                            # a rule: stops anything that would break it
 
 items := [Item("tea", 2.5, 4), Item("cake", 6)]
-items.add(Item("milk", 1.2))
 for i, item in items: print("{i + 1}. {item.name:<8}{item.total():>7.2f}")
-best := items.max(.total())                      # .total() means x => x.total()
+print(items.where(it.price > 2 and it.count == 1).map(.name))    # it is each item; .name means x => x.name
+best := items.max(.total())                      # gives the item
 if best.total() > 20: print(best.name)
 elif items: print("cheap")
-print(items.where(it.price > 2 and it.count == 1).map(.name))    # it is each item: ["cake"]
 counts := {}
 for word in "a b a".split(): counts[word] += 1   # a new key starts at 0, or empty: groups[key].add(x)
-for word, count in counts: print(word, count)     # reading a missing key stops the program: counts.get("c", 0)
-low, high := 0, 9
-for [start, end] in [[1, 3], [5, 8]]: print(end - start)
-for p in [(name = "Ana", age = 30), (name = "Bo", age = 25)]: print(p.name)    # records, where Python has tuples
+for word, count in counts: print(word, count)
 
-biggest(numbers, start = 0) =                    # the last value is the result; return ends early
-    result := start
-    for n in numbers:
-        if n > result: result = n
-    result
+model Shape:                                     # one of several kinds; Red, Green on one line makes simple ones
+    Circle(radius: float)
+    Box(width: float, height: float)
+    Empty
+
+area(shape: Shape) =                             # the last value is the result; return ends early
+    match shape:
+        Circle(r): PI * r * r
+        Box(w, h): w * h
+        Empty: 0.0
+
+if Box(2, 3) is Box: print(area(Box(2, 3)))
 ```
 
-- `x := 5` makes a variable, `x = 6` changes it, `TAX :: 0.2` is a constant (`RED, GREEN :: 0..1` numbers them). Types are worked out and never change: int, float, bool, text, `[int]`, `{text: int}`, models. Write one only if needed: `half(x: float) = x / 2`, `found: [int] = []`.
-- Text: only `"..."`, with values inside: `"{a} {b:.2f} {n:02}"`, `\{` for a bracket; `+` joins texts. Parts: `s[2..]`, `s[..<3]`, `items[0..2]`, `items[-1]`.
-- `/` gives float, `//` rounds down. Ranges: `1..10` includes 10, `1..<10`, `10..0 by -2`, `(1..5).map(it * it)`.
-- `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `match n:` with `1, 2: "few"`, `3..9: "some"`, `else: "many"` on lines of their own does or gives the first that fits.
-- A function can change the main program's variables with `=` and `+=`; `:=` makes one of its own. Lists, maps and models are shared (`.copy()`); `==` compares what they hold. A function inside a function reads its variables too.
-- Inputs can be named: `Item("tea", count = 3)`. `low, high := f(x)` takes a list's items or a record's fields. Small functions: `x => x * 2`, `(a, b) => a + b`. Only a field such as `next: Item or nothing` can be `nothing`.
-- `try: ... catch problem: ...` or `x := try: int(s) catch: 0`; `check(test, "why")` and `fail("why")` stop with an error; `exit(0)`.
-- `test "adds": check(add(2, 3) == 5)`, run with `kurz test f.kurz`. `use "bank.kurz"` uses another file.
+- `x := 5` makes a variable, `x = 6` changes it, `TAX :: 0.2` is a constant. Types are worked out and never change: int, float, bool, text, `[int]`, `{text: int}`, models. Write one if needed: `found: [int] = []`, `half(x: float): float = x / 2`.
+- Text: only `"..."`, with values inside: `"{a} {b:.2f} {n:02}"`, `\{` for a bracket. Parts: `s[2..]`, `s[..<3]`, `items[-1]`.
+- `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10` does not, `10..0 by -2`, `(1..5).map(it * it)`. `.map` gives only the item; for positions too: `(0..<n).map(i => items[i])`.
+- `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `match n:` also takes `1, 2:`, `3..9:`, `"a":` and `else:`, each on a line of its own, so not inside brackets.
+- Functions change the main program's variables with `=`; `:=` makes their own. Lists, maps and models are shared (`.copy()`); `==` compares what they hold.
+- `Item("tea", count = 3)`, `low, high := f(x)`, `(a, b) => a + b`, records where Python has tuples: `(name = "Ana", age = 30)`. Only models can be missing: `next: Item or nothing`, then `if item.next: ...`.
+- `try: ... catch problem: ...`, `x := try: int(s) catch: 0`, `fail("why")`, `check(test, "why")`, `exit(0)`. `test "adds": check(add(2, 3) == 5)` runs with `kurz test f.kurz`.
 
-## Built in
+Built in:
 
-- Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .title .split(",") .split() .before("=") .after("=") .lines() .characters() .repeat(3) .wrap(30)`, `.any(it in "aeiou")`; `int("4") float("2.5") text(4)`
-- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count() .count(.city) .group(.city) .by(.id) .unique() .flat() .chunks(3)`; `.sort(-it.age, it.name)` gives a new list, `.by(.id)` a map from each id to its item, `[0] * 8`, `.heap_push(x) .heap_pop()` (smallest first), and `.max(f)` gives the item. `x in items`, `a + b`, `print(*items)` (on one line).
-- Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`; `ages.Ana`, `ages[name]`, `"Ana" in ages`, `.get(key, other) .remove(key) .keys() .values() .sort()` (by key) `.top(3)` (largest). `seen.add(key)` makes a set. Keys are text or int, in the order added.
-- `ask("Name? ") arguments() random(1, 6) min max sqrt power abs round(x, 2) floor ceil PI`
-- Files: `read(path) read(path, "")` (if missing) `write(path, text) append(path, text) read_csv(path)` (maps of text) `file_exists delete_file make_folder`
-- Dates: `parse_time("2026-12-21 14:30") now() today()`; `.year .month .day .hour .date()` ("2026-12-21") `.weekday()` ("Monday") `.add_days(30) .days_until(t)`, compared with `<`; `now("Asia/Tokyo") t.convert("Europe/Oslo", "UTC")`
-
-## JSON, tables and the web
-
-```kurz
-model User:
-    name: text
-    age: int = 0                          # a Time field is text in JSON: "2026-12-21"
-
-people := from_json(read("people.json"), [User])
-write("copy.json", to_json(people))
-users := table("app.db", User)            # SQLite, or "postgres://..."; adds the field id
-id := users.add(User("Ana", 30))
-ana := users.get(id)
-ana.age += 1
-users.save(ana)
-adults := users.where("age > ? order by name limit 10", 18)   # also .all() .has(id) .remove(id) .count() .unique("name")
-
-add_user(user: User) =                    # the JSON that was sent
-    if not user.name: fail(422, "a name is needed")
-    users.add(user)
-    user
-
-serve(8000, {
-    "GET /users/:id" = request => users.get(request.id)     # 404 if missing
-    "POST /users" = add_user
-    "GET /" = request => page("<h1>Hello {escape_html(request.query.get("name", ""))}</h1>")
-})
-```
-
-A route takes the `request`, the JSON with its type, or both: `(request, user: User)`. It gives back a value (as JSON), text, `page(html)`, `file(path)`, `redirect(url)` or `Response(status, text)`; the last four can have `.cookie(name, value)`: `Response(200, to_json(user)).cookie("session", secret())`. `request` has `.id .values .query .headers .text .cookies .form .files`. Also `"GET /files/*path"`, `"EVERY 1 hour" = request => ...`, `fetch(url)` and `send("POST", url, text)` (`.status .text`), `hash_password(p) check_password(p, saved) environment("KEY")`.
+- Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .split(",") .split() .before("=") .after("=") .lines() .characters() .repeat(3) .is_digit() .is_letter() .is_space()`; `int("4") float("2.5") text(4)`
+- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count(it > 2) .group(.city) .by(.id) .unique() .flat() .chunks(3)`, `.sort(-it.age, it.name)` gives a new list, `[0] * 8`, `.heap_push(x) .heap_pop()` (smallest first), `x in items`, `a + b`, `print(*items)`.
+- Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`, `ages.Ana`, `ages[name]` (stops if missing), `.get(key, other) .remove(key) .keys() .values() .sort()`, `key in ages`. `seen.add(key)` makes a set. Keys are text or int, in the order added.
+- `ask("Name? ") arguments() random(1, 6) min max sqrt power abs round(x, 2) floor ceil PI`, `read(path) write(path, text) append(path, text) file_exists(path)`, `now() today() parse_time("2026-12-21")` with `.year .add_days(30) .days_until(t) .date()`.
 
 Not in Kurz: `def class import range() len() str() None '...' f"..."`, `[x for x in y]`, `{"key": 1}`.

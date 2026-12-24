@@ -206,3 +206,12 @@ result_type_arrow
 result_type_no_value
 result_type_wrong
 result_types
+cases
+cases_missing
+cases_fields
+cases_brackets
+cases_json
+letters
+letters_python
+ends_with_call
+value_sometimes

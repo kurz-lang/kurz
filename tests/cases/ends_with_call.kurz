@@ -1,0 +1,19 @@
+# Some ways through "step" end with a call that gives a value, others give none.
+log := []
+add(name: text) =
+    log.add(name)
+    log.length
+
+step(x: int) =
+    if x > 1:
+        add("many")
+        step(x - 1)
+    elif x == 1: add("one")
+    else: print("zero")
+
+step(3)
+step(0)
+print(log)
+times := {}
+for name in ["a", "a"]: times[name] = max(times.get(name, parse_time("2026-01-01")), parse_time("2026-02-0{times.length + 1}"))
+print(times.a.date(), min(parse_time("2026-01-05"), parse_time("2026-01-04")).date())

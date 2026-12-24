@@ -91,7 +91,7 @@ cd kurz
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,900 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,250 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
 We [tested this](benchmark/README.md#right-the-first-time) with ten longer programs. An AI with the guide got 5 of 10 Kurz programs right the first time, against 8 to 10 in the other languages, and all of them after corrections.
 
@@ -107,7 +107,7 @@ We [tested this](benchmark/README.md#right-the-first-time) with ten longer progr
 | `tests/` | Tests: `kurz run tests/run.kurz` and `bash tests/web.sh` |
 | `benchmark/` | Comparisons of [tokens and speed](benchmark/README.md) with other languages |
 | `index.html` | The documentation website |
-| `llms.txt`, `llms-full.txt`, `mcp.kurz` | The short and the whole guide for AI, and a program that lets AI tools search them |
+| `llms.txt`, `llms-web.txt`, `llms-full.txt`, `mcp.kurz` | The short guide for AI, its part about the web and data, the whole guide, and a program that lets AI tools search them |
 | `vscode/`, `raycast/` | The VS Code extension, and a search of the documentation from Raycast |
 
 To change the compiler, see [Changing the compiler](https://theabdullahsaleem.github.io/kurz/#changing).

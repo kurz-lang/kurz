@@ -5,6 +5,7 @@ How Kurz compares with other languages in tokens, speed and memory. Every progra
 | Path | Contents |
 |---|---|
 | `projects/` | Ten programs in eight languages: `compare.py` checks them and measures time, memory and tokens |
+| `six/` | Six newer programs in Kurz and Python: `compare.py` checks and measures them |
 | `speed/` | Seven small programs for one kind of work each, in Kurz, C, JavaScript and Python: `compare.py` measures them |
 | `mistakes/` | Three common mistakes in the same languages |
 
@@ -15,6 +16,7 @@ The other folders have programs from earlier studies, whose results are no longe
 ```
 pip install tiktoken
 python benchmark/projects/compare.py
+python benchmark/six/compare.py
 python benchmark/speed/compare.py
 ```
 
@@ -96,6 +98,24 @@ How many of the ten programs built and showed the right result on the first try 
 | Lua | 9 of 10 | One wrong result, from `a and b or c` when b is false |
 | Rust | 8 of 10 | Two mistakes about how long values live |
 | Kurz | 5 of 10 | Four result types, which Kurz did not have yet, among other mistakes; in the Lisp interpreter also a value that can be `nothing` in a list |
+
+## Six newer programs
+
+Written after Kurz got models with several kinds of value, for tasks that Kurz was not made shorter for. Only the faults that they found were corrected.
+
+| Program | Tokens: Kurz | Python | Milliseconds: Kurz | Python | MB: Kurz | Python |
+|---|---|---|---|---|---|---|
+| calendar_plan | 639 | 651 | 22 | 189 | 4.4 | 15.1 |
+| expenses | 647 | 763 | 22 | 214 | 4.4 | 14.9 |
+| markdown | 743 | 678 | 76 | 194 | 6.9 | 13.0 |
+| maze | 675 | 667 | 114 | 635 | 14.7 | 27.0 |
+| regex | 810 | 889 | 28 | 180 | 6.1 | 15.2 |
+| stack_machine | 1178 | 1295 | 70 | 2473 | 4.3 | 15.3 |
+| **together** | 4692 | 4943 | 333 | 3885 | | |
+
+Kurz takes 5% fewer tokens together, but more in two programs. Three of the six Kurz programs were right the first time. `calendar_plan` and `stack_machine` each found a fault in the compiler, which is corrected; `maze` and `stack_machine` had a mistake by the AI (positions in `.map`, a `match` inside brackets), and the short guide now mentions both. The guide's 1,250 tokens are not counted, and the savings do not earn them back. The same AI improved Kurz and wrote these programs, so it knew more than the guide says.
+
+With several kinds of value, the Lisp interpreter of the ten programs above can be written in 845 tokens instead of 1004 (Python: 796), and the template engine in 1204 instead of 1233 (Python: 1061), at the same speed. The tables above still show the original programs.
 
 ## Speed in seven kinds of work
 

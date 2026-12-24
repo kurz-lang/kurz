@@ -85,6 +85,9 @@ FUNCTIONS := {
 }
 TEXT_METHODS := {
     "has" = Standard(["text"], "bool", "rt_text_has"),
+    "is_digit" = Standard([], "bool", "rt_is_digit"),
+    "is_letter" = Standard([], "bool", "rt_is_letter"),
+    "is_space" = Standard([], "bool", "rt_is_space"),
     "starts_with" = Standard(["text"], "bool", "rt_starts_with"),
     "ends_with" = Standard(["text"], "bool", "rt_ends_with"),
     "find" = Standard(["text"], "int", "rt_find"),
@@ -171,7 +174,14 @@ mistake(place, message) =
     line := user_line(place)
     file := file_of(line)
     shown := if line <= LINES.length: LINES[line - 1].trim() else: ""
-    exit("{file.name}, line {line - file.before}: {message}\n    {shown}")
+    # names in the cases of a match have a number: radius'2
+    parts := message.split("'")
+    clear := parts[0]
+    for part in parts[1..]:
+        rest := part
+        while rest and rest[..<1] in "0123456789": rest = rest[1..]
+        clear += if rest.length < part.length: rest else: "'{part}"
+    exit("{file.name}, line {line - file.before}: {clear}\n    {shown}")
 
 # What Kurz writes instead of words that other languages, such as Python, have. Each is added to a mistake.
 LINE_HINTS := {
@@ -261,6 +271,11 @@ METHOD_HINTS := {
     substring = "write words[1..<3] for a part"
     charAt = "write words[i]"
     isEmpty = "write if not items:"
+    isdigit = "write .is_digit()"
+    isnumeric = "write .is_digit()"
+    isalpha = "write .is_letter()"
+    isalnum = "write c.is_letter() or c.is_digit()"
+    isspace = "write .is_space()"
     equals = "write a == b"
     keySet = "write .keys()"
     format = "put the values in the text: \"\{x:.2f}\""
@@ -493,6 +508,9 @@ model Model:
     line: int
     fields: [Field] = []
     methods: {text: Function} = {}
+    cases: [Model] = []                            # the kinds of value it can be, each with its own fields
+    case_of: text = ""                             # for such a case: the model it belongs to
+    number: int = 0                                # and its place there, which is kept before its fields
     place(name) =
         for i, field in fields:
             if field.name == name: return i
@@ -522,6 +540,9 @@ IT_KEPT :: "\"it\" is kept for short functions, such as items.where(it > 0); cho
 
 # Functions without a name, such as x => x * 2
 SMALL_FUNCTIONS: {text: Function} = {}
+
+# The cases of all models by name, such as Circle in: model Shape: with the line Circle(radius: float)
+CASES: {text: Model} = {}
 
 # The name of the function that a model's rules become. No program can write this name.
 RULES := "the rules"
@@ -757,7 +778,7 @@ model Parser:
         types.get(name, name)
 
     free_name(line, name) =
-        if is_builtin(name) or name in TYPES or name in functions or name in models or name in outside:
+        if is_builtin(name) or name in TYPES or name in functions or name in models or name in outside or name in CASES:
             if in_library: mistake(line, "there is already something called \"{name}\", in the program or in another package; rename one of them")
             mistake(line, "there is already something called \"{name}\"")
 
@@ -774,6 +795,7 @@ model Parser:
         while not at_kind("dedent"):
             if starts_function(): read_function(name)
             else if at_kind("name") and now().value == "check" and tokens[i + 1].is_symbol("("): rules.add_all(rule(name))
+            else if starts_case(): read_cases(new)
             else:
                 at_line := now().line
                 names: [text] = []                 # several fields can share a type: x, y: float
@@ -792,9 +814,36 @@ model Parser:
                 for field_name in names: new.fields.add(Field(field_name, type, default))
             end_statement()
         advance()
+        if new.cases and (new.fields or rules): mistake(line, "\"{name}\" has cases, so its fields belong in them: {new.cases[0].name}(name: text)")
         if rules.length > 0:
             rules.add(Node("do", line, "", [Node("text", line)]))
             new.methods[RULES] = Function(RULES, line, [], rules, name, standard)
+
+    # A line of a model such as Circle(radius: float), or Red, Green, Blue for cases without fields
+    starts_case() =
+        if not at_kind("name"): return false
+        after := i + 1
+        if tokens[after].is_symbol("("): return true
+        while tokens[after].is_symbol(",") and tokens[after + 1].kind == "name": after += 2
+        tokens[after].kind in ["newline", "dedent", "end"]
+
+    read_cases(item: Model) =
+        more := true
+        while more:
+            line := now().line
+            name := read_name("the name of a case")
+            free_name(line, name)
+            new := Model(name, line)
+            new.case_of = item.name
+            new.number = item.cases.length
+            if accept("("):
+                for input in read_inputs(line):
+                    if input.type == "": mistake(line, "\"{input.name}\" needs a type here: {name}({input.name}: text)")
+                    if is_maybe(input.type) and not input.default: input.default.add(Node("name", line, "nothing"))
+                    new.fields.add(Field(input.name, input.type, input.default))
+            item.cases.add(new)
+            CASES[name] = new
+            more = accept(",")
 
     # check(balance >= 0) or check(balance >= 0, "message") in a model. The rules become one function, which gives back
     # what is wrong, or "": if not balance >= 0: return "message".
@@ -1188,6 +1237,14 @@ model Parser:
         else if at("not") and tokens[i + 1].is_symbol("in"):
             i += 2
             left = Node("not", line, "", [Node("in", line, "", [left, read_source()])])
+        else if at_kind("name") and now().value == "is" and tokens[i - 1].kind != "dedent":       # shape is Circle
+            advance()
+            is_not := accept("not")
+            name := read_name("a case of a model")
+            if accept("."): name = read_name("a case of a model")
+            if at("("): mistake(line, "\"is\" only needs the name: is {name}; match also gives the values in it")
+            left = Node("case", line, name, [left])
+            if is_not: left = Node("not", line, "", [left])
         left
 
     sum() =
@@ -1423,6 +1480,7 @@ model Parser:
         line := advance().line
         subject := sum()
         expect(":", "after the \"match\" value")
+        if not at_kind("newline"): mistake(line, "each case of a match needs a line of its own, which is not possible inside ( ) or [ ]; put the match in a function")
         many := joins
         joins = true
         is_plain := subject.kind == "name" or subject.kind == "field" and subject.parts[0].kind == "name"
@@ -1444,9 +1502,11 @@ model Parser:
         test := match_test(subject)
         while accept(","): test = Node("logic", line, "or", [test, match_test(subject)])
         expect(":", "after the value of this case")
-        node := Node("if", line, "", [test], block())
+        node := Node("if", line, "", [test], block(), [], false, "match")
         if at_kind("newline"): i += 1
-        if accept("else"):
+        is_rest := at_kind("name") and now().value == "_" and tokens[i + 1].is_symbol(":")
+        if is_rest: i += 1
+        if is_rest or accept("else"):
             expect(":", "after \"else\"")
             node.flag = true
             node.other = block()
@@ -1454,14 +1514,16 @@ model Parser:
             if not at_kind("dedent"): mistake(now().line, "\"else\" is the last case of a match")
         else if not at_kind("dedent"):
             node.flag = true
-            node.other.add(Node("do", now().line, "", [match_cases(subject)]))
+            next := match_cases(subject)
+            next.type = "more"
+            node.other.add(Node("do", next.line, "", [next]))
         node
 
     match_test(subject: Node) =
         line := now().line
         if at_any(["<", "<=", ">", ">=", "!="]): return Node("compare", line, advance().value, [subject, sum()])
         value := sum()
-        if at_any(["..", "..<"]): Node("in", line, "", [subject, range(value)]) else: Node("compare", line, "==", [subject, value])
+        if at_any(["..", "..<"]): Node("in", line, "", [subject, range(value)]) else: Node("compare", line, "==", [subject, value], [], [], false, "match")
 
     # try: ... catch error: ... The word try has been read.
     attempt(line) =
@@ -1674,6 +1736,7 @@ model Scope:
     kept: {text: text} = {}                        # names made with keep, and where they are kept
     line_code: text = ""                           # in the standard library: the line it was called from, %kurz.line
     written: text = ""                             # the result type that is written after the inputs, or ""
+    is_firm: bool = false                          # whether it gives a value with return, or one that is not from a call
 
 # One version of a function, for one set of input types
 model Instance:
@@ -1842,12 +1905,23 @@ find_catch_names(parts: [Node], names: {text: bool}) =
             find_catch_names(part.other, names)
 
 # Collects the names that are given a value anywhere in these statements.
+# The names in the cases of a match that is part of a value, as in x := match shape: ...
+find_case_names(nodes: [Node], names: {text: bool}) =
+    for node in nodes:
+        if node.kind == "if":
+            for each in node.body:
+                if each.kind == "set": names[each.parts[0].name] = true
+        find_case_names(node.parts, names)
+        find_case_names(node.body, names)
+        find_case_names(node.other, names)
+
 find_assigned(body: [Node], names: {text: bool}) =
     for node in body:
         if node.kind in ["set", "change"] and node.parts[0].kind == "name": names[node.parts[0].name] = true
         for name in node.names: names[name] = true
         find_assigned(node.body, names)
         find_catch_names(node.parts, names)
+        find_case_names(node.parts, names)
         if node.kind == "do" and node.parts[0].kind in ["if", "try"]:
             for name in node.parts[0].names: names[name] = true
             find_assigned(node.parts[0].body, names)
@@ -1884,6 +1958,7 @@ model Compiler:
     count: int = 0
     line: int = 0
     uses_models: bool = false                   # whether the support code must know the fields of the models
+    fixed: {text: bool} = {}                    # variables with a written type, by version of the function and name
     kept_types: {text: text} = {}               # variables made with keep, by function and name
     swapped: text = ""                          # "i, part" for a loop such as for part, i in parts: which has them the wrong way round
     undecided: bool = false                     # whether m[a][1] = x was seen, where m[a] can still be a list or a map
@@ -1893,6 +1968,8 @@ model Compiler:
         for name, item in models:
             if name.starts_with("__"): continue    # records: their types are worked out
             for field in item.fields: check_type(field.type, item.line)
+            for case in item.cases:
+                for field in case.fields: check_type(field.type, case.line)
             for other, method in item.methods: check_inputs(method)
         for name, function in functions: check_inputs(function)
         for key, function in SMALL_FUNCTIONS: check_inputs(function)
@@ -1908,6 +1985,7 @@ model Compiler:
             return
         if is_map(type) and not (key_type(type) in ["int", "text"]): mistake(at, "the keys of a map must be int or text")
         if is_list(type) or is_map(type): check_type(item_type(type), at)
+        else if type in CASES: mistake(at, "{type} is one of the cases of {CASES[type].case_of}; the type is {CASES[type].case_of}")
         else if not (type in TYPES) and not (type in models):
             mistake(at, "unknown type \"{type}\"; use {TYPES.join(", ")}, a list, a map or a model")
 
@@ -1963,6 +2041,8 @@ model Compiler:
         for name, function in outside:
             inputs := function.inputs.map(x => if x.type == "bool": "i1 zeroext" else: llvm_type(x.type))
             code.add("declare {llvm_type(function.result)} @\"{name}\"({inputs.join(", ")})")
+        for name, case in CASES:
+            if not case.fields: code.add("@\"case {name}\" = private constant [2 x i64] [i64 {case.number}, i64 0]")
         for data, name in texts: code.add("{name} = private unnamed_addr constant {data}")
         for number in made.keys():
             if closures[number].remembered.length == 0: code.add("@function{number} = private constant i64 {number}")
@@ -2144,9 +2224,10 @@ model Compiler:
             value := expression(node.parts[1], if node.type != "": node.type else: type_now(target.name))
             needs_value(value, at)
             if node.type != "":
-                if join_types(node.type, value.type) != node.type:
+                fixed["{if is_main_name(target.name): "" else: scope.version} {target.name}"] = true
+                if not accepts(node.type, value.type):
                     mistake(at, "\"{target.name}\" must be {a(node.type)}, not {a(value.type)}")
-                value = convert(value, node.type)
+                value = convert(value, node.type, target.name, at)
             store(target.name, value, at)
             return
         if node.type != "": mistake(at, "\"{target.name}\" already has a type in its model")
@@ -2283,14 +2364,67 @@ model Compiler:
         owner := there(given, name, at)
         if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
         place := if owner.type in models: models[owner.type].place(name) else: -1
+        if place < 0 and owner.type in models:
+            if models[owner.type].cases.any(it.place(name) >= 0): return case_place(owner, name, at)
         if place < 0:
             if not (owner.type in models) and (name in TAKES_FUNCTION or name in TEXT_METHODS or name in ["reverse", "join", "copy", "keys", "values", "remove_last"]):
                 mistake(at, "\"{name}\" is a function; call it with brackets: .{name}(...)")
             known := if owner.type in models: models[owner.type].fields.map(.name) else: []
+            if owner.type in models:
+                for case in models[owner.type].cases: known.add_all(case.fields.map(.name))
             if owner.type in models: known.add_all(models[owner.type].methods.keys().where(x => not x.has(" ")))
             mistake(at, "{a(owner.type)} has nothing called \"{name}\"{hint_or_guess(METHOD_HINTS, name, known)}")
         address := produce("text", "getelementptr i64, ptr {owner.code}, i64 {place}")
         Place(models[owner.type].fields[place].type, "field", address, owner)
+
+    # A field that only some cases have, as in shape.radius. If the shape is another case, the program stops.
+    case_place(owner: Value, name, at) =
+        cases := models[owner.type].cases
+        having := cases.where(it.place(name) >= 0)
+        place := having[0].place(name)
+        type := having[0].fields[place].type
+        if having.any(it.place(name) != place or it.fields[place].type != type):
+            mistake(at, "\"{name}\" is not the same in every case; use match to get it: {having[0].name}({having[0].fields.map(.name).join(", ")}): ...")
+        if having.length < cases.length:
+            n := fresh()
+            fits := Value("bool", "false")
+            number := load("int", owner.code)
+            for case in having: fits = produce("bool", "or i1 {fits.code}, {produce("bool", "icmp eq i64 {number.code}, {case.number}").code}")
+            branch(fits, "right{n}", "wrong{n}")
+            label("wrong{n}")
+            stop(constant("only {having.map(.name).join(" and ")} {if having.length == 1: "has" else: "have"} \"{name}\", and this {owner.type} is something else"), at)
+            jump("right{n}")
+            label("right{n}")
+        Place(type, "field", Value("text", field_address(owner, place + 1)), owner)
+
+    # shape is Circle
+    case_value(node: Node) =
+        value := look(node.parts[0])
+        if not (node.name in CASES): mistake(node.line, "\"is\" needs a case of a model, and \"{node.name}\" is not one")
+        case := CASES[node.name]
+        if value.type in [UNKNOWN, NEVER]: return Value("bool", "false")
+        if value.type != case.case_of and value.type != "{case.case_of}?":
+            mistake(node.line, "{node.name} is one of the cases of {case.case_of}, but this is {a(value.type)}")
+        if not is_maybe(value.type): return produce("bool", "icmp eq i64 {load("int", value.code).code}, {case.number}")
+        n := fresh()
+        answer := slot("bool")
+        keep(Value("bool", "false"), answer)
+        branch(produce("bool", "icmp eq ptr {value.code}, null"), "end{n}", "more{n}")
+        label("more{n}")
+        keep(produce("bool", "icmp eq i64 {load("int", value.code).code}, {case.number}"), answer)
+        jump("end{n}")
+        label("end{n}")
+        load("bool", answer)
+
+    # What a name in a case stands for. The test of the case has already passed.
+    part_value(node: Node) =
+        value := look(node.parts[0])
+        if value.type in [UNKNOWN, NEVER]: return unknown()
+        place := int(node.type)
+        load(CASES[node.name].fields[place].type, field_address(value, place + 1))
+
+    # A case without fields needs no memory of its own.
+    bare_case(case: Model) = Value(case.case_of, "@\"case {case.name}\"")
 
     # An empty list or map that a field starts with is only made when it is needed: until then the field holds null.
     # That is for models that there can be many of: those in the type of a list, a map or their own fields. The others
@@ -2298,11 +2432,12 @@ model Compiler:
     has_call(node: Node) = node.kind in ["call", "apply", "method", "try", "do", "nested"] or node.parts.any(has_call(it)) or node.body.any(has_call(it)) or node.other.any(has_call(it))
 
     starts_unused(holder) =
-        if holder not in models or holder.starts_with("__") or holder in ["Request", "Response", "Upload"]: return false
+        if holder not in models or holder.starts_with("__") or models[holder].cases or holder in ["Request", "Response", "Upload"]: return false
         if holder not in plentiful:
             is_many := models[holder].fields.any(holds(it.type, holder))
             for item in models.values():
                 if item.fields.any(is_collection(it.type) and holds(it.type, holder)): is_many = true
+                if item.cases.any(case => case.fields.any(holds(it.type, holder))): is_many = true
                 for function in item.methods.values():
                     if function.inputs.any(is_collection(it.type) and holds(it.type, holder)): is_many = true
             for function in functions.values():
@@ -2334,9 +2469,9 @@ model Compiler:
     put(target: Node, place: Place, value: Value, at) =
         if place.where == "list": refine(target.parts[0], "[{value.type}]")
         if place.where == "map": refine(target.parts[0], "\{{key_type(place.owner.type)}: {value.type}\}")
-        if place.type != UNKNOWN and join_types(place.type, value.type) != place.type:
-            mistake(at, "this holds {a(place.type)}, so it cannot become {a(value.type)}{maybe_hint(place.type, value.type)}")
-        new := convert(value, place.type)
+        if place.type != UNKNOWN and not accepts(place.type, value.type):
+            mistake(at, "this holds {a(place.type)}, so it cannot become {a(value.type)}")
+        new := convert(value, place.type, if place.where == "field": target.name else: "the new item", at)
         if place.where == "list": call_at("Nothing", for_items("rt_set", place.type), [place.owner, place.position, to_item(new)], at)
         if place.where == "map": call("Nothing", "rt_map_set", [place.owner, place.position, to_item(new)])
         if place.where == "field":
@@ -2345,6 +2480,10 @@ model Compiler:
             before := if guarded: produce("int", "load i64, ptr {place.owner.code}") else: owner
             keep(Value(place.type, new.code), place.owner.code)
             if guarded: keep_rules(owner, [models[owner.type].place(target.name)], [before], at)
+
+    # Whether a variable's type is written, as in found: [Item] = []. It does not become "or nothing" by itself.
+    is_main_name(name) = scope.function == "" or name not in scope.locals
+    has_written_type(name) = "{if is_main_name(name): "" else: scope.version} {name}" in fixed
 
     # What is put into a list or map tells us more about the type of the variable that holds it.
     refine(node: Node, type) =
@@ -2359,6 +2498,7 @@ model Compiler:
         types := if node.name in scope.locals: scope.types else: main_types
         if not (node.name in types): return
         better := join_types(types[node.name], type)
+        if has_written_type(node.name) and inmost(better) == "{inmost(types[node.name])}?": return
         if better != "": types[node.name] = better
 
     # What is known so far about the type of a variable, or of an item inside it
@@ -2392,11 +2532,12 @@ model Compiler:
         main_types[name] = new
         keep(convert(value, new), "@\"g_{name}\"")
 
-    store(name, value: Value, at) =
+    store(name, given: Value, at) =
+        old := type_now(name)
+        value := if given.type == "{old}?" and has_written_type(name): convert(given, old, name, at) else: given
         if is_main(name):
             store_main(name, value, at)
             return
-        old := scope.types.get(name, UNKNOWN)
         new := join_types(old, value.type)
         if new == "" and name.starts_with(" try"): mistake(at, "this try gives {a(old)} or {a(value.type)}; both must be the same type")
         if new == "": mistake(at, "\"{name}\" already holds {a(old)}, so it cannot become {a(value.type)}")
@@ -2582,6 +2723,7 @@ model Compiler:
             return true
         value := expression(node.parts[0], scope.result)
         needs_value(value, node.line)
+        scope.is_firm = true
         give(as_written(node.parts[0], value))
         true
 
@@ -2594,14 +2736,11 @@ model Compiler:
         type := scope.written
         if type == "" or value.type in [type, UNKNOWN, NEVER] or type == "Response": return value
         if type == "Nothing": mistake(node.line, "\"{shown_name()}\" gives nothing back, as its result type says, so it cannot give {a(value.type)}")
-        if value.type == "{type}?":
-            call_at("Nothing", "rt_not_missing", [value, constant("the result of {shown_name()}")], node.line)
-            return Value(type, value.code)
-        if join_types(type, value.type) != type: mistake(node.line, "\"{shown_name()}\" must give {a(type)}, not {a(value.type)}")
+        if not accepts(type, value.type): mistake(node.line, "\"{shown_name()}\" must give {a(type)}, not {a(value.type)}")
         if is_collection(type):
             refine(node, type)
             if known_type(node) == type: return Value(type, value.code)     # the next pass makes it with this type
-        convert(value, type)
+        convert(value, type, "the result of {shown_name()}", node.line)
 
     # In a function that gives a Response somewhere, everything else that it gives becomes one too.
     give(given: Value) =
@@ -2621,9 +2760,10 @@ model Compiler:
         if inner.kind == "try": return attempt(inner, tail)
         value := expression(inner, if tail: scope.result else: UNKNOWN)
         if tail and value.type != "Nothing":
+            if not (inner.kind in ["call", "method", "apply", "impossible"]) or value.type == "Response": scope.is_firm = true
             give(as_written(inner, value))
             return true
-        if not tail and not (inner.kind in ["call", "method", "apply"]):
+        if not tail and not (inner.kind in ["call", "method", "apply", "impossible"]):
             mistake(node.line, "this value is not used; print it, store it or remove it")
         if not tail and inner.kind == "method" and inner.name in GIVES_NEW and not models.values().any(inner.name in it.methods):
             what := if value.type == "text": "text" else: "list"
@@ -2826,16 +2966,16 @@ model Compiler:
         for j, argument in ordered: filled(argument, instance, inputs[j].name)
         call_version(instance, values, at)
 
+    # Whether a value can go where this type is needed. One that can be nothing is checked while the program runs.
+    accepts(type, given) = given == "{type}?" or join_types(type, given) == type
+
     # A value for an input, which may need a certain type
     fit(input: Input, value: Value, at) =
         needs_value(value, at)
         if input.type == "": return value
-        if is_maybe(value.type) and value.type == "{input.type}?":
-            call_at("Nothing", "rt_not_missing", [value, constant(input.name)], at)
-            return Value(input.type, value.code)
-        if join_types(input.type, value.type) != input.type:
+        if not accepts(input.type, value.type):
             mistake(at, "\"{input.name}\" must be {a(input.type)}, not {a(value.type)}")
-        convert(value, input.type)
+        convert(value, input.type, input.name, at)
 
     # A function may have filled an empty list that it was given.
     filled(node: Node, instance: Instance, name) =
@@ -2974,8 +3114,17 @@ model Compiler:
         if value.type == UNKNOWN: return constant("null")
         if value.type.has("=>"): mistake(at, "a function cannot become JSON")
         if value.type.has("table "): mistake(at, "a table cannot become JSON; use what .all() gives")
+        no_cases(value.type, at, {})
         uses_models = true
         call_at("text", "rt_to_json", [to_item(value), constant(value.type)], at)
+
+    # JSON has no way to say which case a value is.
+    no_cases(type, at, seen: {text: bool}) =
+        for word in type.replace("[", " ").replace("]", " ").replace("\{", " ").replace("}", " ").replace(":", " ").replace("?", " ").split():
+            if not (word in models) or word in seen: continue
+            seen[word] = true
+            if models[word].cases: mistake(at, "{word} has cases, so it cannot be JSON; use a model with fields for that")
+            for field in models[word].fields: no_cases(field.type, at, seen)
 
     # A type that is given as an input, such as Person or [Person]
     written_type(node: Node) =
@@ -2992,6 +3141,7 @@ model Compiler:
             if given.length != 2: mistake(at, "{name} needs 2 inputs, but got {given.length}")
             first := check_inputs_of(name, [expression(given[0], UNKNOWN)], ["text"], at)[0]
             type := written_type(given[1])
+            if name == "from_json": no_cases(type, at, {})
             check_type(type, at)
             uses_models = true
             if name == "from_json": return from_item(call_at("int", "rt_from_json", [first, constant(type)], at), type)
@@ -3132,6 +3282,8 @@ model Compiler:
             scope.returns.Nothing = true
         if scope.returns.length == 0: scope.returns[NEVER] = true    # it ends with a loop that goes on forever
         result := UNKNOWN
+        # some ways to go end with a call that gives a value, but others give none: then the function gives none
+        if "Nothing" in scope.returns and not scope.is_firm: scope.returns = {Nothing = true}
         for type in scope.returns.keys().sort():
             joined := if "Response" in scope.returns and type != "Nothing" and result != "Nothing": "Response" else: join_types(result, type)
             if joined == "":
@@ -3163,6 +3315,9 @@ model Compiler:
 
     new_item(item: Model, given: [Node], at) =
         fields := item.fields
+        if item.cases: mistake(at, "{item.name} is made with one of its cases, such as {item.cases[0].name}{if item.cases[0].fields: "(...)" else: ""}")
+        if item.case_of != "" and not fields and not given: return bare_case(item)
+        first := if item.case_of == "": 0 else: 1                    # a case keeps its number before its fields
         ordered := in_order(item.name, given, fields.map(.name), fields.map(.default), at)
         needed := fields.where(x => x.default.length == 0).length
         shown := "{item.name}({fields.map(.name).join(", ")})"
@@ -3173,14 +3328,15 @@ model Compiler:
             if j >= ordered.length and field.default.length == 0: mistake(at, "\"{field.name}\" needs a value")
             value := expression(if j < ordered.length: ordered[j] else: field.default[0], field.type)
             needs_value(value, at)
-            if join_types(field.type, value.type) != field.type:
+            if not accepts(field.type, value.type):
                 mistake(at, "\"{field.name}\" must be {a(field.type)}, not {a(value.type)}")
             source := if j < ordered.length: ordered[j] else: field.default[0]
             if source.kind in ["list", "map"] and not source.parts and starts_unused(item.name): values.add(Value(field.type, "null"))
-            else: values.add(convert(value, field.type))
-        new := new_model(item.name, max(fields.length, 1), values.any(v => is_pointer(v.type)))
+            else: values.add(convert(value, field.type, field.name, at))
+        new := new_model(if first == 1: item.case_of else: item.name, max(fields.length, 1) + first, values.any(v => is_pointer(v.type)))
+        if first == 1: keep(whole(item.number), new.code)
         for j, value in values:
-            address := produce("text", "getelementptr i64, ptr {new.code}, i64 {j}")
+            address := produce("text", "getelementptr i64, ptr {new.code}, i64 {j + first}")
             keep(value, address.code)
         if has_rules(item.name, UNKNOWN_NODE): keep_rules(new, [], [], at)
         new
@@ -3235,6 +3391,11 @@ model Compiler:
         else if kind == "map": map_value(node, wanted)
         else if kind == "binary": binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line)
         else if kind == "compare": compare_value(node)
+        else if kind == "case": case_value(node)
+        else if kind == "part": part_value(node)
+        else if kind == "impossible":
+            leave("unreachable")
+            never()
         else if kind == "logic": logic_value(node, false)
         else if kind == "not": produce("bool", "xor i1 {condition(node.parts[0], node.line, "\"not\"").code}, true")
         else if kind == "negative": negative_value(node)
@@ -3264,13 +3425,15 @@ model Compiler:
         if name in skipped:
             mistake(node.line, "\"{name}\" belongs to a main program that does not run now; give it a fixed value with :: to use it here")
         if name == "nothing": return Value("nothing", "null")
+        if name in CASES and not CASES[name].fields: return bare_case(CASES[name])
         if name == "PI": return Value("float", "0x400921FB54442D18")   # 3.141592653589793, unless the program has its own PI
-        if is_builtin(name) or name in outside or name in models or name in TYPES:
+        if is_builtin(name) or name in outside or name in models or name in TYPES or name in CASES:
             mistake(node.line, "to use \"{name}\" as a value, put it in a small function: x => {name}(x)")
         known := scope.locals.keys()
         known.add_all(main.locals.keys())
         known.add_all(functions.keys())
         known.add_all(models.keys())
+        known.add_all(CASES.keys())
         mistake(node.line, "nothing is called \"{name}\"{hint_or_guess(NAME_HINTS, name, known)}")
 
     list_value(node: Node, wanted) =
@@ -3460,7 +3623,7 @@ model Compiler:
             mistake(at, "{name} needs {wanted.length} input{plural(wanted.length)}, but got {values.length}")
         new: [Value] = []
         for j, value in values:
-            if join_types(wanted[j], value.type) != wanted[j]:
+            if not accepts(wanted[j], value.type):
                 mistake(at, "{name} needs {a(wanted[j])} here, not {a(value.type)}")
             new.add(convert(value, wanted[j]))
         new
@@ -3515,9 +3678,9 @@ model Compiler:
         refine(holder, "[{value.type}]")
         joined := join_types(type, value.type)
         # a variable's own type may still widen from whole numbers to decimals
-        if joined != type and type != UNKNOWN and (joined == "" or holder.kind != "name"):
+        if joined != type and type != UNKNOWN and value.type != "{type}?" and (joined == "" or holder.kind != "name"):
             mistake(at, "this list holds {a(type)}, not {a(value.type)}")
-        to_item(convert(value, type))
+        to_item(convert(value, type, "the new item", at))
 
     # Adds the items of another list: items.add_all(others) or items += others
     extend(owner: Value, holder: Node, others: Node, what, at) =
@@ -3632,13 +3795,14 @@ model Compiler:
         type := UNKNOWN
         for value in values:
             joined := join_types(type, value.type)
-            if not (joined in ["int", "float", "text", UNKNOWN]): mistake(at, "{node.name} cannot compare {a(type)} with {a(value.type)}")
+            if not (joined in ["int", "float", "text", UNKNOWN] or is_clock(joined)): mistake(at, "{node.name} cannot compare {a(type)} with {a(value.type)}")
             type = joined
         if type == UNKNOWN: return unknown()
         result := convert(values[0], type)
         for value in values[1..]:
             other := convert(value, type)
-            test := compare(if node.name == "min": "<" else: ">", other, result)
+            sides := if is_clock(type): [stamp(other, at), stamp(result, at)] else: [other, result]
+            test := compare(if node.name == "min": "<" else: ">", sides[0], sides[1])
             result = produce(type, "select i1 {test.code}, {llvm_type(type)} {other.code}, {llvm_type(type)} {result.code}")
         result
 
@@ -3793,7 +3957,10 @@ model Compiler:
         lines: [text] = []
         for name, item in models:
             fields := item.fields.map(x => "{x.name}\t{shown_type(x.type)}").join("\t")
-            lines.add("\n@{name}\t{fields}")
+            lines.add("\n@{name}\t{if item.cases: "#" else: fields}")
+            for j, case in item.cases:
+                shown := case.fields.map(x => "\t{x.name}\t{shown_type(x.type)}").join("")
+                lines.add("\n@{name}#{j}\t{case.name}{shown}")
         "|{lines.join("")}\n"
 
     value_text(value: Value, at) =
@@ -3944,15 +4111,17 @@ model Compiler:
 
     if_value(node: Node, wanted) =
         at := node.line
-        is_simple := node.flag and node.body.length == 1 and node.other.length == 1
-        if is_simple: is_simple = node.body[0].kind == "do" and node.other[0].kind == "do"
+        given := node.body.where(it.kind == "set" and it.parts[1].kind == "part")      # the names in a case
+        is_simple := node.flag and node.body.length == given.length + 1 and node.other.length == 1
+        if is_simple: is_simple = node.body[-1].kind == "do" and node.other[0].kind == "do"
         if not is_simple: mistake(at, "an if used as a value needs one value after if and one after else")
         test := condition(node.parts[0], at, "the \"if\" test")
         n := fresh()
         branch(test, "yes{n}", "no{n}")
         outer := scope.lines                        # both types must be known before either value can be stored
         scope.lines = []
-        yes := expression(node.body[0].parts[0], wanted)
+        for set in given: set_value(set)
+        yes := expression(node.body[-1].parts[0], wanted)
         yes_lines := scope.lines
         scope.lines = []
         no := expression(node.other[0].parts[0], wanted)
@@ -3991,6 +4160,7 @@ model Compiler:
             methods := models[scope.owner].methods
             if name in methods: return call_function(methods[name], [name_value(Node("name", at, "self"))], node.parts, at)
         if name in models: return new_item(models[name], node.parts, at)
+        if name in CASES: return new_item(CASES[name], node.parts, at)
         if name in outside: return call_outside(name, node.parts, at)
         if name == "read" and node.parts.length == 2: return standard(name, Standard(["text", "text"], "text", "rt_read_or", true), [], node.parts, at)
         if name in FUNCTIONS: return standard(name, FUNCTIONS[name], [], node.parts, at)
@@ -4107,8 +4277,12 @@ model Compiler:
 
     # checks
 
-    convert(value: Value, type) =
+    # name: what the value is for, if it can be nothing where that is not allowed
+    convert(value: Value, type, name = "this value", at = 0) =
         if value.type == type: return value
+        if value.type == "{type}?":
+            call_at("Nothing", "rt_not_missing", [value, constant(name)], if at > 0: at else: line)
+            return Value(type, value.code)
         if value.type == "int" and type == "float": return produce("float", "sitofp i64 {value.code} to double")
         if value.type in [UNKNOWN, NEVER]: return Value(type, zero(type))
         if is_list(type) or is_map(type):
@@ -4134,9 +4308,6 @@ model Compiler:
         else if is_map(type): "\{{key_type(type)}: {written(item_type(type))}\}"
         else if is_maybe(type): "{type[0..-2]} or nothing"
         else: type
-
-    # What to do when something that can be nothing is kept where a model is needed
-    maybe_hint(old, new) = if is_maybe(new) and old == new[0..-2]: "; first check it, with a function such as sure(x: {old}): {old} = x" else: ""
 
     # A type in words
     a(type) =
@@ -4592,8 +4763,8 @@ body := parser.program()
 
 # Whether a value is the same in every run, so that other files and tests can use it
 is_fixed(node: Node, constants: {text: bool}) =
-    if node.kind == "name": return node.name in constants or node.name in parser.functions
-    if node.kind == "call" and not (node.name in parser.models or node.name in TYPES): return false
+    if node.kind == "name": return node.name in constants or node.name in parser.functions or node.name in CASES
+    if node.kind == "call" and not (node.name in parser.models or node.name in CASES or node.name in TYPES): return false
     if node.kind in ["method", "apply", "try"]: return false
     node.kind == "lambda" or node.parts.all(x => is_fixed(x, constants))
 
@@ -4753,6 +4924,115 @@ add_library(file, text_so_far) =
 
 library_text := LINES.join("\n")
 for file in LIBRARY: library_text = add_library(file, library_text)
+
+# match shape: with Circle(radius): ... tests which case the shape is, then gives radius its value. This is worked out
+# after everything is read, because a case can be made further down or in another file.
+is_case(node: Node) = node.kind in ["name", "call"] and node.name in CASES
+
+# Shape.Circle(2) means Circle(2).
+without_model(node: Node) =
+    if node.kind in ["method", "field"] and node.name in CASES and node.parts[0].kind == "name" and node.parts[0].name == CASES[node.name].case_of:
+        node.kind = if node.kind == "method": "call" else: "name"
+        node.parts = node.body                     # what is in the brackets
+        node.body = []
+
+# The test for a case. new gets the lines that give the names in it their values. The result's flag says whether it
+# covers all of its case.
+case_test(subject: Node, wanted: Node, new: [Node]) =
+    item := CASES[wanted.name]
+    line := wanted.line
+    test := Node("case", line, wanted.name, [subject], [], [], true)
+    if wanted.kind == "name": return test
+    names := item.fields.map(.name)
+    if wanted.parts.length != names.length:
+        mistake(line, "{item.name}({names.join(", ")}) has {names.length} value{if names.length == 1: "" else: "s"}, not {wanted.parts.length}; write _ for one that is not needed")
+    for j, given in wanted.parts:
+        part := if given.kind == "named": given.parts[0] else: given
+        place := if given.kind == "named": names.find(given.name) else: j
+        if place < 0: mistake(line, "{item.name} has no field called \"{given.name}\"")
+        value := Node("part", line, item.name, [subject], [], [], false, "{place}")
+        without_model(part)
+        if part.kind == "name" and part.name != "nothing" and not is_case(part):
+            if part.name != "_": new.add(Node("set", line, ":=", [Node("name", line, part.name), value]))
+        else:
+            inner := if is_case(part): case_test(value, part, new) else: Node("compare", line, "==", [value, part])
+            is_whole := is_case(part) and inner.flag and models_cases(part.name) == 1
+            test = Node("logic", line, "and", [test, inner], [], [], test.flag and is_whole)
+    test
+
+models_cases(case_name) = parser.models[CASES[case_name].case_of].cases.length
+
+# The names in a case only exist there, so another case can use the same name for something else.
+rename(nodes: [Node], names: {text: text}) =
+    for node in nodes:
+        if node.kind in ["name", "call"] and node.name in names: node.name = names[node.name]
+        for j, name in node.names: node.names[j] = names.get(name, name)
+        inner := names
+        if node.kind == "lambda":
+            inner = names.copy()
+            for input in SMALL_FUNCTIONS[node.type].inputs: inner.remove(input.name)
+            rename(SMALL_FUNCTIONS[node.type].body, inner)
+        rename(node.parts, inner)
+        rename(node.body, inner)
+        rename(node.other, inner)
+
+case_count := 0
+
+# Changes the tests of one match. covered gets the names of the cases that are certain to be dealt with.
+expand_test(node: Node, covered: {text: bool}, new: [Node]) =
+    if node.kind == "logic":
+        for j in 0..1: node.parts[j] = expand_test(node.parts[j], covered, new)
+        if new: mistake(node.line, "cases that share a line cannot give names their values; write only the names of the cases")
+        return node
+    if node.kind != "compare" or node.type != "match": return node
+    without_model(node.parts[1])
+    if not is_case(node.parts[1]): return node
+    test := case_test(node.parts[0], node.parts[1], new)
+    if test.flag: covered[node.parts[1].name] = true
+    test
+
+expand_match(first: Node) =
+    covered: {text: bool} = {}
+    of := ""
+    node := first
+    while true:
+        new: [Node] = []
+        node.parts[0] = expand_test(node.parts[0], covered, new)
+        if of == "" and covered: of = CASES[covered.keys()[0]].case_of
+        if new:
+            names: {text: text} = {}
+            for set in new:
+                case_count++
+                name := set.parts[0].name
+                if name in names: mistake(set.line, "\"{name}\" is there twice in this case")
+                names[name] = "{name}'{case_count}"
+            rename(node.body, names)
+            for set in new: set.parts[0].name = names[set.parts[0].name]
+            node.body = new + node.body
+        if node.flag and node.other[0].kind == "do" and node.other[0].parts[0].type == "more": node = node.other[0].parts[0]
+        else: break
+    if of == "" or node.flag: return
+    missing := parser.models[of].cases.map(.name).where(not (it in covered))
+    if missing: mistake(first.line, "this match leaves out {missing.join(", ")}; add {if missing.length == 1: "it" else: "them"}, or else:")
+    node.flag = true
+    node.other = [Node("do", node.line, "", [Node("impossible", node.line)])]
+
+expand_cases(nodes: [Node]) =
+    for node in nodes:
+        without_model(node)
+        if node.kind == "if" and node.type == "match": expand_match(node)
+        expand_cases(node.parts)
+        expand_cases(node.body)
+        expand_cases(node.other)
+
+if CASES:
+    expand_cases(body)
+    expand_cases(shared_constants)
+    for name, function in parser.functions: expand_cases(function.body)
+    for name, item in parser.models:
+        for method_name, method in item.methods: expand_cases(method.body)
+    for test in parser.tests: expand_cases(test.body)
+    for key in SMALL_FUNCTIONS.keys(): expand_cases(SMALL_FUNCTIONS[key].body)
 
 # A route's function can take what was sent as JSON, with its type: add_user(user: User) = ..., or the request as
 # well: change_stock(request, change: StockChange) = ... The route then reads request.text into that type.

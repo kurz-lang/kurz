@@ -1,0 +1,3 @@
+letters_python.kurz, line 1: text has no function called "isalpha"; write .is_letter()
+    print("a".isalpha())
+exit 1

@@ -1,6 +1,6 @@
 # Kurz
 
-> The whole Kurz language. A small compiled language that looks like Python but is not: use only what is here. The short version is llms.txt.
+> The whole Kurz language. A small compiled language that looks like Python but is not: use only what is here. The short version is llms.txt, with llms-web.txt for JSON, databases and the web.
 
 `kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`. Docs: https://theabdullahsaleem.github.io/kurz/
 
@@ -36,12 +36,13 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - A function can be written inside another function. It can read the outer variables, but not set them.
 - `check(balance >= 0)` or `check(balance >= 0, "message")` as a line in a model is a rule. It is checked when a model is made (also by `from_json`), when a field is set from outside, and after its functions are called from outside; if it fails, the fields get their old values back and the program stops with an error.
 - Models: typed fields, then functions that use them by name; `self` is the item. A model with functions called `plus`, `minus`, `times` or `divided` can use `+ - * /`: `a + b * 2`. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing` can be `nothing`; test it with `if item.next:`; given to a function that needs an `Item`, it is checked when the program runs. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
+- A model can be one of several kinds, each on a line of its own: `model Shape:` and below it `Circle(radius: float)`, `Box(width: float, height: float)`, `Empty`; simple ones share a line: `Red, Green, Blue`. Make one with `Circle(2)` or `Empty`. `match shape:` with `Circle(r): PI * r * r`, `Box(w, _): w`, `Empty: 0.0` must have every kind or `else:`; patterns can hold values and patterns: `Box(_, Circle(r))`, `Symbol("if")`. `if shape is Circle: print(shape.radius)`, `shape is not Box`. Such a model can have functions, but no other fields, no JSON and no tables. A `match` cannot be inside brackets.
 - `test "adds": check(add(2, 3) == 5)` at the top level; in tests the main program does not run, only `::` constants exist.
 - Positions start at 0, `-1` is the last, `items[0..2]` is a part.
 
 ## Built in
 
-- Text: `.length .has .starts_with .ends_with .find` (-1 if missing) `.replace .trim .lower .upper .title .repeat .split(",") .split()` (at spaces) `.words()` (without signs) `.before("=") .after("=")` (the first match) `.lines() .characters() .bytes() .wrap(30)`, and `.any .all .where .map .count` on the characters: `word.any(it in "aeiou")`. `int("42") float("2.5") text(42) int(true)`
+- Text: `.length .has .starts_with .ends_with .find` (-1 if missing) `.replace .trim .lower .upper .title .repeat .split(",") .split()` (at spaces) `.words()` (without signs) `.before("=") .after("=")` (the first match) `.is_digit() .is_letter() .is_space()` (all of it, and not empty) `.lines() .characters() .bytes() .wrap(30)`, and `.any .all .where .map .count` on the characters: `word.any(it in "aeiou")`. `int("42") float("2.5") text(42) int(true)`
 - Maths: `sqrt power abs round floor ceil` (the last three give int; `round(x, 2)` a float) `sin cos tan log exp PI`
 - Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .first() .last() .find .join(", ")`; `items += others`; new lists: `a + b`, `[0] * 8`, `.sort() .reverse() .copy()`. `.map(f) .where(f) .any(f) .all(f)`; `.sum .sort .min .max .average`, with or without a function (`.min(f)` and `.max(f)` give the item). `.sort(-.age, .name)` (by several things), `.top(3)` (largest first), `.count()` (a map of how often each is there), `.count(.city)`, `.count(x => x > 5)` (how many pass), `.group(.city)` (a map of lists), `.by(.id)` (a map from each id to its item), `.unique() .flat()` (one list from a list of lists) `.chunks(3)`. `.heap_push(x)` and `.heap_pop()` (the smallest first) keep a list as a priority queue
 - Maps: `{name = "Ana", "full name" = "Ana K", (who) = "Bo"}`: a word is the key, `(who)` uses a value; `{1 = "one"}`. `ages.Ana` (stops if missing), `ages.Ana = 30`; `ages[name]`, `ages["full name"]`. `counts[word] += 1` starts at 0, `groups[key].add(x)` with an empty list, `sales[shop][item] += 1` with an empty map. `"Ana" in ages`. A set is a map to bool: `seen := {}`, `seen.add(word)`. `.get(key, other) .remove .keys() .values() .length .copy() .map(f)` (of the values) `.sort()` (by key) `.top(3)`. Keys are all text or all int, in the order added.
@@ -130,5 +131,5 @@ int is `int64_t`, float `double`, bool `bool`, text `const char *`.
 - No running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()` or single quotes.
 - No `->`: a result type is optional and goes before the `=`, as in `f(x: int): int = x`.
-- An `Item or nothing` cannot go into a list of `Item`, even after a test; give it to a function that needs an `Item` first, or use `[Item or nothing]`.
+- A list `[Item]` cannot hold `nothing`: putting an `Item or nothing` into it is checked when the program runs. Use `[Item or nothing]` for both.
 - Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.

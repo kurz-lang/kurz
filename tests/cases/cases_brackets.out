@@ -1,0 +1,3 @@
+cases_brackets.kurz, line 4: each case of a match needs a line of its own, which is not possible inside ( ) or [ ]; put the match in a function
+    print([A(1)].map(s => match s:
+exit 1

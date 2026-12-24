@@ -1,0 +1,13 @@
+design    Ana  2026-12-21 to 2026-12-23 ###
+texts     Bo   2026-12-21 to 2026-12-22 ##
+database  Ana  2026-12-24 to 2026-12-29 ...######
+pages     Bo   2026-12-24 to 2026-12-30 ...#######
+payments  Ana  2026-12-30 to 2027-01-01 .........###
+testing   Cy   2027-01-04 to 2027-01-05 ..............##
+launch    Ana  2027-01-06 to 2027-01-06 ................#
+finished on 2027-01-06, after 17 days
+Ana: 11 days of work
+Bo: 7 days of work
+Cy: 2 days of work
+cannot plan: a circle: a -> b -> a
+cannot plan: a needs x, which does not exist

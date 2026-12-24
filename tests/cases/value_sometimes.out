@@ -1,0 +1,3 @@
+value_sometimes.kurz, line 1: "f" gives a value in some cases but not in others
+    f(x) =
+exit 1

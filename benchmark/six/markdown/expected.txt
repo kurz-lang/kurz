@@ -1,0 +1,17 @@
+<h1>Trip <em>plan</em></h1>
+<p>We leave on <strong>Monday</strong> &amp; come back <code>soon</code>. Bring a <a href="https://example.com/map">map</a>.</p>
+<h2>Packing</h2>
+<ul>
+  <li>shoes</li>
+  <li><strong>warm</strong> coat</li>
+  <li>tea</li>
+</ul>
+<ol>
+  <li>eat</li>
+  <li>walk</li>
+</ol>
+<blockquote>Not all who wander are lost.</blockquote>
+<pre>if a &lt; b:
+    print(a)</pre>
+<p>The end.</p>
+116700

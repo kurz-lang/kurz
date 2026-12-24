@@ -1,0 +1,3 @@
+cases_fields.kurz, line 1: "Shape" has cases, so its fields belong in them: Circle(name: text)
+    model Shape:
+exit 1

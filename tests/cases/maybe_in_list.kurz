@@ -1,5 +1,9 @@
+# A value that can be nothing goes where one is needed, and is checked while the program runs.
 model Node:
+    name: text
     next: Node or nothing = nothing
-a := Node(Node())
+a := Node("a", Node("b"))
 items: [Node] = []
 if a.next: items.add(a.next)
+print(items.map(.name))
+items.add(items[0].next)

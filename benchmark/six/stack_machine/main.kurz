@@ -1,0 +1,164 @@
+# Compiles a small language to instructions and runs them.
+model Node:
+    Number(value: int)
+    Variable(name: text)
+    Binary(sign: text, left: Node, right: Node)
+    Set(name: text, value: Node)
+    While(test: Node, body: [Node])
+    If(test: Node, body: [Node], other: [Node])
+    Print(value: Node)
+
+LEVELS :: [["==", "<", ">"], ["+", "-"], ["*", "/", "%"]]
+
+model Parser:
+    tokens: [text]
+    pos: int = 0
+
+    peek() = if pos < tokens.length: tokens[pos] else: ""
+
+    next() =
+        pos++
+        tokens[pos - 1]
+
+    expect(token: text) =
+        found := next()
+        if found != token: fail("expected {token}, not {found}")
+
+    expression(level = 0): Node =
+        if level == LEVELS.length:
+            token := next()
+            if token == "(":
+                inner := expression()
+                expect(")")
+                return inner
+            return if token.is_digit(): Number(int(token)) else: Variable(token)
+        left := expression(level + 1)
+        while peek() in LEVELS[level]: left = Binary(next(), left, expression(level + 1))
+        left
+
+    block(): [Node] =
+        expect("\{")
+        body: [Node] = []
+        while peek() != "}": body.add(statement())
+        next()
+        body
+
+    statement(): Node =
+        word := next()
+        if word == "while": return While(expression(), block())
+        if word == "if":
+            test, body := expression(), block()
+            other: [Node] = []
+            if peek() == "else":
+                next()
+                other = block()
+            return If(test, body, other)
+        node := Print(Number(0))
+        if word == "print": node = Print(expression())
+        else:
+            expect("=")
+            node = Set(word, expression())
+        expect(";")
+        node
+
+model Instruction:
+    name: text
+    value: int
+
+model Compiler:
+    code: [Instruction] = []
+    names: [text] = []
+
+    emit(name: text, value = 0) =
+        code.add(Instruction(name, value))
+        code.length - 1
+
+    place(name: text) =
+        if name not in names: names.add(name)
+        names.find(name)
+
+    compile(node: Node) =
+        match node:
+            Number(value): emit("push", value)
+            Variable(name): emit("load", place(name))
+            Binary(sign, left, right):
+                compile(left)
+                compile(right)
+                emit(sign)
+            Set(name, value):
+                compile(value)
+                emit("store", place(name))
+            While(test, body):
+                start := code.length
+                compile(test)
+                leave := emit("jump_if_zero")
+                block(body)
+                emit("jump", start)
+                code[leave].value = code.length
+            If(test, body, other):
+                compile(test)
+                skip := emit("jump_if_zero")
+                block(body)
+                leave := emit("jump")
+                code[skip].value = code.length
+                block(other)
+                code[leave].value = code.length
+            Print(value):
+                compile(value)
+                emit("print")
+
+    block(body: [Node]) =
+        for node in body: compile(node)
+
+run(code: [Instruction], size: int) =
+    stack: [int] = []
+    values := [0] * size
+    pos, steps := 0, 0
+    while pos < code.length:
+        now := code[pos]
+        pos++
+        steps++
+        match now.name:
+            "push": stack.add(now.value)
+            "load": stack.add(values[now.value])
+            "store": values[now.value] = stack.remove_last()
+            "jump": pos = now.value
+            "jump_if_zero":
+                if stack.remove_last() == 0: pos = now.value
+            "print": print(stack.remove_last())
+            else:
+                b, a := stack.remove_last(), stack.remove_last()
+                result := match now.name:
+                    "+": a + b
+                    "-": a - b
+                    "*": a * b
+                    "/": a // b
+                    "%": a % b
+                    "<": if a < b: 1 else: 0
+                    ">": if a > b: 1 else: 0
+                    else: if a == b: 1 else: 0
+                stack.add(result)
+    steps
+
+SOURCE :: "
+n = 1; longest = 0; best = 0;
+while n < 3000 \{
+    x = n; steps = 0;
+    while x > 1 \{
+        if x % 2 == 0 \{ x = x / 2; } else \{ x = 3 * x + 1; }
+        steps = steps + 1;
+    }
+    if steps > longest \{ longest = steps; best = n; }
+    n = n + 1;
+}
+print best; print longest; print (2 + 3) * 4 - 10 / 3;
+"
+spaced := SOURCE
+for sign in ["(", ")", ";"]: spaced = spaced.replace(sign, " {sign} ")
+parser := Parser(spaced.split())
+program: [Node] = []
+while parser.peek(): program.add(parser.statement())
+compiler := Compiler()
+compiler.block(program)
+for i, each in compiler.code[..<12]: print("{i:>3} {each.name:<13}{each.value}")
+print("{compiler.code.length} instructions, {run(compiler.code, compiler.names.length)} steps")
