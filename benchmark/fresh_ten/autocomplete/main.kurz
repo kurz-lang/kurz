@@ -1,0 +1,60 @@
+syllables := "ka lo mi ne ru ta shi po ve da gu ri so be fa no li tu ma ze".split(" ")
+
+model Node:
+    children: {text: Node}
+    count: int = 0
+
+model Match:
+    word: text
+    count: int
+
+seed := 42
+next_random(limit: int): int =
+    seed = (seed * 3877 + 29573) % 139968
+    return seed * limit // 139968
+
+make_word(): text =
+    word := ""
+    for i in 1..2 + next_random(3):
+        word += syllables[next_random(20)]
+    return word
+
+insert(root: Node, word: text) =
+    node := root
+    for letter in word:
+        if letter not in node.children:
+            node.children[letter] = Node({})
+        node = node.children[letter]
+    node.count += 1
+
+collect(node: Node, word: text, found: [Match]) =
+    if node.count > 0:
+        found.add(Match(word, node.count))
+    for letter, child in node.children:
+        collect(child, word + letter, found)
+
+complete(root: Node, prefix: text): [Match] =
+    found: [Match] := []
+    node := root
+    for letter in prefix:
+        if letter not in node.children:
+            return found
+        node = node.children[letter]
+    collect(node, prefix, found)
+    return found.sort(m => -m.count, m => m.word)
+
+root := Node({})
+for i in 1..100000:
+    insert(root, make_word())
+matches := 0
+best_total := 0
+for i in 0..<3000:
+    prefix := make_word()[0..3]
+    found := complete(root, prefix)
+    best := found[0..<min(3, found.length)]
+    matches += found.length
+    best_total += best.map(m => m.count).sum()
+    if i < 5:
+        print("{prefix}: {best.map(m => "{m.word} {m.count}").join(", ")}")
+print("matches", matches)
+print("best", best_total)

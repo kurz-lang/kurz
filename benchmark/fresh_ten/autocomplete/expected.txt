@@ -1,0 +1,7 @@
+lima: lima 95, limafa 8, limari 7
+lone: lone 70, lonetu 14, lonegu 11
+lika: lika 110, likapo 12, likashi 12
+mabe: mabe 82, mabeze 12, mabeli 9
+gugu: gugu 74, gugumi 11, guguta 9
+matches 134981
+best 327560

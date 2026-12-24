@@ -1,0 +1,9 @@
+airline     landed  diverted  departed   delay
+Eagle         9765       227      9765   15.59
+Delta         9774       222      9774   15.68
+Borealis      9808       214      9808   15.81
+Condor        9800       216      9800   15.93
+Falcon        9750       231      9750   15.96
+Aero          9762       231      9762   16.04
+longest queue 26
+end 151050

@@ -1,0 +1,17 @@
+next_term(term: text): text =
+    parts: [text] := []
+    i := 0
+    while i < term.length:
+        j := i
+        while j < term.length and term[j] == term[i]:
+            j += 1
+        parts.add("{j - i}{term[i]}")
+        i = j
+    return parts.join("")
+
+term := "1"
+for i in 1..49:
+    term = next_term(term)
+print("length", term.length)
+for digit in "123":
+    print(digit, term.count(digit))

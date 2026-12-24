@@ -1,0 +1,69 @@
+model Node:
+    count: int
+    order: int
+    letter: text
+    left: Node or nothing
+    right: Node or nothing
+
+make_text(length: int): text =
+    seed := 42
+    letters: [text] := []
+    for i in 1..length:
+        seed = (seed * 3877 + 29573) % 139968
+        a := seed % 26
+        seed = (seed * 3877 + 29573) % 139968
+        b := seed % 26
+        letters.add(char(97 + min(a, b)))
+    return letters.join("")
+
+take_smallest(nodes: [Node]): Node =
+    best := 0
+    for i, node in nodes:
+        if node.count < nodes[best].count or (node.count == nodes[best].count and node.order < nodes[best].order):
+            best = i
+    return nodes.remove_at(best)
+
+build_tree(counts: {text: int}, letters: [text]): Node =
+    nodes: [Node] := []
+    for letter in letters:
+        nodes.add(Node(counts[letter], nodes.length, letter, nothing, nothing))
+    order := nodes.length
+    while nodes.length > 1:
+        left := take_smallest(nodes)
+        right := take_smallest(nodes)
+        nodes.add(Node(left.count + right.count, order, "", left, right))
+        order += 1
+    return nodes[0]
+
+fill_codes(node: Node, code: text, codes: {text: text}) =
+    if node.left != nothing and node.right != nothing:
+        fill_codes(node.left, code + "0", codes)
+        fill_codes(node.right, code + "1", codes)
+    else:
+        codes[node.letter] = code
+
+decode(bits: text, root: Node): text =
+    letters: [text] := []
+    node := root
+    for bit in bits:
+        next := if bit == "0": node.left else: node.right
+        if next != nothing:
+            node = next
+        if node.letter != "":
+            letters.add(node.letter)
+            node = root
+    return letters.join("")
+
+message := make_text(1000000)
+counts: {text: int} := {}
+for letter in message:
+    counts[letter] += 1
+letters := counts.keys().sort()
+root := build_tree(counts, letters)
+codes: {text: text} := {}
+fill_codes(root, "", codes)
+bits := message.map(letter => codes[letter]).join("")
+for letter in letters:
+    print(letter, counts[letter], codes[letter])
+print("bits", bits.length)
+print("same", if decode(bits, root) == message: "yes" else: "no")
