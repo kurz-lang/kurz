@@ -1,0 +1,11 @@
+[35, 48] ["b"] 2
+true true [0, 2, 6]
+4 3 2 -1 -1
+cba 日én true
+2 2 3
+-----|abab||
+65 [233, 26085, 128512] B é 日 😀
+a!
+b!
+error on line 13: there is no letter with this number
+exit 1

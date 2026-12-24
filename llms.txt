@@ -35,7 +35,7 @@ if Box(2, 3) is Box: print(area(Box(2, 3)))
 
 - `x := 5` makes a variable, `x = 6` changes it, `TAX :: 0.2` is a constant. Types are worked out and never change: int, float, bool, text, `[int]`, `{text: int}`, models. Write one if needed: `found: [int] = []`, `half(x: float): float = x / 2`.
 - Text: only `"..."`, with values inside: `"{a} {b:.2f} {n:02}"`, `\{` for a bracket. Parts: `s[2..]`, `s[..<3]`, `items[-1]`.
-- `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10` does not, `10..0 by -2`, `(1..5).map(it * it)`. `.map` gives only the item; for positions too: `(0..<n).map(i => items[i])`.
+- `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10` does not, `10..0 by -2`, `(1..5).map(it * it)`. With positions: `items.map((i, x) => i * x)`. `0 <= x < n` works.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `match n:` also takes `1, 2:`, `3..9:`, `"a":` and `else:`, each on a line of its own, so not inside brackets.
 - Functions change the main program's variables with `=`; `:=` makes their own. Lists, maps and models are shared (`.copy()`); `==` compares what they hold.
 - `Item("tea", count = 3)`, `low, high := f(x)`, `(a, b) => a + b`, records where Python has tuples: `(name = "Ana", age = 30)`. Only models can be missing: `next: Item or nothing`, then `if item.next: ...`.
@@ -43,7 +43,7 @@ if Box(2, 3) is Box: print(area(Box(2, 3)))
 
 Built in:
 
-- Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .split(",") .split() .before("=") .after("=") .lines() .characters() .repeat(3) .is_digit() .is_letter() .is_space()`; `int("4") float("2.5") text(4)`
+- Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .split(",") .split() .before("=") .after("=") .lines() .characters() .reverse() .code() .is_digit() .is_letter() .is_space()`; `int("4") float("2.5") text(4) char(65) "-" * 5`
 - Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count(it > 2) .group(.city) .by(.id) .unique() .flat() .chunks(3)`, `.sort(-it.age, it.name)` gives a new list, `[0] * 8`, `.heap_push(x) .heap_pop()` (smallest first), `x in items`, `a + b`, `print(*items)`.
 - Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`, `ages.Ana`, `ages[name]` (stops if missing), `.get(key, other) .remove(key) .keys() .values() .sort()`, `key in ages`. `seen.add(key)` makes a set. Keys are text or int, in the order added.
 - `ask("Name? ") arguments() random(1, 6) min max sqrt power abs round(x, 2) floor ceil PI`, `read(path) write(path, text) append(path, text) file_exists(path)`, `now() today() parse_time("2026-12-21")` with `.year .add_days(30) .days_until(t) .date()`.

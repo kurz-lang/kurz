@@ -8,3 +8,6 @@ environment(name: text, other = "") =
 
 # Waits: wait(1.5) for one and a half seconds
 wait(seconds) = kurz_wait(float(seconds))
+
+# The letter with a number in Unicode: char(65) is A. "A".code() gives the number
+char(number: int) = kurz_char(number)

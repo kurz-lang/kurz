@@ -28,9 +28,9 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz was about as short as Python and Ruby, 12% shorter than JavaScript, 30% shorter than Rust and 45% shorter than C. An AI also has to read the 1,900-token guide.
-- **Fast:** programs become machine code through LLVM. The same ten programs took about as long as in Rust, 1.4 times as long as in C, and 11 times less than in Python. In seven [small speed tests](https://theabdullahsaleem.github.io/kurz/#speed), Kurz is about as fast as C.
-- **Small in memory:** half of the ten programs needed less than 9 MB, against 14 MB in Python and 48 MB in JavaScript. Memory is freed for you.
+- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz was about as short as Python and Ruby, 12% shorter than JavaScript, 30% shorter than Rust and 45% shorter than C. An AI also has to read the 1,250-token guide.
+- **Fast:** programs become machine code through LLVM. The same ten programs took about as long as in Rust, 1.3 times as long as in C, and 13 times less than in Python. In seven [small speed tests](https://theabdullahsaleem.github.io/kurz/#speed), Kurz is about as fast as C.
+- **Small in memory:** half of the ten programs needed less than 8 MB, against 13 MB in Python and 47 MB in JavaScript. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 

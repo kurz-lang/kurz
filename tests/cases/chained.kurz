@@ -1,1 +1,6 @@
-print(1 < 2 < 3)
+a := 5
+print(0 < a < 9, 0 <= a <= 4, 9 > a > 1 > 0, 1.5 < a < 5.5, "a" <= "b" < "c")
+if 0 < a + 1 < 7 and not 3 < a < 4: print("inside")
+names := ["x", "y"]
+i := 1
+print(0 <= i < names.length, [1, 5, 9].where(2 < it < 7))

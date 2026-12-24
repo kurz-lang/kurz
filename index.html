@@ -292,16 +292,18 @@ Zoë Jones true</pre>
 <tr><td><code>.length</code></td><td>The number of characters</td></tr>
 <tr><td><code>.has(part)</code> <code>.starts_with(part)</code> <code>.ends_with(part)</code></td><td>True or false</td></tr>
 <tr><td><code>.is_digit()</code> <code>.is_letter()</code> <code>.is_space()</code></td><td>Whether there is something in the text and all of it is 0 to 9, letters, or spaces and line ends. Every character that is not plain ASCII, such as é, counts as a letter</td></tr>
-<tr><td><code>.find(part)</code></td><td>The position of the first match, or -1</td></tr>
+<tr><td><code>.find(part)</code></td><td>The position of the first match, or -1. <code>.find(part, 5)</code> starts at position 5</td></tr>
 <tr><td><code>.replace(old, new)</code></td><td>A copy with every match replaced</td></tr>
 <tr><td><code>.trim()</code></td><td>A copy without spaces at the ends</td></tr>
 <tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters (A to Z only)</td></tr>
 <tr><td><code>.title()</code></td><td>A copy with each word starting with a capital: <code>"ana khan".title()</code> is <code>Ana Khan</code></td></tr>
 <tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
-<tr><td><code>.any(...)</code> <code>.all(...)</code> <code>.where(...)</code> <code>.map(...)</code> <code>.count(...)</code></td><td>Work on the characters, as on a list: <code>word.any(it in "aeiou")</code></td></tr>
+<tr><td><code>.any(...)</code> <code>.all(...)</code> <code>.where(...)</code> <code>.map(...)</code> <code>.count(...)</code></td><td>Work on the characters, as on a list: <code>word.any(it in "aeiou")</code>. <code>.count("an")</code> counts how often a part is there</td></tr>
 <tr><td><code>.before("=")</code> <code>.after("=")</code></td><td>The part before or after the first match: <code>"size=10".after("=")</code> is <code>10</code></td></tr>
 <tr><td><code>.words()</code></td><td>A list of the words, without spaces, commas and other signs</td></tr>
-<tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row</td></tr>
+<tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row; <code>"-" * 20</code> does the same</td></tr>
+<tr><td><code>.reverse()</code></td><td>A copy with the characters from last to first</td></tr>
+<tr><td><code>.code()</code></td><td>The number of the first character in Unicode: <code>"A".code()</code> is 65, and <code>char(65)</code> is <code>A</code></td></tr>
 <tr><td><code>.wrap(30)</code></td><td>A list of lines of at most 30 characters, with the words in order. A longer word gets a line of its own</td></tr>
 <tr><td><code>.bytes()</code></td><td>A list of the numbers the text is stored as (UTF-8)</td></tr>
 </table></div>
@@ -314,6 +316,7 @@ Zoë Jones true</pre>
 <tr><td><code>//</code></td><td>Divide whole numbers and round down</td></tr>
 <tr><td><code>%</code></td><td>Remainder of whole numbers</td></tr>
 <tr><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Compare two values; text is compared character by character</td></tr>
+<tr><td><code>0 &lt;= x &lt; 10</code></td><td>Several comparisons in the same direction. A function call in the middle needs a name first</td></tr>
 <tr><td><code>x in 1..10</code></td><td>True when x is from 1 to 10. <code>1..&lt;10</code> leaves out 10</td></tr>
 <tr><td><code>x in items</code></td><td>True when a list has the item, a map has the key or a text has the part. <code>x not in items</code> is the opposite</td></tr>
 <tr><td><code>and</code> <code>or</code> <code>not</code></td><td>Combine true and false</td></tr>
@@ -426,7 +429,7 @@ print(numbers.where(it &gt; 4), numbers.map(it * it))</pre>
 <tr><td><code>.find(item)</code></td><td>The position of the first match, or -1</td></tr>
 <tr><td><code>.sort()</code> <code>.reverse()</code> <code>.copy()</code></td><td>Gives a new list and leaves the old one as it was</td></tr>
 <tr><td><code>.join(", ")</code></td><td>Joins the items into one text</td></tr>
-<tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result</td></tr>
+<tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result. With two names you also get the position: <code>items.map((i, x) =&gt; i * x)</code>. The other functions below that take a function can do this too</td></tr>
 <tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test. As in <code>if</code>, empty text and empty lists do not pass: <code>lines.where(it.trim())</code></td></tr>
 <tr><td><code>.any(x =&gt; ...)</code> <code>.all(x =&gt; ...)</code></td><td>Whether any or all items pass a test</td></tr>
 <tr><td><code>.sum()</code> <code>.sum(x =&gt; ...)</code></td><td>Adds up the items or the results</td></tr>
@@ -1239,56 +1242,56 @@ no: "2.5" is not a whole number</pre>
 <span>C</span><i style="width:100.0%"></i><span>16257</span>
 </div></figure>
 <figure><figcaption>Seconds to run all ten</figcaption><div class="bars">
-<span>C</span><i style="width:4.8%"></i><span>0.65</span>
-<span>Kurz</span><i class="us" style="width:6.8%"></i><span>0.93</span>
-<span>Rust</span><i style="width:7.5%"></i><span>1.02</span>
-<span>LuaJIT</span><i style="width:15.9%"></i><span>2.17</span>
-<span>JavaScript</span><i style="width:20.7%"></i><span>2.82</span>
-<span>Lua</span><i style="width:42.6%"></i><span>5.83</span>
-<span>Python</span><i style="width:73.1%"></i><span>10.00</span>
-<span>Perl</span><i style="width:96.7%"></i><span>13.22</span>
-<span>Ruby</span><i style="width:100.0%"></i><span>13.68</span>
+<span>C</span><i style="width:3.7%"></i><span>0.40</span>
+<span>Kurz</span><i class="us" style="width:4.9%"></i><span>0.53</span>
+<span>Rust</span><i style="width:5.8%"></i><span>0.63</span>
+<span>LuaJIT</span><i style="width:14.4%"></i><span>1.56</span>
+<span>JavaScript</span><i style="width:18.5%"></i><span>2.00</span>
+<span>Lua</span><i style="width:37.6%"></i><span>4.06</span>
+<span>Python</span><i style="width:64.5%"></i><span>6.97</span>
+<span>Perl</span><i style="width:88.8%"></i><span>9.59</span>
+<span>Ruby</span><i style="width:100.0%"></i><span>10.80</span>
 </div></figure>
 <figure><figcaption>Memory in MB, the middle one</figcaption><div class="bars">
-<span>C</span><i style="width:11.9%"></i><span>6</span>
-<span>Lua</span><i style="width:12.1%"></i><span>6</span>
-<span>Rust</span><i style="width:13.2%"></i><span>6</span>
-<span>LuaJIT</span><i style="width:16.5%"></i><span>8</span>
-<span>Kurz</span><i class="us" style="width:18.0%"></i><span>9</span>
-<span>Perl</span><i style="width:25.1%"></i><span>12</span>
-<span>Python</span><i style="width:29.5%"></i><span>14</span>
-<span>Ruby</span><i style="width:42.4%"></i><span>20</span>
-<span>JavaScript</span><i style="width:100.0%"></i><span>48</span>
+<span>C</span><i style="width:10.7%"></i><span>5</span>
+<span>Lua</span><i style="width:10.9%"></i><span>5</span>
+<span>Rust</span><i style="width:11.8%"></i><span>6</span>
+<span>LuaJIT</span><i style="width:15.5%"></i><span>7</span>
+<span>Kurz</span><i class="us" style="width:17.0%"></i><span>8</span>
+<span>Perl</span><i style="width:23.4%"></i><span>11</span>
+<span>Python</span><i style="width:28.1%"></i><span>13</span>
+<span>Ruby</span><i style="width:41.0%"></i><span>19</span>
+<span>JavaScript</span><i style="width:100.0%"></i><span>47</span>
 </div></figure>
 </div>
 <div class="scroll"><table>
 <tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Lines</th><th>Time</th><th>Memory</th><th>Build</th><th>Program file</th></tr>
-<tr class="us"><td>Kurz</td><td>8890</td><td></td><td>800</td><td>0.93 s</td><td>9 MB</td><td>2.1 s</td><td>28 KB</td></tr>
-<tr><td>Python</td><td>8682</td><td>−2%</td><td>824</td><td>10.00 s</td><td>14 MB</td><td>–</td><td>–</td></tr>
-<tr><td>JavaScript</td><td>10116</td><td>12%</td><td>908</td><td>2.82 s</td><td>48 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Lua</td><td>11240</td><td>21%</td><td>1041</td><td>5.83 s</td><td>6 MB</td><td>–</td><td>–</td></tr>
-<tr><td>LuaJIT</td><td>11240</td><td>21%</td><td>1041</td><td>2.17 s</td><td>8 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Ruby</td><td>8821</td><td>−1%</td><td>851</td><td>13.68 s</td><td>20 MB</td><td>–</td><td>–</td></tr>
-<tr><td>Perl</td><td>10900</td><td>18%</td><td>939</td><td>13.22 s</td><td>12 MB</td><td>–</td><td>–</td></tr>
-<tr><td>C</td><td>16257</td><td>45%</td><td>1426</td><td>0.65 s</td><td>6 MB</td><td>1.1 s</td><td>16 KB</td></tr>
-<tr><td>Rust</td><td>12749</td><td>30%</td><td>1246</td><td>1.02 s</td><td>6 MB</td><td>2.4 s</td><td>867 KB</td></tr>
+<tr class="us"><td>Kurz</td><td>8890</td><td></td><td>800</td><td>0.53 s</td><td>8 MB</td><td>2.1 s</td><td>28 KB</td></tr>
+<tr><td>Python</td><td>8682</td><td>−2%</td><td>824</td><td>6.97 s</td><td>13 MB</td><td>–</td><td>–</td></tr>
+<tr><td>JavaScript</td><td>10116</td><td>12%</td><td>908</td><td>2.00 s</td><td>47 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Lua</td><td>11240</td><td>21%</td><td>1041</td><td>4.06 s</td><td>5 MB</td><td>–</td><td>–</td></tr>
+<tr><td>LuaJIT</td><td>11240</td><td>21%</td><td>1041</td><td>1.56 s</td><td>7 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Ruby</td><td>8821</td><td>−1%</td><td>851</td><td>10.80 s</td><td>19 MB</td><td>–</td><td>–</td></tr>
+<tr><td>Perl</td><td>10900</td><td>18%</td><td>939</td><td>9.59 s</td><td>11 MB</td><td>–</td><td>–</td></tr>
+<tr><td>C</td><td>16257</td><td>45%</td><td>1426</td><td>0.40 s</td><td>5 MB</td><td>1.1 s</td><td>16 KB</td></tr>
+<tr><td>Rust</td><td>12749</td><td>30%</td><td>1246</td><td>0.63 s</td><td>6 MB</td><td>2.4 s</td><td>867 KB</td></tr>
 </table></div>
-<p><strong>Kurz is about as fast as Rust here, and about as short as Python.</strong> It takes 2% more tokens than Python and 1% more than Ruby. The Rust programs were not tuned; small changes to three of them saved about 0.1 seconds, which makes it a tie. Without the time to start, Kurz takes about twice as long as C. Tokens are counted without comments, with OpenAI's o200k_base tokenizer.</p>
+<p><strong>Kurz is about as fast as Rust here, and about as short as Python.</strong> It takes 2% more tokens than Python and 1% more than Ruby. The Rust programs were not tuned; small changes to three of them saved about 0.1 seconds, which makes it a tie. Without the time to start, Kurz takes about 1.5 times as long as C. Tokens are counted without comments, with OpenAI's o200k_base tokenizer.</p>
 <h3>Each program</h3>
-<p>Time in milliseconds, including the time to start, which is about 37 for Kurz.</p>
+<p>Time in milliseconds, including the time to start, which is about 15 for Kurz.</p>
 <div class="scroll"><table>
 <tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>LuaJIT</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
-<tr><td>Log analyzer</td><td><strong>176</strong></td><td>569</td><td>397</td><td>472</td><td>274</td><td>860</td><td>624</td><td>126</td><td>88</td></tr>
-<tr><td>Template engine</td><td><strong>109</strong></td><td>567</td><td>330</td><td>358</td><td>134</td><td>1205</td><td>700</td><td>120</td><td>100</td></tr>
-<tr><td>Chess engine</td><td><strong>79</strong></td><td>1809</td><td>241</td><td>1004</td><td>201</td><td>1508</td><td>2116</td><td>47</td><td>54</td></tr>
-<tr><td>Sudoku solver</td><td><strong>92</strong></td><td>1039</td><td>450</td><td>878</td><td>553</td><td>1984</td><td>1936</td><td>62</td><td>123</td></tr>
-<tr><td>Text comparison</td><td><strong>72</strong></td><td>433</td><td>209</td><td>213</td><td>98</td><td>894</td><td>705</td><td>45</td><td>61</td></tr>
-<tr><td>Spell checker</td><td><strong>117</strong></td><td>2051</td><td>264</td><td>1376</td><td>368</td><td>1852</td><td>2621</td><td>58</td><td>121</td></tr>
-<tr><td>Lisp interpreter</td><td><strong>110</strong></td><td>967</td><td>233</td><td>550</td><td>214</td><td>1327</td><td>1872</td><td>58</td><td>282</td></tr>
-<tr><td>Order book</td><td><strong>49</strong></td><td>712</td><td>260</td><td>255</td><td>134</td><td>939</td><td>690</td><td>44</td><td>60</td></tr>
-<tr><td>Big numbers</td><td><strong>69</strong></td><td>848</td><td>198</td><td>348</td><td>101</td><td>1198</td><td>813</td><td>48</td><td>69</td></tr>
-<tr><td>Neural network</td><td><strong>58</strong></td><td>1005</td><td>241</td><td>373</td><td>94</td><td>1910</td><td>1144</td><td>42</td><td>64</td></tr>
-<tr><td><strong>Together</strong></td><td><strong>931</strong></td><td><strong>9999</strong></td><td><strong>2825</strong></td><td><strong>5829</strong></td><td><strong>2171</strong></td><td><strong>13678</strong></td><td><strong>13223</strong></td><td><strong>650</strong></td><td><strong>1021</strong></td></tr>
+<tr><td>Log analyzer</td><td><strong>63</strong></td><td>377</td><td>287</td><td>336</td><td>199</td><td>715</td><td>468</td><td>81</td><td>59</td></tr>
+<tr><td>Template engine</td><td><strong>57</strong></td><td>410</td><td>260</td><td>215</td><td>98</td><td>1034</td><td>499</td><td>76</td><td>68</td></tr>
+<tr><td>Chess engine</td><td><strong>55</strong></td><td>1150</td><td>193</td><td>727</td><td>116</td><td>1144</td><td>1584</td><td>26</td><td>35</td></tr>
+<tr><td>Sudoku solver</td><td><strong>61</strong></td><td>858</td><td>211</td><td>737</td><td>467</td><td>1593</td><td>1424</td><td>45</td><td>116</td></tr>
+<tr><td>Text comparison</td><td><strong>34</strong></td><td>340</td><td>157</td><td>157</td><td>60</td><td>633</td><td>494</td><td>28</td><td>34</td></tr>
+<tr><td>Spell checker</td><td><strong>89</strong></td><td>1323</td><td>207</td><td>798</td><td>248</td><td>1502</td><td>1633</td><td>36</td><td>78</td></tr>
+<tr><td>Lisp interpreter</td><td><strong>71</strong></td><td>676</td><td>181</td><td>374</td><td>157</td><td>1074</td><td>1482</td><td>33</td><td>149</td></tr>
+<tr><td>Order book</td><td><strong>29</strong></td><td>460</td><td>165</td><td>149</td><td>81</td><td>722</td><td>530</td><td>22</td><td>28</td></tr>
+<tr><td>Big numbers</td><td><strong>37</strong></td><td>639</td><td>155</td><td>226</td><td>69</td><td>932</td><td>559</td><td>27</td><td>32</td></tr>
+<tr><td>Neural network</td><td><strong>33</strong></td><td>733</td><td>184</td><td>344</td><td>63</td><td>1445</td><td>914</td><td>23</td><td>32</td></tr>
+<tr><td><strong>Together</strong></td><td><strong>528</strong></td><td><strong>6966</strong></td><td><strong>2000</strong></td><td><strong>4064</strong></td><td><strong>1558</strong></td><td><strong>10796</strong></td><td><strong>9586</strong></td><td><strong>395</strong></td><td><strong>631</strong></td></tr>
 </table></div>
 <p>Tokens. Kurz does best in the neural network, the log analyzer and the order book, and worst where values of different kinds share one place, as in the Lisp interpreter and the template engine.</p>
 <div class="scroll"><table>
@@ -1308,16 +1311,16 @@ no: "2.5" is not a whole number</pre>
 <p>The most memory each used, in MB.</p>
 <div class="scroll"><table>
 <tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>LuaJIT</th><th>Ruby</th><th>Perl</th><th>C</th><th>Rust</th></tr>
-<tr><td>Log analyzer</td><td><strong>19</strong></td><td>16</td><td>61</td><td>7</td><td>9</td><td>21</td><td>28</td><td>6</td><td>9</td></tr>
-<tr><td>Template engine</td><td><strong>9</strong></td><td>14</td><td>48</td><td>6</td><td>7</td><td>21</td><td>12</td><td>5</td><td>6</td></tr>
-<tr><td>Chess engine</td><td><strong>8</strong></td><td>13</td><td>46</td><td>6</td><td>7</td><td>18</td><td>12</td><td>5</td><td>6</td></tr>
-<tr><td>Sudoku solver</td><td><strong>8</strong></td><td>13</td><td>46</td><td>5</td><td>9</td><td>19</td><td>11</td><td>5</td><td>6</td></tr>
-<tr><td>Text comparison</td><td><strong>14</strong></td><td>28</td><td>74</td><td>28</td><td>28</td><td>33</td><td>68</td><td>12</td><td>13</td></tr>
-<tr><td>Spell checker</td><td><strong>11</strong></td><td>18</td><td>59</td><td>17</td><td>16</td><td>29</td><td>22</td><td>8</td><td>10</td></tr>
-<tr><td>Lisp interpreter</td><td><strong>8</strong></td><td>14</td><td>47</td><td>6</td><td>7</td><td>19</td><td>12</td><td>12</td><td>6</td></tr>
-<tr><td>Order book</td><td><strong>8</strong></td><td>26</td><td>54</td><td>15</td><td>16</td><td>33</td><td>33</td><td>6</td><td>7</td></tr>
-<tr><td>Big numbers</td><td><strong>9</strong></td><td>13</td><td>45</td><td>6</td><td>7</td><td>20</td><td>12</td><td>5</td><td>6</td></tr>
-<tr><td>Neural network</td><td><strong>8</strong></td><td>13</td><td>46</td><td>6</td><td>7</td><td>18</td><td>11</td><td>5</td><td>6</td></tr>
+<tr><td>Log analyzer</td><td><strong>12</strong></td><td>15</td><td>59</td><td>6</td><td>8</td><td>19</td><td>27</td><td>5</td><td>8</td></tr>
+<tr><td>Template engine</td><td><strong>8</strong></td><td>13</td><td>47</td><td>5</td><td>6</td><td>20</td><td>11</td><td>5</td><td>6</td></tr>
+<tr><td>Chess engine</td><td><strong>7</strong></td><td>12</td><td>45</td><td>5</td><td>6</td><td>17</td><td>10</td><td>4</td><td>5</td></tr>
+<tr><td>Sudoku solver</td><td><strong>7</strong></td><td>12</td><td>45</td><td>5</td><td>8</td><td>18</td><td>10</td><td>4</td><td>5</td></tr>
+<tr><td>Text comparison</td><td><strong>13</strong></td><td>27</td><td>73</td><td>27</td><td>27</td><td>32</td><td>67</td><td>11</td><td>12</td></tr>
+<tr><td>Spell checker</td><td><strong>10</strong></td><td>17</td><td>58</td><td>16</td><td>16</td><td>27</td><td>21</td><td>7</td><td>10</td></tr>
+<tr><td>Lisp interpreter</td><td><strong>8</strong></td><td>14</td><td>46</td><td>5</td><td>6</td><td>18</td><td>11</td><td>11</td><td>5</td></tr>
+<tr><td>Order book</td><td><strong>7</strong></td><td>24</td><td>55</td><td>15</td><td>16</td><td>32</td><td>32</td><td>5</td><td>8</td></tr>
+<tr><td>Big numbers</td><td><strong>8</strong></td><td>12</td><td>43</td><td>5</td><td>6</td><td>19</td><td>11</td><td>4</td><td>5</td></tr>
+<tr><td>Neural network</td><td><strong>7</strong></td><td>12</td><td>45</td><td>5</td><td>6</td><td>17</td><td>10</td><td>4</td><td>5</td></tr>
 </table></div>
 <p>Times are the middle of five runs on a Windows computer with two cores, in random order. Ruby came without its faster engine (JIT) and takes almost half a second to start. Big numbers are worked out by hand in every language, even where they are built in, and the Lisp interpreter in C never frees memory. An AI wrote all the programs, and it had also worked on Kurz itself. <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark/projects"><code>benchmark/projects</code></a> has them, with a script that checks and measures them.</p>
 <h3>See the code</h3>
@@ -1941,42 +1944,42 @@ fn main() {
 </table></div>
 <p>After corrections all of them worked. Kurz loses here: an AI knows it only from the guide. So one new program costs more in Kurz, and since these programs are not shorter than in Python, nothing earns that back; the gain over Python is speed and memory.</p>
 <h3 id="six">Six newer programs</h3>
-<p>Written after Kurz got <a href="#cases">models of several kinds</a>, for tasks that Kurz was not made shorter for. They take 5% fewer tokens than Python together, more in two of the six, and run about 12 times as fast.</p>
+<p>Written after Kurz got <a href="#cases">models of several kinds</a>, for tasks that Kurz was not made shorter for. They take 5% fewer tokens than Python together, more in two of the six, and run about 13 times as fast.</p>
 <div class="scroll"><table>
 <tr><th>Program</th><th>Tokens, Kurz</th><th>Python</th><th>Milliseconds, Kurz</th><th>Python</th><th>MB, Kurz</th><th>Python</th></tr>
-<tr><td>Work plan</td><td><strong>639</strong></td><td>651</td><td><strong>22</strong></td><td>189</td><td><strong>4.4</strong></td><td>15.1</td></tr>
-<tr><td>Expenses report</td><td><strong>647</strong></td><td>763</td><td><strong>22</strong></td><td>214</td><td><strong>4.4</strong></td><td>14.9</td></tr>
-<tr><td>Markdown to HTML</td><td><strong>743</strong></td><td>678</td><td><strong>76</strong></td><td>194</td><td><strong>6.9</strong></td><td>13.0</td></tr>
-<tr><td>Shortest way through a maze</td><td><strong>675</strong></td><td>667</td><td><strong>114</strong></td><td>635</td><td><strong>14.7</strong></td><td>27.0</td></tr>
-<tr><td>Text patterns (regex)</td><td><strong>810</strong></td><td>889</td><td><strong>28</strong></td><td>180</td><td><strong>6.1</strong></td><td>15.2</td></tr>
-<tr><td>Small language with its own machine</td><td><strong>1178</strong></td><td>1295</td><td><strong>70</strong></td><td>2473</td><td><strong>4.3</strong></td><td>15.3</td></tr>
-<tr class="us"><td>Together</td><td>4692</td><td>4943</td><td>333</td><td>3885</td><td></td><td></td></tr>
+<tr><td>Work plan</td><td><strong>639</strong></td><td>651</td><td><strong>15</strong></td><td>119</td><td><strong>4.3</strong></td><td>15.1</td></tr>
+<tr><td>Expenses report</td><td><strong>647</strong></td><td>763</td><td><strong>15</strong></td><td>115</td><td><strong>4.5</strong></td><td>15.0</td></tr>
+<tr><td>Markdown to HTML</td><td><strong>743</strong></td><td>678</td><td><strong>30</strong></td><td>129</td><td><strong>7.0</strong></td><td>13.2</td></tr>
+<tr><td>Shortest way through a maze</td><td><strong>675</strong></td><td>667</td><td><strong>59</strong></td><td>366</td><td><strong>14.7</strong></td><td>27.2</td></tr>
+<tr><td>Text patterns (regex)</td><td><strong>810</strong></td><td>889</td><td><strong>18</strong></td><td>127</td><td><strong>6.1</strong></td><td>15.2</td></tr>
+<tr><td>Small language with its own machine</td><td><strong>1178</strong></td><td>1295</td><td><strong>45</strong></td><td>1498</td><td><strong>4.3</strong></td><td>15.3</td></tr>
+<tr class="us"><td>Together</td><td>4692</td><td>4943</td><td>183</td><td>2354</td><td></td><td></td></tr>
 </table></div>
 <p>Three of the six Kurz programs were right the first time. Of the other three, two found faults in the compiler, which are corrected, and two had a mistake by the AI (one had both). The guide's tokens are not in the table, and these programs do not save enough to earn them back. The same AI improved Kurz and wrote the programs, so it knew the language better than an AI that only has the guide. <code>benchmark/six/compare.py</code> runs them again.</p>
 <h3 id="speed">Speed in seven kinds of work</h3>
-<p><strong>On average, Kurz is about as fast as C:</strong> counting six kinds of work equally, without sorting, it takes 12% less time. The range goes from 3.3 times faster than C, with many small objects, to 1.5 times slower, with matrix maths. On average it is 2.6 times as fast as JavaScript and 19 times as fast as Python.</p>
+<p><strong>On average, Kurz is about as fast as C:</strong> counting six kinds of work equally, without sorting, it takes 22% less time. The range goes from about 4 times faster than C, with many small objects, to 1.6 times slower, with matrix maths. On average it is 2.9 times as fast as JavaScript and 20 times as fast as Python.</p>
 <p>Sorting is left out of these averages because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general <code>qsort</code>.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>0.45</strong></td><td>0.51</td><td>0.61</td><td>15.33</td></tr>
-<tr><td>Function calls</td><td><strong>0.23</strong></td><td>0.19</td><td>0.82</td><td>11.93</td></tr>
-<tr><td>Matrix maths</td><td><strong>0.09</strong></td><td>0.06</td><td>0.25</td><td>3.81</td></tr>
-<tr><td>Sorting</td><td><strong>0.03</strong></td><td>0.23</td><td>0.66</td><td>1.27</td></tr>
-<tr><td>Counting with a map</td><td><strong>0.39</strong></td><td>0.60</td><td>1.10</td><td>2.56</td></tr>
-<tr><td>Many small objects</td><td><strong>0.09</strong></td><td>0.30</td><td>0.21</td><td>1.90</td></tr>
-<tr><td>Text</td><td><strong>0.16</strong></td><td>0.11</td><td>0.60</td><td>0.66</td></tr>
+<tr><td>Prime numbers</td><td><strong>0.42</strong></td><td>0.47</td><td>0.55</td><td>12.97</td></tr>
+<tr><td>Function calls</td><td><strong>0.21</strong></td><td>0.17</td><td>0.72</td><td>10.47</td></tr>
+<tr><td>Matrix maths</td><td><strong>0.08</strong></td><td>0.05</td><td>0.21</td><td>3.14</td></tr>
+<tr><td>Sorting</td><td><strong>0.03</strong></td><td>0.20</td><td>0.57</td><td>1.16</td></tr>
+<tr><td>Counting with a map</td><td><strong>0.30</strong></td><td>0.48</td><td>0.93</td><td>2.24</td></tr>
+<tr><td>Many small objects</td><td><strong>0.06</strong></td><td>0.26</td><td>0.18</td><td>1.55</td></tr>
+<tr><td>Text</td><td><strong>0.09</strong></td><td>0.10</td><td>0.48</td><td>0.51</td></tr>
 </table></div>
 <p>The most memory each used, in MB. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
 <tr><td>Prime numbers</td><td><strong>4</strong></td><td>4</td><td>38</td><td>11</td></tr>
-<tr><td>Function calls</td><td><strong>4</strong></td><td>4</td><td>38</td><td>11</td></tr>
+<tr><td>Function calls</td><td><strong>4</strong></td><td>4</td><td>37</td><td>11</td></tr>
 <tr><td>Matrix maths</td><td><strong>7</strong></td><td>6</td><td>41</td><td>18</td></tr>
 <tr><td>Sorting</td><td><strong>15</strong></td><td>12</td><td>92</td><td>62</td></tr>
 <tr><td>Counting with a map</td><td><strong>10</strong></td><td>10</td><td>60</td><td>17</td></tr>
-<tr><td>Many small objects</td><td><strong>14</strong></td><td>6</td><td>56</td><td>17</td></tr>
-<tr><td>Text</td><td><strong>42</strong></td><td>9</td><td>165</td><td>61</td></tr>
+<tr><td>Many small objects</td><td><strong>10</strong></td><td>6</td><td>56</td><td>17</td></tr>
+<tr><td>Text</td><td><strong>18</strong></td><td>9</td><td>165</td><td>61</td></tr>
 </table></div>
 <p>Each time is the fastest of seven runs on one Windows computer (three for Python), including the time to start; the programs took turns, so that anything else the computer did slowed all of them alike. <code>benchmark/speed/compare.py</code> runs them again. <code>kurz run</code> also compiles the program, which added 0.2 to 0.5 seconds. Kurz checks every sum, position and piece of memory, which C does not; that is part of the difference where C is faster. Other programs and computers will give other numbers.</p>
 

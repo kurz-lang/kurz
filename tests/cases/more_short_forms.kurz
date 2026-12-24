@@ -1,0 +1,13 @@
+# Positions in map and where, and more on text
+others := [7, 8]
+print([5, 6].map((i, x) => x * others[i]), ["a", "b"].where((i, x) => i > 0), [1, 2].sum((i, x) => i * x))
+print([3, 1].any((i, x) => i == x), [0, 1].all((i, x) => i == x), [1..3].map((i, x) => i * x))
+print("a,b,a".find("a", 1), "éa,é".find("é", 1), "abc".find("c", -1), "abc".find("a", 9), "abc".find("a", 1))
+print("abc".reverse(), "né日".reverse(), "".reverse() == "")
+part := "an"
+print("banana".count("an"), "banana".count(part), "banana".count(it == "a"))
+print("-" * 5 + "|" + "ab" * 2 + "|" + "x" * 0 + "|")
+print("A".code(), "é日😀".characters().map(.code()), char(66), char(233), char(26085), char(128512))
+char_of(char) = char + "!"
+for char in "ab": print(char_of(char))
+print(char(0))

@@ -215,3 +215,8 @@ letters
 letters_python
 ends_with_call
 value_sometimes
+chained_wrong
+chained_call
+more_short_forms
+line_loops
+number_maps

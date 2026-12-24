@@ -621,9 +621,44 @@ __attribute__((noinline)) static void *next_cell(Run *run, size_t size, bool poi
     return object;
 }
 
+/* Most objects and texts are small. For those, a few moves here are faster than calling memset or memcpy: the last one
+   can overlap the one before it. The size of a cell is at least 16. */
+static inline void clear_cell(char *cell, size_t size) {
+    if (size > 64) {
+        memset(cell, 0, size);
+        return;
+    }
+    memset(cell, 0, 16);
+    if (size > 32) {
+        memset(cell + 16, 0, 16);
+        memset(cell + size - 32, 0, 16);
+    }
+    memset(cell + size - 16, 0, 16);
+}
+
+static inline void copy_short(char *to, const char *from, size_t size) {
+    if (size > 32) memcpy(to, from, size);
+    else if (size >= 16) {
+        char start[16], end[16];
+        memcpy(start, from, 16), memcpy(end, from + size - 16, 16);
+        memcpy(to, start, 16), memcpy(to + size - 16, end, 16);
+    } else if (size >= 8) {
+        uint64_t start, end;
+        memcpy(&start, from, 8), memcpy(&end, from + size - 8, 8);
+        memcpy(to, &start, 8), memcpy(to + size - 8, &end, 8);
+    } else if (size >= 4) {
+        uint32_t start, end;
+        memcpy(&start, from, 4), memcpy(&end, from + size - 4, 4);
+        memcpy(to, &start, 4), memcpy(to + size - 4, &end, 4);
+    } else if (size) {
+        char middle = from[size / 2], end = from[size - 1];
+        to[0] = from[0], to[size / 2] = middle, to[size - 1] = end;
+    }
+}
+
 /* An object that no address just past its end is used for, such as a model. Memory that can refer to other objects
    starts out as zeros. */
-static inline void *exact_object(size_t size, bool pointers) {
+__attribute__((always_inline)) static inline void *exact_object(size_t size, bool pointers) {
     if (allocated > next_collection) collect();
     if (size > SMALL) {
         allocated += size;
@@ -636,7 +671,7 @@ static inline void *exact_object(size_t size, bool pointers) {
     void *object = run->at;
     if (run->at < run->end) run->at += size;
     else object = next_cell(run, size, pointers);
-    if (pointers) memset(object, 0, size);
+    if (pointers) clear_cell(object, size);
     return object;
 }
 
@@ -715,7 +750,7 @@ Text rt_join(Text a, Text b) {
 
 static Text copy_part(Text text, size_t length) {
     char *result = rt_alloc(length + 1, false);
-    memcpy(result, text, length);
+    copy_short(result, text, length);
     result[length] = '\0';
     return result;
 }
@@ -910,10 +945,17 @@ static int64_t limit(int64_t i, int64_t length) {
     return i < 0 ? 0 : i > length ? length : i;
 }
 
-Text rt_text_get(Text text, int64_t i, int line) {
+__attribute__((noinline)) static Text other_letter(Text text, int64_t i, int line) {
     Known all = about(text);
     i = position(i, all.length, line);
     return letter_at(all.plain ? text + i : skip(text, i));
+}
+
+/* Small enough to become part of the code that uses it, for what is nearly always the case */
+Text rt_text_get(Text text, int64_t i, int line) {
+    Known *all = &known[(uintptr_t)text / 16 % 16];
+    if (__builtin_expect(all->text == text && all->plain && (uint64_t)i < (uint64_t)all->length, true)) return single[(unsigned char)text[i]];
+    return other_letter(text, i, line);
 }
 
 Text rt_text_slice(Text text, int64_t from, int64_t to) {
@@ -986,6 +1028,60 @@ int64_t rt_find(Text text, Text part) {
     return i;
 }
 
+/* The first place from start onwards */
+int64_t rt_find_from(Text text, Text part, int64_t start) {
+    Known all = about(text);
+    start = limit(start, all.length);
+    Text from = all.plain ? text + start : skip(text, start), found = strstr(from, part);
+    if (!found) return -1;
+    if (all.plain) return found - text;
+    for (; from < found; from++) start += !continues(*from);
+    return start;
+}
+
+int64_t rt_text_count(Text text, Text part, int line) {
+    size_t length = strlen(part);
+    if (!length) rt_fail("count needs some text to look for", line);
+    int64_t count = 0;
+    while ((text = strstr(text, part))) count++, text += length;
+    return count;
+}
+
+/* The letters from the last to the first */
+Text rt_text_reverse(Text text) {
+    size_t length = strlen(text);
+    char *result = rt_alloc(length + 1, false), *end = result + length;
+    *end = '\0';
+    while (*text) {
+        Text next = skip(text, 1);
+        end -= next - text;
+        memcpy(end, text, (size_t)(next - text));
+        text = next;
+    }
+    return result;
+}
+
+/* The number of the first letter in Unicode, such as 65 for A, and the letter with a number */
+int64_t rt_code(Text text, int line) {
+    unsigned char first = (unsigned char)*text;
+    if (!first) rt_fail("an empty text has no first letter", line);
+    if (first < 128) return first;
+    int more = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : 1;
+    int64_t code = first & (0x3F >> more);
+    while (more-- && continues(*++text)) code = code << 6 | (*text & 0x3F);
+    return code;
+}
+
+Text rt_char(int64_t code, int line) {
+    if (code < 1 || code > 0x10FFFF || (code >= 0xD800 && code < 0xE000)) rt_fail("there is no letter with this number", line);
+    if (code < 128) return single[code];
+    char letter[4];
+    size_t length = code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    for (size_t i = length; --i; code >>= 6) letter[i] = (char)(0x80 | (code & 0x3F));
+    letter[0] = (char)((0xF00 >> length & 0xF0) | code);
+    return copy_part(letter, length);
+}
+
 Text rt_replace(Text text, Text old, Text new) {
     size_t old_length = strlen(old), new_length = strlen(new), count = 0;
     if (!old_length) return text;
@@ -1045,6 +1141,11 @@ Text rt_title(Text text) {
 }
 
 int64_t rt_text_to_int(Text text, int line) {
+    /* up to 18 digits always fit */
+    Text digit = text + (*text == '-');
+    int64_t value = 0, count = 0;
+    for (; count < 18 && *digit >= '0' && *digit <= '9'; count++) value = value * 10 + (*digit++ - '0');
+    if (count && !*digit) return *text == '-' ? -value : value;
     char *end;
     errno = 0;
     long long number = strtoll(text, &end, 10);
@@ -1055,6 +1156,20 @@ int64_t rt_text_to_int(Text text, int line) {
 }
 
 double rt_text_to_dec(Text text, int line) {
+    /* A number of up to 15 digits and a power of ten up to 22 both fit a double exactly, so dividing them gives the
+       nearest double, just as strtod does. */
+    static const double powers[] = {1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
+    Text digit = text + (*text == '-');
+    int64_t value = 0, count = 0, decimals = -1;
+    for (; count < 15; digit++) {
+        if (*digit >= '0' && *digit <= '9') value = value * 10 + (*digit - '0'), count++, decimals += decimals >= 0;
+        else if (*digit == '.' && decimals < 0) decimals = 0;
+        else break;
+    }
+    if (count && !*digit) {
+        double number = (double)value / powers[decimals < 0 ? 0 : decimals];
+        return *text == '-' ? -number : number;
+    }
     char *end;
     double number = strtod(text, &end);
     if (end == text || end[strspn(end, " \t")]) rt_fail(rt_join(rt_join("\"", text), "\" is not a number"), line);
@@ -1520,16 +1635,31 @@ void rt_heap_push(List *list, int64_t item, int64_t kind, Compare *compare) {
     put_at(list, i, item);
 }
 
-int64_t rt_heap_pop(List *list, Compare *compare, int line) {
-    if (!list->length) rt_fail("this list is empty, so it has no smallest item", line);
-    int64_t first = item_at(list, 0), last = rt_list_remove_at(list, -1, line), length = rt_length(list), i = 0;
-    if (!length) return first;
+/* Moves the smaller item of each pair up until the end is reached, and then the last item from there to its place. It
+   nearly always belongs near the end, so this needs half as many comparisons as looking for its place on the way. */
+static inline void close_gap(List *list, int64_t last, Compare *compare) {
+    int64_t length = rt_length(list), i = 0;
     for (int64_t next; (next = 2 * i + 1) < length; i = next) {
         if (next + 1 < length && compare(item_at(list, next + 1), item_at(list, next)) < 0) next++;
-        if (compare(item_at(list, next), last) >= 0) break;
         put_at(list, i, item_at(list, next));
     }
+    for (; i > 0; i = (i - 1) / 2) {
+        int64_t above = item_at(list, (i - 1) / 2);
+        if (compare(last, above) >= 0) break;
+        put_at(list, i, above);
+    }
     put_at(list, i, last);
+}
+
+int64_t rt_heap_pop(List *list, Compare *compare, int line) {
+    if (!list->length) rt_fail("this list is empty, so it has no smallest item", line);
+    int64_t first = item_at(list, 0), last = item_at(list, rt_length(list) - 1);
+    list->length--;
+    if (list->kind == REFERENCES) slots(list)[list->length] = 0; /* nothing may keep it in use */
+    if (list->length) {
+        if (list->kind == REFERENCES) close_gap(list, last, compare);
+        else close_gap(list, last, compare);
+    }
     return first;
 }
 
@@ -1687,14 +1817,23 @@ List *rt_split_spaces(Text text) {
     return list;
 }
 
+/* The next line of a text. rest is moved to the one after it. A loop over .lines() uses this, so that not all the lines
+   have to be there at once. */
+Text rt_next_line(Text *rest) {
+    Text text = *rest, end = strchr(text, '\n');
+    size_t length = end ? (size_t)(end - text) : strlen(text);
+    *rest = text + length + (end != NULL);
+    if (length && text[length - 1] == '\r') length--;
+    return copy_part(text, length);
+}
+
+int64_t rt_has_more(Text rest) {
+    return *rest != '\0';
+}
+
 List *rt_lines(Text text) {
     List *list = rt_list(0, true);
-    while (*text) {
-        size_t length = strcspn(text, "\n"), end = length;
-        if (end && text[end - 1] == '\r') end--;
-        rt_list_add(list, (int64_t)copy_part(text, end));
-        text += length + (text[length] == '\n');
-    }
+    while (*text) rt_list_add(list, (int64_t)rt_next_line(&text));
     return list;
 }
 
@@ -1804,6 +1943,17 @@ static inline bool is_key(Map *map, int64_t i, int64_t key) {
     return map->entries[i].key == key || (map->text_keys && compare_texts((Text)map->entries[i].key, (Text)key) == 0);
 }
 
+/* Where the search for a key starts, and how far each next step goes. Whole numbers start at the number itself, so that
+   numbers near each other are near each other in memory too. The steps differ, because numbers such as 1000, 2000 and
+   3000 can start at the same place. An odd step visits every place. */
+static inline uint32_t first_place(Map *map, int64_t key, uint32_t hash) {
+    return map->text_keys ? hash >> 1 : (uint32_t)key;
+}
+
+static inline uint32_t step_of(Map *map, uint32_t hash) {
+    return map->text_keys ? 1 : hash;
+}
+
 /* The bits of a place that hold the entry number. The capacity is a power of two. */
 static inline uint32_t number_bits(Map *map) {
     return map->capacity * 2 - 1;
@@ -1818,7 +1968,7 @@ static inline int64_t find_entry(Map *map, int64_t key, uint32_t hash, uint32_t 
         return -1;
     }
     uint32_t *places = places_of(map), last = number_bits(map);
-    for (uint32_t i = hash >> 1;; i++) {
+    for (uint32_t i = first_place(map, key, hash), step = step_of(map, hash);; i += step) {
         uint32_t found = places[i & last];
         if (!found) return -1;
         if (((found ^ hash) & ~last) || !(found & last)) continue;
@@ -1831,8 +1981,9 @@ static inline int64_t find_entry(Map *map, int64_t key, uint32_t hash, uint32_t 
 
 static inline void place_entry(Map *map, uint32_t entry) {
     if (map->capacity <= FEW) return;
-    uint32_t *places = places_of(map), last = number_bits(map), hash = map->hashes[entry], i = hash >> 1;
-    while (places[i & last]) i++;
+    uint32_t *places = places_of(map), last = number_bits(map), hash = map->hashes[entry];
+    uint32_t i = first_place(map, map->entries[entry].key, hash), step = step_of(map, hash);
+    while (places[i & last]) i += step;
     places[i & last] = (hash & ~last) | (entry + 1);
 }
 
@@ -2415,6 +2566,22 @@ Text rt_read(Text path, int line) {
     FILE *file = open_file(path, "rb");
     if (!file) rt_fail(rt_join("cannot read ", path), line);
     size_t size = 4096, length = 0, count;
+    /* nearly always the size is known, and the text can be read to where it stays */
+    long known_size = fseek(file, 0, SEEK_END) ? -1 : ftell(file);
+    if (known_size > 0) {
+        rewind(file);
+        char *text = rt_alloc((size_t)known_size + 1, false);
+        length = fread(text, 1, (size_t)known_size, file);
+        text[length] = '\0';
+        if (length == (size_t)known_size && fgetc(file) == EOF) {
+            fclose(file);
+            if (length >= 3 && memcmp(text, "\xEF\xBB\xBF", 3) == 0) memmove(text, text + 3, (length -= 3) + 1);
+            if (strlen(text) != length) rt_fail(rt_join(path, " is not a text file"), line);
+            return text;
+        }
+        length = 0;
+    }
+    rewind(file);
     char *data = malloc(size);
     while (data && (count = fread(data + length, 1, size - length, file)) > 0) {
         length += count;

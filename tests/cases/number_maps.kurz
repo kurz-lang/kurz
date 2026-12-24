@@ -1,0 +1,16 @@
+# Maps with numbers as keys: near each other, far apart, negative, removed and added again
+for step in [1, 2, 1024, 1048576, 4294967296, -7]:
+    squares := {}
+    for i in 0..3000: squares[i * step] = i * i
+    for i in 0..3000 by 3: squares.remove(i * step)
+    for i in 0..3000 by 6: squares[i * step] = i
+    wrong := 0
+    for i in 0..3000:
+        wanted := if i % 6 == 0: i elif i % 3 == 0: -1 else: i * i
+        if squares.get(i * step, -1) != wanted: wrong++
+    print(step, squares.length, wrong, squares.keys()[0], squares.keys()[-1])
+heap: [int] = []
+for i in 1..2000: heap.heap_push(i * 7919 % 2003)
+sorted: [int] = []
+while heap: sorted.add(heap.heap_pop())
+print(sorted == sorted.sort(), sorted.length)

@@ -1,0 +1,3 @@
+chained_wrong.kurz, line 2: only comparisons in the same direction can follow each other, as in 0 <= x < 10; write "and" between other ones
+    print(0 < a > 3)
+exit 1

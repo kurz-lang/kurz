@@ -1,0 +1,19 @@
+# Loops over .lines() read one line at a time
+for i, line in "a\nb\r\n\nc".lines(): print(i, line, line.length)
+for line in "".lines(): print("never")
+for line in "q\n\nr\ns\n".lines():
+    if not line: continue
+    if line == "s": break
+    print(line)
+model Book:
+    pages: [text]
+    lines() = pages.map(it + "!")
+for line in Book(["x", "y"]).lines(): print(line)
+first(data: text) =
+    for line in data.lines():
+        for word in line.lines(): return word
+    "none"
+print(first("one\ntwo"), first(""))
+data := "1\n2"
+for line in data.lines(): data = data + line
+print(data)

@@ -101,6 +101,8 @@ TEXT_METHODS := {
     "split" = Standard(["text"], "[text]", "rt_split", true),
     "words" = Standard([], "[text]", "rt_words"),
     "repeat" = Standard(["int"], "text", "rt_repeat"),
+    "reverse" = Standard([], "text", "rt_text_reverse"),
+    "code" = Standard([], "int", "rt_code", true),
     "lines" = Standard([], "[text]", "rt_lines"),
     "wrap" = Standard(["int"], "[text]", "rt_wrap", true),
     "characters" = Standard([], "[text]", "rt_characters"),
@@ -132,6 +134,7 @@ SYSTEM := {
     "kurz_round" = Standard(["float"], "int", "rt_round", true),
     "kurz_floor" = Standard(["float"], "int", "rt_floor", true),
     "kurz_ceil" = Standard(["float"], "int", "rt_ceil", true),
+    "kurz_char" = Standard(["int"], "text", "rt_char", true),
     "kurz_environment" = Standard(["text"], "text", "rt_environment"),
     "kurz_wait" = Standard(["float"], "Nothing", "rt_wait", true),
     "kurz_hash_password" = Standard(["text"], "text", "rt_hash_password", true),
@@ -276,6 +279,10 @@ METHOD_HINTS := {
     isalpha = "write .is_letter()"
     isalnum = "write c.is_letter() or c.is_digit()"
     isspace = "write .is_space()"
+    has = "write x in items"
+    remove = "write .remove_at(position), or keep the others: items = items.where(it != x)"
+    popleft = "write .remove_at(0)"
+    zip = "write items.map((i, x) => ... others[i] ...)"
     equals = "write a == b"
     keySet = "write .keys()"
     format = "put the values in the text: \"\{x:.2f}\""
@@ -1231,8 +1238,16 @@ model Parser:
         signs := ["==", "!=", "<", "<=", ">", ">="]
         operator := accept_any(signs)
         if operator != "":
-            left = Node("compare", line, operator, [left, bits(0)])
-            if at_any(signs): mistake(line, "compare two values at a time; for a range, write: x in 1..10")
+            middle := bits(0)
+            left = Node("compare", line, operator, [left, middle])
+            # 0 <= x < 10 is short for 0 <= x and x < 10
+            while at_any(signs):
+                next := advance().value
+                if not (operator[0] in "<>" and next[0] == operator[0]): mistake(line, "only comparisons in the same direction can follow each other, as in 0 <= x < 10; write \"and\" between other ones")
+                if calls_something(middle): mistake(line, "give the value in the middle a name first, so that it is only worked out once")
+                last := bits(0)
+                left = Node("logic", line, "and", [left, Node("compare", line, next, [middle, last])])
+                middle = last
         else if accept("in"): left = Node("in", line, "", [left, read_source()])
         else if at("not") and tokens[i + 1].is_symbol("in"):
             i += 2
@@ -1626,6 +1641,8 @@ zero(type) = ZEROS.get(type, "null")
 # Functions that the same variable, input or list can hold are in one group, and any of them may be called there.
 GROUPS: {text: text} = {}
 is_function(type) = type.starts_with("=>")
+
+calls_something(node: Node): bool = node.kind in ["call", "apply", "method", "if", "try", "lambda", "nested"] or node.parts.any(calls_something(it))
 
 group(number) =
     result := number
@@ -2594,9 +2611,11 @@ model Compiler:
         loops := scope.loops
         is_range := items.kind == "range"
         if is_range and node.names.length > 1: mistake(at, "a range gives one number at a time")
+        # for line in data.lines(): one line at a time, so that no list of them is needed
+        if items.kind == "method" and items.name == "lines": items.flag = true
         given := if is_range: unknown() else: look(items)
         loop := if is_range: start_count(items, at) else: start_each(given, node.names.length, at)
-        if is_list(given.type) and node.names.length == 2 and node.names[1] in ["i", "j", "index", "idx"] and node.names[0] not in ["i", "j", "index", "idx"]:
+        if (is_list(given.type) or given.type == "lines") and node.names.length == 2 and node.names[1] in ["i", "j", "index", "idx"] and node.names[0] not in ["i", "j", "index", "idx"]:
             swapped = "{node.names[1]}, {node.names[0]} in ..."
         scope.loops = loops.copy()
         renamed := scope.renamed
@@ -2689,11 +2708,23 @@ model Compiler:
         needs_value(source, at)
         items := if source.type == "text": call("[text]", "rt_characters", [source]) else: source
         if items.type == UNKNOWN: return Loop("", [items, items])
-        if not is_list(items.type) and not is_map(items.type):
+        if not is_list(items.type) and not is_map(items.type) and items.type != "lines":
             mistake(at, "cannot go through {a(items.type)}; use a range, a list, a map or text")
         n := fresh()
         counter := slot("int")
         keep(whole(0), counter)
+        if items.type == "lines":
+            rest := slot("text")
+            keep(Value("text", items.code), rest)
+            jump("each{n}")
+            label("each{n}")
+            branch(compare("!=", call("int", "rt_has_more", [load("text", rest)]), whole(0)), "item{n}", "end{n}")
+            label("item{n}")
+            item := call("text", "rt_next_line", [Value("text", rest)])
+            if names == 1: return Loop(n, [item])
+            place := load("int", counter)
+            keep(produce("int", "add i64 {place.code}, 1"), counter)
+            return Loop(n, [place, item])
         jump("each{n}")
         label("each{n}")
         place := load("int", counter)
@@ -3575,6 +3606,9 @@ model Compiler:
                 return result
         else if type == "text":
             if name == "split" and given.length == 0: return call("[text]", "rt_split_spaces", [owner])
+            if name == "find" and given.length == 2: return standard(name, Standard(["text", "int"], "int", "rt_find_from"), [owner], given, at)
+            if name == "count" and given.length == 1 and (given[0].kind == "text" or known_type(given[0]) == "text"): return standard(name, Standard(["text"], "int", "rt_text_count", true), [owner], given, at)
+            if name == "lines" and node.flag and given.length == 0: return Value("lines", owner.code)
             if name in TEXT_METHODS: return standard(name, TEXT_METHODS[name], [owner], given, at)
             # word.any(it in "aeiou") goes through the characters, like a loop
             if name in ["map", "where", "any", "all", "count"]:
@@ -3840,6 +3874,10 @@ model Compiler:
         if arguments.length == 1 and not is_simple:
             held = expression(arguments[0], UNKNOWN)
             if not is_function(held.type) and held.type != UNKNOWN: mistake(at, "{name} needs a function, such as x => x * 2")
+        # items.map((i, item) => ...): the position comes first, as in a loop
+        number_of := if is_function(held.type): held.type[2..] else: ""
+        with_position := number_of in closures and closures[number_of].key != "" and closures[number_of].inputs == 2
+        if with_position and source.kind == "range": mistake(at, "a range gives one number at a time")
         type := item_type(owner.type)
         if name == "sort" and arguments.length == 0 and type != UNKNOWN and not is_clock(type):
             return call(owner.type, "rt_list_sort", [owner, owner, order(type, at)])
@@ -3848,8 +3886,8 @@ model Compiler:
         answer := "%t{fresh()}"
         collected := Value("[?]", answer)
         is_range := source.kind == "range" and owner.code == ""
-        loop := if is_range: start_count(source, at) else: start_each(owner, 1, at)
-        item := loop.values[0]
+        loop := if is_range: start_count(source, at) else: start_each(owner, if with_position: 2 else: 1, at)
+        item := loop.values[if with_position: 1 else: 0]
         value := item
         if is_simple:
             used[arguments[0].type] = true
@@ -3860,7 +3898,7 @@ model Compiler:
             scope.renamed = before
             needs_value(value, at)
         else if arguments.length == 1:
-            value = call_held(held, [item], [], at)
+            value = call_held(held, if with_position: loop.values else: [item], [], at)
             needs_value(value, at)
         if name in ["where", "any", "all"]:
             if not (value.type in ["bool", UNKNOWN]):
@@ -4082,6 +4120,7 @@ model Compiler:
             if not (kind in ["int", "float", "bool", "text", UNKNOWN]):
                 mistake(at, "{a(first.type)} cannot be repeated with *, because each repeat would hold the very same items; write (0..<n).map(i => ...)")
             return call(first.type, "rt_list_repeat", [first, Value("int", other.code)])
+        if operator == "*" and first.type == "text" and other.type in ["int", UNKNOWN]: return call("text", "rt_repeat", [first, Value("int", other.code)])
         number(first, at, "\"{operator}\"")
         number(other, at, "\"{operator}\"")
         type := if operator == "/": "float" else: join_types(first.type, other.type)
