@@ -1,0 +1,3 @@
+result_type_wrong.kurz, line 2: "f" must give a whole number, not text
+    if x > 1: return "a"
+exit 1

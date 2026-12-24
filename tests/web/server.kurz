@@ -27,7 +27,7 @@ rename(request, change: User) =
     users.save(user)
     user
 
-home() = page("<h1>Hello</h1>")
+home(): Response = page("<h1>Hello</h1>")
 
 # A form that was sent, and a cookie in the answer
 login(request) = redirect("/me").cookie("user", request.form.get("name", "nobody"))

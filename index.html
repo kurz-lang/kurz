@@ -520,6 +520,7 @@ B</pre>
 <li>Functions can be used before the line where they are written, and can call themselves.</li>
 <li>One function can work with several types, like <code>area</code> above.</li>
 <li>To require a type, add it after the input: <code>half(x: float) = x / 2</code>.</li>
+<li>Kurz works out what a function gives back. You can also write it after the inputs, before the <code>=</code>, and the compiler checks it: <code>half(x: float): float = x / 2</code>. <code>nothing</code> there means that it gives nothing back.</li>
 <li>An input can have a value for when it is left out. Such inputs come last.</li>
 <li>A function can read the main program's variables. <code>:=</code> inside a function makes a separate variable of its own.</li>
 </ul>
@@ -1902,7 +1903,7 @@ fn main() {
 <tr><td>C</td><td>10 of 10</td><td></td></tr>
 <tr><td>Lua</td><td>9 of 10</td><td>One wrong result, from <code>a and b or c</code> when b is false</td></tr>
 <tr><td>Rust</td><td>8 of 10</td><td>Two mistakes about how long values live</td></tr>
-<tr class="us"><td>Kurz</td><td>5 of 10</td><td>Four result types, which Kurz does not have, among other mistakes; in the Lisp interpreter also a value that can be <code>nothing</code> in a list</td></tr>
+<tr class="us"><td>Kurz</td><td>5 of 10</td><td>Four result types, which Kurz did not have yet, among other mistakes; in the Lisp interpreter also a value that can be <code>nothing</code> in a list</td></tr>
 </table></div>
 <p>After corrections all of them worked. Kurz loses here: an AI knows it only from the guide. So one new program costs more in Kurz, and since these programs are not shorter than in Python, nothing earns that back; the gain over Python is speed and memory.</p>
 <h3 id="speed">Speed in seven kinds of work</h3>
@@ -1937,8 +1938,7 @@ fn main() {
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>. Giving one to a list function works: <code>row.map(text)</code>.</li>
 <li>A program cannot do several things at once.</li>
-<li>A value that can be <code>nothing</code> cannot go into a list of plain items, even after a test. Give it to a function that needs the plain item first.</li>
-<li>The type of a function's result cannot be written; Kurz always works it out.</li>
+<li>A value that can be <code>nothing</code> cannot go into a list of plain items, even after a test. Give it to a function that needs the plain item first, or make a list with the type <code>[Item or nothing]</code>.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 </ul>
 

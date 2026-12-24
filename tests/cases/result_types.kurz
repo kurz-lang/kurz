@@ -1,0 +1,54 @@
+model V:
+    n: int
+    next: V or nothing = nothing
+
+    after(): V or nothing = next
+    double(): int =
+        n * 2
+
+twice(x: int): int = x * 2
+half(x): float = x // 2
+names(): [text] = []
+fact(n: int): int =
+    if n < 2: return 1
+    n * fact(n - 1)
+counts(words: [text]): {text: int} =
+    result := {}
+    for w in words: result[w] += 1
+    result
+floats(): [float] =
+    out := []
+    out.add(1)
+    out
+say(x): nothing =
+    print("say {x}")
+find(items: [V], n): V or nothing =
+    for item in items:
+        if item.n == n: return item
+    nothing
+sure(x: V): V = x
+direct(v: V): V = v.next
+Late(x: int): Later = Later(x)
+total := 0
+set(x): total = x
+model Later:
+    n: int
+outer(x: int): int =
+    inner(y: int): int = y + x
+    inner(1)
+tail := V(2)
+v := V(1, tail)
+print(twice(4), half(5), names(), fact(5), counts(["a", "a"]), floats())
+say(3)
+print(find([v, tail], 2).n, sure(v.next).n, direct(v).n, v.after().n, v.double(), Late(7).n, outer(3))
+set(9)
+print(total)
+w := names()
+w.add("z")
+print(w)
+items: [V or nothing] = []
+items.add(v.next)
+print(items.length)
+one(t: Time): Time = t
+print(one(now()) > now())
+print(direct(tail).n)

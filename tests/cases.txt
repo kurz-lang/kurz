@@ -200,3 +200,9 @@ unused_fields
 sort_plain
 keeps_all
 everyday_lists
+maybe_in_list
+maybe_kept
+result_type_arrow
+result_type_no_value
+result_type_wrong
+result_types

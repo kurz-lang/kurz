@@ -37,6 +37,8 @@ HELP := "The Kurz compiler.
 BIT_SIGNS :: [["|"], ["^"], ["&"], ["<<", ">>"]]
 KEYWORDS := "if else elif for in while return and or not model use try fail break continue".split(" ")
 TYPES := ["int", "float", "bool", "text"]
+OTHER_TYPES := ["str", "string", "String", "boolean", "void", "None"]        # what other languages call them
+RESULT_EXAMPLE := "f(x: int): int = x * 2"
 LLVM_TYPES := {"int" = "i64", "float" = "double", "bool" = "i1", "text" = "ptr", "Nothing" = "void", "?" = "i64", "!" = "i64", " line" = "i32"}
 ZEROS := {"int" = "0", "float" = "0.0", "bool" = "false", "?" = "0", "!" = "0"}
 KIND_NAMES := {"int" = "a whole number", "float" = "a decimal number", "text" = "text", "bool" = "true or false", "Nothing" = "nothing", "nothing" = "nothing"}
@@ -479,6 +481,7 @@ model Function:
     owner: text = ""                               # the model it belongs to
     standard: bool = false                         # in the standard library in lib/
     hidden: int = 0                                # how many of the first inputs are variables of the function around it
+    result: text = ""                              # the type written after the inputs, or "" to work it out
 
 model Field:
     name: text
@@ -673,10 +676,49 @@ model Parser:
         end_statement()
 
     # f(x) = ... AI models and Python programmers often write f(x): ..., which can mean nothing else.
-    starts_function() = at_kind("name") and (brackets_before("=", i + 1) or brackets_before(":", i + 1))
+    starts_function() = at_kind("name") and (brackets_before("=", i + 1) or brackets_before(":", i + 1) or brackets_before("-", i + 1))
 
+    # What comes before the function's body: = or : or a result type, as in f(x: int): int = ... Gives that type, or "".
     function_sign() =
-        if not accept(":"): expect("=", "before the function's body")
+        if at("-") and tokens[i + 1].is_symbol(">"): mistake(now().line, "write a function's result type after a colon: {RESULT_EXAMPLE}")
+        if not accept(":"):
+            expect("=", "before the function's body")
+            return ""
+        after := type_end(i)
+        if after < 0: return ""
+        next := tokens[after]
+        if next.is_symbol(":") or next.kind == "newline" and tokens[after + 1].kind == "indent":
+            mistake(now().line, "a function's body starts with =, also after its result type: {RESULT_EXAMPLE}")
+        if not next.is_symbol("="): return ""
+        # f(x): total = x sets a variable
+        if after == i + 1 and not names_type(now().value) and tokens[after + 1].kind != "newline": return ""
+        type := if at_kind("name") and now().value == "nothing": "Nothing" else: read_type()
+        if type == "Nothing": i += 1
+        expect("=", "before the function's body")
+        type
+
+    # The place after a type that may start at this place, or -1 if there is none
+    type_end(place) =
+        after := place + 1
+        if tokens[place].is_symbol("["):
+            after = type_end(after)
+            if after < 0 or not tokens[after].is_symbol("]"): return -1
+            after += 1
+        else if tokens[place].is_symbol("\{"):
+            after = type_end(after)
+            if after < 0 or not tokens[after].is_symbol(":"): return -1
+            after = type_end(after + 1)
+            if after < 0 or not tokens[after].is_symbol("}"): return -1
+            after += 1
+        else if tokens[place].kind != "name": return -1
+        if tokens[after].is_symbol("or") and tokens[after + 1].kind == "name" and tokens[after + 1].value == "nothing": after + 2 else: after
+
+    # Whether a name is a type. Models and names for types can also be made further down.
+    names_type(name) =
+        if name in TYPES or name in OTHER_TYPES or name in ["nothing", "Request", "Response", "Time", "Upload"] or name in models or name in types: return true
+        for j, token in tokens:
+            if token.value == name and j > 0 and tokens[j - 1].value in ["model", "type"] and token.kind == "name": return true
+        false
 
     # Whether there are brackets at this place, followed by the symbol
     brackets_before(symbol, place) =
@@ -803,8 +845,8 @@ model Parser:
         if nested.any(it.name == name): mistake(line, "there is already a function called \"{name}\" here")
         expect("(", "after the function name")
         inputs := read_inputs(line)
-        function_sign()
-        new := Function(name, line, inputs, [], "", standard)
+        result := function_sign()
+        new := Function(name, line, inputs, [], "", standard, 0, result)
         joins = true
         read_body(new)
         joins = outer_joins
@@ -836,9 +878,9 @@ model Parser:
             mistake(line, "\"{owner}\" already has something called \"{name}\"")
         expect("(", "after the function name")
         inputs := read_inputs(line)
-        function_sign()
+        result := function_sign()
         joins = true
-        new := Function(name, line, inputs, [], owner, standard)
+        new := Function(name, line, inputs, [], owner, standard, 0, result)
         read_body(new)
         if owner == "": functions[name] = new
         else: models[owner].methods[name] = new
@@ -1631,6 +1673,7 @@ model Scope:
     loops: {text: bool} = {}                       # names that the loops around this place give a value
     kept: {text: text} = {}                        # names made with keep, and where they are kept
     line_code: text = ""                           # in the standard library: the line it was called from, %kurz.line
+    written: text = ""                             # the result type that is written after the inputs, or ""
 
 # One version of a function, for one set of input types
 model Instance:
@@ -1857,6 +1900,7 @@ model Compiler:
     check_inputs(function: Function) =
         for input in function.inputs:
             if input.type != "": check_type(input.type, function.line)
+        if not (function.result in ["", "Nothing"]): check_type(function.result, function.line)
 
     check_type(type, at) =
         if is_maybe(type):
@@ -2291,7 +2335,7 @@ model Compiler:
         if place.where == "list": refine(target.parts[0], "[{value.type}]")
         if place.where == "map": refine(target.parts[0], "\{{key_type(place.owner.type)}: {value.type}\}")
         if place.type != UNKNOWN and join_types(place.type, value.type) != place.type:
-            mistake(at, "this holds {a(place.type)}, so it cannot become {a(value.type)}")
+            mistake(at, "this holds {a(place.type)}, so it cannot become {a(value.type)}{maybe_hint(place.type, value.type)}")
         new := convert(value, place.type)
         if place.where == "list": call_at("Nothing", for_items("rt_set", place.type), [place.owner, place.position, to_item(new)], at)
         if place.where == "map": call("Nothing", "rt_map_set", [place.owner, place.position, to_item(new)])
@@ -2532,17 +2576,36 @@ model Compiler:
     return_value(node: Node) =
         if scope.function == "": mistake(node.line, "\"return\" only works inside a function")
         if node.parts.length == 0:
+            if not (scope.written in ["", "Nothing"]): mistake(node.line, "\"{shown_name()}\" must give {a(scope.written)}, so \"return\" needs a value here")
             scope.returns.Nothing = true
             if scope.tries.length > 0: leave_try("return") else: leave("ret void")
             return true
         value := expression(node.parts[0], scope.result)
         needs_value(value, node.line)
-        give(value)
+        give(as_written(node.parts[0], value))
         true
+
+    # The name of the function being compiled, as in the program
+    shown_name() = scope.function.split(" in ")[0]
+
+    # The value that a function gives, if its result type is written. As for inputs, an item that can be nothing is
+    # checked when the program runs.
+    as_written(node: Node, value: Value) =
+        type := scope.written
+        if type == "" or value.type in [type, UNKNOWN, NEVER] or type == "Response": return value
+        if type == "Nothing": mistake(node.line, "\"{shown_name()}\" gives nothing back, as its result type says, so it cannot give {a(value.type)}")
+        if value.type == "{type}?":
+            call_at("Nothing", "rt_not_missing", [value, constant("the result of {shown_name()}")], node.line)
+            return Value(type, value.code)
+        if join_types(type, value.type) != type: mistake(node.line, "\"{shown_name()}\" must give {a(type)}, not {a(value.type)}")
+        if is_collection(type):
+            refine(node, type)
+            if known_type(node) == type: return Value(type, value.code)     # the next pass makes it with this type
+        convert(value, type)
 
     # In a function that gives a Response somewhere, everything else that it gives becomes one too.
     give(given: Value) =
-        scope.returns[given.type] = true
+        scope.returns[if scope.written == "": given.type else: scope.written] = true
         value := if scope.result == "Response": as_response(given, line) else: given
         if scope.tries.length > 0:
             if not (scope.result in ["Nothing", NEVER]):
@@ -2558,7 +2621,7 @@ model Compiler:
         if inner.kind == "try": return attempt(inner, tail)
         value := expression(inner, if tail: scope.result else: UNKNOWN)
         if tail and value.type != "Nothing":
-            give(value)
+            give(as_written(inner, value))
             return true
         if not tail and not (inner.kind in ["call", "method", "apply"]):
             mistake(node.line, "this value is not used; print it, store it or remove it")
@@ -2783,7 +2846,7 @@ model Compiler:
     version(function: Function, name, values: [Value]) =
         types := values.map(v => with_groups(v.type, true))
         full_name := "f_{function.owner}.{name}{types.map(x => "_{x}").join("")}"
-        if not (full_name in instances): instances[full_name] = Instance(function.name, function.line, full_name, {}, UNKNOWN, function.standard)
+        if not (full_name in instances): instances[full_name] = Instance(function.name, function.line, full_name, {}, if function.result == "": UNKNOWN else: function.result, function.standard)
         instance := instances[full_name]
         if not (full_name in done):
             done[full_name] = true
@@ -3047,6 +3110,7 @@ model Compiler:
         outer_line := line
         scope = Scope(function.name, function.owner, instance.types, instance.result)
         scope.version = full_name
+        scope.written = function.result
         if function.standard: scope.line_code = "%kurz.line"
         names := if function.owner == "": [] else: ["self"]
         names.add_all(function.inputs.map(.name))
@@ -3063,7 +3127,9 @@ model Compiler:
             scope.types[name] = join_types(scope.types.get(name, UNKNOWN), types[j])
             # a whole-number input that later becomes a decimal is converted here
             keep(convert(Value(types[j], "%\"p_{name}\""), scope.types[name]), "%\"v_{name}\"")
-        if not block(function.body, true): scope.returns.Nothing = true
+        if not block(function.body, function.result != "Nothing"):
+            if not (function.result in ["", "Nothing"]): mistake(function.line, "\"{shown_name()}\" must give {a(function.result)}, but it can end without giving a value")
+            scope.returns.Nothing = true
         if scope.returns.length == 0: scope.returns[NEVER] = true    # it ends with a loop that goes on forever
         result := UNKNOWN
         for type in scope.returns.keys().sort():
@@ -3073,6 +3139,7 @@ model Compiler:
                     mistake(function.line, "\"{function.name}\" gives a value in some cases but not in others")
                 mistake(function.line, "\"{function.name}\" gives {a(result)} in one case and {a(type)} in another")
             result = joined
+        if function.result != "": result = function.result
         instance.result = result
         is_empty := result in ["Nothing", NEVER]
         emit(if is_empty: "ret void" else: "unreachable")
@@ -4046,6 +4113,10 @@ model Compiler:
         if value.type in [UNKNOWN, NEVER]: return Value(type, zero(type))
         if is_list(type) or is_map(type):
             if not is_same_type(value.type, type):
+                from := inmost(value.type)
+                to := inmost(type)
+                if to == "{from}?": mistake(line, "something that can be nothing is put into this, but every item must be {a(from)}; write the type as {written(type)} to allow both")
+                if from == "{to}?": mistake(line, "the items of this can be nothing, but every item must be {a(to)}")
                 mistake(line, "a list or map of whole numbers cannot be used as one of decimals")
             # an empty map that was made before the type of its keys was known
             if value.type.has("\{{UNKNOWN}:"): call("Nothing", "rt_text_keys", [value, constant(type)])
@@ -4054,12 +4125,25 @@ model Compiler:
         if is_maybe(type) and (value.type == "nothing" or value.type == type[0..-2]): return Value(type, value.code)
         value
 
+    # What the lists and maps in a type hold in the end
+    inmost(type) = if is_list(type) or is_map(type): inmost(item_type(type)) else: type
+
+    # A type as it is written in a program
+    written(type) =
+        if is_list(type): "[{written(item_type(type))}]"
+        else if is_map(type): "\{{key_type(type)}: {written(item_type(type))}\}"
+        else if is_maybe(type): "{type[0..-2]} or nothing"
+        else: type
+
+    # What to do when something that can be nothing is kept where a model is needed
+    maybe_hint(old, new) = if is_maybe(new) and old == new[0..-2]: "; first check it, with a function such as sure(x: {old}): {old} = x" else: ""
+
     # A type in words
     a(type) =
         if is_function(type): "a function"
         else if is_list(type):
             inner := item_type(type)
-            "a list of {if inner.has("=>"): "functions" else: MANY_NAMES.get(inner, "{inner} values")}"
+            "a list of {if inner.has("=>"): "functions" else if is_maybe(inner): "{inner[0..-2]} values that can be nothing" else: MANY_NAMES.get(inner, "{inner} values")}"
         else if is_map(type): "a map"
         else if type.starts_with("table "): "a table"
         else if type.starts_with("__"): "a record ({type[2..].split("__").join(", ")})"

@@ -95,7 +95,7 @@ How many of the ten programs built and showed the right result on the first try 
 | C | 10 of 10 |  |
 | Lua | 9 of 10 | One wrong result, from `a and b or c` when b is false |
 | Rust | 8 of 10 | Two mistakes about how long values live |
-| Kurz | 5 of 10 | Four result types, which Kurz does not have, among other mistakes; in the Lisp interpreter also a value that can be `nothing` in a list |
+| Kurz | 5 of 10 | Four result types, which Kurz did not have yet, among other mistakes; in the Lisp interpreter also a value that can be `nothing` in a list |
 
 ## Speed in seven kinds of work
 

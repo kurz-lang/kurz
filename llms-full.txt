@@ -129,6 +129,6 @@ int is `int64_t`, float `double`, bool `bool`, text `const char *`.
 
 - No running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()` or single quotes.
-- No types for results: `f(x: int) = x`, not `f(x: int): int`.
-- An `Item or nothing` cannot go into a list of `Item`, even after a test; give it to a function that needs an `Item` first.
+- No `->`: a result type is optional and goes before the `=`, as in `f(x: int): int = x`.
+- An `Item or nothing` cannot go into a list of `Item`, even after a test; give it to a function that needs an `Item` first, or use `[Item or nothing]`.
 - Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.

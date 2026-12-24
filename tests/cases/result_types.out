@@ -1,0 +1,9 @@
+8 2.0 [] 120 {a = 2} [1.0]
+say 3
+2 2 2 2 2 7 4
+9
+["z"]
+1
+false
+error on line 30: "the result of direct" is nothing here, but it needs a value
+exit 1

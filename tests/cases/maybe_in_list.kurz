@@ -1,0 +1,5 @@
+model Node:
+    next: Node or nothing = nothing
+a := Node(Node())
+items: [Node] = []
+if a.next: items.add(a.next)
