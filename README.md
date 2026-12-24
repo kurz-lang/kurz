@@ -28,8 +28,9 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in 8 [everyday programs](benchmark/README.md#tokens-in-programs-that-an-ai-wrote) that AI models wrote in both languages, Kurz was 34–45% shorter than Python on average. In small tasks it depends: 13–29% shorter in the latest test, but 2–9% longer in an earlier one. An AI also has to read the 1,700-token guide, mostly thinks longer and makes more mistakes than in Python, so one new program [costs more in total](benchmark/README.md#when-does-kurz-pay-off); the saving comes from code that is read again and again.
-- **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run about as fast as C, from 3.0 times faster to 2.0 times slower, and 15 times as fast as Python.
+- **Few tokens:** in 8 [everyday programs](benchmark/README.md#tokens-in-programs-that-an-ai-wrote) that AI models wrote in both languages, Kurz was 34–45% shorter than Python on average. In small tasks it depends: 13–29% shorter in the latest test, but 2–9% longer in an earlier one. An AI also has to read the 1,900-token guide, mostly thinks longer and makes more mistakes than in Python, so one new program [costs more in total](benchmark/README.md#when-does-kurz-pay-off); the saving comes from code that is read again and again.
+- **Fast:** programs become machine code through LLVM. On average our [speed tests](https://theabdullahsaleem.github.io/kurz/#results) run about as fast as C, from 3.3 times faster to 1.5 times slower, and 19 times as fast as Python. (Sorting is not counted, because Kurz has a special way to do it.)
+- **Small in memory:** in the same tests, programs needed 4 to 42 MB: close to C in most, and less than Python in all of them. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 
@@ -39,7 +40,7 @@ Kurz is at an early stage, so names and rules can still change.
 
 The easiest way: install the [Kurz Language extension](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang) in VS Code (search for "Kurz" in the Extensions view). It comes with the whole language and gives run and build buttons.
 
-> **The extension is out of date.** It comes with an older Kurz, without the newest parts such as the backend features, `it`, widths in `{}` and open parts like `s[2..]`. It gets the newest Kurz from GitHub once a day; run **Kurz: Get the Newest Version** from the command palette to get it right away, or set Kurz up without VS Code as described below.
+> **The extension is out of date.** It comes with an older Kurz, without the newest parts such as the backend features, `match`, `it`, widths in `{}` and open parts like `s[2..]`. It gets the newest Kurz from GitHub once a day; run **Kurz: Get the Newest Version** from the command palette to get it right away, or set Kurz up without VS Code as described below.
 
 Without VS Code:
 
@@ -90,7 +91,7 @@ cd kurz
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,700 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,900 tokens; [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
 We [tested this](benchmark/README.md#what-an-ai-spends-in-practice) with 20 new tasks. From the short guide alone, Claude Haiku got 37 of 60 Kurz programs right the first time and 48 of 60 in Python; Sonnet and Opus got 18 of 20 in Kurz and all 20 in Python. After corrections Sonnet and Opus solved everything in both languages; Haiku failed three times in Kurz, always with one of the two web apps, and never in Python.
 

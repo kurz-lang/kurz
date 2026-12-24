@@ -233,8 +233,9 @@ print(price * count * (1 + TAX), LIMIT)</pre>
 <tr><td><code>count: int = 3</code></td><td>Makes a new variable with the type written out</td></tr>
 <tr><td><code>TAX :: 0.2</code></td><td>Makes a constant</td></tr>
 <tr><td><code>LIMIT: int : 100</code></td><td>Makes a constant with the type written out</td></tr>
+<tr><td><code>RED, GREEN, BLUE :: 0..2</code></td><td>Makes several constants, numbered in order</td></tr>
 <tr><td><code>price = 60</code></td><td>Changes a variable that already exists</td></tr>
-<tr><td><code>low, high := 0, 9</code></td><td>Several at once. <code>a, b = b, a</code> swaps two, and <code>name, city := line.split(",")</code> takes a list apart</td></tr>
+<tr><td><code>low, high := 0, 9</code></td><td>Several at once. <code>a, b = b, a</code> swaps two, and <code>name, city := line.split(",")</code> takes a list apart. Records and models work too, with their fields in order: <code>low, high := bounds(x)</code></td></tr>
 </table></div>
 <p>The rule is <code>name : type = value</code> for a variable and <code>name : type : value</code> for a constant. Without the type, the two signs meet: <code>:=</code> and <code>::</code>. Because new names are always marked, a misspelt name is found at once:</p>
 <pre class="bad">total := 0
@@ -257,7 +258,7 @@ print(book)</pre>
 <pre class="out">{Ana = "555-1234", Bo = "555-9876"}</pre>
 
 <h2 id="text">Text</h2>
-<p>Put any value inside text with <code>{ }</code>. This is also how you join pieces of text; <code>+</code> is only for numbers.</p>
+<p>Put any value inside text with <code>{ }</code>. This is also how you join text with numbers; <code>+</code> only joins text with text.</p>
 <pre class="run">item := "tea"
 price := 2.5
 print("{item} costs {price:.2f}, two cost {price * 2:.2f}")
@@ -297,6 +298,7 @@ Zoë Jones true</pre>
 <tr><td><code>.title()</code></td><td>A copy with each word starting with a capital: <code>"ana khan".title()</code> is <code>Ana Khan</code></td></tr>
 <tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
 <tr><td><code>.any(...)</code> <code>.all(...)</code> <code>.where(...)</code> <code>.map(...)</code> <code>.count(...)</code></td><td>Work on the characters, as on a list: <code>word.any(it in "aeiou")</code></td></tr>
+<tr><td><code>.before("=")</code> <code>.after("=")</code></td><td>The part before or after the first match: <code>"size=10".after("=")</code> is <code>10</code></td></tr>
 <tr><td><code>.words()</code></td><td>A list of the words, without spaces, commas and other signs</td></tr>
 <tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row</td></tr>
 <tr><td><code>.wrap(30)</code></td><td>A list of lines of at most 30 characters, with the words in order. A longer word gets a line of its own</td></tr>
@@ -314,6 +316,7 @@ Zoë Jones true</pre>
 <tr><td><code>x in 1..10</code></td><td>True when x is from 1 to 10. <code>1..&lt;10</code> leaves out 10</td></tr>
 <tr><td><code>x in items</code></td><td>True when a list has the item, a map has the key or a text has the part. <code>x not in items</code> is the opposite</td></tr>
 <tr><td><code>and</code> <code>or</code> <code>not</code></td><td>Combine true and false</td></tr>
+<tr><td><code>&amp;</code> <code>|</code> <code>^</code> <code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>Work on the bits of whole numbers: and, or, either but not both, move left, move right</td></tr>
 </table></div>
 <pre class="run">print(10 / 4, 7 // 2, -7 // 2, 7 % 3)
 print(5 in 1..5, 5 in 1..&lt;5)
@@ -433,12 +436,26 @@ print(numbers.where(it &gt; 4), numbers.map(it * it))</pre>
 <tr><td><code>.top(3)</code> <code>.top()</code></td><td>The 3 largest items, or all of them, largest first</td></tr>
 <tr><td><code>.count()</code> <code>.count(x =&gt; ...)</code></td><td>A map with how often each item or result is there. With a test, such as <code>x =&gt; x &gt; 5</code>, the number of items that pass</td></tr>
 <tr><td><code>.group(x =&gt; ...)</code></td><td>A map with a list of the items for each result</td></tr>
+<tr><td><code>.by(.id)</code></td><td>A map that finds each item by its <code>id</code></td></tr>
+<tr><td><code>.unique()</code></td><td>A new list with each item once</td></tr>
+<tr><td><code>.flat()</code></td><td>One list with the items of all the lists in it</td></tr>
+<tr><td><code>.chunks(3)</code></td><td>A list of lists with 3 items each; the last can have fewer</td></tr>
 </table></div>
 <pre class="run">words := "the cat and the dog".words()
 print(words.count(), words.max(.length))
 print(words.group(.length))</pre>
 <pre class="out">{the = 2, cat = 1, and = 1, dog = 1} the
 {3 = ["the", "cat", "and", "the", "dog"]}</pre>
+<pre class="run">people := [(id = 7, name = "Ana"), (id = 9, name = "Bo")]
+print(people.by(.id)[9].name)
+print([3, 1, 3].unique(), [[1, 2], [3]].flat(), [1..5].chunks(2))
+
+jobs: [int] = []
+for n in [5, 2, 8]: jobs.heap_push(n)
+print(jobs.heap_pop(), jobs.heap_pop())</pre>
+<pre class="out">Bo
+[3, 1] [1, 2, 3] [[1, 2], [3, 4], [5]]
+2 5</pre>
 <p>A range in brackets is a list too.</p>
 <pre class="run">print([1..5], (1..5).map(x =&gt; x * x), [0..20 by 5])</pre>
 <pre class="out">[1, 2, 3, 4, 5] [1, 4, 9, 16, 25] [0, 5, 10, 15, 20]</pre>
@@ -755,6 +772,7 @@ true false</pre>
 <tr><td><code>read(path, other)</code></td><td>The text in a file, or other if there is no such file: <code>read("todo.json", "[]")</code></td></tr>
 <tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
 <tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
+<tr><td><code>append(path, text)</code></td><td>Adds to the end of a file, and creates it if needed</td></tr>
 <tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/picture.kurz">examples/picture.kurz</a> makes a picture</td></tr>
 <tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
 <tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
@@ -1110,6 +1128,7 @@ no: "2.5" is not a whole number</pre>
 <h2 id="keywords">Keywords</h2>
 <p>Kurz has 16 keywords:</p>
 <p><code>if</code> <code>else</code> <code>elif</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>try</code> <code>fail</code> <code>model</code> <code>use</code></p>
+<p><code>match</code> is only special at the start of a choice, so it can also be a name.</p>
 <h3>Layout rules</h3>
 <ul>
 <li>Indentation marks a block. Use spaces, not tabs; four is the usual style.</li>
@@ -1119,7 +1138,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,700 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a> with 30 tasks, three AI models solved all of them with it, some after corrections.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,900 tokens. Paste it into any AI chat, then ask for a program. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so the short guide is usually enough: in <a href="#ai-test">our test</a> with 30 tasks, three AI models solved all of them with it, some after corrections.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -1163,14 +1182,14 @@ no: "2.5" is not a whole number</pre>
 </table></div>
 
 <h3>Memory</h3>
-<p>You never free memory yourself. From time to time, the program finds the text, lists, maps and models that nothing uses any more and reuses their memory.</p>
+<p>You never free memory yourself. From time to time, the program finds the text, lists, maps and models that nothing uses any more and reuses their memory. Lists of whole numbers take 4 bytes for each item while the numbers are small enough, and 8 when one is not. Lists of true and false take 1 byte for each.</p>
 <h3 id="changing">Changing the compiler</h3>
 <p>After editing <code>compiler/kurz.kurz</code>, build it with <code>.\kurz build compiler\kurz.kurz</code>, move the new <code>kurz.exe</code> from <code>compiler</code> to the Kurz folder, then run the tests. For the other systems, build it for <code>linux-x64</code>, <code>linux-arm64</code> and <code>mac-arm64</code> and move the results to <code>bin/</code>. After changing <code>runtime.c</code>, run <code>.\kurz support</code> to translate it again into <code>compiler/support</code>; the tests check that this was done. GitHub runs the tests on Windows, Linux and Mac after every push.</p>
 <h3>Licence</h3>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 23 December 2026, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer: the <a href="#speed">speed in seven kinds of work</a> on 24 December 2026 with the newest Kurz, and the rest a day earlier with the version before it. You can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
 <h3>One program in seven languages</h3>
 <p>A small shop works through 5 million orders, then prints its sales. Each version is written in the usual style of its language, with the same steps, and shows the same result. Lower is better everywhere.</p>
 <div class="charts">
@@ -1922,7 +1941,7 @@ int main(void) {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,700 tokens, so short talks with an AI cost more, and they make <a href="#ai-test">more mistakes</a> in Kurz.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,900 tokens, so short talks with an AI cost more, and they make <a href="#ai-test">more mistakes</a> in Kurz.</li>
 <li>C and Go are still faster in some programs, and they can do several things at once.</li>
 </ul>
 <h3>A web app</h3>
@@ -2000,29 +2019,30 @@ int main(void) {
 <span>against Go, 13 of those</span><i style="width:52%"></i><span>52%</span>
 <span>against C, 13 of those</span><i style="width:59%"></i><span>59%</span>
 </div></figure>
-<h3>Speed in seven kinds of work</h3>
-<p><strong>On average, Kurz is about as fast as C:</strong> counting each kind of work equally, it takes 1% less time, and all seven together take 1.79 seconds in Kurz and 1.94 in C. Kurz is faster in four of them; the range goes from 3.0 times faster than C, with many small objects, to 2.0 times slower, with text. On average it is 2.5 times as fast as JavaScript and 15 times as fast as Python.</p>
+<h3 id="speed">Speed in seven kinds of work</h3>
+<p><strong>On average, Kurz is about as fast as C:</strong> counting six kinds of work equally, without sorting, it takes 12% less time. The range goes from 3.3 times faster than C, with many small objects, to 1.5 times slower, with matrix maths. On average it is 2.6 times as fast as JavaScript and 19 times as fast as Python.</p>
+<p>Sorting is left out of these averages because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general <code>qsort</code>.</p>
 <p>Seconds, with the same method in each language. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>0.45</strong></td><td>0.50</td><td>0.64</td><td>16.91</td></tr>
-<tr><td>Function calls</td><td><strong>0.23</strong></td><td>0.19</td><td>0.78</td><td>13.30</td></tr>
-<tr><td>Matrix maths</td><td><strong>0.10</strong></td><td>0.06</td><td>0.30</td><td>3.87</td></tr>
-<tr><td>Sorting</td><td><strong>0.18</strong></td><td>0.22</td><td>0.61</td><td>1.31</td></tr>
-<tr><td>Counting with a map</td><td><strong>0.55</strong></td><td>0.58</td><td>1.16</td><td>2.61</td></tr>
-<tr><td>Many small objects</td><td><strong>0.10</strong></td><td>0.30</td><td>0.20</td><td>2.22</td></tr>
-<tr><td>Text</td><td><strong>0.18</strong></td><td>0.09</td><td>0.56</td><td>0.59</td></tr>
+<tr><td>Prime numbers</td><td><strong>0.45</strong></td><td>0.51</td><td>0.61</td><td>15.33</td></tr>
+<tr><td>Function calls</td><td><strong>0.23</strong></td><td>0.19</td><td>0.82</td><td>11.93</td></tr>
+<tr><td>Matrix maths</td><td><strong>0.09</strong></td><td>0.06</td><td>0.25</td><td>3.81</td></tr>
+<tr><td>Sorting</td><td><strong>0.03</strong></td><td>0.23</td><td>0.66</td><td>1.27</td></tr>
+<tr><td>Counting with a map</td><td><strong>0.39</strong></td><td>0.60</td><td>1.10</td><td>2.56</td></tr>
+<tr><td>Many small objects</td><td><strong>0.09</strong></td><td>0.30</td><td>0.21</td><td>1.90</td></tr>
+<tr><td>Text</td><td><strong>0.16</strong></td><td>0.11</td><td>0.60</td><td>0.66</td></tr>
 </table></div>
 <p>The most memory each used, in MB. Lower is better.</p>
 <div class="scroll"><table>
 <tr><th>Work</th><th>Kurz, built</th><th>C (Clang)</th><th>JavaScript (Node)</th><th>Python</th></tr>
-<tr><td>Prime numbers</td><td><strong>6</strong></td><td>4</td><td>38</td><td>11</td></tr>
-<tr><td>Function calls</td><td><strong>6</strong></td><td>4</td><td>38</td><td>11</td></tr>
-<tr><td>Matrix maths</td><td><strong>12</strong></td><td>6</td><td>41</td><td>18</td></tr>
-<tr><td>Sorting</td><td><strong>53</strong></td><td>12</td><td>92</td><td>61</td></tr>
-<tr><td>Counting with a map</td><td><strong>26</strong></td><td>10</td><td>60</td><td>16</td></tr>
-<tr><td>Many small objects</td><td><strong>26</strong></td><td>6</td><td>56</td><td>17</td></tr>
-<tr><td>Text</td><td><strong>56</strong></td><td>9</td><td>165</td><td>61</td></tr>
+<tr><td>Prime numbers</td><td><strong>4</strong></td><td>4</td><td>38</td><td>11</td></tr>
+<tr><td>Function calls</td><td><strong>4</strong></td><td>4</td><td>38</td><td>11</td></tr>
+<tr><td>Matrix maths</td><td><strong>7</strong></td><td>6</td><td>41</td><td>18</td></tr>
+<tr><td>Sorting</td><td><strong>15</strong></td><td>12</td><td>92</td><td>62</td></tr>
+<tr><td>Counting with a map</td><td><strong>10</strong></td><td>10</td><td>60</td><td>17</td></tr>
+<tr><td>Many small objects</td><td><strong>14</strong></td><td>6</td><td>56</td><td>17</td></tr>
+<tr><td>Text</td><td><strong>42</strong></td><td>9</td><td>165</td><td>61</td></tr>
 </table></div>
 <p>Each time is the fastest of seven runs on one Windows computer (three for Python), including the time to start; the programs took turns, so that anything else the computer did slowed all of them alike. <code>benchmark/speed/compare.py</code> runs them again. <code>kurz run</code> also compiles the program, which added 0.2 to 0.5 seconds. Kurz checks every sum, position and piece of memory, which C does not; that is part of the difference where C is faster. Other programs and computers will give other numbers.</p>
 
@@ -2030,6 +2050,9 @@ int main(void) {
 <ul>
 <li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
 <li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>. Giving one to a list function works: <code>row.map(text)</code>.</li>
+<li>A program cannot do several things at once.</li>
+<li>A value that can be <code>nothing</code> cannot go into a list of plain items, even after a test. Give it to a function that needs the plain item first.</li>
+<li>The type of a function's result cannot be written; Kurz always works it out.</li>
 <li>A function that is never called is not checked. The compiler prints a note naming it.</li>
 </ul>
 

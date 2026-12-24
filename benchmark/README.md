@@ -139,15 +139,15 @@ Seconds, the fastest of seven runs (three for Python), with the most memory used
 
 | Program | Kurz | C | JavaScript | Python |
 |---|---|---|---|---|
-| primes | 0.45 s, 6 MB | 0.50 s, 4 MB | 0.64 s, 38 MB | 16.91 s, 11 MB |
-| calls | 0.23 s, 6 MB | 0.19 s, 4 MB | 0.78 s, 38 MB | 13.30 s, 11 MB |
-| matrix | 0.10 s, 12 MB | 0.06 s, 6 MB | 0.30 s, 41 MB | 3.87 s, 18 MB |
-| sort | 0.18 s, 53 MB | 0.22 s, 12 MB | 0.61 s, 92 MB | 1.31 s, 61 MB |
-| maps | 0.55 s, 26 MB | 0.58 s, 10 MB | 1.16 s, 60 MB | 2.61 s, 16 MB |
-| objects | 0.10 s, 26 MB | 0.30 s, 6 MB | 0.20 s, 56 MB | 2.22 s, 17 MB |
-| text | 0.18 s, 56 MB | 0.09 s, 9 MB | 0.56 s, 165 MB | 0.59 s, 61 MB |
+| primes | 0.45 s, 4 MB | 0.51 s, 4 MB | 0.61 s, 38 MB | 15.33 s, 11 MB |
+| calls | 0.23 s, 4 MB | 0.19 s, 4 MB | 0.82 s, 38 MB | 11.93 s, 11 MB |
+| matrix | 0.09 s, 7 MB | 0.06 s, 6 MB | 0.25 s, 41 MB | 3.81 s, 18 MB |
+| sort | 0.03 s, 15 MB | 0.23 s, 12 MB | 0.66 s, 92 MB | 1.27 s, 62 MB |
+| maps | 0.39 s, 10 MB | 0.60 s, 10 MB | 1.10 s, 60 MB | 2.56 s, 17 MB |
+| objects | 0.09 s, 14 MB | 0.30 s, 6 MB | 0.21 s, 56 MB | 1.90 s, 17 MB |
+| text | 0.16 s, 42 MB | 0.11 s, 9 MB | 0.60 s, 165 MB | 0.66 s, 61 MB |
 
-On average, counting each program equally, Kurz takes about as long as C (1% less), 2.5 times less than JavaScript and 15 times less than Python.
+Measured on 24 December 2026 with the newest Kurz; everything else on this page is from the version before it. On average, counting each program except `sort` equally, Kurz takes 12% less time than C, 2.6 times less than JavaScript and 19 times less than Python. `sort` is left out because it is not an equal comparison: Kurz has a special way to sort whole numbers, while C uses its general `qsort`.
 
 ## Limits
 
