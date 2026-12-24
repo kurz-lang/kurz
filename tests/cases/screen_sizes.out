@@ -1,0 +1,20 @@
+┌ A long title her…┐
+│a              b  │
+│longer than …  c  │
+│                  │
+│sum            2  │
+└──────────────────┘
+3 3 3 [3, 3, 3] [0, 4, 8]
+50% 50% [10, 10] [0, 11]
+10+ * [10, 10] [0, 11]
+18+ * * [18, 1, 1] [0, 19, 20]
+2* * [13, 7] [0, 13]
+five six seven
+     ┌ Sure? ─┐
+ 2│  │  yes/no│
+ 1│⡀ └────────┘
+  └─────────────────
+cd 1               2
+a 0 4  
+"rde" is not a color or a look; there are black red green yellow blue magenta cyan white gray orange purple pink brown, "light red", "#ff8800", "white on blue", bold dim italic underlined inverted crossed blinking
+"x" is not a size; use 3, 30%, *, 2* or 10+

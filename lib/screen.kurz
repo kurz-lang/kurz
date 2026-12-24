@@ -1,0 +1,506 @@
+# Programs that fill the terminal: menus, tables, charts. Part of Kurz's standard library: a program that uses
+# screen() gets the parts of this file that it needs, without a use line.
+#
+#     while true:
+#         top, middle := screen().rows("1 *")
+#         top.write("My tasks", "bold")
+#         middle.box("Tasks").list(tasks, chosen)
+#         key := read_key()
+#         if key == "q": break
+#         chosen = move(chosen, key, tasks.length)
+#
+# screen() starts a new picture and gives the whole screen as an Area. read_key() shows the picture and waits for a
+# key. The terminal gets its old text back when the program ends, also after an error.
+#
+# A look is a text such as "bold red", "white on blue", "light green" or "#ff8800".
+
+# A new, empty picture of the size that the terminal has now
+screen() =
+    kurz_screen_start()
+    Area(0, 0, kurz_screen_width(), kurz_screen_height())
+
+# Shows the picture and gives the next key: "a", "A", "enter", "escape", "space", "tab", "backspace", "delete", "up",
+# "down", "left", "right", "home", "end", "page_up", "page_down", "f1", "ctrl+s", "alt+x", "shift+tab", and "resize"
+# when the window got another size. read_key(0.5) waits half a second at most, and gives "" if no key came.
+# Ctrl+C ends the program.
+read_key(seconds: float = -1) = kurz_screen_key(seconds)
+
+# Gives the terminal back, for a program that goes on with print
+close_screen() = kurz_screen_close()
+
+# Makes read_key() also give "click", "right_click", "middle_click", "scroll_up" and "scroll_down"
+use_mouse() = kurz_screen_mouse()
+
+# A screen for tests, which nobody sees: test_screen(40, 10, "down down enter q") gives those keys to read_key().
+# screen_text() is what is on it.
+test_screen(width: int, height: int, keys = "") = kurz_screen_test(width, height, keys)
+screen_text() = kurz_screen_text()
+
+# The number of the chosen item after a key: up, down, page_up, page_down, home and end move it
+move(chosen: int, key: text, count: int) =
+    new := chosen
+    if key in ["up", "scroll_up"]: new--
+    elif key in ["down", "scroll_down"]: new++
+    elif key == "page_up": new -= 10
+    elif key == "page_down": new += 10
+    elif key == "home": new = 0
+    elif key == "end": new = count - 1
+    max(0, min(new, count - 1))
+
+# What a text field holds after a key: letters are added, backspace takes the last one away
+edit(content: text, key: text) =
+    if key == "backspace": content[..<max(0, content.length - 1)]
+    elif key == "space": content + " "
+    elif key.length == 1: content + key
+    else: content
+
+# A part of the screen. Everything drawn on it stays inside.
+model Area:
+    x, y, width, height: int
+
+    # Splits it from top to bottom, or from left to right. The sizes are lines or columns "3", parts of the whole
+    # "30%", or "*" for what is left: "3 * 1" is a top of 3 lines, a middle and a bottom of 1. "2* *" gives the first
+    # twice as much as the second, and "10+" takes what is left but at least 10.
+    rows(sizes: text, gap = 0): [Area] =
+        areas := []
+        at := y
+        for size in kurz_screen_sizes(sizes, height, gap):
+            areas.add(Area(x, at, width, size))
+            at += size + gap
+        areas
+
+    columns(sizes: text, gap = 0): [Area] =
+        areas := []
+        at := x
+        for size in kurz_screen_sizes(sizes, width, gap):
+            areas.add(Area(at, y, size, height))
+            at += size + gap
+        areas
+
+    # The same area without this much on each side: shrink(1), or shrink(2, 1) for 2 columns and 1 line
+    shrink(across = 1, down = -1) =
+        lines := if down < 0: across else: down
+        Area(x + min(across, width // 2), y + min(lines, height // 2), max(0, width - 2 * across), max(0, height - 2 * lines))
+
+    # An area of this size in the middle, such as for a question on top of the rest: clear() it first
+    middle(wide: int, high: int) =
+        w, h := min(wide, width), min(high, height)
+        Area(x + (width - w) // 2, y + (height - h) // 2, w, h)
+
+    # Empties it, and gives it a color with a look such as "on blue"
+    clear(look = "") = kurz_screen_fill(x, y, width, height, look)
+
+    # Whether the last click was in it. mouse_row() is its line, counted from 0.
+    is_clicked() = 0 <= kurz_screen_mouse_x() - x and kurz_screen_mouse_x() < x + width and 0 <= kurz_screen_mouse_y() - y and kurz_screen_mouse_y() < y + height
+    mouse_row() = kurz_screen_mouse_y() - y
+    mouse_column() = kurz_screen_mouse_x() - x
+
+    # One line of text at a place, without wrapping. Gives the column after it.
+    write_at(column: int, line: int, content: text, look = "") =
+        if line < 0 or line >= height: column
+        else:
+            shown, at := content, column
+            while at < 0 and shown:                # what is left of the area is not shown
+                at += kurz_screen_columns(shown[0])
+                shown = shown[1..]
+            kurz_screen_write(x + at, y + line, x + width, shown, look) - x
+
+    # Text, which goes on in the next line where it does not fit. align is "left", "center" or "right"; scroll leaves
+    # out this many lines at the start. Gives the number of lines the whole text needs.
+    write(content: text, look = "", align = "left", scroll = 0) =
+        lines := []
+        for line in content.lines(): lines.add_all(kurz_screen_wrap(line, width))
+        for i, line in lines:
+            if i >= scroll: self.write_at(kurz_screen_start_of(line, width, align), i - scroll, line, look)
+        lines.length
+
+    # One line in several looks: write_parts([("Error: ", "bold red"), ("no such file", "")])
+    write_parts(parts: [(text, text)], align = "left") =
+        at := kurz_screen_start_of(parts.map(it[0]).join(""), width, align)
+        for (content, look) in parts: at = self.write_at(at, 0, content, look)
+
+    # A border with a title. Gives the area inside it. border is "plain", "round", "double", "thick" or "none", and
+    # sides is "all" or some of "top bottom left right".
+    box(title = "", look = "", border = "plain", footer = "", sides = "all", align = "left") =
+        kinds := {plain = "─│┌┐└┘", round = "─│╭╮╰╯", double = "═║╔╗╚╝", thick = "━┃┏┓┗┛", none = "      "}
+        if border not in kinds: fail("there is no border called \"{border}\"; use plain, round, double, thick or none")
+        signs := kinds[border]
+        all := sides == "all"
+        top, bottom := all or sides.has("top"), all or sides.has("bottom")
+        left, right := all or sides.has("left"), all or sides.has("right")
+        for column in 0..<width:
+            if top: self.write_at(column, 0, signs[0], look)
+            if bottom: self.write_at(column, height - 1, signs[0], look)
+        for line in 0..<height:
+            if left: self.write_at(0, line, signs[1], look)
+            if right: self.write_at(width - 1, line, signs[1], look)
+        if top and left: self.write_at(0, 0, signs[2], look)
+        if top and right: self.write_at(width - 1, 0, signs[3], look)
+        if bottom and left: self.write_at(0, height - 1, signs[4], look)
+        if bottom and right: self.write_at(width - 1, height - 1, signs[5], look)
+        for (label, line) in [(title, 0), (footer, height - 1)]:
+            if label and width > 4:
+                shown := kurz_screen_cut(" {label} ", width - 2)
+                self.write_at(1 + kurz_screen_start_of(shown, width - 2, align), line, shown, look)
+        a, b := if left: 1 else: 0, if top or title: 1 else: 0
+        c, d := if right: 1 else: 0, if bottom or footer: 1 else: 0
+        Area(x + min(a, width), y + min(b, height), max(0, width - a - c), max(0, height - b - d))
+
+    # A list, with the chosen item marked. It scrolls by itself, so that the chosen one can always be seen. An item can
+    # have several lines. Gives the number of the first item shown.
+    list(items, chosen = -1, look = "", chosen_look = "inverted", mark = "") =
+        shown := items.map(text(it))
+        heights := shown.map(max(1, it.lines().length))
+        first := kurz_screen_first(heights, chosen, height)
+        space := " " * kurz_screen_columns(mark)
+        line := 0
+        for i in first..<shown.length:
+            if line >= height: break
+            if i == chosen: Area(x, y + line, width, min(heights[i], height - line)).clear("{look} {chosen_look}")
+            for part in if shown[i]: shown[i].lines() else: [""]:
+                self.write_at(0, line, (if i == chosen: mark else: space) + part, if i == chosen: chosen_look else: look)
+                line++
+        first
+
+    # A table: rows is a list of lists. titles goes above it and footer below. widths is as for columns("10 * 20%");
+    # without it, the columns are as wide as what is in them. chosen marks a row, chosen_column a column.
+    table(rows, titles: [text] = [], widths = "", chosen = -1, look = "", chosen_look = "inverted", title_look = "bold", footer: [text] = [], gap = 2, chosen_column = -1) =
+        cells := rows.map(row => row.map(text(it)))
+        everything := cells + [titles, footer]
+        count := everything.map(it.length).max()
+        sizes := widths
+        if not sizes: sizes = kurz_screen_fit(everything, count, width - gap * (count - 1)).join(" ")
+        top := if titles: 1 else: 0
+        bottom := if footer: 1 else: 0
+        body := Area(x, y + top, width, max(0, height - top - bottom))
+        first := kurz_screen_first(cells.map(row => 1), chosen, body.height)
+        for line in 0..<min(body.height, cells.length - first):
+            if first + line == chosen: Area(x, body.y + line, width, 1).clear(chosen_look)
+        for i, column in self.columns(sizes, gap):
+            if i < titles.length: column.write_at(0, 0, kurz_screen_cut(titles[i], column.width), title_look)
+            for line in 0..<min(body.height, cells.length - first):
+                row := cells[first + line]
+                part := Area(column.x, body.y + line, column.width, 1)
+                marked := i == chosen_column and (chosen < 0 or first + line == chosen)
+                if marked: part.clear("{chosen_look} {if chosen >= 0: "underlined" else: ""}")
+                if i < row.length: part.write_at(0, 0, kurz_screen_cut(row[i], column.width), if marked: "" else: look)
+            if i < footer.length: column.write_at(0, height - 1, kurz_screen_cut(footer[i], column.width), title_look)
+        first
+
+    # Names next to each other, with the chosen one marked
+    tabs(names: [text], chosen = 0, look = "", chosen_look = "inverted", between = "│") =
+        at := 0
+        for i, name in names:
+            if i > 0: at = self.write_at(at, 0, between, look)
+            at = self.write_at(at, 0, " {name} ", if i == chosen: chosen_look else: look)
+
+    # How far something is: part goes from 0 to 1. Without a label it shows the percentage.
+    progress(part: float, label = "", look = "green") =
+        done := max(0.0, min(1.0, part)) * width
+        full := floor(done)
+        Area(x, y, full, height).clear("{look} inverted")
+        for line in 0..<height:
+            if full < width: self.write_at(full, line, " ▏▎▍▌▋▊▉"[floor((done - full) * 8)], look)
+        shown := if label: label else: "{max(0.0, min(1.0, part)) * 100:.0f}%"
+        self.write_at(kurz_screen_start_of(shown, width, "center"), height // 2, shown)
+
+    # The same in one thin line, with the label in front
+    thin_progress(part: float, label = "", look = "green") =
+        shown := if label: label else: "{max(0.0, min(1.0, part)) * 100:.0f}%"
+        at := self.write_at(0, 0, "{shown} ")
+        full := at + round(max(0.0, min(1.0, part)) * (width - at))
+        self.write_at(at, 0, "━" * (full - at), look)
+        self.write_at(full, 0, "─" * (width - full), "gray")
+
+    # Bars for a map from names to numbers: bars({Mon = 4, Tue = 7}). across = true lays them down. top is the number
+    # that fills the area; without it, the largest one.
+    bars(values, look = "cyan", across = false, gap = 1, top = 0.0) =
+        most := if top > 0.0: top else: max(kurz_screen_most(values.values().map(float(it))), 0.000001)
+        if across:
+            wide := min(width // 2, values.keys().map(kurz_screen_columns(it)).max())
+            for i, name in values.keys():
+                line := i * (1 + gap)
+                number := " {kurz_screen_number(float(values[name]))}"
+                self.write_at(0, line, kurz_screen_cut(name, wide))
+                room := max(0, width - wide - 1 - kurz_screen_columns(number))
+                end := self.write_at(wide + 1, line, kurz_screen_bar(values[name] / most * room), look)
+                self.write_at(end, line, number)
+        else:
+            wide := max(1, (width + gap) // max(1, values.length) - gap)
+            for i, name in values.keys():
+                bar := Area(x + i * (wide + gap), y, wide, height)
+                if bar.x + wide <= x + width:
+                    kurz_screen_column(bar, values[name] / most, look, 2)
+                    number := kurz_screen_number(float(values[name]))
+                    high := ceil(values[name] / most * max(0, height - 2))
+                    bar.write_at(kurz_screen_start_of(number, wide, "center"), max(0, height - 2 - high), kurz_screen_cut(number, wide))
+                    label := kurz_screen_cut(name, wide)
+                    bar.write_at(kurz_screen_start_of(label, wide, "center"), height - 1, label)
+
+    # Several bars for each name: bar_groups({"2025" = {tea = 4, cake = 2}, "2026" = {tea = 6, cake = 5}})
+    bar_groups(groups, looks = ["cyan", "yellow", "green", "magenta", "red", "blue"], gap = 2, top = 0.0) =
+        numbers := []
+        for name, group in groups: numbers.add_all(group.values().map(float(it)))
+        most := if top > 0.0: top else: max(kurz_screen_most(numbers), 0.000001)
+        kinds := []
+        count := 0
+        for name, group in groups:
+            count += group.length
+            for kind in group.keys():
+                if kind not in kinds: kinds.add(kind)
+        chart := Area(x, y + 1, width, max(0, height - 1))
+        wide := max(1, (width - gap * (groups.length - 1)) // max(1, count))
+        at := 0
+        for name, group in groups:
+            for i, kind in kinds:
+                if kind in group:
+                    if at + wide <= width: kurz_screen_column(Area(x + at, chart.y, wide, chart.height), group[kind] / most, looks[i % looks.length], 1)
+                    at += wide
+            size := wide * group.length
+            label := kurz_screen_cut(name, size)
+            self.write_at(at - size + kurz_screen_start_of(label, size, "center"), height - 1, label)
+            at += gap
+        kurz_screen_names(self, kinds, looks)
+
+    # A bar of one column for each number, for how something goes over time. If there is not enough room, the last ones.
+    small_bars(values, look = "cyan", top = 0.0) =
+        shown := values.map(float(it))
+        if shown.length > width: shown = shown[shown.length - width..]
+        most := if top > 0.0: top else: max(kurz_screen_most(shown), 0.000001)
+        for i, value in shown: kurz_screen_column(Area(x + i, y, 1, height), value / most, look, 0)
+
+    # Lines through points: chart({warm = [(0, 3), (1, 5)], cold = [(0, 1), (1, 2)]}). dots = true shows only the
+    # points. across and up are the first and last number of each side, such as [0, 100]; without them, all points fit.
+    chart(lines, looks = ["cyan", "yellow", "green", "magenta", "red", "blue"], dots = false, across: [float] = [], up: [float] = []) =
+        xs, ys := [], []
+        for name, points in lines:
+            for (a, b) in points:
+                xs.add(float(a))
+                ys.add(float(b))
+        if not xs: return self.write("no points", "gray")
+        left, right := if across: across[0] else: xs.min(), if across: across[1] else: xs.max()
+        low, high := if up: up[0] else: ys.min(), if up: up[1] else: ys.max()
+        if right <= left: right = left + 1
+        if high <= low: high = low + 1
+        names := [kurz_screen_number(high), kurz_screen_number(low)]
+        wide := names.map(it.length).max()
+        plot := Area(x + wide + 1, y, max(1, width - wide - 1), max(1, height - 2))
+        self.write_at(wide - names[0].length, 0, names[0], "gray")
+        self.write_at(wide - names[1].length, plot.height - 1, names[1], "gray")
+        for line in 0..<plot.height: self.write_at(wide, line, "│", "gray")
+        self.write_at(wide, plot.height, "└" + "─" * plot.width, "gray")
+        end := kurz_screen_number(right)
+        self.write_at(wide + 1, plot.height + 1, kurz_screen_number(left), "gray")
+        self.write_at(width - end.length, plot.height + 1, end, "gray")
+        drawing := plot.drawing(1.0, 1.0)
+        place(a, b) = ((a - left) / (right - left), 1 - (b - low) / (high - low))
+        i := 0
+        for name, points in lines:
+            look := looks[i % looks.length]
+            i++
+            old := (0.0, 0.0)
+            for j, (a, b) in points:
+                new := place(float(a), float(b))
+                if dots or points.length == 1: drawing.dot(new[0], new[1], look)
+                elif j > 0: drawing.line(old[0], old[1], new[0], new[1], look)
+                old = new
+        if lines.length > 1: kurz_screen_names(plot, lines.keys(), looks)
+        height
+
+    # For shapes: a drawing that is this wide and high in numbers of your own, with 0, 0 at the top left
+    drawing(wide: float, high: float) = Drawing(self, wide, high)
+
+    # Where a long text or list is: at of total
+    scroll_bar(at: int, total: int, look = "gray", across = false) =
+        room := if across: width else: height
+        size := max(1, min(room, room * room // max(1, total)))
+        start := if total > 1: (room - size) * max(0, min(at, total - 1)) // (total - 1) else: 0
+        for i in 0..<room:
+            is_part := start <= i < start + size
+            if across: self.write_at(i, height - 1, if is_part: "━" else: "─", look)
+            else: self.write_at(width - 1, i, if is_part: "█" else: "│", look)
+
+    # The month of a day, such as today(), which is marked. days are the other days of the month to mark.
+    calendar(day: Time, days: [int] = [], look = "", day_look = "inverted", days_look = "bold yellow") =
+        name := "{day.month_name()} {day.year}"
+        self.write_at(kurz_screen_start_of(name, min(width, 20), "center"), 0, name, "bold")
+        self.write_at(0, 1, "Mo Tu We Th Fr Sa Su", "gray")
+        first := (kurz_time_days(day.year, day.month, 1) + 3) % 7
+        for number in 1..kurz_time_month_days(day.year, day.month):
+            place := first + number - 1
+            shown := if number == day.day: day_look elif number in days: days_look else: look
+            self.write_at(place % 7 * 3, 2 + place // 7, "{number:>2}", shown)
+
+    # A field to type in, with the cursor after the text. Change the text with edit(content, key). secret shows dots.
+    input(content: text, look = "", secret = false, hint = "") =
+        shown := if secret: "•" * content.length else: content
+        while kurz_screen_columns(shown) >= width and shown: shown = shown[1..]
+        end := self.write_at(0, 0, shown, look)
+        if not content: self.write_at(0, 0, kurz_screen_cut(hint, width), "gray")
+        kurz_screen_cursor(x + min(end, width - 1), y)
+
+# Shapes on an area, made of small dots. Get one with area.drawing(100, 50).
+model Drawing:
+    area: Area
+    wide, high: float
+
+    dot(a: float, b: float, look = "") =
+        across, down := a / wide, b / high
+        if 0 <= across <= 1 and 0 <= down <= 1 and area.width > 0 and area.height > 0:
+            kurz_screen_dot(area.x * 2 + round(across * (area.width * 2 - 1)), area.y * 4 + round(down * (area.height * 4 - 1)), look)
+
+    line(a: float, b: float, c: float, d: float, look = "") =
+        steps := min(20000, ceil(max(abs(c - a) / wide * area.width * 2, abs(d - b) / high * area.height * 4)))
+        if steps == 0: self.dot(a, b, look)
+        else:
+            for i in 0..steps: self.dot(a + (c - a) * i / steps, b + (d - b) * i / steps, look)
+
+    # From the corner a, b, this wide and high
+    box(a: float, b: float, w: float, h: float, look = "") =
+        self.line(a, b, a + w, b, look)
+        self.line(a, b + h, a + w, b + h, look)
+        self.line(a, b, a, b + h, look)
+        self.line(a + w, b, a + w, b + h, look)
+
+    circle(a: float, b: float, size: float, look = "") =
+        steps := min(5000, 8 + ceil(size * 8 * max(area.width * 2 / wide, area.height * 4 / high)))
+        for i in 0..<steps: self.dot(a + size * cos(2 * PI * i / steps), b + size * sin(2 * PI * i / steps), look)
+
+    points(places, look = "") =
+        for (a, b) in places: self.dot(float(a), float(b), look)
+
+    # Text at a place in the drawing
+    write(a: float, b: float, content: text, look = "") =
+        area.write_at(round(a / wide * (area.width - 1)), round(b / high * (area.height - 1)), content, look)
+
+# The sizes of "3 * 30%" in this much room
+kurz_screen_sizes(sizes: text, room: int, gap: int): [int] =
+    parts := sizes.split()
+    if not parts: fail("write the sizes, such as \"3 * 1\"")
+    total := max(0, room - gap * (parts.length - 1))
+    left := total
+    found, shares, least := [], [], []
+    for part in parts:
+        size, share, small := 0, 0, 0
+        if part.matches("\d+"): size = int(part)
+        elif part.matches("\d+%"): size = round(total * int(part.before("%")) / 100)
+        elif part.matches("\d*\*"): share = if part == "*": 1 else: int(part.before("*"))
+        elif part.matches("\d+\+"): share, small = 1, int(part.before("+"))
+        else: fail("\"{part}\" is not a size; use 3, 30%, *, 2* or 10+")
+        size = min(size, left)
+        left -= size
+        found.add(size)
+        shares.add(share)
+        least.add(small)
+    # those that need more than their share get it first
+    changed := true
+    while changed:
+        changed = false
+        whole := shares.sum()
+        for i, share in shares:
+            if share > 0 and least[i] * whole > left * share:
+                found[i] = min(least[i], left)
+                left -= found[i]
+                shares[i] = 0
+                changed = true
+                break
+    whole := shares.sum()
+    before := 0
+    for i, share in shares:
+        if share > 0:
+            found[i] = left * (before + share) // whole - left * before // whole
+            before += share
+    found
+
+# How wide each column of a table is: as wide as what is in it, and the widest ones less if there is no room for all
+kurz_screen_fit(rows: [[text]], count: int, room: int): [int] =
+    sizes := [0] * count
+    for row in rows:
+        for i, cell in row: sizes[i] = max(sizes[i], kurz_screen_columns(cell))
+    while sizes.sum() > max(room, count):
+        most := sizes.max()
+        widest := sizes.find(most)
+        next := 1
+        for size in sizes:
+            if size < most: next = max(next, size)
+        same := sizes.count(it == most)
+        sizes[widest] = max(1, max(next, most - max(1, (sizes.sum() - room) // same)))
+        if same == 1 and next == 1 and sizes[widest] == most: break
+    sizes
+
+# The first item to show, so that the chosen one is about in the middle and no room is left empty
+kurz_screen_first(heights: [int], chosen: int, room: int) =
+    if chosen < 0 or heights.sum() <= room: return 0
+    first := min(chosen, heights.length - 1)
+    used := heights[first]
+    while first > 0 and used + heights[first - 1] <= max(heights[first], room // 2 + 1):
+        first--
+        used += heights[first]
+    last := heights.length
+    used = 0
+    while last > 0 and used + heights[last - 1] <= room:
+        last--
+        used += heights[last]
+    min(first, last)
+
+kurz_screen_start_of(content: text, room: int, align: text) =
+    if align == "left": return 0
+    free := max(0, room - kurz_screen_columns(content))
+    if align == "center": free // 2
+    elif align == "right": free
+    else: fail("align is \"left\", \"center\" or \"right\", not \"{align}\"")
+
+# The text, or as much of it as fits, with … at the end
+kurz_screen_cut(content: text, room: int) =
+    if kurz_screen_columns(content) <= room: return content
+    if room < 1: return ""
+    kept, used := "", 0
+    for letter in content.characters():
+        used += kurz_screen_columns(letter)
+        if used > room - 1: break
+        kept += letter
+    kept + "…"
+
+kurz_screen_wrap(line: text, room: int): [text] =
+    if kurz_screen_columns(line) <= room: return [line]
+    if room < 1: return []
+    lines, now := [], ""
+    for word in line.split(" "):
+        next := if now: "{now} {word}" else: word
+        if kurz_screen_columns(next) <= room:
+            now = next
+            continue
+        if now: lines.add(now)
+        now = ""
+        for letter in word.characters():           # a word that is longer than a line
+            if now and kurz_screen_columns(now) + kurz_screen_columns(letter) > room:
+                lines.add(now)
+                now = ""
+            now += letter
+    if now: lines.add(now)
+    lines
+
+kurz_screen_most(values: [float]) = if values: values.max() else: 1.0
+
+# A number for the side of a chart, as short as it can be
+kurz_screen_number(x: float) = if abs(x - round(x)) < 0.000001: "{round(x)}" else: "{x:.2f}"
+
+# A bar that is this many columns long
+kurz_screen_bar(size: float) =
+    full := max(0, floor(size))
+    "█" * full + " ▏▎▍▌▋▊▉"[max(0, floor((size - full) * 8))].trim()
+
+# A standing bar that fills this part of the area, above some free lines
+kurz_screen_column(area: Area, part: float, look: text, free: int) =
+    room := max(0, area.height - free)
+    eighths := round(max(0.0, min(1.0, part)) * room * 8)
+    for line in 0..<room:
+        here := min(8, eighths - line * 8)
+        if here > 0: area.write_at(0, area.height - (if free > 0: 1 else: 0) - 1 - line, "▁▂▃▄▅▆▇█"[here - 1] * area.width, look)
+
+# Names in their colors, at the top right
+kurz_screen_names(area: Area, names: [text], looks: [text]) =
+    at := max(0, area.width - names.sum(kurz_screen_columns(it) + 3))
+    for i, name in names:
+        at = area.write_at(at, 0, " ■ ", looks[i % looks.length])
+        at = area.write_at(at, 0, name)

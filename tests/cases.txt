@@ -236,3 +236,7 @@ robots
 pattern_loops
 tuple_sort
 tuple_loops
+ends_with_minus
+screen_loop
+screen_widgets
+screen_sizes

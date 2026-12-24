@@ -1,0 +1,15 @@
+test_screen(60, 16, "down down x space y backspace q")
+tasks := ["Buy tea", "Call Bo\nabout the trip", "Pay the rent", "Write"]
+chosen, name := 0, ""
+while true:
+    top, middle, bottom := screen().rows("1 * 1")
+    top.write("My tasks", "bold")
+    left, right := middle.columns("40% *", 1)
+    left.box("Tasks", border = "round").list(tasks, chosen, mark = "> ")
+    right.box("Table").table([["tea", "4"], ["a very long cake name", "12"]], ["Name", "Count"], chosen = 1)
+    bottom.input(name, hint = "type here")
+    key := read_key()
+    if key == "q": break
+    chosen = move(chosen, key, tasks.length)
+    name = edit(name, key)
+print(screen_text(), chosen, name)

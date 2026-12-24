@@ -141,6 +141,21 @@ SYSTEM := {
     "kurz_char" = Standard(["int"], "text", "rt_char", true),
     "kurz_environment" = Standard(["text"], "text", "rt_environment"),
     "kurz_wait" = Standard(["float"], "Nothing", "rt_wait", true),
+    "kurz_screen_start" = Standard([], "Nothing", "rt_screen_start", true),
+    "kurz_screen_test" = Standard(["int", "int", "text"], "Nothing", "rt_screen_test"),
+    "kurz_screen_close" = Standard([], "Nothing", "rt_screen_close"),
+    "kurz_screen_width" = Standard([], "int", "rt_screen_width"),
+    "kurz_screen_height" = Standard([], "int", "rt_screen_height"),
+    "kurz_screen_columns" = Standard(["text"], "int", "rt_screen_columns"),
+    "kurz_screen_fill" = Standard(["int", "int", "int", "int", "text"], "Nothing", "rt_screen_fill", true),
+    "kurz_screen_write" = Standard(["int", "int", "int", "text", "text"], "int", "rt_screen_write", true),
+    "kurz_screen_dot" = Standard(["int", "int", "text"], "Nothing", "rt_screen_dot", true),
+    "kurz_screen_cursor" = Standard(["int", "int"], "Nothing", "rt_screen_cursor"),
+    "kurz_screen_text" = Standard([], "text", "rt_screen_text"),
+    "kurz_screen_mouse" = Standard([], "Nothing", "rt_screen_mouse"),
+    "kurz_screen_mouse_x" = Standard([], "int", "rt_screen_mouse_x"),
+    "kurz_screen_mouse_y" = Standard([], "int", "rt_screen_mouse_y"),
+    "kurz_screen_key" = Standard(["float"], "text", "rt_screen_key", true),
     "kurz_hash_password" = Standard(["text"], "text", "rt_hash_password", true),
     "kurz_check_password" = Standard(["text", "text"], "bool", "rt_check_password"),
     "kurz_secret" = Standard([], "text", "rt_secret", true),
@@ -815,7 +830,8 @@ model Parser:
             if tokens[j].is_symbol("("): depth += 1
             if tokens[j].is_symbol(")"):
                 depth -= 1
-                if depth == 0: return tokens[j + 1].is_symbol(symbol)
+                # f(x) -> int is written for a result type in other languages; f(x) - y is only a value
+                if depth == 0: return tokens[j + 1].is_symbol(symbol) and (symbol != "-" or tokens[j + 2].is_symbol(">"))
             j += 1
         false
 
@@ -4783,6 +4799,7 @@ STANDARD_PARTS := [
     StandardPart("files", "files and other programs, with read, write, read_csv, read_bytes, write_bytes, run_program and arguments()", "file os io csv subprocess folder bytes binary"),
     StandardPart("tests", "tests, written as test \"name\": and run with kurz test", "test unittest pytest check"),
     StandardPart("math", "maths, with sqrt, power, abs, round, floor, ceil, sin, cos, tan, log, exp and PI", "maths mathematics sqrt numpy"),
+    StandardPart("screen", "programs that fill the terminal, with screen and read_key, and .rows, .box, .list and .table for its parts", "tui terminal curses ncurses ratatui textual rich blessed console"),
     StandardPart("random", "random numbers, with random(1, 6)", "dice"),
     StandardPart("input", "asking the user, with ask(\"Name? \") and ask_number(\"Age? \")", "ask prompt keyboard"),
     StandardPart("c", "using C code, with use \"tools.c\":", "ffi ctypes")
@@ -5119,7 +5136,7 @@ shared_constants := add_files(parser, "")
 # The standard library: Kurz files in lib/, which come with Kurz. A program gets the parts of them that it uses, and the
 # parts that those use in turn, without a use line. Nothing else is added, so the library takes no names away from the
 # program, and the program's own functions and models come first.
-LIBRARY := ["time.kurz", "math.kurz", "web.kurz", "tables.kurz", "system.kurz", "security.kurz"]
+LIBRARY := ["screen.kurz", "time.kurz", "math.kurz", "web.kurz", "tables.kurz", "system.kurz", "security.kurz"]
 # Functions of the library that the compiler calls for a program, such as when it uses shop.all_or_nothing(...)
 LIBRARY_HOOKS := {"all_or_nothing" = "kurz_together"}
 
@@ -5171,6 +5188,7 @@ code_only(source) =
 add_library(file, text_so_far) =
     place := "{home()}/lib/{file}"
     if not file_exists(place): return text_so_far
+    if file == "screen.kurz" and not code_only(text_so_far).find_all("\b(?:test_)?screen\("): return text_so_far    # Area is a common word
     lines := read(place).replace("\r\n", "\n").lines()
     parts: [LibraryPart] = []
     for i, line in lines:

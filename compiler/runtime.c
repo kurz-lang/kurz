@@ -28,6 +28,8 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
+#include <sys/ioctl.h>
+#include <termios.h>
 #include <pthread.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
@@ -53,6 +55,7 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
     return length;
 }
 
+static void (*end_screen)(void); /* gives the terminal back, in a program that has a screen */
 static Text test_name; /* the test that is running, or NULL */
 RARE static void test_failed(Text message, int line);
 
@@ -145,6 +148,7 @@ RARE void rt_fail(Text message, int line) {
         longjmp(trying->place, 1);
     }
     if (test_name) test_failed(message, line);
+    if (end_screen) end_screen();
     fflush(stdout);
     char place[300];
     write_place(place, sizeof place, line);
@@ -169,6 +173,7 @@ void rt_start(void) {
 }
 
 void rt_end(void) {
+    if (end_screen) end_screen();
     fflush(stdout);
 }
 
@@ -293,6 +298,7 @@ typedef struct Known {
 static Known known[16];
 
 RARE static void out_of_memory(void) {
+    if (end_screen) end_screen();
     fflush(stdout);
     fputs("error: out of memory\n", stderr);
     _Exit(1);
@@ -490,6 +496,7 @@ __attribute__((noinline)) static void collect(void) {
 RARE static void stack_full(void) {
     Text message = "a function calls itself too many times; check that it stops";
     if (test_name) test_failed(message, 0);
+    if (end_screen) end_screen();
     fflush(stdout);
     fputs("error: ", stderr);
     fputs(message, stderr);
@@ -3089,12 +3096,14 @@ void rt_print_dec(double x) {
 
 void rt_exit(int64_t code) {
     if (test_name) test_failed("the program ended with exit", 0);
+    if (end_screen) end_screen();
     fflush(stdout);
     _Exit((int)code);
 }
 
 void rt_exit_message(Text message) {
     if (test_name) test_failed(message, 0);
+    if (end_screen) end_screen();
     fflush(stdout);
     fputs(message, stderr);
     fputs("\n", stderr);
@@ -3711,6 +3720,664 @@ void rt_wait(double seconds, int line) {
     struct timespec left = {(time_t)seconds, (long)((seconds - (double)(time_t)seconds) * 1e9)};
     while (nanosleep(&left, &left) && errno == EINTR) {}
 #endif
+}
+
+/* The terminal as a screen, for lib/screen.kurz. A program draws a whole picture into cells; when it waits for a key,
+   only the cells that changed since the last picture are written. leave_screen gives the terminal back, however the
+   program ends. */
+typedef struct Square {
+    char text[16];             /* one character with its accents, or "" for the right half of a wide one */
+    uint32_t color, behind;    /* 0: as the terminal has it, 1 to 256: one of its colors, above: PLAIN | red green blue */
+    uint32_t looks;            /* bold and so on, a bit for each */
+} Square;
+
+#define PLAIN 0x1000000u
+static struct {
+    Square *now, *shown;
+    int width, height, old_width, old_height;
+    bool is_open, is_test, wants_mouse, has_mouse, has_cursor;
+    int mouse_x, mouse_y, cursor_x, cursor_y;
+    Text keys;                 /* of a test, with spaces between them */
+    char *out;
+    size_t length, room;
+#ifdef _WIN32
+    DWORD old_in, old_out;
+    WCHAR high;
+#else
+    struct termios old;
+    unsigned char bytes[64];
+    int count;
+#endif
+} screen;
+
+static void screen_out(Text text, size_t length) {
+    if (screen.length + length > screen.room) {
+        screen.room = (screen.length + length) * 2 + 4096;
+        screen.out = realloc(screen.out, screen.room);
+        if (!screen.out) _Exit(1);
+    }
+    memcpy(screen.out + screen.length, text, length);
+    screen.length += length;
+}
+
+static void screen_say(Text text) {
+    screen_out(text, strlen(text));
+}
+
+static void screen_send(void) {
+#ifdef _WIN32
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    for (size_t done = 0; done < screen.length;) {
+        DWORD wrote = 0;
+        if (!WriteFile(out, screen.out + done, (DWORD)(screen.length - done), &wrote, NULL) || !wrote) break;
+        done += wrote;
+    }
+#else
+    for (size_t done = 0; done < screen.length;) {
+        ssize_t wrote = write(1, screen.out + done, screen.length - done);
+        if (wrote < 0 && errno == EINTR) continue;
+        if (wrote <= 0) break;
+        done += (size_t)wrote;
+    }
+#endif
+    screen.length = 0;
+}
+
+static void leave_screen(void) {
+    if (!screen.is_open) return;
+    screen.is_open = false;
+    if (screen.is_test) return;
+    screen.length = 0;
+    if (screen.has_mouse) screen_say("\x1b[?1006l\x1b[?1000l");
+    screen_say("\x1b[0m\x1b[?25h\x1b[?1049l");
+    screen_send();
+    screen.has_mouse = false;
+#ifdef _WIN32
+    SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), screen.old_in);
+    SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), screen.old_out);
+#else
+    tcsetattr(0, TCSAFLUSH, &screen.old);
+#endif
+    fflush(stdout);
+}
+
+#ifndef _WIN32
+static void screen_stopped(int number) {
+    leave_screen();
+    _Exit(128 + number);
+}
+#endif
+
+static void screen_resize(int width, int height) {
+    if (width < 1) width = 1;
+    if (height < 1) height = 1;
+    if (width > 2000) width = 2000;
+    if (height > 1000) height = 1000;
+    if (screen.now && width == screen.width && height == screen.height) return;
+    size_t count = (size_t)width * (size_t)height;
+    free(screen.now);
+    free(screen.shown);
+    screen.now = calloc(count, sizeof(Square));
+    screen.shown = calloc(count, sizeof(Square));
+    if (!screen.now || !screen.shown) rt_fail("there is not enough memory for the screen", 0);
+    screen.width = width;
+    screen.height = height;
+    screen.old_width = 0;       /* everything has to be written again */
+}
+
+static void screen_measure(int *width, int *height) {
+    *width = screen.width;
+    *height = screen.height;
+    if (screen.is_test) return;
+#ifdef _WIN32
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info)) {
+        *width = info.srWindow.Right - info.srWindow.Left + 1;
+        *height = info.srWindow.Bottom - info.srWindow.Top + 1;
+    }
+#else
+    struct winsize size;
+    if (!ioctl(1, TIOCGWINSZ, &size) && size.ws_col && size.ws_row) {
+        *width = size.ws_col;
+        *height = size.ws_row;
+    }
+#endif
+    if (*width < 1) *width = 80;
+    if (*height < 1) *height = 24;
+}
+
+/* Starts a new, empty picture, and opens the screen if it is not open yet */
+void rt_screen_start(int line) {
+    if (!screen.is_open) {
+        fflush(stdout);
+#ifdef _WIN32
+        HANDLE in = GetStdHandle(STD_INPUT_HANDLE), out = GetStdHandle(STD_OUTPUT_HANDLE);
+        if (!GetConsoleMode(in, &screen.old_in) || !GetConsoleMode(out, &screen.old_out)) rt_fail("screen() needs a terminal: run the program in one, without sending its output elsewhere", line);
+        SetConsoleMode(out, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT | 0x0004 /* colors and places */ | 0x0008 /* no new line after the last column */);
+        SetConsoleMode(in, ENABLE_WINDOW_INPUT | ENABLE_EXTENDED_FLAGS);
+#else
+        if (!isatty(0) || !isatty(1) || tcgetattr(0, &screen.old)) rt_fail("screen() needs a terminal: run the program in one, without sending its output elsewhere", line);
+        struct termios raw = screen.old;
+        raw.c_iflag &= ~(tcflag_t)(BRKINT | ICRNL | INPCK | ISTRIP | IXON);
+        raw.c_lflag &= ~(tcflag_t)(ECHO | ICANON | IEXTEN | ISIG);
+        raw.c_cc[VMIN] = 1;
+        raw.c_cc[VTIME] = 0;
+        tcsetattr(0, TCSAFLUSH, &raw);
+        signal(SIGTERM, screen_stopped);
+        signal(SIGHUP, screen_stopped);
+#endif
+        static char waiting[1 << 16];
+        setvbuf(stdout, waiting, _IOFBF, sizeof waiting);    /* what the program prints meanwhile is shown afterwards */
+        screen.is_open = true;
+        screen.is_test = false;
+        end_screen = leave_screen;
+        screen.old_width = 0;
+        screen_say("\x1b[?1049h\x1b[?25l\x1b[2J");
+    }
+    int width, height;
+    screen_measure(&width, &height);
+    screen_resize(width, height);
+    memset(screen.now, 0, (size_t)screen.width * (size_t)screen.height * sizeof(Square));
+    screen.has_cursor = false;
+}
+
+/* A screen of this size that nobody sees, for tests, and the keys that read_key() gives */
+void rt_screen_test(int64_t width, int64_t height, Text keys) {
+    leave_screen();
+    screen.is_open = screen.is_test = true;
+    screen_resize((int)(width > 2000 ? 2000 : width), (int)(height > 1000 ? 1000 : height));
+    memset(screen.now, 0, (size_t)screen.width * (size_t)screen.height * sizeof(Square));
+    size_t length = strlen(keys);
+    char *copy = malloc(length + 1);      /* never given back: a test has few of them */
+    if (!copy) _Exit(1);
+    memcpy(copy, keys, length + 1);
+    screen.keys = copy;
+}
+
+int64_t rt_screen_width(void) { return screen.width; }
+int64_t rt_screen_height(void) { return screen.height; }
+void rt_screen_close(void) { leave_screen(); }
+
+/* How many columns a character takes: 0 for accents and joiners, 2 for wide ones such as Chinese and emoji */
+static int letter_width(int code) {
+    if (code < 0x300) return code < 32 || (code >= 0x7f && code < 0xa0) ? 0 : 1;
+    static const int none[][2] = {{0x300, 0x36f}, {0x483, 0x489}, {0x591, 0x5bd}, {0x610, 0x61a}, {0x64b, 0x65f}, {0x6d6, 0x6dc}, {0x900, 0x902}, {0x93c, 0x93c}, {0x941, 0x948}, {0x94d, 0x94d}, {0xe31, 0xe31}, {0xe34, 0xe3a}, {0xe47, 0xe4e}, {0x1ab0, 0x1aff}, {0x1dc0, 0x1dff}, {0x200b, 0x200f}, {0x2060, 0x2064}, {0x20d0, 0x20ff}, {0xfe00, 0xfe0f}, {0xfe20, 0xfe2f}, {0xfeff, 0xfeff}, {0x1f3fb, 0x1f3ff}, {0xe0100, 0xe01ef}};
+    static const int wide[][2] = {{0x1100, 0x115f}, {0x231a, 0x231b}, {0x2329, 0x232a}, {0x23e9, 0x23ec}, {0x23f0, 0x23f0}, {0x23f3, 0x23f3}, {0x25fd, 0x25fe}, {0x2614, 0x2615}, {0x2648, 0x2653}, {0x267f, 0x267f}, {0x2693, 0x2693}, {0x26a1, 0x26a1}, {0x26aa, 0x26ab}, {0x26bd, 0x26be}, {0x26c4, 0x26c5}, {0x26ce, 0x26ce}, {0x26d4, 0x26d4}, {0x26ea, 0x26ea}, {0x26f2, 0x26f3}, {0x26f5, 0x26f5}, {0x26fa, 0x26fa}, {0x26fd, 0x26fd}, {0x2705, 0x2705}, {0x270a, 0x270b}, {0x2728, 0x2728}, {0x274c, 0x274c}, {0x274e, 0x274e}, {0x2753, 0x2755}, {0x2757, 0x2757}, {0x2795, 0x2797}, {0x27b0, 0x27b0}, {0x27bf, 0x27bf}, {0x2b1b, 0x2b1c}, {0x2b50, 0x2b50}, {0x2b55, 0x2b55}, {0x2e80, 0x303e}, {0x3041, 0x4dbf}, {0x4e00, 0xa4cf}, {0xa960, 0xa97f}, {0xac00, 0xd7a3}, {0xf900, 0xfaff}, {0xfe30, 0xfe6f}, {0xff01, 0xff60}, {0xffe0, 0xffe6}, {0x1f004, 0x1f004}, {0x1f0cf, 0x1f0cf}, {0x1f18e, 0x1f18e}, {0x1f191, 0x1f19a}, {0x1f200, 0x1f320}, {0x1f32d, 0x1f335}, {0x1f337, 0x1f37c}, {0x1f37e, 0x1f393}, {0x1f3a0, 0x1f3ca}, {0x1f3cf, 0x1f3d3}, {0x1f3e0, 0x1f3f0}, {0x1f3f4, 0x1f3f4}, {0x1f3f8, 0x1f43e}, {0x1f440, 0x1f440}, {0x1f442, 0x1f4fc}, {0x1f4ff, 0x1f53d}, {0x1f54b, 0x1f567}, {0x1f57a, 0x1f57a}, {0x1f595, 0x1f596}, {0x1f5a4, 0x1f5a4}, {0x1f5fb, 0x1f64f}, {0x1f680, 0x1f6c5}, {0x1f6cc, 0x1f6cc}, {0x1f6d0, 0x1f6d7}, {0x1f6dc, 0x1f6df}, {0x1f6eb, 0x1f6ec}, {0x1f6f4, 0x1f6fc}, {0x1f7e0, 0x1f7eb}, {0x1f90c, 0x1f9ff}, {0x1fa70, 0x1faff}, {0x20000, 0x3fffd}};
+    for (size_t i = 0; i < sizeof none / sizeof *none; i++) if (code >= none[i][0] && code <= none[i][1]) return 0;
+    for (size_t i = 0; i < sizeof wide / sizeof *wide; i++) if (code >= wide[i][0] && code <= wide[i][1]) return 2;
+    return 1;
+}
+
+int64_t rt_screen_columns(Text text) {
+    int64_t count = 0;
+    while (*text) count += letter_width(next_letter(&text));
+    return count;
+}
+
+/* "bold red on #202020" */
+typedef struct Style {
+    uint32_t color, behind, looks;
+} Style;
+
+static Style read_style(Text text, int line) {
+    static const char *const colors[] = {"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"};
+    static const char *const looks[] = {"bold", "dim", "italic", "underlined", "blinking", "", "inverted", "", "crossed"};
+    Style style = {0, 0, 0};
+    bool is_behind = false, is_light = false;
+    while (*text) {
+        while (*text == ' ') text++;
+        size_t length = strcspn(text, " ");
+        if (!length) break;
+        uint32_t color = 0;
+        bool known = false;
+#define IS(word) (length == sizeof(word) - 1 && !memcmp(text, word, length))
+        if (IS("on")) is_behind = known = true;
+        else if (IS("light")) is_light = known = true;
+        else if (IS("plain")) known = true;
+        else if (IS("gray") || IS("grey")) color = is_light ? 8 : 9;
+        else if (IS("orange")) color = 209;
+        else if (IS("purple")) color = is_light ? 142 : 130;
+        else if (IS("pink")) color = 212;
+        else if (IS("brown")) color = 131;
+        else if (*text == '#' && length == 7) {
+            char *end;
+            char digits[7];
+            memcpy(digits, text + 1, 6);
+            digits[6] = 0;
+            unsigned long value = strtoul(digits, &end, 16);
+            if (!*end) color = PLAIN | (uint32_t)value;
+        } else {
+            for (uint32_t i = 0; i < 8 && !color; i++)
+                if (strlen(colors[i]) == length && !memcmp(colors[i], text, length)) color = i + 1 + (is_light ? 8 : 0);
+            if (color == 8) color = 16;      /* white is the bright one, and light gray the other */
+            for (uint32_t i = 0; i < 9 && !color; i++)
+                if (*looks[i] && strlen(looks[i]) == length && !memcmp(looks[i], text, length)) {
+                    style.looks |= 1u << i;
+                    known = true;
+                }
+        }
+#undef IS
+        if (color) {
+            if (is_behind) style.behind = color;
+            else style.color = color;
+            is_behind = is_light = false;
+        } else if (!known) rt_fail(rt_join(rt_join("\"", copy_part(text, length)), "\" is not a color or a look; there are black red green yellow blue magenta cyan white gray orange purple pink brown, \"light red\", \"#ff8800\", \"white on blue\", bold dim italic underlined inverted crossed blinking"), line);
+        text += length;
+    }
+    return style;
+}
+
+/* Fills a part of the screen with spaces */
+void rt_screen_fill(int64_t x, int64_t y, int64_t width, int64_t height, Text look, int line) {
+    Style style = read_style(look, line);
+    for (int64_t row = y < 0 ? 0 : y; row < y + height && row < screen.height; row++)
+        for (int64_t column = x < 0 ? 0 : x; column < x + width && column < screen.width; column++) {
+            Square *cell = &screen.now[row * screen.width + column];
+            memset(cell, 0, sizeof *cell);
+            cell->color = style.color;
+            cell->behind = style.behind;
+            cell->looks = style.looks;
+        }
+}
+
+/* Writes text from x until end, which is not included, and gives the column after it. Colors that the style leaves out
+   stay as they are there. */
+int64_t rt_screen_write(int64_t x, int64_t y, int64_t end, Text text, Text look, int line) {
+    Style style = read_style(look, line);
+    if (end > screen.width) end = screen.width;
+    Square *last = NULL;
+    while (*text) {
+        Text start = text;
+        int code = next_letter(&text), width = letter_width(code);
+        size_t length = (size_t)(text - start);
+        if (code == '\n') break;
+        if (!width) {
+            if (code >= 0x300 && last && strlen(last->text) + length < sizeof last->text) memcpy(last->text + strlen(last->text), start, length);
+            continue;
+        }
+        if (x + width > end) break;
+        if (x >= 0 && y >= 0 && y < screen.height) {
+            last = &screen.now[y * screen.width + x];
+            for (int i = 0; i < width; i++) {
+                Square *cell = last + i;
+                memset(cell->text, 0, sizeof cell->text);
+                if (style.color) cell->color = style.color;
+                if (style.behind) cell->behind = style.behind;
+                cell->looks |= style.looks;
+            }
+            memcpy(last->text, start, length);
+            if (width == 2) memcpy(last[1].text, "\1", 2);
+        } else last = NULL;
+        x += width;
+    }
+    return x;
+}
+
+/* One dot of a drawing: each cell has 2 x 4 of them, as a character of the braille alphabet */
+void rt_screen_dot(int64_t x, int64_t y, Text look, int line) {
+    static const unsigned char bits[4][2] = {{1, 8}, {2, 16}, {4, 32}, {64, 128}};
+    if (x < 0 || y < 0 || x >= screen.width * 2 || y >= screen.height * 4) return;
+    Style style = read_style(look, line);
+    Square *cell = &screen.now[y / 4 * screen.width + x / 2];
+    unsigned char *text = (unsigned char *)cell->text;
+    int dots = text[0] == 0xe2 && text[1] >= 0xa0 && text[1] <= 0xa3 ? (text[1] & 3) << 6 | (text[2] & 63) : 0;
+    dots |= bits[y % 4][x % 2];
+    memset(cell->text, 0, sizeof cell->text);
+    text[0] = 0xe2;
+    text[1] = (unsigned char)(0xa0 | dots >> 6);
+    text[2] = (unsigned char)(0x80 | (dots & 63));
+    if (style.color) cell->color = style.color;
+    if (style.behind) cell->behind = style.behind;
+    cell->looks |= style.looks;
+}
+
+void rt_screen_cursor(int64_t x, int64_t y) {
+    screen.has_cursor = x >= 0 && y >= 0 && x < screen.width && y < screen.height;
+    screen.cursor_x = (int)x;
+    screen.cursor_y = (int)y;
+}
+
+/* The picture as text, for tests: a line for each row, without the spaces at its end */
+Text rt_screen_text(void) {
+    size_t room = (size_t)screen.height * ((size_t)screen.width * 16 + 1) + 1, length = 0;
+    char *text = malloc(room);
+    if (!text) rt_fail("there is not enough memory for the screen", 0);
+    for (int y = 0; y < screen.height; y++) {
+        size_t kept = length;
+        for (int x = 0; x < screen.width; x++) {
+            Text cell = screen.now[y * screen.width + x].text;
+            if (*cell == '\1') continue;
+            size_t size = strlen(cell);
+            if (size) memcpy(text + length, cell, size);
+            else text[length] = ' ', size = 1;
+            length += size;
+            if (text[length - 1] != ' ') kept = length;
+        }
+        length = kept;
+        if (y + 1 < screen.height) text[length++] = '\n';
+    }
+    Text result = copy_part(text, length);
+    free(text);
+    return result;
+}
+
+static void screen_color(uint32_t color, bool behind) {
+    char code[40];
+    if (color & PLAIN) write_text(code, sizeof code, ";%d;2;%d;%d;%d", behind ? 48 : 38, (int)(color >> 16 & 255), (int)(color >> 8 & 255), (int)(color & 255));
+    else if (color > 16) write_text(code, sizeof code, ";%d;5;%d", behind ? 48 : 38, (int)color - 1);
+    else if (color > 8) write_text(code, sizeof code, ";%d", (behind ? 100 : 90) + (int)color - 9);
+    else if (color) write_text(code, sizeof code, ";%d", (behind ? 40 : 30) + (int)color - 1);
+    else return;
+    screen_say(code);
+}
+
+/* Writes the cells that changed */
+static void screen_show(void) {
+    if (screen.is_test) return;
+    bool all = !screen.old_width;
+    screen_say("\x1b[?2026h\x1b[?25l");       /* the terminal shows it all at once, if it can */
+    if (all) screen_say("\x1b[0m\x1b[2J");
+    if (screen.wants_mouse && !screen.has_mouse) {
+        screen.has_mouse = true;
+#ifdef _WIN32
+        SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), ENABLE_WINDOW_INPUT | ENABLE_EXTENDED_FLAGS | ENABLE_MOUSE_INPUT);
+#else
+        screen_say("\x1b[?1000h\x1b[?1006h");
+#endif
+    }
+    Square style = {{0}, 0, 0, 0};
+    screen_say("\x1b[0m");
+    int at_x = -1, at_y = -1;
+    for (int y = 0; y < screen.height; y++)
+        for (int x = 0; x < screen.width; x++) {
+            Square *now = &screen.now[y * screen.width + x], *shown = &screen.shown[y * screen.width + x];
+            if (*now->text == '\1' || (!all && !memcmp(now, shown, sizeof *now))) continue;
+            char code[40];
+            if (at_x != x || at_y != y) {
+                write_text(code, sizeof code, "\x1b[%d;%dH", y + 1, x + 1);
+                screen_say(code);
+            }
+            if (now->color != style.color || now->behind != style.behind || now->looks != style.looks) {
+                style = *now;
+                screen_say("\x1b[0");
+                for (int i = 0; i < 9; i++)
+                    if (style.looks >> i & 1) {
+                        write_text(code, sizeof code, ";%d", i + 1);
+                        screen_say(code);
+                    }
+                screen_color(style.color, false);
+                screen_color(style.behind, true);
+                screen_say("m");
+            }
+            screen_say(*now->text ? now->text : " ");
+            bool wide = x + 1 < screen.width && now[1].text[0] == '\1';
+            at_x = wide || strlen(now->text) > 4 ? -1 : x + 1;     /* terminals do not agree about how wide some are */
+            at_y = y;
+            if (!wide && x + 1 < screen.width && *shown[1].text == '\1') memcpy(shown[1].text, "\2", 2);    /* the other half has to be written too */
+        }
+    screen_say("\x1b[0m");
+    if (screen.has_cursor) {
+        char code[40];
+        write_text(code, sizeof code, "\x1b[%d;%dH\x1b[?25h", screen.cursor_y + 1, screen.cursor_x + 1);
+        screen_say(code);
+    }
+    screen_say("\x1b[?2026l");
+    screen_send();
+    memcpy(screen.shown, screen.now, (size_t)screen.width * (size_t)screen.height * sizeof(Square));
+    screen.old_width = screen.width;
+}
+
+void rt_screen_mouse(void) { screen.wants_mouse = true; }
+int64_t rt_screen_mouse_x(void) { return screen.mouse_x; }
+int64_t rt_screen_mouse_y(void) { return screen.mouse_y; }
+
+static bool screen_was_resized(void) {
+    int width, height;
+    screen_measure(&width, &height);
+    return width != screen.width || height != screen.height;
+}
+
+static Text named_key(Text name, bool ctrl, bool alt, bool shift) {
+    if (shift) name = rt_join("shift+", name);
+    if (alt) name = rt_join("alt+", name);
+    if (ctrl) name = rt_join("ctrl+", name);
+    return name;
+}
+
+static double seconds_now(void) {
+#ifdef _WIN32
+    return (double)GetTickCount64() / 1000;
+#else
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (double)now.tv_sec + (double)now.tv_nsec / 1e9;
+#endif
+}
+
+#ifdef _WIN32
+/* The key of this event, or NULL if it is none */
+static Text event_key(INPUT_RECORD *event) {
+    if (event->EventType == MOUSE_EVENT) {
+        MOUSE_EVENT_RECORD *mouse = &event->Event.MouseEvent;
+        CONSOLE_SCREEN_BUFFER_INFO info;
+        if (!GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info)) return NULL;
+        static DWORD held;
+        DWORD fresh = mouse->dwButtonState & ~held;
+        bool is_wheel = mouse->dwEventFlags & MOUSE_WHEELED;
+        if (!is_wheel) held = mouse->dwButtonState;
+        if (!is_wheel && !(fresh & 7)) return NULL;
+        screen.mouse_x = mouse->dwMousePosition.X - info.srWindow.Left;
+        screen.mouse_y = mouse->dwMousePosition.Y - info.srWindow.Top;
+        if (is_wheel) return (int32_t)mouse->dwButtonState > 0 ? "scroll_up" : "scroll_down";
+        return fresh & 1 ? "click" : fresh & 2 ? "right_click" : "middle_click";
+    }
+    if (event->EventType != KEY_EVENT || !event->Event.KeyEvent.bKeyDown) return NULL;
+    KEY_EVENT_RECORD *key = &event->Event.KeyEvent;
+    DWORD held = key->dwControlKeyState;
+    bool ctrl = held & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED), alt = held & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED), shift = held & SHIFT_PRESSED;
+    int code = key->wVirtualKeyCode;
+    Text name = NULL;
+    switch (code) {
+    case VK_RETURN: name = "enter"; break;
+    case VK_ESCAPE: name = "escape"; break;
+    case VK_TAB: name = "tab"; break;
+    case VK_BACK: name = "backspace"; break;
+    case VK_DELETE: name = "delete"; break;
+    case VK_INSERT: name = "insert"; break;
+    case VK_UP: name = "up"; break;
+    case VK_DOWN: name = "down"; break;
+    case VK_LEFT: name = "left"; break;
+    case VK_RIGHT: name = "right"; break;
+    case VK_HOME: name = "home"; break;
+    case VK_END: name = "end"; break;
+    case VK_PRIOR: name = "page_up"; break;
+    case VK_NEXT: name = "page_down"; break;
+    case VK_SPACE: name = "space"; break;
+    }
+    if (code >= VK_F1 && code <= VK_F12) name = rt_join("f", rt_int_text(code - VK_F1 + 1));
+    if (name) return named_key(name, ctrl, alt, shift && code != VK_SPACE);
+    WCHAR unit = key->uChar.UnicodeChar;
+    if (ctrl && !alt && code >= 'A' && code <= 'Z') return named_key(rt_char(code + 32, 0), true, false, false);
+    if (unit < 32) return NULL;
+    int letter = unit;
+    if (unit >= 0xd800 && unit < 0xdc00) {
+        screen.high = unit;
+        return NULL;
+    }
+    if (unit >= 0xdc00 && unit < 0xe000) {
+        if (!screen.high) return NULL;
+        letter = 0x10000 + ((screen.high - 0xd800) << 10) + (unit - 0xdc00);
+        screen.high = 0;
+    }
+    return named_key(rt_char(letter, 0), false, alt && !ctrl, false);
+}
+
+/* The next key, or "" when the time is over */
+static Text wait_for_key(double end) {
+    HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    for (;;) {
+        double left = end < 0 ? 0.25 : end - seconds_now();
+        if (left < 0) left = 0;
+        DWORD answer = WaitForSingleObject(in, (DWORD)((left > 0.25 ? 0.25 : left) * 1000 + 0.999));
+        while (answer == WAIT_OBJECT_0) {
+            DWORD count = 0;
+            INPUT_RECORD event;
+            if (!GetNumberOfConsoleInputEvents(in, &count) || !count || !ReadConsoleInputW(in, &event, 1, &count) || !count) break;
+            Text key = event_key(&event);
+            if (key) return key;
+        }
+        if (screen_was_resized()) return "resize";
+        if (end >= 0 && seconds_now() >= end) return "";
+    }
+}
+#else
+/* Reads more bytes if there are any within this time */
+static bool more_bytes(double seconds) {
+    if (screen.count == (int)sizeof screen.bytes) return false;
+    struct pollfd in = {0, POLLIN, 0};
+    int answer = poll(&in, 1, (int)(seconds * 1000 + 0.999));
+    if (answer <= 0) return false;
+    ssize_t got = read(0, screen.bytes + screen.count, sizeof screen.bytes - (size_t)screen.count);
+    if (got == 0 || (got < 0 && errno != EINTR && errno != EAGAIN)) {    /* the terminal is gone */
+        leave_screen();
+        _Exit(1);
+    }
+    if (got > 0) screen.count += (int)got;
+    return got > 0;
+}
+
+static void use_bytes(int count) {
+    screen.count -= count;
+    memmove(screen.bytes, screen.bytes + count, (size_t)screen.count);
+}
+
+/* The key at the start of the bytes, or NULL if they are not one */
+static Text byte_key(void) {
+    unsigned char *b = screen.bytes;
+    if (b[0] == 27) {
+        if (screen.count == 1) more_bytes(0.03);
+        if (screen.count == 1) {
+            use_bytes(1);
+            return "escape";
+        }
+        if (b[1] != '[' && b[1] != 'O') {
+            use_bytes(1);
+            Text key = byte_key();
+            return key ? named_key(key, false, true, false) : NULL;
+        }
+        int end = 2;
+        for (;; end++) {
+            if (end == screen.count && !more_bytes(0.03)) break;
+            if (b[end] >= 0x40 && b[end] <= 0x7e) break;
+        }
+        if (end == screen.count) {
+            use_bytes(screen.count);
+            return NULL;
+        }
+        int numbers[3] = {0, 0, 0}, part = 0;
+        bool is_mouse = b[2] == '<';
+        for (int i = is_mouse ? 3 : 2; i < end; i++) {
+            if (b[i] == ';') part++;
+            else if (b[i] >= '0' && b[i] <= '9' && part < 3 && numbers[part] < 10000) numbers[part] = numbers[part] * 10 + b[i] - '0';
+        }
+        char last = (char)b[end];
+        use_bytes(end + 1);
+        if (is_mouse) {
+            if (last != 'M') return NULL;
+            screen.mouse_x = numbers[1] - 1;
+            screen.mouse_y = numbers[2] - 1;
+            int button = numbers[0] & ~28;
+            return button == 0 ? "click" : button == 1 ? "middle_click" : button == 2 ? "right_click" : button == 64 ? "scroll_up" : button == 65 ? "scroll_down" : NULL;
+        }
+        int held = part && numbers[1] ? numbers[1] - 1 : 0;
+        Text name = NULL;
+        switch (last) {
+        case 'A': name = "up"; break;
+        case 'B': name = "down"; break;
+        case 'C': name = "right"; break;
+        case 'D': name = "left"; break;
+        case 'H': name = "home"; break;
+        case 'F': name = "end"; break;
+        case 'Z': return "shift+tab";
+        case 'P': case 'Q': case 'R': case 'S': name = rt_join("f", rt_int_text(last - 'P' + 1)); break;
+        case '~':
+            switch (numbers[0]) {
+            case 1: case 7: name = "home"; break;
+            case 4: case 8: name = "end"; break;
+            case 2: name = "insert"; break;
+            case 3: name = "delete"; break;
+            case 5: name = "page_up"; break;
+            case 6: name = "page_down"; break;
+            default:
+                if (numbers[0] >= 11 && numbers[0] <= 24) {
+                    int number = numbers[0] - 10 - (numbers[0] > 16) - (numbers[0] > 22);
+                    name = rt_join("f", rt_int_text(number));
+                }
+            }
+        }
+        return name ? named_key(name, held & 4, held & 2, held & 1) : NULL;
+    }
+    unsigned char first = b[0];
+    if (first < 32 || first == 127) {
+        use_bytes(1);
+        if (first == 13 || first == 10) return "enter";
+        if (first == 9) return "tab";
+        if (first == 8 || first == 127) return "backspace";
+        return first && first < 27 ? named_key(rt_char(first + 96, 0), true, false, false) : NULL;
+    }
+    if (first == ' ') {
+        use_bytes(1);
+        return "space";
+    }
+    int size = first < 0x80 ? 1 : first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
+    while (screen.count < size && more_bytes(0.03)) {}
+    if (first >= 0x80 && (first < 0xc2 || first > 0xf4 || screen.count < size)) {
+        use_bytes(1);
+        return NULL;
+    }
+    for (int i = 1; i < size; i++)
+        if ((b[i] & 0xc0) != 0x80) {
+            use_bytes(1);
+            return NULL;
+        }
+    Text key = copy_part((Text)b, (size_t)size);
+    use_bytes(size);
+    return key;
+}
+
+static Text wait_for_key(double end) {
+    for (;;) {
+        while (screen.count) {
+            Text key = byte_key();
+            if (key) return key;
+        }
+        double left = end < 0 ? 0.25 : end - seconds_now();
+        if (left < 0) left = 0;
+        if (more_bytes(left > 0.25 ? 0.25 : left)) continue;
+        if (screen_was_resized()) return "resize";
+        if (end >= 0 && seconds_now() >= end) return "";
+    }
+}
+#endif
+
+/* Shows the picture and waits for a key, for so many seconds or, below zero, for ever */
+Text rt_screen_key(double seconds, int line) {
+    if (!screen.is_open) rt_fail("read_key() needs a screen: draw something on screen() first", line);
+    if (screen.is_test) {
+        while (*screen.keys == ' ') screen.keys++;
+        size_t length = strcspn(screen.keys, " ");
+        if (!length) rt_fail("the test has no more keys for read_key(); its last key should end the program's loop", line);
+        Text key = copy_part(screen.keys, length);
+        screen.keys += length;
+        return key;
+    }
+    screen_show();
+    Text key = wait_for_key(seconds < 0 ? -1 : seconds_now() + seconds);
+    if (!strcmp(key, "ctrl+c")) {
+        leave_screen();
+        _Exit(130);
+    }
+    return key;
 }
 
 /* Security, for lib/security.kurz. Random bytes from the system, which are safe for keys, unlike random(). */
