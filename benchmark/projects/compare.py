@@ -1,6 +1,7 @@
 """Ten programs in eight languages: checks that they all show the same, then measures them.
 
 Usage: python benchmark/projects/compare.py [sudoku lisp ...]
+       python benchmark/projects/compare.py --drawn [ledger types ...]     the ten in benchmark/drawn, whose tasks were drawn at random
 
 Shows the middle time of five runs, the most memory used and the tokens without comments. The runs take turns, in random
 order. Languages that are not on PATH (node, lua, luajit, ruby, perl, gcc, rustc) are left out. Memory needs Windows, and
@@ -91,9 +92,11 @@ def run(line, folder):
 
 
 def main():
+    wanted = [name for name in sys.argv[1:] if name != "--drawn"]
     if not (HERE / "log_analyzer/input.txt").exists():
         subprocess.run([sys.executable, HERE / "make_inputs.py"], check=True)
-    folders = [f for f in sorted(HERE.iterdir()) if (f / "main.kurz").exists() and (not sys.argv[1:] or f.name in sys.argv[1:])]
+    home = HERE.parent / "drawn" if "--drawn" in sys.argv else HERE
+    folders = [f for f in sorted(home.iterdir()) if (f / "main.kurz").exists() and (not wanted or f.name in wanted)]
     langs = [lang for lang in ENDINGS if shutil.which(PROGRAMS.get(lang, lang))]
     print("Languages:", ", ".join(langs))
     try:

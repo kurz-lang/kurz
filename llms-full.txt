@@ -35,7 +35,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - Numbers, bools and text are copied; lists, maps and models are shared (`.copy()`). `==` compares what they hold: `items == [1, 2]`.
 - A function can be written inside another function. It can read the outer variables, but not set them.
 - `check(balance >= 0)` or `check(balance >= 0, "message")` as a line in a model is a rule. It is checked when a model is made (also by `from_json`), when a field is set from outside, and after its functions are called from outside; if it fails, the fields get their old values back and the program stops with an error.
-- Tuples: `(3, "Bo")`, `return low, high`, `pair[0]` (a plain number), type `(int, text)`. They compare and sort by the first value, then the next, and cannot be changed, be JSON or be the key of a map.
+- Tuples: `(3, "Bo")`, `return low, high` (with `return`, also in the last line), `pair[0]` (a plain number), type `(int, text)`. They compare and sort by the first value, then the next, and cannot be changed, be JSON or be the key of a map.
 - Models: fields, then functions that use them by name; `self` is the item. Types of fields are worked out unless you write them; JSON and tables need them written. In one line: `model Point(x, y = 0)`, and with functions `model Point(x, y = 0):` and a block. A model with functions called `plus`, `minus`, `times` or `divided` can use `+ - * /`: `a + b * 2`. `Item("tea", 2.5)` gives the fields in order. Only a field like `next: Item or nothing`, or `next = nothing` without a type, can be `nothing`; test it with `if item.next:`; given to a function that needs an `Item`, it is checked when the program runs. A record needs no model: `p := (name = "Ana", age = 30)`, then `p.name`; records with the same field names share a type.
 - A model can be one of several kinds, each on a line of its own: `model Shape:` and below it `Circle(radius: float)`, `Box(width, height)`, `Empty`; simple ones share a line: `Red, Green, Blue`. Make one with `Circle(2)` or `Empty`. `match shape:` with `Circle(r): PI * r * r`, `Box(w, _): w`, `Empty: 0.0` must have every kind or `else:`; patterns can hold values and patterns: `Box(_, Circle(r))`, `Symbol("if")`. `if shape is Circle: print(shape.radius)`, `shape is not Box`. Such a model can have functions, but no other fields, no JSON and no tables. A `match` cannot be inside brackets.
 - `test "adds": check(add(2, 3) == 5)` at the top level; in tests the main program does not run, only `::` constants exist.
@@ -69,6 +69,28 @@ size := try: int(answer) catch: 0
 ## Dates and times
 
 `parse_time("2026-12-21 14:30")` (or just the date), `now()`, `today()`. A `Time` has `.year` to `.second`, `.text()` (2026-12-21 14:30:00) `.date() .clock() .weekday()` (Monday) `.month_name() .add_days(30)` (also seconds to years) `.days_until(t) .seconds_until(t) .before(t) .after(t) .stamp()` (seconds since 1970). Times compare with `<` and `==`, and sort: `people.sort(.born)`. Time zones: `now("Asia/Tokyo")`, `now("UTC")`, `t.convert("Europe/Oslo", "Asia/Tokyo")`; a `Time` itself holds no zone.
+
+## Programs in the terminal
+
+```kurz
+tasks := ["Buy tea", "Write to Bo"]
+chosen, name := 0, ""
+while true:
+    top, middle, bottom := screen().rows("1 * 1")     # a new picture each time
+    top.write("My tasks", "bold white on blue")
+    left, right := middle.columns("40% *", gap = 1)
+    left.box("Tasks", border = "round").list(tasks, chosen, mark = "> ")
+    right.box("Done").progress(0.4, "4 of 10")
+    bottom.input(name, hint = "a name")
+    key := read_key()                                 # shows it and waits; read_key(0.5) gives "" after half a second
+    if key == "escape": break
+    chosen = move(chosen, key, tasks.length)          # arrows, page_up, page_down, home, end
+    name = edit(name, key)                            # letters and backspace
+```
+
+- Keys: `"a" "enter" "escape" "space" "tab" "backspace" "up" "left" "f1" "ctrl+s" "alt+x" "shift+tab" "resize"`. After `use_mouse()` also `"click" "right_click" "scroll_up" "scroll_down"`, with `area.is_clicked() .mouse_row() .mouse_column()`.
+- An `Area` has `.x .y .width .height`, `.rows("3 * 1", gap)`, `.columns("30% 2* *", gap)`, `.shrink()`, `.middle(40, 10)`, `.clear()`. Drawing: `.write(text, look, align, scroll) .write_at(column, line, text, look) .write_parts([(text, look)]) .box(title, look, border, footer)` (gives the area inside; borders plain, round, double, thick) `.list(items, chosen) .table(rows, titles, widths, chosen, footer = [...]) .tabs(names, chosen) .input(text, hint = "", secret = false) .progress(part, label) .thin_progress(part) .bars({Ana = 3}, across = true) .bar_groups(map) .small_bars(numbers) .chart({price = [(x, y)]}, dots = false) .calendar(today()) .scroll_bar(at, total)`; `.drawing(100, 50)` gives a canvas with `.dot .line .box .circle .points .write`.
+- Looks: `"bold red" "white on blue" "light green" "#ff8800" "underlined" "inverted"`. `close_screen()` goes back to `print`. In tests: `test_screen(40, 10, "down enter")` gives those keys, and `screen_text()` is what is shown.
 
 ## JSON and tables
 

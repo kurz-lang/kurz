@@ -1,0 +1,65 @@
+WORDS :: "cold cord card ward warm word worm corm cork core care dare dark bark bare bale ball bald bold gold
+goad load lead head heal teal tell tall tail fail fall fill file fire wire wine line lime time tame came camp lamp
+limp lump pump pomp romp ramp damp dame game gate late lane land sand send lend bend bond fond food fool pool poll
+pole hole hope rope ripe wipe wise rise rose nose zebu onyx".split()
+
+# The words that differ in one letter, for each word
+neighbours(words) =
+    groups := {}
+    near: {text: [text]} = {}
+    for word in words:
+        near[word] = []
+        for i in 0..<word.length: groups["{word[..<i]}_{word[i + 1..]}"].add(word)
+    for group in groups.values():
+        for a in group: near[a].add_all(group.where(it != a))
+    near.map(.sort())
+
+# Every word that can be reached, with the word before it
+explore(near, start) =
+    before := {(start) = ""}
+    queue := [start]
+    for word in queue:
+        for other in near[word]:
+            if other not in before:
+                before[other] = word
+                queue.add(other)
+    before
+
+ladder(before, last) =
+    path := [last]
+    while before[path[-1]]: path.add(before[path[-1]])
+    path.reverse()
+
+show(near, start, end) =
+    before := explore(near, start)
+    if end in before:
+        path := ladder(before, end)
+        print("{start} to {end} in {path.length - 1}: {path.join(" ")}")
+    else: print("{start} to {end}: no way")
+
+model Random(state):
+    below(limit) =
+        state = state * 48271 % 2147483647
+        state % limit
+
+near := neighbours(WORDS)
+for (start, end) in [("cold", "warm"), ("lead", "gold"), ("wise", "fool"), ("zebu", "onyx")]: show(near, start, end)
+seen := {}
+sizes := []
+for word in WORDS:
+    if word not in seen:
+        group := explore(near, word)
+        for other in group.keys(): seen.add(other)
+        sizes.add(group.length)
+print("groups:", *sizes.sort(-it))
+
+dice := Random(3)
+made := (1..6000).map(n => (1..5).map(i => "aeiolnrst"[dice.below(9)]).join("")).unique()
+near = neighbours(made)
+print("{made.length} made words, {near.values().sum(.length) // 2} pairs")
+longest := []
+for start in made[..<40]:
+    before := explore(near, start)
+    path := ladder(before, before.keys()[-1])
+    if path.length > longest.length: longest = path
+print("longest: {longest.join(" ")}")

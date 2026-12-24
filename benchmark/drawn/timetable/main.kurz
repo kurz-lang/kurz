@@ -1,0 +1,74 @@
+DAYS :: "Mon Tue Wed Thu Fri".split()
+HOURS :: 5
+CLASSES :: "1A 1B 2A 2B 3A".split()
+PLAN :: "maths Khan 4
+english Lee 4
+science Diaz 2 lab
+history Moss 2
+sport Berg 2 hall
+art Cole 2
+music Vega 2 hall
+coding Diaz 2 lab"
+AWAY :: {Khan = ["Fri"], Vega = ["Mon", "Tue"], Berg = ["Wed"]}
+
+model Slot(day, hour)
+model Lesson(group, subject, teacher, room, slot: Slot or nothing = nothing)
+
+model Timetable(lessons: [Lesson], busy = {}, tries = 0):
+    # What the lesson takes at that time
+    keys(lesson: Lesson, day, hour) =
+        found := ["{lesson.group} {day} {hour}", "{lesson.teacher} {day} {hour}", "{lesson.group} {lesson.subject} {day}"]
+        if lesson.room: found.add("{lesson.room} {day} {hour}")
+        found
+
+    is_free(lesson: Lesson, day, hour) =
+        if DAYS[day] in AWAY.get(lesson.teacher, []): return false
+        not keys(lesson, day, hour).any(it in busy)
+
+    options(lesson: Lesson) =
+        found := []
+        for hour in 0..<HOURS:
+            for day in 0..<DAYS.length:
+                if is_free(lesson, day, hour): found.add(Slot(day, hour))
+        found
+
+    # Places the lesson with the fewest options first, and goes back if one has none
+    solve(): bool =
+        best := -1
+        best_options: [Slot] = []
+        for i, lesson in lessons:
+            if not lesson.slot:
+                found := options(lesson)
+                if best < 0 or found.length < best_options.length: best, best_options = i, found
+        if best < 0: return true
+        lesson := lessons[best]
+        for slot in best_options:
+            tries++
+            taken := keys(lesson, slot.day, slot.hour)
+            for key in taken: busy.add(key)
+            lesson.slot = slot
+            if solve(): return true
+            for key in taken: busy.remove(key)
+            lesson.slot = nothing
+        false
+
+    show(group) =
+        print("{group:<4}{DAYS.map("{it:<10}").join("").trim()}")
+        for hour in 0..<HOURS:
+            line := "{hour + 1:<4}"
+            for day in 0..<DAYS.length:
+                found := lessons.where(it.group == group and it.slot == Slot(day, hour))
+                line += "{if found: found[0].subject else: "-":<10}"
+            print("{line}|".replace_all(" *\|", ""))
+
+lessons := []
+for group in CLASSES:
+    for line in PLAN.lines():
+        parts := line.split() + [""]
+        for i in 1..int(parts[2]): lessons.add(Lesson(group, parts[0], parts[1], parts[3]))
+table := Timetable(lessons)
+print("{lessons.length} lessons, {if table.solve(): "solved" else: "no solution"} after {table.tries} tries")
+for group in CLASSES: table.show(group)
+for teacher, taught in lessons.group(.teacher).sort():
+    days := taught.map(.slot.day).unique().sort()
+    print("{teacher}: {taught.length} hours on {days.map(DAYS[it]).join(" ")}")

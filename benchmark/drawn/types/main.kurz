@@ -1,0 +1,168 @@
+SOURCE :: "fn add(a: int, b: int): int = a + b
+fn is_big(n: int): bool = n > 100
+fn pick(yes: bool, a: text, b: text): text = if yes then a else b
+let total = add(3, 4 * 5) - 1
+let name = pick(is_big(total), \"big\", \"small\")
+let bad = total + name
+let worse = add(1)
+let list = [1, 2, total]
+let first = list[0] + 1
+let mixed = [1, \"two\"]
+let odd = if total then 1 else 2
+let both = if is_big(3) and not (total == 4) then list else [5]
+let label = \"n\" + \"m\"
+fn twice(n: int): text = n * 2
+let lost = missing + 1
+let same = [is_big(1)] == [true]
+let deep = [[1], [2, 3]][1][0] * 2
+let end = )".lines()
+LEVELS :: [["or"], ["and"], ["==", "<", ">", "<=", ">="], ["+", "-"], ["*", "/"]]
+
+model Node:
+    Known(kind)
+    Name(name)
+    Not(inner: Node)
+    Items(items: [Node])
+    Index(value: Node, at: Node)
+    If(test: Node, yes: Node, no: Node)
+    Call(name, inputs: [Node])
+    Binary(sign, left: Node, right: Node)
+
+model Parser(tokens: [text], pos = 0):
+    take() = tokens[pos++]
+    expect(wanted) =
+        found := take()
+        if found != wanted: fail("expected {wanted}, found {if found: found else: "the end"}")
+    kind(): text =
+        name := take()
+        if name == "[":
+            inner := kind()
+            expect("]")
+            return "[{inner}]"
+        if name not in ["int", "bool", "text"]: fail("unknown type {name}")
+        name
+    expression(): Node =
+        if tokens[pos] != "if": return binary(0)
+        take()
+        test := expression()
+        expect("then")
+        yes := expression()
+        expect("else")
+        If(test, yes, expression())
+    binary(level): Node =
+        if level == LEVELS.length: return after(value())
+        left := binary(level + 1)
+        while tokens[pos] in LEVELS[level]: left = Binary(take(), left, binary(level + 1))
+        left
+    many(end): [Node] =
+        parts: [Node] = []
+        while tokens[pos] != end:
+            if parts: expect(",")
+            parts.add(expression())
+        take()
+        parts
+    after(start: Node): Node =
+        node := start
+        while tokens[pos] == "[":
+            take()
+            node = Index(node, expression())
+            expect("]")
+        node
+    value(): Node =
+        token := take()
+        if token.is_digit(): return Known("int")
+        if token.starts_with("\""): return Known("text")
+        if token in ["true", "false"]: return Known("bool")
+        if token == "not": return Not(after(value()))
+        if token == "[": return Items(many("]"))
+        if token == "(":
+            inner := expression()
+            expect(")")
+            return inner
+        if not token.matches("[a-z]\w*"): fail("expected a value, found {if token: token else: "the end"}")
+        if tokens[pos] != "(": return Name(token)
+        take()
+        Call(token, many(")"))
+
+model Function(inputs: [text], result: text)
+
+model Checker(names = {}, functions = {}):
+    want(node: Node, wanted, place, names: {text: text}) =
+        found := type_of(node, names)
+        if found != wanted: fail("{place} must be {wanted}, not {found}")
+
+    type_of(node: Node, names: {text: text}): text =
+        match node:
+            Known(kind): return kind
+            Name(name):
+                if name not in names: fail("unknown name {name}")
+                return names[name]
+            Not(inner):
+                want(inner, "bool", "what follows not", names)
+                return "bool"
+            Items(items):
+                if not items: fail("an empty list has no type")
+                kind := type_of(items[0], names)
+                for item in items[1..]: want(item, kind, "every item", names)
+                return "[{kind}]"
+            Index(value, at):
+                kind := type_of(value, names)
+                if kind[0] != "[": fail("{kind} has no items")
+                want(at, "int", "a position", names)
+                return kind[1..-2]
+            If(test, yes, no):
+                want(test, "bool", "the test", names)
+                kind := type_of(yes, names)
+                want(no, kind, "the else part", names)
+                return kind
+            Call(name, inputs):
+                if name not in functions: fail("unknown function {name}")
+                called := functions[name]
+                if inputs.length != called.inputs.length: fail("{name} needs {called.inputs.length} inputs, not {inputs.length}")
+                for i, input in inputs: want(input, called.inputs[i], "input {i + 1} of {name}", names)
+                return called.result
+            Binary(sign, left, right):
+                kind := type_of(left, names)
+                if sign in ["and", "or"]:
+                    if kind != "bool": fail("{sign} needs bool, not {kind}")
+                elif sign != "==" and kind != "int" and not (sign == "+" and kind == "text"): fail("{sign} does not work with {kind}")
+                want(right, kind, "the right side of {sign}", names)
+                return if sign in "+-*/": kind else: "bool"
+
+    line(source) =
+        parser := Parser(source.find_all("\d+|\w+|\"[^\"]*\"|[=<>]=|\S") + [""])
+        is_let := parser.take() == "let"
+        name := parser.take()
+        if is_let:
+            parser.expect("=")
+            names[name] = type_of(parser.expression(), names)
+            return "{name}: {names[name]}"
+        parser.expect("(")
+        inputs := {}
+        while parser.tokens[parser.pos] != ")":
+            if inputs: parser.expect(",")
+            input := parser.take()
+            parser.expect(":")
+            inputs[input] = parser.kind()
+        parser.take()
+        parser.expect(":")
+        result := parser.kind()
+        parser.expect("=")
+        functions[name] = Function(inputs.values(), result)
+        known := names.copy()
+        for input, kind in inputs: known[input] = kind
+        want(parser.expression(), result, "the result of {name}", known)
+        "{name}: ({inputs.values().join(", ")}) to {result}"
+
+checker := Checker()
+for i, line in SOURCE:
+    try: print(checker.line(line))
+    catch problem: print("line {i + 1}: {problem}")
+lines, mistakes := 0, 0
+for i in 1..1500:
+    checker = Checker()
+    for line in SOURCE:
+        lines++
+        try: checker.line(line)
+        catch: mistakes++
+print("{lines} lines, {mistakes} mistakes")

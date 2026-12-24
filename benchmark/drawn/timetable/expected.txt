@@ -1,0 +1,38 @@
+100 lessons, solved after 100 tries
+1A  Mon       Tue       Wed       Thu       Fri
+1   sport     sport     music     music     english
+2   maths     maths     maths     maths     science
+3   english   english   english   science   history
+4   history   art       art       coding    coding
+5   -         -         -         -         -
+1B  Mon       Tue       Wed       Thu       Fri
+1   english   english   english   english   music
+2   sport     sport     music     science   history
+3   science   coding    coding    history   art
+4   art       -         maths     maths     -
+5   maths     maths     -         -         -
+2A  Mon       Tue       Wed       Thu       Fri
+1   history   history   art       art       -
+2   english   english   english   music     music
+3   sport     sport     maths     maths     science
+4   maths     maths     science   english   -
+5   coding    coding    -         -         -
+2B  Mon       Tue       Wed       Thu       Fri
+1   maths     maths     maths     maths     science
+2   science   coding    coding    history   art
+3   history   art       music     music     english
+4   sport     sport     english   -         -
+5   english   english   -         -         -
+3A  Mon       Tue       Wed       Thu       Fri
+1   science   science   coding    coding    history
+2   history   art       art       english   english
+3   maths     maths     -         -         music
+4   english   english   music     sport     sport
+5   -         -         maths     maths     -
+Berg: 10 hours on Mon Tue Thu Fri
+Cole: 10 hours on Mon Tue Wed Thu Fri
+Diaz: 20 hours on Mon Tue Wed Thu Fri
+Khan: 20 hours on Mon Tue Wed Thu
+Lee: 20 hours on Mon Tue Wed Thu Fri
+Moss: 10 hours on Mon Tue Thu Fri
+Vega: 10 hours on Wed Thu Fri

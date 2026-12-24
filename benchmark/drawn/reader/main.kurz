@@ -1,0 +1,123 @@
+SETTINGS :: "
+; what the columns of the file must hold
+[report]
+title = Orders of the week
+group = city
+sum = total
+
+[column id]
+type = int
+min = 1
+
+[column city]
+type = text
+required = yes
+
+[column item]
+type = text
+
+[column total]
+type = decimal
+min = 0
+max = 500
+"
+DATA :: "id,city,item,total
+1,Oslo,\"Lamp, small\",19.90
+2,Lima,Desk,120
+x3,Oslo,Chair,45.5
+4,,Pen,0.50
+5,Lima,\"The \"\"big\"\" one\",700
+6,Oslo,Cup,-3
+7,Rome,Map
+8,Oslo,Radio,60.25"
+
+model Column(name, kind, is_required, low, high)    # low and high are "" if there is no limit
+
+read_settings(source) =
+    sections := {}
+    section := ""
+    for line in source.lines():
+        if line.starts_with("["): section = line[1..-2]
+        elif "=" in line and not line.starts_with(";"): sections[section][line.before("=").trim()] = line.after("=").trim()
+    sections
+
+read_columns(sections: {text: {text: text}}) =
+    columns := {}
+    for section, part in sections:
+        if section.starts_with("column "):
+            name := section.after(" ")
+            columns[name] = Column(name, part.type, part.get("required", "") == "yes", part.get("min", ""), part.get("max", ""))
+    columns
+
+# The values of a line; a value in quotes can hold commas, and "" for a quote
+split_row(line) =
+    values := []
+    value := ""
+    is_quoted := false
+    for i, part in line.split("\""):
+        if is_quoted: value += part
+        elif i > 0 and not part and i < line.count("\""): value += "\""
+        else:
+            for j, piece in part.split(","):
+                if j > 0:
+                    values.add(value)
+                    value = ""
+                value += piece
+        is_quoted = not is_quoted
+    values + [value]
+
+# What is wrong with a value, or ""
+problem_with(column: Column, value) =
+    if not value: return if column.is_required: "{column.name} is empty" else: ""
+    if column.kind == "text": return ""
+    is_whole := column.kind == "int"
+    if not value.matches(if is_whole: "-?\d+" else: "-?\d*\.?\d+"):
+        return "{column.name} is not {if is_whole: "a whole number" else: "a number"}: {value}"
+    number := float(value)
+    if column.low and number < float(column.low): "{column.name} is below {column.low}: {value}"
+    elif column.high and number > float(column.high): "{column.name} is above {column.high}: {value}"
+    else: ""
+
+check_rows(source, columns: {text: Column}) =
+    good, problems := [], []
+    names := []
+    for i, line in source.lines():
+        row := split_row(line)
+        if i == 0: names = row
+        elif row.length != names.length: problems.add("line {i + 1}: {row.length} values instead of {names.length}")
+        else:
+            found := row.map((j, value) => problem_with(columns[names[j]], value)).where(it)
+            if found: problems.add("line {i + 1}: {found.join("; ")}")
+            else:
+                values := {}
+                for j, name in names: values[name] = row[j]
+                good.add(values)
+    return good, problems
+
+report(rows: [{text: text}], settings: {text: text}) =
+    print(settings.title)
+    print("-" * settings.title.length)
+    for name, group in rows.group(it[settings.group]).sort():
+        print("{name:<8}{group.length:>6}{group.sum(float(it[settings.sum])):>14.2f}")
+
+model Random(state):
+    below(limit) =
+        state = state * 48271 % 2147483647
+        state % limit
+
+settings := read_settings(SETTINGS)
+columns := read_columns(settings)
+rows, problems := check_rows(DATA, columns)
+report(rows, settings.report)
+for problem in problems: print(problem)
+print("items: {rows.map(.item).join(" / ")}")
+
+dice := Random(9)
+lines := ["id,city,item,total"]
+CITIES :: ["Oslo", "Lima", "Rome", "Bonn", ""]
+for i in 1..60000:
+    city := CITIES[dice.below(5)]
+    lines.add("{i},{city},\"Thing \"\"{dice.below(100)}\"\", new\",{dice.below(60000) // 100}.25")
+rows, problems = check_rows(lines.join("\n"), columns)
+report(rows, settings.report)
+print("{rows.length} good rows, {problems.length} problems, the last one: {problems[-1]}")

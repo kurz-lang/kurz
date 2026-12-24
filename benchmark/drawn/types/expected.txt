@@ -1,0 +1,19 @@
+add: (int, int) to int
+is_big: (int) to bool
+pick: (bool, text, text) to text
+total: int
+name: text
+line 6: the right side of + must be int, not text
+line 7: add needs 2 inputs, not 1
+list: [int]
+first: int
+line 10: every item must be int, not text
+line 11: the test must be bool, not int
+both: [int]
+label: text
+line 14: the result of twice must be text, not int
+line 15: unknown name missing
+same: bool
+deep: int
+line 18: expected a value, found )
+27000 lines, 10500 mistakes

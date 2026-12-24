@@ -1,0 +1,58 @@
+BRACKETS :: [(100000, 0), (300000, 10), (700000, 20), (1500000, 32)]
+TOP_PERCENT :: 45
+PENSION :: 5
+HOURS :: 160
+
+model Employee(name, department, rate, hours, children)
+model Payslip(employee: Employee, base, overtime, pension, tax, benefit):
+    gross() = base + overtime
+    net() = gross() - pension - tax + benefit
+
+tax_on(amount) =
+    tax, below := 0, 0
+    for (limit, percent) in BRACKETS:
+        if amount <= limit: return tax + (amount - below) * percent // 100
+        tax += (limit - below) * percent // 100
+        below = limit
+    tax + (amount - below) * TOP_PERCENT // 100
+
+make_payslip(person: Employee) =
+    base := min(person.hours, HOURS) * person.rate
+    overtime := max(0, person.hours - HOURS) * person.rate * 3 // 2
+    pension := (base + overtime) * PENSION // 100
+    tax := tax_on(base + overtime - pension)
+    Payslip(person, base, overtime, pension, tax, min(person.children, 3) * 5000)
+
+money(cents) =
+    whole := text(cents // 100)
+    for i in whole.length - 3..1 by -3: whole = "{whole[..<i]},{whole[i..]}"
+    "{whole}.{cents % 100:02}"
+
+show(slip: Payslip) =
+    person := slip.employee
+    print("{person.name} ({person.department}), {person.hours} hours at {money(person.rate)}")
+    lines := [("base pay", slip.base), ("overtime", slip.overtime), ("pension", -slip.pension), ("tax", -slip.tax), ("children", slip.benefit)]
+    for (label, amount) in lines:
+        if amount != 0: print("  {label:<12}{if amount < 0: "-" else: " "}{money(abs(amount)):>12}")
+    print("  {"to pay":<12} {money(slip.net()):>12}")
+
+model Random(state):
+    below(limit) =
+        state = state * 48271 % 2147483647
+        state % limit
+
+dice := Random(11)
+FIRST :: "Ana Bo Cy Dee Eli Fay Gus Hal".split()
+DEPARTMENTS :: "sales design support code cooking".split()
+slips := []
+for i in 1..60000:
+    name := "{FIRST[dice.below(8)]} {i}"
+    person := Employee(name, DEPARTMENTS[dice.below(5)], 1200 + dice.below(9000), 100 + dice.below(100), dice.below(5))
+    slips.add(make_payslip(person))
+for slip in slips[..<3]: show(slip)
+print("{"department":<12}{"people":>7}{"gross":>18}{"tax":>16}{"average net":>14}")
+for name, group in slips.group(.employee.department).sort():
+    gross, tax, net := group.sum(.gross()), group.sum(.tax), group.sum(.net())
+    print("{name:<12}{group.length:>7}{money(gross):>18}{money(tax):>16}{money(net // group.length):>14}")
+best := slips.sort(-.net(), .employee.name)[..<3]
+print("best paid: {best.map("{it.employee.name} {money(it.net())}").join(", ")}")

@@ -1,0 +1,24 @@
+add <title>: Add a task
+  -l, --level <low|normal|high>     How urgent it is (normal)
+  -d, --days <int>                  Days until it is due (7)
+  -q, --quiet                       Show nothing
+list: Show the tasks
+  -f, --find <text>                 Only tasks with this text
+  -a, --all                         Also those that are done
+  -c, --count <int>                 At most this many (20)
+move <from> <to>: Move a task to another place
+add: title=Buy tea, level=high, days=2, quiet=no
+add: title=Call, level=low, days=7, quiet=yes
+error: add needs 1 inputs, not 0
+error: --level must be low or normal or high, not soon
+error: --days needs a number, not two
+error: --days needs a value
+error: a quote is not closed
+list: find=tea and cake, all=yes, count=7
+error: list has no option --quiet
+error: --all takes no value
+move: from=3, to=1
+error: move needs 2 inputs, not 1
+error: unknown command fly
+move: from=-, to=4
+24000 good lines, 2588670 letters

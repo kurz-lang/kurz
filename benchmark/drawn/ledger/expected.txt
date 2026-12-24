@@ -1,0 +1,19 @@
+118724 transfers done
+ 44981 refused: daily limit
+ 26567 refused: not enough money
+  4849 refused: same account
+  4879 refused: unknown account
+Statement for acc7
+  day 500 from acc24       98.80      162.86
+  day 500 to acc9        -100.85       62.01
+  day 500 to acc19       -260.39     -198.38
+  day 500 from acc16      192.02       -6.36
+  day 500 to acc36       -206.83     -213.19
+  6037 moves, received 387101.40, sent 387908.91
+Statement for acc12
+  day 500 from acc38       76.91     3450.44
+  day 500 to acc35        -36.45     3413.99
+  day 500 to acc3         -13.38     3400.61
+  6014 moves, received 390345.77, sent 387790.30
+richest: acc13 6553.05, acc23 3931.22, acc34 3628.77
+money is all there
