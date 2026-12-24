@@ -1,0 +1,3 @@
+open_field_type.kurz, line 3: "a" of P holds a whole number in another place, so it cannot hold text here
+    y := P("a", 2)
+exit 1

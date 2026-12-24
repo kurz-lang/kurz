@@ -1865,6 +1865,608 @@ static bool in_word(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || (unsigned char)c >= 128;
 }
 
+/* Patterns: text.match("(\w+)=(\d+)") and its relatives. A pattern becomes a small program, which is tried with an own
+   stack, so that a long text cannot fill the stack of the system. A try that takes long starts again and then remembers
+   the places where it has been, so that no pattern can take forever. */
+enum { P_LETTER, P_SET, P_RUN, P_SPLIT, P_JUMP, P_SAVE, P_START, P_FINISH, P_EDGE, P_NO_EDGE, P_DONE };
+
+typedef struct Step {
+    int op, x, y;         /* split: where to go first and then. run: least and most. letter and save: x */
+    int set;              /* set and run: its place in sets */
+    bool lazy;
+} Step;
+
+typedef struct Letters {  /* what [a-z] and \d stand for */
+    uint32_t plain[4];    /* the first 128 letters */
+    bool other, negated;  /* other: all the letters after them */
+    int count, ranges[32][2];
+} Letters;
+
+typedef struct Pattern {
+    char *source;
+    Step *steps;
+    Letters *sets;
+    int length, room, set_count, groups, line;
+    bool any_case, by_line, dot_all, ready;
+    bool first[256];      /* the bytes that a match can start with */
+    Text at;
+} Pattern;
+
+typedef struct Back {     /* where to go on when a way does not work */
+    int kind, step;       /* kind: -1 a place, -2 a run, or the group whose place is put back */
+    Text at, other;
+} Back;
+
+static Back *backs;
+static size_t back_room;
+static uint64_t *been;
+static size_t been_room, been_count;
+
+RARE static void bad_pattern(Pattern *p, Text why) {
+    char message[256];
+    write_text(message, sizeof message, "the pattern %.150s %s", p->source, why);
+    rt_fail(rt_copy(message), p->line);
+}
+
+static int next_letter(Text *at) {
+    const unsigned char *c = (const unsigned char *)*at;
+    int size = *c < 0x80 ? 1 : *c < 0xE0 ? 2 : *c < 0xF0 ? 3 : 4, code = size == 1 ? *c : *c & (0xFF >> (size + 1));
+    for (int i = 1; i < size && c[i]; i++) code = code << 6 | (c[i] & 0x3F);
+    int real = 1;
+    while (real < size && c[real]) real++;
+    *at += real;
+    return code;
+}
+
+static int add_step(Pattern *p, Step step) {
+    if (p->length > 20000) bad_pattern(p, "is too large");
+    if (p->length == p->room) {
+        p->room = p->room ? p->room * 2 : 32;
+        p->steps = realloc(p->steps, (size_t)p->room * sizeof(Step));
+        if (!p->steps) out_of_memory();
+    }
+    p->steps[p->length] = step;
+    return p->length++;
+}
+
+static Letters *add_set(Pattern *p) {
+    p->sets = realloc(p->sets, (size_t)(p->set_count + 1) * sizeof(Letters));
+    if (!p->sets) out_of_memory();
+    memset(&p->sets[p->set_count], 0, sizeof(Letters));
+    return &p->sets[p->set_count++];
+}
+
+static void add_range(Pattern *p, Letters *set, int low, int high) {
+    if (low > high) bad_pattern(p, "has a range that is the wrong way round");
+    for (int c = low; c <= high && c < 128; c++) {
+        set->plain[c >> 5] |= 1u << (c & 31);
+        if (p->any_case && ((c | 32) >= 'a' && (c | 32) <= 'z')) set->plain[(c ^ 32) >> 5] |= 1u << ((c ^ 32) & 31);
+    }
+    if (high < 128) return;
+    if (set->count == 32) bad_pattern(p, "has too much between [ and ]");
+    set->ranges[set->count][0] = low, set->ranges[set->count++][1] = high;
+}
+
+static bool is_word_letter(int c) { return (c >= '0' && c <= '9') || ((c | 32) >= 'a' && (c | 32) <= 'z') || c == '_' || c >= 128; }
+
+/* \d, \w, \s and their opposites. Gives false for another letter. */
+static bool add_kind(Letters *set, char kind) {
+    char small = (char)(kind | 32);
+    if (small != 'd' && small != 'w' && small != 's') return false;
+    bool opposite = kind != small;
+    for (int c = 0; c < 128; c++) {
+        bool in = small == 'd' ? c >= '0' && c <= '9' : small == 'w' ? is_word_letter(c) : c == ' ' || (c >= '\t' && c <= '\r');
+        if (in != opposite) set->plain[c >> 5] |= 1u << (c & 31);
+    }
+    set->other |= (small == 'w') != opposite;
+    return true;
+}
+
+static bool in_set(const Letters *set, int c) {
+    bool in = c < 128 ? set->plain[c >> 5] >> (c & 31) & 1 : set->other;
+    for (int i = 0; !in && c >= 128 && i < set->count; i++) in = c >= set->ranges[i][0] && c <= set->ranges[i][1];
+    return in != set->negated;
+}
+
+static int escaped(int c) { return c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' : c; }
+
+static void read_set(Pattern *p) {
+    Letters *set = add_set(p);
+    if (*p->at == '^') set->negated = true, p->at++;
+    for (bool first = true; *p->at != ']' || first; first = false) {
+        if (!*p->at) bad_pattern(p, "has a [ without a ]");
+        int low;
+        if (*p->at == '\\' && p->at[1]) {
+            p->at++;
+            if (add_kind(set, *p->at)) {
+                p->at++;
+                continue;
+            }
+            low = escaped(next_letter(&p->at));
+        } else low = next_letter(&p->at);
+        int high = low;
+        if (*p->at == '-' && p->at[1] && p->at[1] != ']') {
+            p->at++;
+            if (*p->at == '\\' && p->at[1]) p->at++, high = escaped(next_letter(&p->at));
+            else high = next_letter(&p->at);
+        }
+        add_range(p, set, low, high);
+    }
+    p->at++;
+}
+
+static void read_either(Pattern *p);
+
+/* One letter, set or group. Gives false if there is none here. */
+static bool read_one(Pattern *p) {
+    char c = *p->at;
+    if (!c || c == '|' || c == ')') return false;
+    if (c == '*' || c == '+' || c == '?') bad_pattern(p, "has nothing before a *, + or ?; write \\ before it for the sign itself");
+    Step step = {.op = P_SET};
+    if (c == '(') {
+        int group = 0;
+        p->at++;
+        if (*p->at == '?') {
+            if (p->at[1] != ':') bad_pattern(p, "has a kind of group that Kurz does not know; it knows (...) and (?:...)");
+            p->at += 2;
+        } else group = ++p->groups;
+        if (group > 9) bad_pattern(p, "has more than 9 groups; write (?:...) for those that you do not need");
+        if (group) add_step(p, (Step){.op = P_SAVE, .x = group * 2});
+        read_either(p);
+        if (*p->at != ')') bad_pattern(p, "has a ( without a )");
+        p->at++;
+        if (group) add_step(p, (Step){.op = P_SAVE, .x = group * 2 + 1});
+        return true;
+    }
+    if (c == '^' || c == '$') {
+        p->at++;
+        add_step(p, (Step){.op = c == '^' ? P_START : P_FINISH});
+        return true;
+    }
+    if (c == '[') p->at++, read_set(p);
+    else if (c == '.') {
+        p->at++;
+        Letters *set = add_set(p);
+        set->negated = true;
+        if (!p->dot_all) add_range(p, set, '\n', '\n');
+    } else {
+        if (c == '\\') {
+            c = *++p->at;
+            if (!c) bad_pattern(p, "ends with a \\");
+            if (c == 'b' || c == 'B') {
+                p->at++;
+                add_step(p, (Step){.op = c == 'b' ? P_EDGE : P_NO_EDGE});
+                return true;
+            }
+            if (c >= '1' && c <= '9') bad_pattern(p, "looks back at a group, which Kurz cannot do");
+            if (add_kind(add_set(p), c)) {
+                p->at++;
+                step.set = p->set_count - 1;
+                add_step(p, step);
+                return true;
+            }
+            p->set_count--;
+            int letter = escaped(next_letter(&p->at));
+            add_step(p, (Step){.op = P_LETTER, .x = letter});
+            return true;
+        }
+        int letter = next_letter(&p->at);
+        if (!p->any_case || !((letter | 32) >= 'a' && (letter | 32) <= 'z')) {
+            add_step(p, (Step){.op = P_LETTER, .x = letter});
+            return true;
+        }
+        add_range(p, add_set(p), letter, letter);
+    }
+    step.set = p->set_count - 1;
+    add_step(p, step);
+    return true;
+}
+
+/* A copy of the steps from start up to end, at the end. Their jumps stay inside. */
+static void copy_steps(Pattern *p, int start, int end) {
+    int by = p->length - start;
+    for (int i = start; i < end; i++) {
+        Step step = p->steps[i];
+        if (step.op == P_SPLIT || step.op == P_JUMP) step.x += by, step.y += by;
+        add_step(p, step);
+    }
+}
+
+static bool read_count(Pattern *p, int *least, int *most) {
+    Text at = p->at + 1;
+    if (*at < '0' || *at > '9') return false;
+    *least = 0;
+    while (*at >= '0' && *at <= '9' && *least < 10000) *least = *least * 10 + *at++ - '0';
+    *most = *least;
+    if (*at == ',') {
+        at++;
+        *most = *at == '}' ? INT32_MAX : 0;
+        while (*at >= '0' && *at <= '9' && *most < 10000) *most = *most * 10 + *at++ - '0';
+    }
+    if (*at != '}') return false;
+    if (*least > 1000 || (*most != INT32_MAX && *most > 1000)) bad_pattern(p, "has a number above 1000");
+    if (*most < *least) bad_pattern(p, "has a range that is the wrong way round");
+    p->at = at + 1;
+    return true;
+}
+
+static void read_sequence(Pattern *p) {
+    while (true) {
+        int start = p->length;
+        if (!read_one(p)) return;
+        int least, most;
+        char sign = *p->at;
+        if (sign == '*') least = 0, most = INT32_MAX, p->at++;
+        else if (sign == '+') least = 1, most = INT32_MAX, p->at++;
+        else if (sign == '?') least = 0, most = 1, p->at++;
+        else if (sign != '{' || !read_count(p, &least, &most)) continue;
+        bool lazy = *p->at == '?';
+        if (lazy) p->at++;
+        if (*p->at == '*' || *p->at == '+') bad_pattern(p, "repeats something that is already repeated");
+        int end = p->length;
+        if (end == start + 1 && (p->steps[start].op == P_LETTER || p->steps[start].op == P_SET)) {
+            if (p->steps[start].op == P_LETTER) {
+                int letter = p->steps[start].x;
+                add_range(p, add_set(p), letter, letter);
+                p->steps[start].set = p->set_count - 1;
+            }
+            p->steps[start] = (Step){P_RUN, least, most, p->steps[start].set, lazy};
+            continue;
+        }
+        /* (ab){2,4}: ab ab (ab (ab)?)?, and (ab)*: again: split; ab; jump again */
+        int size = end - start;
+        Step *kept = malloc((size_t)size * sizeof(Step));
+        if (!kept) out_of_memory();
+        memcpy(kept, p->steps + start, (size_t)size * sizeof(Step));
+        p->length = start;
+        int copies = most == INT32_MAX ? least + 1 : most, splits[1001], split_count = 0;
+        for (int i = 0; i < copies; i++) {
+            int split = i >= least ? add_step(p, (Step){.op = P_SPLIT, .lazy = lazy}) : -1, by = p->length - start;
+            for (int j = 0; j < size; j++) {
+                Step step = kept[j];
+                if (step.op == P_SPLIT || step.op == P_JUMP) step.x += by, step.y += by;
+                add_step(p, step);
+            }
+            if (split >= 0) p->steps[split].x = split + 1, splits[split_count++] = split;
+            if (split >= 0 && most == INT32_MAX) add_step(p, (Step){.op = P_JUMP, .x = split});
+        }
+        for (int i = 0; i < split_count; i++) p->steps[splits[i]].y = p->length;
+        free(kept);
+    }
+}
+
+static void read_either(Pattern *p) {
+    int start = p->length, jumps[200], count = 0;
+    read_sequence(p);
+    while (*p->at == '|') {
+        p->at++;
+        if (count == 200) bad_pattern(p, "has too many parts with | between them");
+        /* what is there so far moves one place, to make room for a split */
+        int end = p->length;
+        copy_steps(p, start, end);
+        for (int i = start; i < end; i++) {
+            Step step = p->steps[i + end - start];
+            if (step.op == P_SPLIT || step.op == P_JUMP) step.x -= end - start - 1, step.y -= end - start - 1;
+            p->steps[i + 1] = step;
+        }
+        p->length = end + 1;
+        jumps[count++] = add_step(p, (Step){.op = P_JUMP});
+        p->steps[start] = (Step){.op = P_SPLIT, .x = start + 1, .y = p->length};
+        /* the next part comes after this one, and a further | puts its split before the last part only */
+        start = p->length;
+        read_sequence(p);
+    }
+    for (int i = 0; i < count; i++) p->steps[jumps[i]].x = p->length;
+}
+
+/* The bytes that a match can start with. Gives false if it can be empty. */
+static bool find_first(Pattern *p, int at, bool *seen) {
+    while (true) {
+        if (seen[at]) return true;
+        seen[at] = true;
+        Step *step = &p->steps[at];
+        if (step->op == P_JUMP) at = step->x;
+        else if (step->op == P_SAVE) at++;
+        else if (step->op == P_SPLIT) {
+            if (!find_first(p, step->x, seen)) return false;
+            at = step->y;
+        } else if (step->op == P_LETTER) {
+            int c = step->x;
+            if (c < 128) p->first[c] = true;
+            else for (int i = 128; i < 256; i++) p->first[i] = true;
+            return true;
+        } else if (step->op == P_SET || step->op == P_RUN) {
+            for (int c = 0; c < 128; c++) p->first[c] |= in_set(&p->sets[step->set], c);
+            for (int i = 128; i < 256; i++) p->first[i] = true;
+            if (step->op == P_SET || step->x > 0) return true;
+            at++;
+        } else return false;
+    }
+}
+
+/* The last patterns are kept, so that a loop does not read the same one each time */
+static Pattern *read_pattern(Text source, int line) {
+    static Pattern kept[16];
+    static int next;
+    for (int i = 0; i < 16; i++)
+        if (kept[i].ready && !strcmp(kept[i].source, source)) {
+            kept[i].line = line;
+            return &kept[i];
+        }
+    Pattern *p = &kept[next++ & 15];
+    free(p->source), free(p->steps), free(p->sets);
+    *p = (Pattern){.line = line};
+    char *copy = malloc(strlen(source) + 1);
+    if (!copy) out_of_memory();
+    strcpy(copy, source);
+    p->source = copy;
+    p->at = copy;
+    if (p->at[0] == '(' && p->at[1] == '?' && p->at[2] != ':') { /* (?i) at the start: capital and small letters are the same */
+        for (p->at += 2; *p->at && *p->at != ')'; p->at++) {
+            if (*p->at == 'i') p->any_case = true;
+            else if (*p->at == 'm') p->by_line = true;
+            else if (*p->at == 's') p->dot_all = true;
+            else bad_pattern(p, "starts with an option that Kurz does not know; it knows (?i), (?m) and (?s)");
+        }
+        if (*p->at) p->at++;
+    }
+    read_either(p);
+    if (*p->at) bad_pattern(p, "has a ) without a (");
+    add_step(p, (Step){.op = P_DONE});
+    bool *seen = calloc((size_t)p->length, 1);
+    if (!seen) out_of_memory();
+    if (!find_first(p, 0, seen)) memset(p->first, true, sizeof p->first);
+    free(seen);
+    p->ready = true;
+    return p;
+}
+
+/* Whether this step was already tried at this place. If not, it is now. */
+static bool was_here(uint64_t key) {
+    if (been_count * 2 >= been_room) {
+        size_t old = been_room;
+        uint64_t *before = been;
+        been_room = old ? old * 2 : 4096;
+        been = calloc(been_room, sizeof *been);
+        if (!been) out_of_memory();
+        for (size_t i = 0; i < old; i++)
+            if (before[i]) {
+                size_t j = before[i] * 0x9E3779B97F4A7C15u >> 20 & (been_room - 1);
+                while (been[j]) j = (j + 1) & (been_room - 1);
+                been[j] = before[i];
+            }
+        free(before);
+    }
+    size_t i = key * 0x9E3779B97F4A7C15u >> 20 & (been_room - 1);
+    for (; been[i]; i = (i + 1) & (been_room - 1))
+        if (been[i] == key) return true;
+    been[i] = key;
+    been_count++;
+    return false;
+}
+
+static void push_back(size_t *count, Back back) {
+    if (*count == back_room) {
+        back_room = back_room ? back_room * 2 : 256;
+        backs = realloc(backs, back_room * sizeof *backs);
+        if (!backs) out_of_memory();
+    }
+    backs[(*count)++] = back;
+}
+
+/* Whether a match starts at this place. places gets the start and the end of the whole match and of each group.
+   whole: the match has to go on to the end of the text. */
+static bool try_match(Pattern *p, Text text, Text start, Text *places, bool whole) {
+    bool careful = false;
+    int64_t work = 0;
+again:
+    memset(places, 0, 20 * sizeof *places);
+    if (careful) {
+        free(been);
+        been = NULL, been_room = been_count = 0;
+    }
+    size_t count = 0;
+    Text at = start;
+    int i = 0;
+    while (true) {
+        Step *step = &p->steps[i];
+        bool works = true;
+        if (++work > 20000 && !careful) {
+            careful = true;
+            goto again;
+        }
+        if (careful && step->op != P_SAVE && was_here(((uint64_t)(at - start) << 16 | (uint64_t)i) + 1)) works = false;
+        else switch (step->op) {
+        case P_LETTER:
+            if (step->x < 128) works = *at == (char)step->x && *at, at += works;
+            else works = *at && next_letter(&at) == step->x;
+            i++;
+            break;
+        case P_SET:
+            works = *at && in_set(&p->sets[step->set], next_letter(&at));
+            i++;
+            break;
+        case P_RUN: {
+            const Letters *set = &p->sets[step->set];
+            int found = 0, wanted = step->lazy ? step->x : step->y;
+            Text least = at;
+            while (found < wanted && *at) {
+                Text after = at;
+                if (!in_set(set, next_letter(&after))) break;
+                at = after;
+                if (++found == step->x) least = at;
+            }
+            works = found >= step->x;
+            work += found >> 3;
+            i++;
+            if (!works) break;
+            if (step->lazy) {
+                if (step->y > step->x && *at) push_back(&count, (Back){-3 - (step->y == INT32_MAX ? 0 : step->y - step->x), i, at, (Text)set});
+            } else if (at > least) push_back(&count, (Back){-2, i, at, least});
+            break;
+        }
+        case P_SPLIT:
+            push_back(&count, (Back){-1, step->lazy ? step->x : step->y, at, NULL});
+            i = step->lazy ? step->y : step->x;
+            break;
+        case P_JUMP:
+            i = step->x;
+            break;
+        case P_SAVE:
+            push_back(&count, (Back){step->x, 0, places[step->x], NULL});
+            places[step->x] = at;
+            i++;
+            break;
+        case P_START:
+            works = at == text || (p->by_line && at[-1] == '\n');
+            i++;
+            break;
+        case P_FINISH:
+            works = !*at || (*at == '\n' && (p->by_line || !at[1]));
+            i++;
+            break;
+        case P_EDGE:
+        case P_NO_EDGE: {
+            bool before = at > text && is_word_letter((unsigned char)at[-1]), after = *at && is_word_letter((unsigned char)*at);
+            works = (before != after) == (step->op == P_EDGE);
+            i++;
+            break;
+        }
+        case P_DONE:
+            if (!whole || !*at) {
+                places[0] = start, places[1] = at;
+                return true;
+            }
+            works = false;
+        }
+        if (works) continue;
+        while (true) {
+            if (!count) return false;
+            Back *back = &backs[count - 1];
+            if (back->kind >= 0) {
+                places[back->kind] = back->at;
+                count--;
+                continue;
+            }
+            i = back->step;
+            if (back->kind == -1) at = back->at, count--;
+            else if (back->kind == -2) { /* one letter less */
+                at = back->at - 1;
+                while (at > back->other && continues(*at)) at--;
+                back->at = at;
+                if (at == back->other) count--;
+            } else { /* one letter more */
+                at = back->at;
+                if (!*at || !in_set((const Letters *)back->other, next_letter(&at))) {
+                    count--;
+                    continue;
+                }
+                back->at = at;
+                if (back->kind == -4) count--;
+                else if (back->kind < -4) back->kind++;
+            }
+            break;
+        }
+    }
+}
+
+/* The first match from a place onwards */
+static bool find_match(Pattern *p, Text text, Text from, Text *places) {
+    bool only_first = p->steps[0].op == P_START && !p->by_line;
+    for (; ; from++) {
+        while (*from && !p->first[(unsigned char)*from]) from++;
+        if (!continues(*from) && (*from || p->first[0]) && (!only_first || from == text) && try_match(p, text, from, places, false)) return true;
+        if (!*from || only_first) return false;
+    }
+}
+
+static Text group_text(Text *places, int group) {
+    Text start = places[group * 2], end = places[group * 2 + 1];
+    return start && end ? copy_part(start, (size_t)(end - start)) : "";
+}
+
+static List *group_list(Pattern *p, Text *places) {
+    List *list = rt_list(p->groups ? p->groups : 1, true);
+    if (!p->groups) rt_list_add(list, (int64_t)group_text(places, 0));
+    for (int i = 1; i <= p->groups; i++) rt_list_add(list, (int64_t)group_text(places, i));
+    return list;
+}
+
+/* What the groups of the first match hold, or the whole match if the pattern has no groups. Empty if nothing fits. */
+List *rt_match(Text text, Text pattern, int line) {
+    Pattern *p = read_pattern(pattern, line);
+    Text places[20];
+    return find_match(p, text, text, places) ? group_list(p, places) : rt_list(0, true);
+}
+
+/* Whether the whole text fits the pattern */
+int64_t rt_matches(Text text, Text pattern, int line) {
+    Text places[20];
+    return try_match(read_pattern(pattern, line), text, text, places, true);
+}
+
+/* All matches: texts, or with several groups lists of them. A loop over .find_all(...) takes them one at a time. */
+typedef struct Search {
+    Text text, pattern, from;
+    int64_t many, line;
+} Search;
+
+Search *rt_search(Text text, Text pattern, int64_t many, int line) {
+    if (!many && read_pattern(pattern, line)->groups > 1) bad_pattern(read_pattern(pattern, line), "has several groups, so write it between the brackets of find_all itself");
+    Search *search = rt_alloc(sizeof(Search), true);
+    *search = (Search){text, pattern, text, many, line};
+    return search;
+}
+
+void *rt_next_match(Search *search) {
+    Text places[20];
+    if (!search->from) return NULL;
+    Pattern *p = read_pattern(search->pattern, (int)search->line);
+    if (!find_match(p, search->text, search->from, places)) return NULL;
+    Text next = places[1];
+    if (places[1] == places[0]) {
+        if (*next) next_letter(&next);
+        else next = NULL;
+    }
+    search->from = next;
+    return search->many ? (void *)group_list(p, places) : (void *)group_text(places, p->groups);
+}
+
+List *rt_find_all(Text text, Text pattern, int64_t many, int line) {
+    Search *search = rt_search(text, pattern, many, line);
+    List *list = rt_list(0, true);
+    for (void *found; (found = rt_next_match(search)); ) rt_list_add(list, (int64_t)found);
+    return list;
+}
+
+/* Every match becomes the new text, where $1 stands for the first group and $0 for the whole match */
+Text rt_replace_all(Text text, Text pattern, Text new, int line) {
+    Pattern *p = read_pattern(pattern, line);
+    List *parts = rt_list(0, true);
+    Text places[20], done = text;
+    for (Text from = text; find_match(p, text, from, places); ) {
+        if (places[0] > done) rt_list_add(parts, (int64_t)copy_part(done, (size_t)(places[0] - done)));
+        for (Text c = new; *c; ) {
+            size_t plain = strcspn(c, "$");
+            if (plain) rt_list_add(parts, (int64_t)copy_part(c, plain));
+            c += plain;
+            if (!*c) break;
+            if (c[1] >= '0' && c[1] <= '9') {
+                if (c[1] - '0' <= p->groups) rt_list_add(parts, (int64_t)group_text(places, c[1] - '0'));
+                c += 2;
+            } else rt_list_add(parts, (int64_t)"$"), c += c[1] == '$' ? 2 : 1;
+        }
+        done = from = places[1];
+        if (places[1] == places[0]) {
+            if (!*from) break;
+            next_letter(&from);
+        }
+    }
+    if (done == text && !parts->length) return text;
+    rt_list_add(parts, (int64_t)rt_copy(done));
+    return rt_list_join(parts, "");
+}
+
 List *rt_words(Text text) {
     List *list = rt_list(0, true);
     while (*text) {
@@ -2284,8 +2886,10 @@ static void show_model(List *parts, int64_t item, Text type) {
         Text name_end = strchr(at, '\t'), field_type = name_end + 1, type_end = field_type;
         while (*type_end && *type_end != '\t' && *type_end != '\n') type_end++;
         if (j) rt_list_add(parts, (int64_t)", ");
-        rt_list_add(parts, (int64_t)text_part(at, (size_t)(name_end - at)));
-        rt_list_add(parts, (int64_t)" = ");
+        if (*at > '9') { /* the values of a tuple have numbers for names */
+            rt_list_add(parts, (int64_t)text_part(at, (size_t)(name_end - at)));
+            rt_list_add(parts, (int64_t)" = ");
+        }
         show(parts, *field_type == 'b' ? *(uint8_t *)&slots[j] : slots[j], field_type);
         at = *type_end == '\t' ? type_end + 1 : type_end;
     }

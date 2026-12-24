@@ -1,0 +1,2 @@
+model P(a, b)
+x := from_json("1", P)

@@ -1,0 +1,4 @@
+pairs := [(3, "b", 1.5), (1, "z", 2.5), (3, "a", 0.5), (3, "a", -1.0)]
+print(pairs.sort())
+for (n, word) in [(2, "x"), (1, "y")].sort(): print(n, word)
+for (n, word) in [("b", 1), ("a", 2)].sort(): print(n, word)

@@ -1,0 +1,7 @@
+(x, y), path := ((1, 2), "p")
+print(x, y, path)
+(a, b) := (3, 4)
+(a, b), x = (b, a), 9
+print(a, b, x)
+c, (d, (e, f)) := (1, (2, (3, "z")))
+print(c, d, e, f)

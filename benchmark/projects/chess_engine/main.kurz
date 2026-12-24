@@ -9,43 +9,33 @@ ROOK_STEPS :: [-10, -1, 1, 10]
 STEPS :: [[], [], KNIGHT_STEPS, BISHOP_STEPS, ROOK_STEPS, KING_STEPS, KING_STEPS]
 SQUARES :: (0..63).map(it // 8 * 10 + it % 8 + 21)
 
-square_name(square: int) = "{"abcdefgh"[square % 10 - 1]}{10 - square // 10}"
+square_name(square) = "{"abcdefgh"[square % 10 - 1]}{10 - square // 10}"
 
-model Move:
-    start: int
-    end: int
-
-model Result:
-    score: int
-    moves: [Move] = []         # the best move, or none
-
-model Board:
-    squares: [int]
-
+model Board(squares):
     # All moves of a side, also those that leave its king attacked
-    moves(side: int) =
-        found: [Move] = []
+    moves(side) =
+        found := []
         for start in SQUARES:
             piece := squares[start] * side
             if piece <= 0: continue
             if piece == PAWN:
                 step := -10 * side
                 if squares[start + step] == EMPTY:
-                    found.add(Move(start, start + step))
+                    found.add((start, start + step))
                     first_row := if side > 0: 8 else: 3
-                    if start // 10 == first_row and squares[start + 2 * step] == EMPTY: found.add(Move(start, start + 2 * step))
-                for end in [start + step - 1, start + step + 1]:
-                    if squares[end] != OUTSIDE and squares[end] * side < 0: found.add(Move(start, end))
+                    if start // 10 == first_row and squares[start + 2 * step] == EMPTY: found.add((start, start + 2 * step))
+                for end in (start + step - 1, start + step + 1):
+                    if squares[end] != OUTSIDE and squares[end] * side < 0: found.add((start, end))
             else:
                 for step in STEPS[piece]:
                     end := start + step
                     while squares[end] != OUTSIDE and squares[end] * side <= 0:
-                        found.add(Move(start, end))
+                        found.add((start, end))
                         if squares[end] != EMPTY or piece == KNIGHT or piece == KING: break
                         end += step
         found
 
-    attacked(square: int, by: int) =
+    attacked(square, by) =
         if squares[square + 10 * by - 1] == PAWN * by or squares[square + 10 * by + 1] == PAWN * by: return true
         for step in KNIGHT_STEPS:
             if squares[square + step] == KNIGHT * by: return true
@@ -58,29 +48,29 @@ model Board:
             if squares[end] != OUTSIDE and (piece == QUEEN or piece == slider): return true
         false
 
-    make(move: Move) =
-        piece := squares[move.start]
-        squares[move.start] = EMPTY
-        squares[move.end] = if abs(piece) == PAWN and move.end // 10 in [2, 9]: piece * QUEEN else: piece
+    # Gives the pieces to put back
+    make(start, end) =
+        piece, taken := squares[start], squares[end]
+        squares[start] = EMPTY
+        squares[end] = if abs(piece) == PAWN and end // 10 in [2, 9]: piece * QUEEN else: piece
+        (piece, taken)
 
-    undo(move: Move, piece: int, taken: int) =
-        squares[move.start] = piece
-        squares[move.end] = taken
+    undo(start, end, pieces) =
+        squares[start], squares[end] = pieces
 
-    in_check(side: int) = attacked(squares.find(KING * side), -side)
+    in_check(side) = attacked(squares.find(KING * side), -side)
 
-    positions(side: int, depth: int) =
+    positions(side, depth) =
         if depth == 0: return 1
         total := 0
-        for move in moves(side):
-            piece, taken := squares[move.start], squares[move.end]
-            make(move)
+        for (start, end) in moves(side):
+            pieces := make(start, end)
             if not in_check(side): total += positions(-side, depth - 1)
-            undo(move, piece, taken)
+            undo(start, end, pieces)
         total
 
     # Material, and a bonus for pieces near the middle
-    score(side: int) =
+    score(side) =
         total := 0
         for square in SQUARES:
             piece := squares[square]
@@ -90,45 +80,39 @@ model Board:
                 total += if piece > 0: VALUES[piece] + bonus else: -VALUES[-piece] - bonus
         total * side
 
-    search(side: int, depth: int, lowest: int, high: int) =
-        if depth == 0: return Result(score(side))
+    search(side, depth, lowest, high) =
+        if depth == 0: return score(side), nothing
         low := lowest
-        best: [Move] = []
-        for move in moves(side):
-            piece, taken := squares[move.start], squares[move.end]
-            make(move)
+        best := nothing
+        for (start, end) in moves(side):
+            pieces := make(start, end)
             if not in_check(side):
-                new := -search(-side, depth - 1, -high, -low).score
-                if not best or new > low: best = [move]
+                new := -search(-side, depth - 1, -high, -low)[0]
+                if not best or new > low: best = (start, end)
                 low = max(low, new)
-            undo(move, piece, taken)
+            undo(start, end, pieces)
             if low >= high: break
-        if best: Result(low, best)
-        else: Result(if in_check(side): -30000 - depth else: 0)
+        (if best: low elif in_check(side): -30000 - depth else: 0, best)
 
-make_board(pieces: text) =
+make_board(pieces) =
     squares := [OUTSIDE] * 120
     square := 21
     for c in pieces:
         if c == "/": square += 2
-        elif c in "12345678":
-            for i in 1..int(c):
-                squares[square] = EMPTY
-                square++
+        elif c.is_digit():
+            for i in 1..int(c): squares[square++] = EMPTY
         else:
             piece := "pnbrqk".find(c.lower()) + 1
-            squares[square] = if c == c.upper(): piece else: -piece
-            square++
+            squares[square++] = if c == c.upper(): piece else: -piece
     Board(squares)
 
-for test_case in [
-    (name = "start", pieces = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR", depth = 3),
-    (name = "middle", pieces = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R", depth = 2),
-    (name = "pawns", pieces = "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8", depth = 4),
-    (name = "mate", pieces = "6k1/5ppp/8/8/8/8/5PPP/3R2K1", depth = 3)
+for name, pieces, depth in [
+    ("start", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR", 3),
+    ("middle", "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R", 2),
+    ("pawns", "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8", 4),
+    ("mate", "6k1/5ppp/8/8/8/8/5PPP/3R2K1", 3)
 ]:
-    board := make_board(test_case.pieces)
-    counts := (1..test_case.depth).map(board.positions(1, it)).join(" ")
-    result := board.search(1, 3, -100000, 100000)
-    move := result.moves[0]
-    print("{test_case.name}: {counts}, best {square_name(move.start)}{square_name(move.end)} with {result.score}")
+    board := make_board(pieces)
+    counts := (1..depth).map(board.positions(1, it)).join(" ")
+    score, (start, end) := board.search(1, 3, -100000, 100000)
+    print("{name}: {counts}, best {square_name(start)}{square_name(end)} with {score}")

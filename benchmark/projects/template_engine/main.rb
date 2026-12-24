@@ -1,15 +1,10 @@
 # A template engine: {{ value|filter }}, {% for x in list %}, {% if value %}, {% else %}, {% end %}
-Part = Struct.new(:kind, :text) # kind is :text, :value or :tag
 Node = Struct.new(:kind, :text, :path, :filters, :body, :other, keyword_init: true)
 
 class Template
   def initialize(source)
-    @parts = source.scan(/\{\{(.*?)\}\}|\{%(.*?)%\}|((?:(?!\{[{%]).)+)/m).map do |value, tag, text|
-      if text then Part.new(:text, text)
-      elsif value then Part.new(:value, value.strip)
-      else Part.new(:tag, tag.strip)
-      end
-    end
+    # [value, tag, text], where two of the three are nil
+    @parts = source.scan(/\{\{\s*(.*?)\s*\}\}|\{%\s*(.*?)\s*%\}|((?:[^{]|\{[^{%])+)/m)
     @pos = 0
     @nodes = block
   end
@@ -17,18 +12,18 @@ class Template
   # The nodes up to an else, an end, or the end of the template
   def block
     nodes = []
-    while (part = @parts[@pos])
-      break if part.kind == :tag && %w[else end].include?(part.text)
+    while @pos < @parts.size
+      value, tag, text = @parts[@pos]
+      break if %w[else end].include?(tag)
       @pos += 1
-      case part.kind
-      when :text then nodes << Node.new(kind: :text, text: part.text)
-      when :value
-        path, *filters = part.text.split("|")
+      if text then nodes << Node.new(kind: :text, text: text)
+      elsif value
+        path, *filters = value.split("|")
         nodes << Node.new(kind: :value, path: path.split("."), filters: filters)
       else
-        words = part.text.split
+        words = tag.split
         body, other = block, []
-        if @parts[@pos].text == "else"
+        if @parts[@pos][1] == "else"
           @pos += 1
           other = block
         end
@@ -36,7 +31,7 @@ class Template
         case words[0]
         when "for" then nodes << Node.new(kind: :for, text: words[1], path: words[3].split("."), body: body)
         when "if" then nodes << Node.new(kind: :if, path: words[1].split("."), body: body, other: other)
-        else raise "unknown tag #{part.text}"
+        else raise "unknown tag #{tag}"
         end
       end
     end

@@ -24,12 +24,11 @@ class Scope:
         self.values, self.outer = values, outer
 
     def get(self, name):
-        scope = self
-        while scope:
-            if name in scope.values:
-                return scope.values[name]
-            scope = scope.outer
-        raise NameError(f"{name} is not defined")
+        if name in self.values:
+            return self.values[name]
+        if not self.outer:
+            raise NameError(f"{name} is not defined")
+        return self.outer.get(name)
 
 
 def items(pair):
@@ -87,20 +86,20 @@ def evaluate(code, scope):
             return scope.get(code)
         if not isinstance(code, Pair):
             return code
-        name, rest = code.first, code.rest
+        name, *rest = items(code)
         if isinstance(name, Symbol):
             if name == "quote":
-                return rest.first
+                return rest[0]
             if name == "if":
-                code = rest.rest.first if evaluate(rest.first, scope) else rest.rest.rest.first
+                code = rest[1] if evaluate(rest[0], scope) else rest[2]
                 continue
             if name == "define":
-                scope.values[rest.first] = evaluate(rest.rest.first, scope)
+                scope.values[rest[0]] = evaluate(rest[1], scope)
                 return None
             if name == "lambda":
-                return Function(list(items(rest.first)), rest.rest.first, scope)
+                return Function(list(items(rest[0])), rest[1], scope)
         function = evaluate(name, scope)
-        inputs = [evaluate(x, scope) for x in items(rest)]
+        inputs = [evaluate(x, scope) for x in rest]
         if not isinstance(function, Function):
             return function(*inputs)
         code, scope = function.body, Scope(dict(zip(function.names, inputs)), function.scope)

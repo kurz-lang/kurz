@@ -1,9 +1,5 @@
 # Plans tasks that depend on each other, one after another, on work days.
-model Task:
-    name: text
-    days: int
-    needs: [text] = []
-    person: text = "Ana"
+model Task(name, days, needs = [], person = "Ana")
 
 TASKS :: [
     Task("design", 3),
@@ -15,11 +11,11 @@ TASKS :: [
     Task("launch", 1, ["testing"])
 ]
 
-in_order(tasks: [Task]) =
+in_order(tasks) =
     by_name := tasks.by(.name)
     done := {}
-    order: [Task] = []
-    visit(task: Task, path: [text]) =
+    order := []
+    visit(task, path) =
         if task.name in path: fail("a circle: {(path + [task.name]).join(" -> ")}")
         if task.name in done: return
         for need in task.needs:
@@ -30,12 +26,12 @@ in_order(tasks: [Task]) =
     for task in tasks: visit(task, [])
     order
 
-next_work_day(day: Time) =
+next_work_day(day) =
     result := day
     while result.weekday() in ["Saturday", "Sunday"]: result = result.add_days(1)
     result
 
-plan(tasks: [Task], start: Time) =
+plan(tasks, start) =
     free, ends := {}, {}
     result := []
     for task in in_order(tasks):

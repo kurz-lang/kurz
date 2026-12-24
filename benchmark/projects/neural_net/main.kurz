@@ -3,18 +3,14 @@ INPUTS :: 4
 HIDDEN :: 16
 RATE :: 0.02
 
-model Random:
-    state: int
+model Random(state):
     # A number from -1 to 1
     number() =
         state = state * 16807 % 2147483647
         state / 1073741823.5 - 1
 
-model Layer:
-    weights: [[float]]
-    biases: [float]
-
-    forward(values: [float]) =
+model Layer(weights, biases):
+    forward(values) =
         result: [float] = []
         for o, row in weights:
             total := biases[o]
@@ -23,7 +19,7 @@ model Layer:
         result
 
     # Changes the weights and gives the error of each input
-    learn(values: [float], errors: [float]) =
+    learn(values, errors) =
         back := [0.0] * values.length
         for o, error in errors:
             if error == 0: continue
@@ -35,11 +31,9 @@ model Layer:
             biases[o] -= change
         back
 
-model Network:
-    layers: [Layer]
-
+model Network(layers):
     # The values that go into each layer, and the answer at the end
-    forward(inputs: [float]) =
+    forward(inputs) =
         values := inputs
         steps := [values]
         for i, layer in layers:
@@ -48,9 +42,9 @@ model Network:
             steps.add(values)
         steps
 
-    answer(inputs: [float]) = forward(inputs)[-1][0]
+    answer(inputs) = forward(inputs)[-1][0]
 
-    learn(values: [float], wanted: float) =
+    learn(values, wanted) =
         steps := forward(values)
         error := steps[-1][0] - wanted
         errors := [error]
@@ -60,13 +54,11 @@ model Network:
                 if x <= 0: errors[k] = 0
         error * error
 
-model Point:
-    values: [float]
-    wanted: float
+model Point(values, wanted)
 
 numbers := Random(2026)
 
-make_layer(inputs: int, outputs: int) =
+make_layer(inputs, outputs) =
     Layer((1..outputs).map(x => (1..inputs).map(y => numbers.number() * 0.5)), [0.0] * outputs)
 
 make_point() =

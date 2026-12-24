@@ -1,13 +1,13 @@
 # Arithmetic with big whole numbers, written by hand: lists of parts below 10000, the smallest part first
 BASE :: 10000
 
-trimmed(parts: [int]) =
+trimmed(parts) =
     while parts.length > 1 and parts[-1] == 0: parts.remove_last()
     parts
 
-plus(a: [int], b: [int]) =
+plus(a, b) =
     if a.length < b.length: return plus(b, a)
-    result: [int] = []
+    result := []
     carry := 0
     for i, part in a:
         carry += part + (if i < b.length: b[i] else: 0)
@@ -17,8 +17,8 @@ plus(a: [int], b: [int]) =
     result
 
 # a - b, where a is not smaller than b
-minus(a: [int], b: [int]) =
-    result: [int] = []
+minus(a, b) =
+    result := []
     borrow := 0
     for i, part in a:
         left := part - borrow - (if i < b.length: b[i] else: 0)
@@ -26,7 +26,7 @@ minus(a: [int], b: [int]) =
         result.add(left + BASE * borrow)
     trimmed(result)
 
-multiply(a: [int], b: [int]) =
+multiply(a, b) =
     result := [0] * (a.length + b.length)
     for i, x in a:
         carry := 0
@@ -37,7 +37,7 @@ multiply(a: [int], b: [int]) =
         result[i + b.length] = carry
     trimmed(result)
 
-divide(a: [int], small: int) =
+divide(a, small) =
     result := [0] * a.length
     rest := 0
     for i in a.length - 1..0 by -1:
@@ -46,7 +46,7 @@ divide(a: [int], small: int) =
         rest = rest % small
     trimmed(result)
 
-raise(number: [int], power: int) =
+raise(number, power) =
     result, a, times := [1], number, power
     while times > 0:
         if times % 2 == 1: result = multiply(result, a)
@@ -54,20 +54,20 @@ raise(number: [int], power: int) =
         times = times // 2
     result
 
-digits(a: [int]) = "{a[-1]}" + a[..<a.length - 1].reverse().map("{it:04}").join("")
+digits(a) = "{a[-1]}" + a[..<a.length - 1].reverse().map("{it:04}").join("")
 
-factorial(n: int) =
+factorial(n) =
     result := [1]
     for i in 2..n: result = multiply(result, [i])
     result
 
-fibonacci(n: int) =
+fibonacci(n) =
     a, b := [0], [1]
     for i in 1..n: a, b = b, plus(a, b)
     a
 
 # The arctangent of 1/x, times one
-arctangent(x: int, one: [int]) =
+arctangent(x, one) =
     term := divide(one, x)
     total, n, is_minus := term, 1, false
     while term != [0]:
@@ -78,12 +78,12 @@ arctangent(x: int, one: [int]) =
         total = if is_minus: minus(total, part) else: plus(total, part)
     total
 
-pi_digits(many: int) =
+pi_digits(many) =
     one := raise([10], many + 8)
     a, b := multiply(arctangent(5, one), [16]), multiply(arctangent(239, one), [4])
     digits(minus(a, b))[..many]
 
-show(name: text, number: text) =
+show(name, number) =
     print("{name}: {number.length} digits, sum {number.characters().sum(int(it))}, {number[..<20]}...{number[-20..]}")
 
 show("900!", digits(factorial(900)))

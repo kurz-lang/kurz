@@ -1,0 +1,24 @@
+model Parser(tokens, pos = 0):
+    next() = tokens[pos++]
+    all() =
+        out := []
+        while pos < tokens.length: out.add(next())
+        out
+print(Parser(["a", "b", "c"]).all())
+items := [5, 6, 7, 8]
+i := 0
+total := 0
+while i < items.length:
+    if items[i++] % 2 == 0: total += items[i - 1]
+print(total, i)
+first(list) =
+    j := list.length - 1
+    a := list[j--] * 10
+    a + list[j--] + j
+print(first(items))
+print(items.pop(), items.pop(0), items)
+grid := [[1, 2], [3, 4]]
+r := 0
+row := grid[r++]
+row[0] = 9
+print(grid, r, grid[r--][1], r)

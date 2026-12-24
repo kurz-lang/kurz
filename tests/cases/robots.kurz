@@ -1,0 +1,25 @@
+GRID :: "S..#....
+.#.#.##.
+.#...#..
+.####.#.
+......#E"
+rows := GRID.lines()
+find(letter) =
+    for y, row in rows:
+        if letter in row: return row.find(letter), y
+    (-1, -1)
+shortest(start, goal) =
+    seen := {}
+    queue := [(start, "")]
+    while queue:
+        (x, y), path := queue.pop(0)
+        if (x, y) == goal: return path
+        for name, dx, dy in [("R", 1, 0), ("D", 0, 1), ("L", -1, 0), ("U", 0, -1)]:
+            a, b := x + dx, y + dy
+            if 0 <= b < rows.length and 0 <= a < rows[0].length and rows[b][a] != "#" and "{a},{b}" not in seen:
+                seen.add("{a},{b}")
+                queue.add(((a, b), path + name))
+    ""
+path := shortest(find("S"), find("E"))
+print(path, path.length)
+print(path.find_all("R+|D+|L+|U+").map("{it.length}{it[0]}").join(" "))

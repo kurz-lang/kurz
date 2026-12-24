@@ -3,10 +3,7 @@
 > A compiled language that looks like Python but is not: use only what is here. JSON, databases and web servers: llms-web.txt. Everything: llms-full.txt
 
 ```kurz
-model Item:
-    name: text
-    price: float
-    count: int = 1
+model Item(name, price, count = 1):              # types are worked out; no functions: no colon
     total() = price * count                      # fields by name, no self
 
 items := [Item("tea", 2.5, 4), Item("cake", 6)]
@@ -20,8 +17,8 @@ for word in "a b a".split(): counts[word] += 1   # a new key starts at 0, or emp
 for word, count in counts: print(word, count)
 
 model Shape:                                     # one of several kinds; Red, Green on one line makes simple ones
-    Circle(radius: float)
-    Box(width: float, height: float)
+    Circle(radius)
+    Box(width, height)
     Empty
 
 area(shape: Shape) =                             # the last value is the result; return ends early
@@ -38,13 +35,13 @@ if Box(2, 3) is Box: print(area(Box(2, 3)))
 - `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10` does not, `10..0 by -2`, `(1..5).map(it * it)`. With positions: `items.map((i, x) => i * x)`. `0 <= x < n` works.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `match n:` also takes `1, 2:`, `3..9:`, `"a":` and `else:`, each on a line of its own, so not inside brackets.
 - Functions change the main program's variables with `=`; `:=` makes their own. Lists, maps and models are shared (`.copy()`); `==` compares what they hold.
-- `Item("tea", count = 3)`, `low, high := f(x)`, `(a, b) => a + b`, records where Python has tuples: `(name = "Ana", age = 30)`. Only models can be missing: `next: Item or nothing`, then `if item.next: ...`.
+- `Item("tea", count = 3)`, `(a, b) => a + b`. Tuples: `return low, high`, `low, high := f(x)`, `pair[0]`, `for (a, b) in pairs:`, `for i, (a, b) in pairs:`; with names: `(name = "Ana", age = 30)`. Only models can be missing: `next = nothing`, then `if item.next: ...`. `tokens[pos++]` works inside `[ ]`.
 - `try: ... catch problem: ...`, `x := try: int(s) catch: 0`, `fail("why")`, `check(test, "why")`, `exit(0)`. `test "adds": check(add(2, 3) == 5)` runs with `kurz test f.kurz`.
 
 Built in:
 
-- Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .split(",") .split() .before("=") .after("=") .lines() .characters() .reverse() .code() .is_digit() .is_letter() .is_space()`; `int("4") float("2.5") text(4) char(65) "-" * 5`
-- Lists: `.length .add .add_all .insert(i, x) .remove_last() .remove_at(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count(it > 2) .group(.city) .by(.id) .unique() .flat() .chunks(3)`, `.sort(-it.age, it.name)` gives a new list, `[0] * 8`, `.heap_push(x) .heap_pop()` (smallest first), `x in items`, `a + b`, `print(*items)`.
+- Text: `.length .has .starts_with .ends_with .find .replace .trim .lower .upper .split(",") .split() .before("=") .after("=") .lines() .characters() .reverse() .code() .is_digit() .is_letter() .is_space()`; patterns: `.find_all("\d+") .match("(\w+)=(\d+)")` (a list of the groups, empty if none) `.matches("\w+")` (all of it) `.replace_all(" +", " ")`; `for [key, value] in s.find_all("(\w+)=(\d+)")`; `int("4") float("2.5") text(4) char(65) "-" * 5`
+- Lists: `.length .add .add_all .insert(i, x) .pop() .pop(i) .find .join(", ") .reverse() .copy() .map .where .any .all .sum .sort .min .max .average .top(3) .count(it > 2) .group(.city) .by(.id) .unique() .flat() .chunks(3)`, `.sort(-it.age, it.name)` gives a new list, `[0] * 8`, `.heap_push(x) .heap_pop()` (smallest first), `x in items`, `a + b`, `print(*items)`.
 - Maps: `{name = "Ana", "full name" = "Ana K", (key) = "Bo"}`, `ages.Ana`, `ages[name]` (stops if missing), `.get(key, other) .remove(key) .keys() .values() .sort()`, `key in ages`. `seen.add(key)` makes a set. Keys are text or int, in the order added.
 - `ask("Name? ") arguments() random(1, 6) min max sqrt power abs round(x, 2) floor ceil PI`, `read(path) write(path, text) append(path, text) file_exists(path)`, `now() today() parse_time("2026-12-21")` with `.year .add_days(30) .days_until(t) .date()`.
 

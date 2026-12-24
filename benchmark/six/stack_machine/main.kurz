@@ -1,26 +1,21 @@
 # Compiles a small language to instructions and runs them.
 model Node:
-    Number(value: int)
-    Variable(name: text)
-    Binary(sign: text, left: Node, right: Node)
-    Set(name: text, value: Node)
+    Number(value)
+    Variable(name)
+    Binary(sign, left: Node, right: Node)
+    Set(name, value: Node)
     While(test: Node, body: [Node])
     If(test: Node, body: [Node], other: [Node])
     Print(value: Node)
 
 LEVELS :: [["==", "<", ">"], ["+", "-"], ["*", "/", "%"]]
 
-model Parser:
-    tokens: [text]
-    pos: int = 0
-
+model Parser(tokens, pos = 0):
     peek() = if pos < tokens.length: tokens[pos] else: ""
 
-    next() =
-        pos++
-        tokens[pos - 1]
+    next() = tokens[pos++]
 
-    expect(token: text) =
+    expect(token) =
         found := next()
         if found != token: fail("expected {token}, not {found}")
 
@@ -38,7 +33,7 @@ model Parser:
 
     block(): [Node] =
         expect("\{")
-        body: [Node] = []
+        body := []
         while peek() != "}": body.add(statement())
         next()
         body
@@ -53,31 +48,23 @@ model Parser:
                 next()
                 other = block()
             return If(test, body, other)
-        node := Print(Number(0))
-        if word == "print": node = Print(expression())
-        else:
-            expect("=")
-            node = Set(word, expression())
+        if word != "print": expect("=")
+        node := if word == "print": Print(expression()) else: Set(word, expression())
         expect(";")
         node
 
-model Instruction:
-    name: text
-    value: int
+model Instruction(name, value)
 
-model Compiler:
-    code: [Instruction] = []
-    names: [text] = []
-
-    emit(name: text, value = 0) =
+model Compiler(code = [], names = []):
+    emit(name, value = 0) =
         code.add(Instruction(name, value))
         code.length - 1
 
-    place(name: text) =
+    place(name) =
         if name not in names: names.add(name)
         names.find(name)
 
-    compile(node: Node) =
+    compile(node) =
         match node:
             Number(value): emit("push", value)
             Variable(name): emit("load", place(name))
@@ -107,27 +94,26 @@ model Compiler:
                 compile(value)
                 emit("print")
 
-    block(body: [Node]) =
+    block(body) =
         for node in body: compile(node)
 
-run(code: [Instruction], size: int) =
-    stack: [int] = []
+run(code, size) =
+    stack := []
     values := [0] * size
     pos, steps := 0, 0
     while pos < code.length:
-        now := code[pos]
-        pos++
+        now := code[pos++]
         steps++
         match now.name:
             "push": stack.add(now.value)
             "load": stack.add(values[now.value])
-            "store": values[now.value] = stack.remove_last()
+            "store": values[now.value] = stack.pop()
             "jump": pos = now.value
             "jump_if_zero":
-                if stack.remove_last() == 0: pos = now.value
-            "print": print(stack.remove_last())
+                if stack.pop() == 0: pos = now.value
+            "print": print(stack.pop())
             else:
-                b, a := stack.remove_last(), stack.remove_last()
+                b, a := stack.pop(), stack.pop()
                 result := match now.name:
                     "+": a + b
                     "-": a - b
@@ -153,10 +139,8 @@ while n < 3000 \{
 }
 print best; print longest; print (2 + 3) * 4 - 10 / 3;
 "
-spaced := SOURCE
-for sign in ["(", ")", ";"]: spaced = spaced.replace(sign, " {sign} ")
-parser := Parser(spaced.split())
-program: [Node] = []
+parser := Parser(SOURCE.find_all("[^\\s();]+|\\S"))
+program := []
 while parser.peek(): program.add(parser.statement())
 compiler := Compiler()
 compiler.block(program)

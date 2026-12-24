@@ -1,16 +1,12 @@
 # Finds words that are not in the dictionary and suggests the nearest ones, with a trie and edit distances
 LIMIT :: 2
 
-model Suggestion:
-    distance: int
-    used: int
-    word: text
+model Suggestion(distance, used, word)
 
-model Trie:
-    next: [int] = [0] * 26     # 26 places for each node; 0 is no node
-    used: [int] = [0]          # how often the word that ends here is used
-
-    add_word(word: text, times: int) =
+# 26 places for each node; 0 is no node
+# how often the word that ends here is used
+model Trie(next = [0] * 26, used = [0]):
+    add_word(word, times) =
         node := 0
         for c in word.bytes():
             place := node * 26 + c - 97
@@ -21,20 +17,20 @@ model Trie:
             node = next[place]
         used[node] = times
 
-    has_word(word: text) =
+    has_word(word) =
         node := 0
         for c in word.bytes():
             node = next[node * 26 + c - 97]
             if node == 0: return false
         used[node] > 0
 
-    suggest(word: text) =
-        found: [Suggestion] = []
+    suggest(word) =
+        found := []
         visit(0, "", word.bytes().map(it - 97), [0..word.length], found)
-        found.sort(.distance, -.used, .word)[..<min(3, found.length)].map(.word)
+        found.sort(.distance, -.used, .word)[..<3].map(.word)
 
     # row has the distances between the text of this node and each start of the word
-    visit(node: int, start: text, word: [int], row: [int], found: [Suggestion]) =
+    visit(node, start, word, row, found) =
         if used[node] > 0 and row[-1] <= LIMIT: found.add(Suggestion(row[-1], used[node], start))
         for letter in 0..25:
             child := next[node * 26 + letter]
@@ -54,7 +50,7 @@ for line in lines[..<middle]:
     word, used := line.split()
     trie.add_word(word, int(used))
 
-wrong: {text: int} = {}
+wrong := {}
 total := 0
 for i, line in lines[middle + 1..]:
     for word in line.split():
@@ -63,6 +59,6 @@ for i, line in lines[middle + 1..]:
         if word not in wrong:
             suggestions := trie.suggest(word)
             print("line {i + 1}: {word} -> {if suggestions: suggestions.join(", ") else: "no idea"}")
-        wrong[word] += 1
+        wrong[word]++
 print("{total} words, {wrong.values().sum()} wrong, {wrong.length} different, {trie.used.length} nodes")
 for word, count in wrong.sort().top(5): print("  {word} {count}")

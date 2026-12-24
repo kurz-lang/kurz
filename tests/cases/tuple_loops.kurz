@@ -1,0 +1,12 @@
+f(items) =
+    for (n, (a, b)) in items:
+        for [n2, a2] in [[a, b], [b, a]]: print(n, n2, a2)
+        g := () => print(n, a)
+        g()
+    for (n, a) in [("x", 1.5)]: print(n, a)
+f([(1, ("p", "q")), (2, ("r", "s"))])
+for (n, a) in [(1, 2), (3, 4)]:
+    n += 10
+    if a == 2: continue
+    print(n, a)
+print([1, 2].map(it * 2))

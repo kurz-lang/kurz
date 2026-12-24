@@ -1,23 +1,10 @@
 // A template engine: {{ value|filter }}, {% for x in list %}, {% if value %}, {% else %}, {% end %}
 const fs = require("fs");
 
-// A list of { kind, text }, where kind is text, value or tag
-function splitParts(source) {
-  const parts = [];
-  let last = 0;
-  for (const match of source.matchAll(/\{\{(.*?)\}\}|\{%(.*?)%\}/gs)) {
-    if (match.index > last) parts.push({ kind: "text", text: source.slice(last, match.index) });
-    const isValue = match[1] !== undefined;
-    parts.push({ kind: isValue ? "value" : "tag", text: (isValue ? match[1] : match[2]).trim() });
-    last = match.index + match[0].length;
-  }
-  if (last < source.length) parts.push({ kind: "text", text: source.slice(last) });
-  return parts;
-}
-
 class Parser {
   constructor(source) {
-    this.parts = splitParts(source);
+    // [all, value, tag, text], where two of the last three are missing
+    this.parts = [...source.matchAll(/\{\{\s*(.*?)\s*\}\}|\{%\s*(.*?)\s*%\}|((?:[^{]|\{[^{%])+)/gs)];
     this.pos = 0;
   }
 
@@ -25,26 +12,26 @@ class Parser {
   block() {
     const nodes = [];
     while (this.pos < this.parts.length) {
-      const part = this.parts[this.pos];
-      if (part.kind === "tag" && (part.text === "else" || part.text === "end")) break;
+      const [, value, tag, text] = this.parts[this.pos];
+      if (tag === "else" || tag === "end") break;
       this.pos++;
-      if (part.kind === "text") {
-        nodes.push(part);
-      } else if (part.kind === "value") {
-        const [path, ...filters] = part.text.split("|");
+      if (text) {
+        nodes.push({ kind: "text", text });
+      } else if (value) {
+        const [path, ...filters] = value.split("|");
         nodes.push({ kind: "value", path: path.split("."), filters });
       } else {
-        const words = part.text.split(/\s+/);
+        const words = tag.split(/\s+/);
         const body = this.block();
         let other = [];
-        if (this.parts[this.pos].text === "else") {
+        if (this.parts[this.pos][2] === "else") {
           this.pos++;
           other = this.block();
         }
         this.pos++;
         if (words[0] === "for") nodes.push({ kind: "for", name: words[1], path: words[3].split("."), body });
         else if (words[0] === "if") nodes.push({ kind: "if", path: words[1].split("."), body, other });
-        else throw new Error(`unknown tag ${part.text}`);
+        else throw new Error(`unknown tag ${tag}`);
       }
     }
     return nodes;

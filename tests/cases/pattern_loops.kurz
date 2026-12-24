@@ -1,0 +1,8 @@
+for w in "a bb ccc".find_all("\w+"): print(w)
+for i, [k, v] in "a=1 b=2".find_all("(\w)=(\d)"): print(i, k, v)
+for (k, v) in "a=1 b=2".find_all("(\w)=(\d)"):
+    if k == "a": continue
+    for x in "x".find_all("y*"): print(k, "[{x}]")
+total := 0
+for [a, b] in ("ab12 " * 200000).find_all("([a-z]+)(\d+)"): total += int(b) + a.length
+print(total)

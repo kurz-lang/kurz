@@ -1,35 +1,35 @@
 # Report about a web server log: status codes, paths, addresses, hours, sessions
 SESSION_GAP :: 1800
 
-seconds(time: text) = ((int(time[8..9]) * 24 + int(time[11..12])) * 60 + int(time[14..15])) * 60 + int(time[17..18])
-percentile(ordered: [int], percent: int) = ordered[(ordered.length - 1) * percent // 100]
+seconds(time) = ((int(time[8..9]) * 24 + int(time[11..12])) * 60 + int(time[14..15])) * 60 + int(time[17..18])
+percentile(ordered, percent) = ordered[(ordered.length - 1) * percent // 100]
 
 # The largest ones; those with the same count in order of their names
-largest(counts: {text: int}, many: int) = counts.sort().top(many)
+largest(counts, many) = counts.sort().top(many)
 
 broken, sessions, longest := 0, 0, 0
-statuses: {text: int} = {}
-sent: {text: int} = {}
+statuses := {}
+sent := {}
 hours := [0] * 24
-times: {text: [int]} = {}
-last_seen: {text: int} = {}
-session: {text: int} = {}
+times := {}
+last_seen := {}
+session := {}
 for line in read(arguments()[0]).lines():
     parts := line.split()
     if parts.length != 7:
         broken++
         continue
     time, ip, method, path, status, size, took := parts
-    statuses[status] += 1
+    statuses[status]++
     sent[ip] += int(size)
-    hours[int(time[11..12])] += 1
+    hours[int(time[11..12])]++
     times[path.before("?")].add(int(took))
     at := seconds(time)
     if ip not in last_seen or at - last_seen[ip] > SESSION_GAP:
         sessions++
         session[ip] = 0
     last_seen[ip] = at
-    session[ip] += 1
+    session[ip]++
     longest = max(longest, session[ip])
 
 everything := times.values().flat().sort()
@@ -39,7 +39,7 @@ print("time taken:", [50, 90, 99].map("{it}% {percentile(everything, it)} ms").j
 print("most used paths")
 for path, count in largest(times.map(.length), 10): print("  {path:<18}{count:>7}{times[path].sum() // count:>6} ms")
 print("slowest paths")
-slow: {text: int} = {}
+slow := {}
 for path, list in times:
     if list.length >= 100: slow[path] = percentile(list.sort(), 95)
 for path, took in largest(slow, 5): print("  {path:<18}{took:>7} ms")

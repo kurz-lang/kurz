@@ -4,12 +4,10 @@ use warnings;
 
 my (@parts, $pos);
 
-# Fills @parts with [kind, text], where kind is text, value or tag
+# Fills @parts with [value, tag, text], where two of the three are undefined
 sub split_parts {
     my ($source) = @_;
-    while ($source =~ /\G(?:\{\{\s*(.*?)\s*\}\}|\{%\s*(.*?)\s*%\}|((?:(?!\{[{%]).)+))/gs) {
-        push @parts, defined $1 ? ['value', $1] : defined $2 ? ['tag', $2] : ['text', $3];
-    }
+    push @parts, [$1, $2, $3] while $source =~ /\{\{\s*(.*?)\s*\}\}|\{%\s*(.*?)\s*%\}|((?:[^{]|\{[^{%])+)/gs;
     $pos = 0;
 }
 
@@ -17,16 +15,16 @@ sub split_parts {
 sub block {
     my @nodes;
     while ($pos < @parts) {
-        my ($kind, $text) = @{$parts[$pos]};
-        last if $kind eq 'tag' && ($text eq 'else' || $text eq 'end');
+        my ($value, $tag, $text) = @{$parts[$pos]};
+        last if defined $tag && ($tag eq 'else' || $tag eq 'end');
         $pos++;
-        if ($kind eq 'text') {
+        if (defined $text) {
             push @nodes, {kind => 'text', text => $text};
-        } elsif ($kind eq 'value') {
-            my ($path, @filters) = split /\|/, $text;
+        } elsif (defined $value) {
+            my ($path, @filters) = split /\|/, $value;
             push @nodes, {kind => 'value', path => [split /\./, $path], filters => \@filters};
         } else {
-            my @words = split ' ', $text;
+            my @words = split ' ', $tag;
             my ($body, $other) = (block(), []);
             if ($parts[$pos][1] eq 'else') {
                 $pos++;
@@ -38,7 +36,7 @@ sub block {
             } elsif ($words[0] eq 'if') {
                 push @nodes, {kind => 'if', path => [split /\./, $words[1]], body => $body, other => $other};
             } else {
-                die "unknown tag $text";
+                die "unknown tag $tag";
             }
         }
     }

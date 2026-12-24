@@ -12,24 +12,21 @@ bad line
 2026-03-28,Tea shop,food,9.80"
 LIMITS :: {food = 100, travel = 80, home = 900}
 
-model Expense:
-    date: text
-    title: text
-    kind: text
-    amount: float
+model Expense(date, title, kind, amount)
 
-expenses: [Expense] = []
-problems: [text] = []
+expenses := []
+problems := []
 for i, line in DATA.lines():
     parts := line.split(",")
     if parts.length != 4: problems.add("line {i + 1}: {parts.length} parts instead of 4")
     else:
-        try: expenses.add(Expense(parts[0], parts[1], parts[2], float(parts[3])))
-        catch: problems.add("line {i + 1}: {parts[3]} is not a number")
+        date, title, kind, amount := parts
+        try: expenses.add(Expense(date, title, kind, float(amount)))
+        catch: problems.add("line {i + 1}: {amount} is not a number")
 
 months := expenses.group(.date[..<7]).sort()
 kinds := expenses.map(.kind).unique().sort()
-total_of(group: [Expense], kind: text) = group.where(it.kind == kind).sum(.amount)
+total_of(group, kind) = group.where(it.kind == kind).sum(.amount)
 
 print("Month   {kinds.map("{it:>10}").join("")}     total")
 for month, group in months:

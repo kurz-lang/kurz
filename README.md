@@ -3,7 +3,7 @@
 [![Tests](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml/badge.svg)](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml)
 [![VS Code extension](https://img.shields.io/visual-studio-marketplace/v/Mewton1.kurz-lang?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang)
 
-Kurz is a small, readable programming language that is as short as Python and runs as fast native code.
+Kurz is a small, readable programming language that is a little shorter than Python and runs as fast native code.
 
 ```
 model Item:
@@ -28,9 +28,9 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz was about as short as Python and Ruby, 12% shorter than JavaScript, 30% shorter than Rust and 45% shorter than C. An AI also has to read the 1,250-token guide.
-- **Fast:** programs become machine code through LLVM. The same ten programs took about as long as in Rust, 1.3 times as long as in C, and 13 times less than in Python. In seven [small speed tests](https://theabdullahsaleem.github.io/kurz/#speed), Kurz is about as fast as C.
-- **Small in memory:** half of the ten programs needed less than 8 MB, against 13 MB in Python and 47 MB in JavaScript. Memory is freed for you.
+- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz was the shortest: 8% shorter than Python, 10% than Ruby, 21% than JavaScript, 38% than Rust and 52% than C. An AI also has to read the 1,380-token guide.
+- **Fast:** programs become machine code through LLVM. The same ten programs took about as long as in Rust, 1.4 times as long as in C, and 13 times less than in Python. In seven [small speed tests](https://theabdullahsaleem.github.io/kurz/#speed), Kurz is about as fast as C.
+- **Small in memory:** half of the ten programs needed less than 8 MB, against 14 MB in Python and 47 MB in JavaScript. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 
@@ -91,7 +91,7 @@ cd kurz
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,250 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,380 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
 We [tested this](benchmark/README.md#right-the-first-time) with ten longer programs. An AI with the guide got 5 of 10 Kurz programs right the first time, against 8 to 10 in the other languages, and all of them after corrections.
 

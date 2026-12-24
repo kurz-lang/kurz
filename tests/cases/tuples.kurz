@@ -1,0 +1,39 @@
+pair := (1, "a")
+print(pair, pair[0] + 1, pair[1])
+low_high(items) =
+    return items.min(), items.max()
+low, high := low_high([3, 1, 2])
+print(low, high)
+found := []
+for i in 1..3: found.add((i, i * i))
+for (a, b) in found: print(a, b)
+for i, (a, b) in found: print("{i}: {a + b}")
+for name, text, depth in [("start", "x", 3), ("end", "y", 4)]: print(name, text, depth)
+print(found.map(it[1]).sum(), found.map((it[0], text(it[1]))))
+print((1, 2) == (1, 2), (1, 2) in [(1, 2), (3, 4)], found.find((2, 4)))
+print(3 in (1, 2, 3))
+for x in ("a", "b"): print(x)
+best := nothing
+for (a, b) in found:
+    if not best or b > best[1]: best = (a, b)
+print(best)
+heap := []
+heap.heap_push((3, "c"))
+heap.heap_push((1, "z"))
+heap.heap_push((1, "b"))
+while heap:
+    cost, name := heap.heap_pop()
+    print(cost, name)
+mixed := [(1, 2.5), (2, 3.0)]
+print(mixed, (1, []) == (1, [2]))
+groups := {}
+groups["a"].add((1, true))
+for key, items in groups: print(key, items)
+swap(p: (int, text)): (text, int) = (p[1], p[0])
+print(swap(pair))
+nested := (1, (2, "x"))
+print(nested, nested[1][1])
+print(found.sort(-it[0])[0], found.max(it[1]))
+f(n) = if n == 0: (0, nothing) else: (n, (n - 1, "in"))
+print(f(0), f(2))
+print((1, "b") > (1, "a"), (1, 2.5) <= (1, 2.0), (2, "a") < (10, "a"))

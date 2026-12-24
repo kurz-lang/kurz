@@ -1,0 +1,22 @@
+["(", "a", "(", "b1", "22", ")", ")"]
+[["k", "12"], ["z", "3"]]
+k 13
+z 4
+Ana 1999
+no number
+true false true
+a#b# Khan, Ana
+["aa"] ["abab"] ["x", "y"]
+["Émile", "été"] ["é", "é"] ["x"]
+["o", "t"] ["HeLLo"] ["."]
+["a", "|", "b"] ["foo", "bar"] ["{", "}"]
+false true 2500
+[""] -a-b-c- ["aXb"] ["a"]
+["word"] ["07-12"] ["ab", "12", ""]
+the pattern ( has a ( without a )
+the pattern a) has a ) without a (
+the pattern * has nothing before a *, + or ?; write \ before it for the sign itself
+the pattern [a has a [ without a ]
+the pattern (?=x) starts with an option that Kurz does not know; it knows (?i), (?m) and (?s)
+the pattern ( has a ( without a )
+the pattern a** repeats something that is already repeated

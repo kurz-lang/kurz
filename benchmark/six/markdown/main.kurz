@@ -22,19 +22,15 @@ if a < b:
 
 The end."
 
-find_from(line: text, part: text, start: int) =
-    found := line[start..].find(part)
-    if found < 0: -1 else: found + start
-
-inline(source: text): text =
+inline(source): text =
     line := source.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     result := ""
     i := 0
     while i < line.length:
         found := false
-        for [mark, tag] in [["**", "strong"], ["*", "em"], ["`", "code"]]:
+        for (mark, tag) in [("**", "strong"), ("*", "em"), ("`", "code")]:
             if not line[i..].starts_with(mark): continue
-            end := find_from(line, mark, i + mark.length)
+            end := line.find(mark, i + mark.length)
             if end > 0:
                 inner := line[i + mark.length..<end]
                 result += "<{tag}>{if tag == "code": inner else: inline(inner)}</{tag}>"
@@ -42,24 +38,23 @@ inline(source: text): text =
                 found = true
                 break
         if found: continue
-        middle, end := find_from(line, "](", i), find_from(line, ")", i)
-        if line[i] == "[" and 0 < middle and middle < end:
+        middle, end := line.find("](", i), line.find(")", i)
+        if line[i] == "[" and 0 < middle < end:
             result += "<a href=\"{line[middle + 2..<end]}\">{line[i + 1..<middle]}</a>"
             i = end + 1
         else:
-            result += line[i]
-            i++
+            result += line[i++]
     result
 
 # The kind of block that a line belongs to, and the line without its mark
-kind_of(line: text) =
-    if line.starts_with("- "): return ["ul", line[2..]]
-    if line.starts_with("> "): return ["blockquote", line[2..]]
-    if line.before(". ").is_digit(): return ["ol", line.after(". ")]
-    ["p", line]
+kind_of(line) =
+    if line.starts_with("- "): return "ul", line[2..]
+    if line.starts_with("> "): return "blockquote", line[2..]
+    if line.before(". ").is_digit(): return "ol", line.after(". ")
+    ("p", line)
 
-convert(source: text) =
-    out: [text] = []
+convert(source) =
+    out := []
     lines := source.lines()
     i := 0
     while i < lines.length:
@@ -70,19 +65,17 @@ convert(source: text) =
             out.add("<h{level}>{inline(line.after(" "))}</h{level}>")
             i++
         elif line == "```":
-            code: [text] = []
+            code := []
             i++
             while lines[i] != "```":
-                code.add(lines[i].replace("<", "&lt;"))
-                i++
+                code.add(lines[i++].replace("<", "&lt;"))
             out.add("<pre>{code.join("\n")}</pre>")
             i++
         else:
             tag := kind_of(line)[0]
-            block: [text] = []
+            block := []
             while i < lines.length and lines[i] and kind_of(lines[i])[0] == tag:
-                block.add(inline(kind_of(lines[i])[1]))
-                i++
+                block.add(inline(kind_of(lines[i++])[1]))
             if tag in ["ul", "ol"]:
                 out.add("<{tag}>")
                 for item in block: out.add("  <li>{item}</li>")

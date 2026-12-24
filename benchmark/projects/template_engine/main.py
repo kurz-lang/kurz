@@ -1,24 +1,12 @@
 # A template engine: {{ value|filter }}, {% for x in list %}, {% if value %}, {% else %}, {% end %}
+import re
 import sys
 
 
 class Template:
     def __init__(self, source):
-        self.parts = []  # (kind, text), where kind is text, value or tag
-        while source:
-            start = source.find("{")
-            while start >= 0 and source[start + 1] not in "{%":
-                start = source.find("{", start + 1)
-            if start < 0:
-                start = len(source)
-            if start:
-                self.parts.append(("text", source[:start]))
-            source = source[start:]
-            if source:
-                is_value = source[1] == "{"
-                end = source.index("}}" if is_value else "%}")
-                self.parts.append(("value" if is_value else "tag", source[2:end].strip()))
-                source = source[end + 2 :]
+        # (value, tag, text), where two of the three are empty
+        self.parts = re.findall(r"(?s)\{\{\s*(.*?)\s*}}|\{%\s*(.*?)\s*%}|((?:[^{]|\{[^{%])+)", source)
         self.pos = 0
         self.nodes = self.block()
 
@@ -26,17 +14,17 @@ class Template:
     def block(self):
         nodes = []
         while self.pos < len(self.parts):
-            kind, text = self.parts[self.pos]
-            if kind == "tag" and text in ("else", "end"):
+            value, tag, text = self.parts[self.pos]
+            if tag in ("else", "end"):
                 break
             self.pos += 1
-            if kind == "text":
+            if text:
                 nodes.append(("text", text))
-            elif kind == "value":
-                path, *filters = text.split("|")
+            elif value:
+                path, *filters = value.split("|")
                 nodes.append(("value", path.split("."), filters))
             else:
-                words = text.split()
+                words = tag.split()
                 body, other = self.block(), []
                 if self.parts[self.pos][1] == "else":
                     self.pos += 1
@@ -47,7 +35,7 @@ class Template:
                 elif words[0] == "if":
                     nodes.append(("if", words[1].split("."), body, other))
                 else:
-                    raise ValueError(f"unknown tag {text}")
+                    raise ValueError(f"unknown tag {tag}")
         return nodes
 
     def render(self, data):

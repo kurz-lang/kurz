@@ -106,7 +106,11 @@ TEXT_METHODS := {
     "lines" = Standard([], "[text]", "rt_lines"),
     "wrap" = Standard(["int"], "[text]", "rt_wrap", true),
     "characters" = Standard([], "[text]", "rt_characters"),
-    "bytes" = Standard([], "[int]", "rt_bytes")
+    "bytes" = Standard([], "[int]", "rt_bytes"),
+    "match" = Standard(["text"], "[text]", "rt_match", true),
+    "matches" = Standard(["text"], "bool", "rt_matches", true),
+    "find_all" = Standard(["text"], "[text]", "rt_find_all", true),
+    "replace_all" = Standard(["text", "text"], "text", "rt_replace_all", true)
 }
 TABLE_METHODS := {
     "add" = Standard(["item"], "int", "rt_table_add"),
@@ -152,6 +156,24 @@ SYSTEM := {
 ROUTES := "the routes must be a map, such as \{\"GET /\" = home}"
 
 is_builtin(name) = name in ["print", "check", "exit"] or name in FUNCTIONS
+# How many groups a pattern such as "(\\w+)=(\\d+)" has, if it is written in place
+pattern_groups(node) =
+    count := 0
+    if node.kind == "text" and node.parts and node.parts[0].kind == "plain":
+        letters := node.parts[0].name + "  "
+        inside := false
+        i := 0
+        while i < letters.length - 2:
+            if letters[i] == "\\": i++
+            else if inside: inside = letters[i] != "]"
+            else if letters[i] == "[":
+                inside = true
+                if letters[i + 1] == "^": i++
+                if letters[i + 1] == "]": i++
+            else if letters[i] == "(" and letters[i + 1] != "?": count++
+            i++
+    count
+
 plural(count) = if count == 1: "" else: "s"
 
 # The program can be in several files. Every line of all of them has its own number: the main file comes first.
@@ -249,7 +271,6 @@ METHOD_HINTS := {
     heappop = "write .heap_pop()"
     push = "write .add(x)"
     extend = "write .add_all(list)"
-    pop = "write .remove_last()"
     strip = "write .trim()"
     len = "write .length"
     length = "write .length, without ()"
@@ -376,7 +397,7 @@ symbol_at(chars: [text], i) =
     two := chars[i..i + 1].join("")
     if two in ["..", "//", "==", "!=", "<=", ">=", "++", "+=", "-=", "*=", "/=", "%=", "=>", ":=", "::", "<<", ">>", "&=", "|=", "^="]: return two
     # x-- only at the end of a statement: 5--3 is still 5 - -3
-    if two == "--" and next_after(chars, i + 2) in ["", "\n", "#", ";"]: return two
+    if two == "--" and next_after(chars, i + 2) in ["", "\n", "#", ";", "]"]: return two
     if two in ["&&", "||"]: return ""
     if "-+*/%<>=():;,.[]\{}&|^".has(chars[i]): chars[i] else: ""
 
@@ -509,6 +530,7 @@ model Field:
     name: text
     type: text
     default: [Node]                                # one value, or none
+    open: bool = false                             # written without a type, which is worked out from what is put in it
 
 model Model:
     name: text
@@ -522,6 +544,34 @@ model Model:
         for i, field in fields:
             if field.name == name: return i
         -1
+
+# All models by name: those of the program, records and tuples
+MODELS: {text: Model} = {}
+
+# A tuple such as (1, "a") is a model with the fields 0 and 1. Those with the same types of values share one.
+TUPLES: {text: [text]} = {}                        # by name: the types of the values
+TUPLE_NAMES: {text: text} = {}                     # by those types
+tuple_line := 0                                    # the line of the last tuple
+
+is_tuple(type) = type in TUPLES
+tuple_depth(type: text): int =
+    deepest := 0
+    for word in type.replace("[", " ").replace("]", " ").replace("\{", " ").replace("}", " ").replace("?", " ").split():
+        if word in TUPLES:
+            for part in TUPLES[word]: deepest = max(deepest, tuple_depth(part) + 1)
+    deepest
+
+tuple_type(types: [text]) =
+    key := types.join(", ")
+    if key not in TUPLE_NAMES:
+        if types.any(tuple_depth(it) > 12): mistake(tuple_line, "this tuple holds tuples like itself without end; use a model for that")
+        name := "__tuple{TUPLES.length + 1}"
+        shape := Model(name, tuple_line)
+        for j, type in types: shape.fields.add(Field("{j}", type, []))
+        TUPLE_NAMES[key] = name
+        TUPLES[name] = types
+        MODELS[name] = shape
+    TUPLE_NAMES[key]
 
 # A function written in C
 model Outside:
@@ -547,6 +597,7 @@ IT_KEPT :: "\"it\" is kept for short functions, such as items.where(it > 0); cho
 
 # Functions without a name, such as x => x * 2
 SMALL_FUNCTIONS: {text: Function} = {}
+PARTS_OF_IT: [Node] = []                           # the small functions it[0], it[1] ... for sorting tuples
 
 # The cases of all models by name, such as Circle in: model Shape: with the line Circle(radius: float)
 CASES: {text: Model} = {}
@@ -738,6 +789,13 @@ model Parser:
             after = type_end(after + 1)
             if after < 0 or not tokens[after].is_symbol("}"): return -1
             after += 1
+        else if tokens[place].is_symbol("("):
+            after = place
+            while after == place or tokens[after].is_symbol(","):
+                after = type_end(after + 1)
+                if after < 0: return -1
+            if not tokens[after].is_symbol(")"): return -1
+            after += 1
         else if tokens[place].kind != "name": return -1
         if tokens[after].is_symbol("or") and tokens[after + 1].kind == "name" and tokens[after + 1].value == "nothing": after + 2 else: after
 
@@ -781,6 +839,12 @@ model Parser:
             item = read_type()
             expect("}", "to close the map type")
             return "\{{key}: {item}\}"
+        if accept("("):
+            parts := [read_type()]
+            while accept(","): parts.add(read_type())
+            expect(")", "to close the tuple type")
+            tuple_line = now().line
+            return tuple_type(parts)
         name := read_name("a type")
         types.get(name, name)
 
@@ -797,6 +861,12 @@ model Parser:
         new := Model(name, line)
         rules: [Node] = []
         models[name] = new
+        # model Point(x, y): the fields in brackets, where the types can be left out
+        if accept("("):
+            for input in read_inputs(line): new.fields.add(field_of(input, line))
+            if not at(":"):
+                end_statement()
+                return
         expect(":", "after the model name")
         open_block()
         while not at_kind("dedent"):
@@ -813,18 +883,23 @@ model Parser:
                         mistake(at_line, "\"{name}\" already has something called \"{field}\"")
                     names.add(field)
                     more = accept(",")
-                expect(":", "before the field's type")
-                type := read_type()
+                is_open_field := at("=")           # count = 0: the type comes from the value
+                if not is_open_field: expect(":", "before the field's type")
+                type := if is_open_field: UNKNOWN else: read_type()
                 default: [Node] = []
                 if accept("="): default.add(expression())
                 else if is_maybe(type): default.add(Node("name", at_line, "nothing"))
-                for field_name in names: new.fields.add(Field(field_name, type, default))
+                for field_name in names: new.fields.add(Field(field_name, type, default, is_open_field))
             end_statement()
         advance()
         if new.cases and (new.fields or rules): mistake(line, "\"{name}\" has cases, so its fields belong in them: {new.cases[0].name}(name: text)")
         if rules.length > 0:
             rules.add(Node("do", line, "", [Node("text", line)]))
             new.methods[RULES] = Function(RULES, line, [], rules, name, standard)
+
+    field_of(input: Input, line) =
+        if is_maybe(input.type) and not input.default: input.default.add(Node("name", line, "nothing"))
+        Field(input.name, if input.type == "": UNKNOWN else: input.type, input.default, input.type == "")
 
     # A line of a model such as Circle(radius: float), or Red, Green, Blue for cases without fields
     starts_case() =
@@ -845,9 +920,7 @@ model Parser:
             new.number = item.cases.length
             if accept("("):
                 for input in read_inputs(line):
-                    if input.type == "": mistake(line, "\"{input.name}\" needs a type here: {name}({input.name}: text)")
-                    if is_maybe(input.type) and not input.default: input.default.add(Node("name", line, "nothing"))
-                    new.fields.add(Field(input.name, input.type, input.default))
+                    new.fields.add(field_of(input, line))
             item.cases.add(new)
             CASES[name] = new
             more = accept(",")
@@ -990,9 +1063,9 @@ model Parser:
     # low, high := 0, 9 or a, b = b, a: names, fields or items with commas between them, then = or :=, but not inside
     # brackets, as in (size = if big: a else: b, age = 3)
     starts_many() =
-        if not at_kind("name"): return false
+        if not at_kind("name") and not at("("): return false
         depth := 0
-        commas := 0
+        commas := if at("("): 1 else: 0            # (x, y), path := ...
         j := i
         while true:
             token := tokens[j]
@@ -1018,8 +1091,9 @@ model Parser:
     set_many(line) =
         places := [expression()]
         while accept(","): places.add(expression())
+        if places.length == 1 and places[0].kind == "tuple": places = places[0].parts
         operator := advance().value
-        for place in places:
+        for place in places.map(target_parts(it)).flat():
             checked_target(place)
             if operator != "=" and place.kind != "name": mistake(line, "\"{operator}\" makes new names, so it needs plain names before it")
         values := [expression()]
@@ -1042,27 +1116,40 @@ model Parser:
             mistake(line, "there are {places.length} names but {values.length} values")
         steps: [Node] = []
         for j, value in values: steps.add(Node("set", line, ":=", [Node("name", line, " {i} {j}"), value]))
-        for j, place in places: steps.add(Node("set", line, if operator == "=": "" else: ":=", [place, many_value(line, values.length, j)]))
+        for j, place in places: add_parts(steps, place, many_value(line, values.length, j), if operator == "=": "" else: ":=")
         last := steps.remove_last()
         earlier = steps
         last
+
+    # The names in (x, y)
+    target_parts(place: Node): [Node] = if place.kind == "tuple": place.parts.map(target_parts(it)).flat() else: [place]
+
+    add_parts(steps: [Node], place: Node, value: Node, sign) =
+        if place.kind != "tuple": steps.add(Node("set", place.line, sign, [place, value]))
+        else:
+            whole := Node("name", place.line, " {i} {steps.length} parts")
+            steps.add(Node("set", place.line, ":=", [whole, value]))
+            for j, part in place.parts: add_parts(steps, part, Node("index", place.line, "", [whole, Node("number", place.line, text(j))]), sign)
 
     many_value(line, count, j) =
         if count > 1: return Node("name", line, " {i} {j}")
         Node("index", line, "", [Node("name", line, " {i} 0"), Node("number", line, text(j))])
 
-    # A name in a loop, or several in [ ] for the items of a list: for [start, end] in pairs. The items are set at the
+    # A name in a loop, or several in ( ) or [ ] for a tuple or a list: for (start, end) in pairs. The items are set at the
     # start of the loop's block, marked with flag because another loop can use the same names.
     loop_name(unpacked: [Node]) =
         line := now().line
-        if not accept("["): return read_name("a variable name")
+        close := if at("("): ")" else: "]"
+        if not accept("[") and not accept("("): return read_name("a variable name")
         whole := " {i}"
         j := 0
         while j == 0 or accept(","):
-            part := Node("name", line, read_name("a variable name"))
+            inner: [Node] = []                     # ((a, b), c): the names in the inner brackets come after it
+            part := Node("name", line, loop_name(inner))
             unpacked.add(Node("set", line, ":=", [checked_target(part), Node("index", line, "", [Node("name", line, whole), Node("number", line, text(j))])], [], [], true))
+            unpacked.add_all(inner)
             j += 1
-        expect("]", "after the names")
+        expect(close, "after the names")
         whole
 
     statement_line() =
@@ -1100,7 +1187,14 @@ model Parser:
         if accept("for"):
             unpacked: [Node] = []
             names := [loop_name(unpacked)]
-            if accept(","): names.add(loop_name(unpacked))
+            while accept(","): names.add(loop_name(unpacked))
+            # for name, age, city in people: three names or more can only be the parts of each item
+            if names.length > 2:
+                whole := " {i}"
+                parts: [Node] = []
+                for j, name in names: parts.add(Node("set", line, ":=", [checked_target(Node("name", line, name)), Node("index", line, "", [Node("name", line, whole), Node("number", line, text(j))])], [], [], true))
+                unpacked = parts + unpacked
+                names = [whole]
             expect("in", "in this loop")
             items := read_source()
             expect(":", "at the end of the \"for\" line")
@@ -1112,6 +1206,10 @@ model Parser:
             node := Node("return", line)
             if not at_kind("newline") and not at_kind("end") and not at_kind("dedent") and not at_any(["else", "elif", ";"]):
                 node.parts.add(expression())
+                if at(","):                        # return low, high
+                    all := Node("tuple", line, "", [node.parts[0]])
+                    while accept(","): all.parts.add(expression())
+                    node.parts[0] = all
             return node
         if at_any(["break", "continue"]): return Node("leave", line, advance().value)
         # keep calls := 0: "keep" only has this meaning right before a name and := or :
@@ -1159,12 +1257,16 @@ model Parser:
     # A range such as 1..10, or a list, map or text
     read_source() =
         low := sum()
+        if low.kind == "tuple": low.kind = "list"    # x in (1, 2), as in Python
         if at_any(["..", "..<"]): range(low) else: low
 
     # What goes in brackets after a list or text: an item, or a part, which can leave out where it starts or ends:
     # text[2..] is from position 2 to the end, text[..<3] the first three
     position(line) =
         low := if at_any(["..", "..<"]): Node("number", line, "0") else: sum()
+        if at_any(["++", "--"]):                   # tokens[i++]: the item at i, and i moves on
+            if low.kind != "name": mistake(line, "between [ and ], {now().value} needs a plain name before it")
+            low = Node("change", line, advance().value[0], [checked_target(low), Node("number", line, "1")])
         if not at_any(["..", "..<"]): return low
         if tokens[i + 1].is_symbol("]"):
             advance()
@@ -1344,6 +1446,9 @@ model Parser:
                     return Node("record", line, names.join(","), values)
                 inner := expression()
                 if at_any(["..", "..<"]): inner = range(inner)
+                else if at(","):
+                    inner = Node("tuple", line, "", [inner])
+                    while accept(",") and not at(")"): inner.parts.add(expression())
                 in_list = outer
                 expect(")", "to close the bracket")
                 return inner
@@ -1565,8 +1670,9 @@ model Parser:
         j := 0
         while j < chars.length:
             if chars[j] == "\\":
-                if not (chars[j + 1] in ESCAPES): mistake(line, "unknown escape \"\\{chars[j + 1]}\" in text{if is_letter(chars[j + 1]): "" else: "; write {chars[j + 1]} without the \\"}")
-                plain.add(ESCAPES[chars[j + 1]])
+                if chars[j + 1] in "dDwWsSbB.()[]*+?|^$-/": plain.add("\\{chars[j + 1]}")       # for patterns: "\d+" keeps its \
+                else if not (chars[j + 1] in ESCAPES): mistake(line, "unknown escape \"\\{chars[j + 1]}\" in text{if is_letter(chars[j + 1]): "" else: "; write {chars[j + 1]} without the \\"}")
+                else: plain.add(ESCAPES[chars[j + 1]])
                 j += 2
             else if chars[j] == "\{":
                 start := j + 1
@@ -1642,7 +1748,7 @@ zero(type) = ZEROS.get(type, "null")
 GROUPS: {text: text} = {}
 is_function(type) = type.starts_with("=>")
 
-calls_something(node: Node): bool = node.kind in ["call", "apply", "method", "if", "try", "lambda", "nested"] or node.parts.any(calls_something(it))
+calls_something(node: Node): bool = node.kind in ["call", "apply", "method", "if", "try", "lambda", "nested", "change"] or node.parts.any(calls_something(it))
 
 group(number) =
     result := number
@@ -1671,6 +1777,13 @@ join_types(a, b) =
     if a == b: return a
     if is_maybe(a) and (b == "nothing" or b == a[0..-2]): return a
     if is_maybe(b) and (a == "nothing" or a == b[0..-2]): return b
+    if is_maybe(a) and is_tuple(b) and is_tuple(a[0..-2]) or is_maybe(b) and is_tuple(a) and is_tuple(b[0..-2]):
+        both := join_types(a.replace("?", ""), b.replace("?", ""))
+        return if both == "": "" else: "{both}?"
+    if is_tuple(a) and is_tuple(b) and TUPLES[a].length == TUPLES[b].length:
+        parts: [text] = []
+        for j, type in TUPLES[a]: parts.add(join_types(type, TUPLES[b][j]))
+        return if "" in parts: "" else: tuple_type(parts)
     if a == "nothing" and could_be_nothing(b): return "{b}?"
     if b == "nothing" and could_be_nothing(a): return "{a}?"
     if b in [UNKNOWN, NEVER] and a != UNKNOWN: return a
@@ -1696,6 +1809,8 @@ is_same_type(a, b) =
     if a == b or a in [UNKNOWN, NEVER] or b in [UNKNOWN, NEVER] or is_function(a) and is_function(b): true
     else if is_list(a) and is_list(b): is_same_type(item_type(a), item_type(b))
     else if is_map(a) and is_map(b): is_same_type(key_type(a), key_type(b)) and is_same_type(item_type(a), item_type(b))
+    else if is_tuple(a) and is_tuple(b) and TUPLES[a].length == TUPLES[b].length:
+        (0..<TUPLES[a].length).all(j => is_same_type(TUPLES[a][j], TUPLES[b][j]) or is_maybe(TUPLES[b][j]) and TUPLES[a][j] in ["nothing", TUPLES[b][j][0..-2]])
     else: false
 
 # How runtime.c keeps the items of a list: decimals, addresses, whole numbers, or true and false
@@ -1743,6 +1858,7 @@ model Scope:
     defined: {text: bool} = {}
     locals: {text: bool} = {}
     renamed: {text: Value} = {}                    # inputs of small functions, such as x in x => x * 2
+    unpacked: {text: bool} = {}                    # names of a loop such as (a, b) that need no variable
     returns: {text: bool} = {}
     slots: [text] = []                             # memory set aside when the function starts
     lines: [text] = []
@@ -1786,7 +1902,7 @@ find_names(nodes: [Node], names: {text: bool}) =
 MODEL_SIGNS := {"+" = "plus", "-" = "minus", "*" = "times", "/" = "divided"}
 
 # The functions of lists and maps that change them
-CHANGES := ["add", "add_all", "insert", "remove", "remove_last", "remove_at"]
+CHANGES := ["pop", "add", "add_all", "insert", "remove", "remove_last", "remove_at"]
 
 # Stands for a value that has no name
 UNKNOWN_NODE := Node("", 0)
@@ -1932,10 +2048,17 @@ find_case_names(nodes: [Node], names: {text: bool}) =
         find_case_names(node.body, names)
         find_case_names(node.other, names)
 
+# The names that change inside a value, such as i in tokens[i++]
+find_steps(parts: [Node], names: {text: bool}) =
+    for node in parts:
+        if node.kind == "change": names[node.parts[0].name] = true
+        if node.kind not in ["if", "try"]: find_steps(node.parts, names)
+
 find_assigned(body: [Node], names: {text: bool}) =
     for node in body:
         if node.kind in ["set", "change"] and node.parts[0].kind == "name": names[node.parts[0].name] = true
         for name in node.names: names[name] = true
+        find_steps(node.parts, names)
         find_assigned(node.body, names)
         find_catch_names(node.parts, names)
         find_case_names(node.parts, names)
@@ -1984,9 +2107,9 @@ model Compiler:
     check_types() =
         for name, item in models:
             if name.starts_with("__"): continue    # records: their types are worked out
-            for field in item.fields: check_type(field.type, item.line)
+            for field in item.fields.where(not it.open): check_type(field.type, item.line)
             for case in item.cases:
-                for field in case.fields: check_type(field.type, case.line)
+                for field in case.fields.where(not it.open): check_type(field.type, case.line)
             for other, method in item.methods: check_inputs(method)
         for name, function in functions: check_inputs(function)
         for key, function in SMALL_FUNCTIONS: check_inputs(function)
@@ -2001,7 +2124,9 @@ model Compiler:
             if not (type[0..-2] in models): mistake(at, "only a model can be \"or nothing\", not {a(type[0..-2])}")
             return
         if is_map(type) and not (key_type(type) in ["int", "text"]): mistake(at, "the keys of a map must be int or text")
-        if is_list(type) or is_map(type): check_type(item_type(type), at)
+        if type in TUPLES:
+            for part in TUPLES[type]: check_type(part, at)
+        else if is_list(type) or is_map(type): check_type(item_type(type), at)
         else if type in CASES: mistake(at, "{type} is one of the cases of {CASES[type].case_of}; the type is {CASES[type].case_of}")
         else if not (type in TYPES) and not (type in models):
             mistake(at, "unknown type \"{type}\"; use {TYPES.join(", ")}, a list, a map or a model")
@@ -2013,7 +2138,7 @@ model Compiler:
         for key, closure in closures: parts.add("{key} {closure.types}")
         parts.add("{made.keys()} {GROUPS} {kept_types}")
         for name, shape in models:
-            if name.starts_with("__"): parts.add("{name} {shape.fields.map(.type)}")
+            if name.starts_with("__") or shape.fields.any(.open): parts.add("{name} {shape.fields.map(.type)}")
         parts.join("\n")
 
     compile() =
@@ -2035,6 +2160,7 @@ model Compiler:
             made_before = made
             made = {}
             comparers = {}
+            plentiful = {}
             output = []
             texts = {}
             count = 0
@@ -2234,6 +2360,12 @@ model Compiler:
         false
 
     set_value(node: Node) =
+        if node.flag and node.parts[0].kind == "name" and node.parts[0].name in scope.unpacked:
+            item := expression(node.parts[1], UNKNOWN)
+            if not item.type.has(UNKNOWN):
+                scope.renamed[node.parts[0].name] = item
+                scope.loops[node.parts[0].name] = true
+                return
         at := node.line
         target := node.parts[0]
         if node.type != "": check_type(node.type, at)
@@ -2357,6 +2489,7 @@ model Compiler:
         if is_map(owner.type):
             refine(target.parts[0], "\{{position.type}: {UNKNOWN}\}")
             return Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, target.line)))
+        if is_tuple(owner.type): mistake(target.line, "a tuple cannot be changed; make a new one, or use a model")
         mistake(target.line, "{a(owner.type)} has no items that can be changed")
 
     # In m[a][b] = x, m[a] is a map if b is text. Otherwise it could be a list or a model that is put there further on,
@@ -2371,6 +2504,12 @@ model Compiler:
     key_place(owner: Value, name, at) =
         Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, constant(name), at)))
 
+    # best := nothing, and further on best = (a, b): until that has been seen, nothing is known about best
+    not_yet(type) =
+        if type != "nothing" or decides: return false
+        undecided = true
+        true
+
     # A model that may be nothing is checked before it is used.
     there(owner: Value, name, at) =
         if not is_maybe(owner.type): return owner
@@ -2379,7 +2518,7 @@ model Compiler:
 
     field_place(given: Value, name, at) =
         owner := there(given, name, at)
-        if owner.type == UNKNOWN: return Place(UNKNOWN, "", owner)
+        if owner.type == UNKNOWN or not_yet(owner.type): return Place(UNKNOWN, "", owner)
         place := if owner.type in models: models[owner.type].place(name) else: -1
         if place < 0 and owner.type in models:
             if models[owner.type].cases.any(it.place(name) >= 0): return case_place(owner, name, at)
@@ -2400,6 +2539,7 @@ model Compiler:
         having := cases.where(it.place(name) >= 0)
         place := having[0].place(name)
         type := having[0].fields[place].type
+        if having.any(it.fields.where(x => x.name == name)[0].type == UNKNOWN): return Place(UNKNOWN, "", owner)
         if having.any(it.place(name) != place or it.fields[place].type != type):
             mistake(at, "\"{name}\" is not the same in every case; use match to get it: {having[0].name}({having[0].fields.map(.name).join(", ")}): ...")
         if having.length < cases.length:
@@ -2486,6 +2626,14 @@ model Compiler:
     put(target: Node, place: Place, value: Value, at) =
         if place.where == "list": refine(target.parts[0], "[{value.type}]")
         if place.where == "map": refine(target.parts[0], "\{{key_type(place.owner.type)}: {value.type}\}")
+        if place.where == "field" and place.position.type in models:
+            for field in models[place.position.type].fields:
+                if field.open and field.name == target.name:
+                    widen(field, value.type, place.position.type, at)
+                    place.type = field.type
+        if place.type != UNKNOWN and place.type.has(UNKNOWN):     # what an empty list holds is only known now
+            better := join_types(place.type, value.type)
+            if better != "": place.type = better
         if place.type != UNKNOWN and not accepts(place.type, value.type):
             mistake(at, "this holds {a(place.type)}, so it cannot become {a(value.type)}")
         new := convert(value, place.type, if place.where == "field": target.name else: "the new item", at)
@@ -2504,6 +2652,11 @@ model Compiler:
 
     # What is put into a list or map tells us more about the type of the variable that holds it.
     refine(node: Node, type) =
+        fields := open_field(node)
+        if fields:
+            better := join_types(fields[0].type, type)
+            if better != "": fields[0].type = better
+            return
         # rows[i] or groups[key] holding a type means that rows is a list of it, or groups a map
         if node.kind == "index" and is_list(known_type(node.parts[0])):
             refine(node.parts[0], "[{type}]")
@@ -2523,7 +2676,14 @@ model Compiler:
         if node.kind == "index":
             owner := known_type(node.parts[0])
             return if is_list(owner) or is_map(owner): item_type(owner) else: UNKNOWN
-        if node.kind != "name" or is_field(node.name) or node.name in scope.renamed: return UNKNOWN
+        # the type of a field, or of an input of a small function
+        if node.kind == "field" or node.kind == "name" and is_field(node.name):
+            owner := if node.kind == "name": scope.owner else: known_type(node.parts[0]).replace("?", "")
+            if owner not in models: return UNKNOWN
+            found := models[owner].fields.where(it.name == node.name)
+            return if found: found[0].type else: UNKNOWN
+        if node.kind == "name" and node.name in scope.renamed: return scope.renamed[node.name].type
+        if node.kind != "name": return UNKNOWN
         (if node.name in scope.locals: scope.types else: main_types).get(node.name, UNKNOWN)
 
     map_key(type, value: Value, at) =
@@ -2612,8 +2772,11 @@ model Compiler:
         is_range := items.kind == "range"
         if is_range and node.names.length > 1: mistake(at, "a range gives one number at a time")
         # for line in data.lines(): one line at a time, so that no list of them is needed
-        if items.kind == "method" and items.name == "lines": items.flag = true
+        # and the same for the matches of a pattern
+        if items.kind == "method" and items.name in ["lines", "find_all"]: items.flag = true
         given := if is_range: unknown() else: look(items)
+        if is_list(given.type) and node.names.length == 2 and is_tuple(item_type(given.type)) and not node.names[1].starts_with(" "):
+            mistake(at, "each item here is {a(item_type(given.type))}: write for ({node.names[0]}, {node.names[1]}) in ... to take it apart, or for {node.names[0]}, (a, b) in ... to count as well")
         loop := if is_range: start_count(items, at) else: start_each(given, node.names.length, at)
         if (is_list(given.type) or given.type == "lines") and node.names.length == 2 and node.names[1] in ["i", "j", "index", "idx"] and node.names[0] not in ["i", "j", "index", "idx"]:
             swapped = "{node.names[1]}, {node.names[0]} in ..."
@@ -2634,7 +2797,20 @@ model Compiler:
                 scope.renamed[name] = loop.values[j]
             else: store(name, loop.values[j], at)
             scope.loops[name] = true
+        # The same for the names of a tuple or list that is taken apart
+        unpacked := scope.unpacked
+        parts := 0
+        while parts < node.body.length and node.body[parts].kind == "set" and node.body[parts].flag: parts++
+        if parts > 0:
+            if not changed: scope.renamed = renamed.copy()
+            scope.unpacked = {}
+            later: {text: bool} = {}
+            find_assigned(node.body[parts..], later)
+            for part in node.body[..<parts]:
+                name := part.parts[0].name
+                if not (name in before or name in later or name in scope.kept or is_main(name) or tries_inside or scope.function == "" and name in read_by_functions): scope.unpacked[name] = true
         loop_block(node.body, Exit(loop.name, "again{loop.name}", scope.tries.length))
+        scope.unpacked = unpacked
         jump("again{loop.name}")
         label("again{loop.name}")
         if is_range: end_count(loop) else: end_each(loop)
@@ -2708,6 +2884,21 @@ model Compiler:
         needs_value(source, at)
         items := if source.type == "text": call("[text]", "rt_characters", [source]) else: source
         if items.type == UNKNOWN: return Loop("", [items, items])
+        if items.type.starts_with("matches "):
+            n := fresh()
+            counter := slot("int")
+            keep(whole(0), counter)
+            search := slot("text")                 # kept in memory of the function, so that it is not cleared away
+            keep(Value("text", items.code), search)
+            jump("each{n}")
+            label("each{n}")
+            item := Value(items.type.after(" "), call("text", "rt_next_match", [load("text", search)]).code)
+            branch(produce("bool", "icmp ne ptr {item.code}, null"), "item{n}", "end{n}")
+            label("item{n}")
+            if names == 1: return Loop(n, [item])
+            place := load("int", counter)
+            keep(produce("int", "add i64 {place.code}, 1"), counter)
+            return Loop(n, [place, item])
         if not is_list(items.type) and not is_map(items.type) and items.type != "lines":
             mistake(at, "cannot go through {a(items.type)}; use a range, a list, a map or text")
         n := fresh()
@@ -3154,6 +3345,8 @@ model Compiler:
         for word in type.replace("[", " ").replace("]", " ").replace("\{", " ").replace("}", " ").replace(":", " ").replace("?", " ").split():
             if not (word in models) or word in seen: continue
             seen[word] = true
+            if is_tuple(word): mistake(at, "a tuple cannot be JSON; use a model or a record, whose values have names")
+            if models[word].fields.any(.open) and not word.starts_with("__"): mistake(at, "write the types of the fields of {word}, so that JSON can be checked: {word}({models[word].fields[0].name}: text)")
             if models[word].cases: mistake(at, "{word} has cases, so it cannot be JSON; use a model with fields for that")
             for field in models[word].fields: no_cases(field.type, at, seen)
 
@@ -3190,6 +3383,7 @@ model Compiler:
         if not (type in models): mistake(at, "a table holds one kind of model, such as: table(\"shop.db\", Product)")
         fields := models[type].fields
         for field in fields:
+            if field.open and field.type == UNKNOWN: mistake(at, "\"{field.name}\" of {type} needs a type for a table, such as {field.name}: text")
             if not (field.type in TYPES or is_clock(field.type)):
                 mistake(at, "a table can hold int, float, bool, text and Time, but \"{field.name}\" is {a(field.type)}")
         if not fields.any(x => x.name == "id" and x.type == "int"):
@@ -3344,6 +3538,18 @@ model Compiler:
         result := call(function.result, name, new)
         if result.type == "text": call("text", "rt_copy", [result]) else: result
 
+    # A field without a written type learns it from what is put in it
+    widen(field: Field, type, owner, at) =
+        joined := join_types(field.type, type)
+        if joined == "": mistake(at, "\"{field.name}\" of {owner} holds {a(field.type)} in another place, so it cannot hold {a(type)} here")
+        field.type = joined
+
+    # The field that a name or .name stands for, if its type was not written
+    open_field(node: Node): [Field] =
+        owner := if node.kind == "name" and is_field(node.name): scope.owner else if node.kind == "field": known_type(node.parts[0]).replace("?", "") else: ""
+        if owner not in models or owner.starts_with("__"): return []
+        models[owner].fields.where(it.name == node.name and it.open)
+
     new_item(item: Model, given: [Node], at) =
         fields := item.fields
         if item.cases: mistake(at, "{item.name} is made with one of its cases, such as {item.cases[0].name}{if item.cases[0].fields: "(...)" else: ""}")
@@ -3359,12 +3565,13 @@ model Compiler:
             if j >= ordered.length and field.default.length == 0: mistake(at, "\"{field.name}\" needs a value")
             value := expression(if j < ordered.length: ordered[j] else: field.default[0], field.type)
             needs_value(value, at)
+            if field.open: widen(field, value.type, item.name, at)
             if not accepts(field.type, value.type):
                 mistake(at, "\"{field.name}\" must be {a(field.type)}, not {a(value.type)}")
             source := if j < ordered.length: ordered[j] else: field.default[0]
             if source.kind in ["list", "map"] and not source.parts and starts_unused(item.name): values.add(Value(field.type, "null"))
             else: values.add(convert(value, field.type, field.name, at))
-        new := new_model(if first == 1: item.case_of else: item.name, max(fields.length, 1) + first, values.any(v => is_pointer(v.type)))
+        new := new_model(if first == 1: item.case_of else: item.name, max(fields.length, 1) + first, values.any(v => is_pointer(v.type)) or fields.any(it.open and (is_pointer(it.type) or it.type == UNKNOWN)))
         if first == 1: keep(whole(item.number), new.code)
         for j, value in values:
             address := produce("text", "getelementptr i64, ptr {new.code}, i64 {j + first}")
@@ -3397,6 +3604,26 @@ model Compiler:
             keep(value, address.code)
         new
 
+    # (start, end)
+    tuple_value(node: Node, wanted) =
+        wishes := TUPLES.get(wanted.replace("?", ""), [])
+        values: [Value] = []
+        for j, part in node.parts:
+            value := expression(part, if wishes.length == node.parts.length: wishes[j] else: UNKNOWN)
+            needs_value(value, node.line)
+            values.add(value)
+        tuple_line = node.line
+        type := tuple_type(values.map(x => with_groups(x.type, true)))
+        joined := if wishes: join_types(type, wanted.replace("?", "")) else: type
+        new_tuple(if joined == "": type else: joined, values)
+
+    new_tuple(type, given: [Value]) =
+        types := TUPLES[type]
+        values := given.map((j, x) => convert(x, types[j]))
+        new := new_model(type, values.length, types.any(is_pointer(it) or it == UNKNOWN))
+        for j, value in values: keep(value, field_address(new, j))
+        new
+
     # An empty list or map in a variable gets its type from the place that it is used in.
     as_wanted(node: Node, value: Value, wanted) =
         if (is_list(wanted) or is_map(wanted)) and value.type != wanted and value.type.has(UNKNOWN):
@@ -3419,6 +3646,11 @@ model Compiler:
         else if kind == "slice": slice_value(node)
         else if kind == "list": list_value(node, wanted)
         else if kind == "record": record_value(node)
+        else if kind == "tuple": tuple_value(node, wanted)
+        else if kind == "change":
+            before := expression(node.parts[0], UNKNOWN)
+            change_value(node)
+            before
         else if kind == "map": map_value(node, wanted)
         else if kind == "binary": binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line)
         else if kind == "compare": compare_value(node)
@@ -3534,12 +3766,15 @@ model Compiler:
 
     index_value(node: Node, starts = false) =
         owner := if starts: changed_owner(node.parts[0]) else: look(node.parts[0], [node.parts[1]])
+        if is_maybe(owner.type) and is_tuple(owner.type[0..-2]): owner = there(owner, "[{node.parts[1].name}]", node.line)
         # low, high := bounds(x) and for [low, high] in pairs: also takes the fields of a record or model in order
-        if owner.type in models and node.parts[0].name.starts_with(" "):
+        if owner.type in models and (node.parts[0].name.starts_with(" ") or is_tuple(owner.type)):
+            if node.parts[1].kind != "number": mistake(node.line, "a tuple needs a plain number between the brackets, such as [0]")
             fields := models[owner.type].fields
             j := int(node.parts[1].name)
-            if j >= fields.length: mistake(node.line, "{a(owner.type)} has only {fields.length} field{if fields.length == 1: "" else: "s"}")
-            return field_value(Node("field", node.line, fields[j].name, [node.parts[0]]))
+            if j >= fields.length: mistake(node.line, "{a(owner.type)} has only {fields.length} {if is_tuple(owner.type): "value" else: "field"}{plural(fields.length)}")
+            return take(field_place(owner, fields[j].name, node.line), node.line)
+        if not_yet(owner.type): return unknown()
         if owner.type != "text" and owner.type != UNKNOWN and not is_list(owner.type) and not is_map(owner.type):
             mistake(node.line, "{a(owner.type)} has no items")
         position := expression(node.parts[1], UNKNOWN)
@@ -3585,7 +3820,7 @@ model Compiler:
         owner := if grows: list_at(find_place(source), at) else if name in CHANGES or name in ["heap_push", "heap_pop"]: expression(source, UNKNOWN) else: look(source, given)
         needs_value(owner, at)
         type := owner.type
-        if type == UNKNOWN:
+        if type == UNKNOWN or not_yet(type):
             values := given.map(x => expression(x, UNKNOWN))
             if grows and values.length > 0:
                 added := values[-1].type
@@ -3609,6 +3844,11 @@ model Compiler:
             if name == "find" and given.length == 2: return standard(name, Standard(["text", "int"], "int", "rt_find_from"), [owner], given, at)
             if name == "count" and given.length == 1 and (given[0].kind == "text" or known_type(given[0]) == "text"): return standard(name, Standard(["text"], "int", "rt_text_count", true), [owner], given, at)
             if name == "lines" and node.flag and given.length == 0: return Value("lines", owner.code)
+            if name == "find_all" and given.length == 1:
+                many := pattern_groups(given[0]) > 1
+                pattern := check_inputs_of(name, [expression(given[0], UNKNOWN)], ["text"], at)[0]
+                if node.flag: return Value(if many: "matches [text]" else: "matches text", call_at("text", "rt_search", [owner, pattern, whole(if many: 1 else: 0)], at).code)
+                return call_at(if many: "[[text]]" else: "[text]", "rt_find_all", [owner, pattern, whole(if many: 1 else: 0)], at)
             if name in TEXT_METHODS: return standard(name, TEXT_METHODS[name], [owner], given, at)
             # word.any(it in "aeiou") goes through the characters, like a loop
             if name in ["map", "where", "any", "all", "count"]:
@@ -3616,11 +3856,15 @@ model Compiler:
                 return if name == "count": summary(name, letters, given, at, source) else: with_each(name, letters, given, at, source)
         else if is_list(type):
             # sort(-.total, .name): equal items keep their order, so sorting by the last key first gives the right one
+            if name == "sort" and given.length == 0 and is_tuple(item_type(type)):
+                for j in TUPLES[item_type(type)].length - 1..0 by -1: owner = with_each(name, owner, [part_of_it(j, at)], at, UNKNOWN_NODE)
+                return owner
             if name == "sort" and given.length > 1:
                 for key in given.reverse(): owner = with_each(name, owner, [key], at, UNKNOWN_NODE)
                 return owner
             if name in ["map", "where", "any", "all", "sum", "sort"]: return with_each(name, owner, given, at, source)
             if name in ["count", "group", "by", "min", "max", "average", "top"]: return summary(name, owner, given, at, source)
+            if name == "pop": return list_method(if given: "remove_at" else: "remove_last", owner, source, given, at)
             if name in ["add", "insert", "add_all", "remove_last", "remove_at", "first", "last", "find", "join", "reverse", "copy", "heap_push", "heap_pop", "unique", "flat", "chunks"]:
                 return list_method(name, owner, node.parts[0], given, at)
         else if is_map(type):
@@ -3638,7 +3882,7 @@ model Compiler:
             known = models[type].fields.map(.name)
             known.add_all(models[type].methods.keys().where(x => not x.has(" ")))
         else if type == "text": known = TEXT_METHODS.keys()
-        else if is_list(type): known = "map where any all sum sort count group by min max average top add insert add_all remove_last remove_at first last find join reverse copy unique flat chunks heap_push heap_pop".split(" ")
+        else if is_list(type): known = "map where any all sum sort count group by min max average top add insert add_all pop remove_last remove_at first last find join reverse copy unique flat chunks heap_push heap_pop".split(" ")
         else if is_map(type): known = MAP_METHODS.keys()
         mistake(at, "{a(type)} has no function called \"{name}\"{hint_or_guess(METHOD_HINTS, name, known)}")
 
@@ -4053,6 +4297,12 @@ model Compiler:
         if is_equal and is_pointer(type) and type != "text" and not with_nothing and can_be_same(type):
             same := as_test(call("int", "rt_same", [to_item(convert(left, type)), to_item(convert(right, type)), constant(described(type))]))
             return if node.name == "==": same else: produce("bool", "xor i1 {same.code}, true")
+        # (kind, value) > (other_kind, other_value): by the first value, then by the second
+        if is_tuple(type) and not is_equal:
+            for part in TUPLES[type]:
+                if part not in ["int", "float", "text", "bool", UNKNOWN]: mistake(node.line, "tuples can only be compared with {node.name} if they hold numbers, text, true or false, not {a(part)}")
+            comparers[type] = true
+            return compare(node.name, call("int", "order {type}", [to_item(convert(left, type)), to_item(convert(right, type))]), whole(0))
         if type == "" or type == "bool" and not is_equal or is_pointer(type) and type != "text" and not with_nothing:
             mistake(node.line, "cannot compare {a(left.type)} with {a(right.type)} using {node.name}")
         compare(node.name, convert(left, type), convert(right, type))
@@ -4335,6 +4585,10 @@ model Compiler:
             if value.type.has("\{{UNKNOWN}:"): call("Nothing", "rt_text_keys", [value, constant(type)])
             return Value(type, value.code)
         if is_function(type) and is_function(value.type): return Value(type, value.code)
+        if is_maybe(type) and is_tuple(type[0..-2]) and is_tuple(value.type): return Value(type, convert(value, type[0..-2]).code)
+        if is_tuple(type) and is_tuple(value.type):
+            if is_same_type(value.type, type): return Value(type, value.code)
+            return new_tuple(type, TUPLES[value.type].map((j, x) => load(x, field_address(value, j))))
         if is_maybe(type) and (value.type == "nothing" or value.type == type[0..-2]): return Value(type, value.code)
         value
 
@@ -4345,7 +4599,8 @@ model Compiler:
     written(type) =
         if is_list(type): "[{written(item_type(type))}]"
         else if is_map(type): "\{{key_type(type)}: {written(item_type(type))}\}"
-        else if is_maybe(type): "{type[0..-2]} or nothing"
+        else if is_maybe(type): "{written(type[0..-2])} or nothing"
+        else if is_tuple(type): "({TUPLES[type].map(written(it)).join(", ")})"
         else: type
 
     # A type in words
@@ -4356,6 +4611,7 @@ model Compiler:
             "a list of {if inner.has("=>"): "functions" else if is_maybe(inner): "{inner[0..-2]} values that can be nothing" else: MANY_NAMES.get(inner, "{inner} values")}"
         else if is_map(type): "a map"
         else if type.starts_with("table "): "a table"
+        else if is_tuple(type): "a tuple ({TUPLES[type].map(written(it)).join(", ")})"
         else if type.starts_with("__"): "a record ({type[2..].split("__").join(", ")})"
         else if type in models: "a {type}"
         else if is_maybe(type): "{a(type[0..-2])} or nothing"
@@ -4797,7 +5053,7 @@ read_file(path, name, shared: Parser) =
     LINES.add("")                                  # mistakes at the end of a file are on the line after it
     Parser(tokenize(source, before + 1, false), shared.functions, shared.models, shared.outside, shared.libraries, [], source)
 
-parser := read_file(path, file_name, Parser([]))
+parser := read_file(path, file_name, Parser([], models = MODELS))
 body := parser.program()
 
 # Whether a value is the same in every run, so that other files and tests can use it
@@ -5100,6 +5356,12 @@ with_sent_input(node: Node) =
     value := Node("call", line, "from_json", [Node("field", line, "text", [request]), type_node(sent.type, line)])
     given := if inputs.length == 2: [request, value] else: [value]
     small_function(line, [Input("request", "")], [Node("do", line, "", [Node("call", line, node.name, given)])])
+
+part_of_it(j, line) =
+    while PARTS_OF_IT.length <= j:
+        part := Node("index", line, "", [Node("name", line, " it"), Node("number", line, text(PARTS_OF_IT.length))])
+        PARTS_OF_IT.add(small_function(line, [Input(" it", "")], [Node("do", line, "", [part])]))
+    PARTS_OF_IT[j]
 
 add_sent_inputs(nodes: [Node]) =
     for node in nodes:

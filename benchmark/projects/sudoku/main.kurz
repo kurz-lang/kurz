@@ -1,20 +1,13 @@
 # Solves sudokus: always tries the empty cell with the fewest possible digits
-model Sudoku:
-    cells: [int]
-    rows: [[bool]]
-    columns: [[bool]]
-    boxes: [[bool]]
-    tries: int = 0
-    solution: text = ""
-
-    put(cell: int, digit: int, is_there: bool) =
+model Sudoku(cells, rows, columns, boxes, tries = 0, solution = ""):
+    put(cell, digit, is_there) =
         row, column := cell // 9, cell % 9
         cells[cell] = if is_there: digit else: 0
         rows[row][digit] = is_there
         columns[column][digit] = is_there
         boxes[row // 3 * 3 + column // 3][digit] = is_there
 
-    possible(cell: int) =
+    possible(cell) =
         row, column := cell // 9, cell % 9
         in_row, in_column, in_box := rows[row], columns[column], boxes[row // 3 * 3 + column // 3]
         (1..9).where(not (in_row[it] or in_column[it] or in_box[it]))

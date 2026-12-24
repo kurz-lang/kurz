@@ -3,49 +3,28 @@ ORDERS :: 60000
 TRADERS :: 40
 BIG :: 1000000
 
-model Random:
-    state: int
-    below(limit: int) =
+model Random(state):
+    below(limit) =
         state = state * 16807 % 2147483647
         state % limit
 
-model Order:
-    trader: int
-    is_buy: bool
-    price: int
-    left: int
+model Order(trader, is_buy, price, left)
 
-model Trader:
-    cash: int = 0
-    shares: int = 0
-    trades: int = 0
+model Trader(cash = 0, shares = 0, trades = 0)
 
-model Candle:
-    open: int
-    high: int
-    low: int
-    close: int
-    volume: int = 0
+model Candle(open, high, low, close, volume = 0)
 
-model Exchange:
-    traders: [Trader]
-    orders: [Order] = []
-    buys: [int] = []           # heaps of price * BIG + number, where buys use the negative price
-    sells: [int] = []
-    trades: int = 0
-    volume: int = 0
-    last_price: int = 1000
-    candle: Candle = Candle(1000, 1000, 1000, 1000)
-
+# heaps of price * BIG + number, where buys use the negative price
+model Exchange(traders, orders = [], buys = [], sells = [], trades = 0, volume = 0, last_price = 1000, candle = Candle(1000, 1000, 1000, 1000)):
     # The number of the best order that is still open, or -1
-    best(heap: [int]) =
+    best(heap) =
         while heap:
             number := heap[0] % BIG
             if orders[number].left > 0: return number
             heap.heap_pop()
         -1
 
-    add_order(order: Order) =
+    add_order(order) =
         orders.add(order)
         others := if order.is_buy: sells else: buys
         while order.left > 0:
@@ -58,7 +37,7 @@ model Exchange:
             if order.is_buy: buys.heap_push((BIG - order.price) * BIG + orders.length - 1)
             else: sells.heap_push(order.price * BIG + orders.length - 1)
 
-    trade(order: Order, other: Order) =
+    trade(order, other) =
         amount, price := min(order.left, other.left), other.price
         order.left -= amount
         other.left -= amount
@@ -72,7 +51,7 @@ model Exchange:
         candle.close = price
         candle.volume += amount
 
-    change(account: Trader, shares: int, price: int) =
+    change(account, shares, price) =
         account.cash -= shares * price
         account.shares += shares
         account.trades++
