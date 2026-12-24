@@ -1764,6 +1764,7 @@ zero(type) = ZEROS.get(type, "null")
 GROUPS: {text: text} = {}
 is_function(type) = type.starts_with("=>")
 
+has_loop(node: Node): bool = node.kind in ["for", "while"] or node.parts.any(has_loop(it)) or node.body.any(has_loop(it)) or node.other.any(has_loop(it))
 calls_something(node: Node): bool = node.kind in ["call", "apply", "method", "if", "try", "lambda", "nested", "change"] or node.parts.any(calls_something(it))
 
 group(number) =
@@ -1829,12 +1830,22 @@ is_same_type(a, b) =
         (0..<TUPLES[a].length).all(j => is_same_type(TUPLES[a][j], TUPLES[b][j]) or is_maybe(TUPLES[b][j]) and TUPLES[a][j] in ["nothing", TUPLES[b][j][0..-2]])
     else: false
 
+# 3 for "8", and -1 for what is not a power of two in the source
+power_of_two(code: text) =
+    if code.length > 18 or not code.is_digit(): return -1
+    rest, power := int(code), 0
+    if rest < 1: return -1
+    while rest % 2 == 0:
+        rest //= 2
+        power++
+    if rest == 1: power else: -1
+
 # How runtime.c keeps the items of a list: decimals, addresses, whole numbers, or true and false
 list_kind(type) = if type == "float": 0 else: if type == "int": 2 else: if type == "bool": 3 else: 1
 
 # The functions of runtime.c that know the type of a list's items: rt_get_int, rt_item_text ...
-for_items(name, type) = if type in ["int", "bool", "text"]: "{name}_{type}" else: name
-adder(type) = if type == "float": "rt_list_add_decimal" else: for_items("rt_list_add", type)
+for_items(name, type) = if type in ["int", "bool", "text"]: "{name}_{type}" else if type == "float": "{name}_decimal" else: name
+adder(type) = for_items("rt_list_add", type)
 
 is_collection(type: text) = is_list(type) or is_map(type)
 
@@ -1895,6 +1906,7 @@ model Instance:
     types: {text: text} = {}
     result: text = "?"
     standard: bool = false                         # it is given the line that calls it
+    has_loop: bool = false
 
 # A function as a value: its number in memory, then the values it remembers from the place where it was made
 model Closure:
@@ -2099,6 +2111,7 @@ model Compiler:
     skipped: {text: bool}                       # main variables that do not exist while testing
     shared: {text: bool} = {}                   # main variables that functions read
     looking: bool = false                       # see look
+    peeking: bool = false                       # see peek
     plentiful: {text: bool} = {}                     # models, and whether there can be many of them; see starts_unused
     instances: {text: Instance} = {}
     done: {text: bool} = {}                     # instances compiled in this pass
@@ -2386,6 +2399,9 @@ model Compiler:
         target := node.parts[0]
         if node.type != "": check_type(node.type, at)
         if target.kind == "name" and not is_field(target.name):
+            if node.type == "" and starts_with_itself(node.parts[1], target.name) and can_grow(target.name):
+                grow(target, node.parts[1])
+                return
             value := expression(node.parts[1], if node.type != "": node.type else: type_now(target.name))
             needs_value(value, at)
             if node.type != "":
@@ -2426,6 +2442,54 @@ model Compiler:
         label("kept{n}")
         scope.defined[name] = true
 
+    # Text that grows. After out += "a", out is the only variable that holds this text, so the next one can be written
+    # behind it instead of into a copy. The variable "out length" has its length for that, or -1 from when something
+    # reads out, and could keep it, until it grows again. LLVM leaves out what is not needed of this.
+    can_grow(name) =
+        if type_now(name) != "text" or name in scope.renamed or name in scope.kept or not (name in scope.defined): return false
+        name in scope.locals and not (scope.function == "" and name in shared)
+
+    # out + a + b, for out
+    starts_with_itself(node: Node, name) =
+        first := node
+        while first.kind == "binary" and first.name == "+": first = first.parts[0]
+        first.kind == "name" and first.name == name and node.kind == "binary"
+
+    grow(target: Node, sum: Node) =
+        steps: [Node] = []
+        step := sum
+        while step.kind == "binary" and step.name == "+":
+            steps.insert(0, step)
+            step = step.parts[0]
+        values := steps.map(expression(it.parts[1], UNKNOWN))
+        if values.any(it.type != "text"):
+            value := name_value(target)
+            for j, x in values: value = binary_values("+", value, x, steps[j].line)
+            store(target.name, value, sum.line)
+            return
+        scope.types["{target.name} length"] = "int"
+        for x in values:
+            old := load("text", variable(target.name))
+            emit("call void @rt_extend(ptr {variable(target.name)}, ptr {old.code}, ptr {x.code}, ptr {variable("{target.name} length")})")
+
+    # Says that something else can hold the text of this variable, if it is one that grows
+    not_alone(name) =
+        if "{name} length" in scope.types: emit("store i64 -1, ptr {variable("{name} length")}")
+
+    # A value that is only read right now and that nothing keeps, as in out.length and out != ""
+    peek(node: Node) =
+        peeking = node.kind == "name"
+        value := expression(node, UNKNOWN)
+        peeking = false
+        value
+
+    # The same, and the value is not changed or kept either
+    glance(node: Node, later: [Node] = []) =
+        peeking = node.kind == "name"
+        value := look(node, later)
+        peeking = false
+        value
+
     # x += 1 and similar. The place is worked out only once.
     change_value(node: Node) =
         target := node.parts[0]
@@ -2433,7 +2497,8 @@ model Compiler:
             if node.name == "+" and is_list(type_now(target.name)):
                 ignored := extend(name_value(target), target, node.parts[1], "\"+=\"", node.line)
                 return
-            store(target.name, binary(node.name, name_value(target), node.parts[1], node.line), node.line)
+            if node.name == "+" and can_grow(target.name): grow(target, Node("binary", node.line, "+", [target, node.parts[1]]))
+            else: store(target.name, binary(node.name, name_value(target), node.parts[1], node.line), node.line)
             return
         place := find_place(target)
         if node.name == "+" and is_list(place.type):
@@ -2742,6 +2807,7 @@ model Compiler:
                 kept_types[key] = both
             scope.types[name] = new
             keep(convert(value, new), variable(name))
+            not_alone(name)
         scope.defined[name] = true
 
     variable(name) =
@@ -3224,7 +3290,7 @@ model Compiler:
     version(function: Function, name, values: [Value]) =
         types := values.map(v => with_groups(v.type, true))
         full_name := "f_{function.owner}.{name}{types.map(x => "_{x}").join("")}"
-        if not (full_name in instances): instances[full_name] = Instance(function.name, function.line, full_name, {}, if function.result == "": UNKNOWN else: function.result, function.standard)
+        if not (full_name in instances): instances[full_name] = Instance(function.name, function.line, full_name, {}, if function.result == "": UNKNOWN else: function.result, function.standard, function.body.any(has_loop(it)))
         instance := instances[full_name]
         if not (full_name in done):
             done[full_name] = true
@@ -3242,7 +3308,11 @@ model Compiler:
             call("Nothing", instance.full_name, all)
             leave("unreachable")
             return never()
-        call(instance.result, instance.full_name, all)
+        result := call(instance.result, instance.full_name, all)
+        # The main program calls this once. LLVM would make the function a part of it, and then the main program can go on
+        # holding lists that only the function needed, which keeps them in memory.
+        if instance.has_loop and scope.function == "" and not scope.exits: scope.lines[-1] += " noinline"
+        result
 
     # functions as values
 
@@ -3518,6 +3588,7 @@ model Compiler:
             scope.types[name] = join_types(scope.types.get(name, UNKNOWN), types[j])
             # a whole-number input that later becomes a decimal is converted here
             keep(convert(Value(types[j], "%\"p_{name}\""), scope.types[name]), "%\"v_{name}\"")
+            not_alone(name)
         if not block(function.body, function.result != "Nothing"):
             if not (function.result in ["", "Nothing"]): mistake(function.line, "\"{shown_name()}\" must give {a(function.result)}, but it can end without giving a value")
             scope.returns.Nothing = true
@@ -3688,12 +3759,17 @@ model Compiler:
 
     name_value(node: Node) =
         name := node.name
+        only_peek := peeking
+        peeking = false
         if name in scope.renamed: return scope.renamed[name]
         if is_field(name): return take(find_place(node), node.line)
         if name in scope.locals:
             if not (name in scope.defined): mistake(node.line, "\"{name}\" may not have a value yet")
             type := scope.types.get(name, UNKNOWN)
-            return if type == UNKNOWN: unknown() else: load(type, variable(name))
+            if type == UNKNOWN: return unknown()
+            value := load(type, variable(name))
+            if not only_peek: not_alone(name)
+            return value
         if name in main.locals:
             if not (name in main.defined):
                 mistake(node.line, "\"{name}\" may not have a value yet when \"{scope.function}\" is called")
@@ -3760,8 +3836,10 @@ model Compiler:
         if node.name == "length":
             of := node.parts[0]
             looking = of.kind in ["field", "name"]
+            peeking = of.kind == "name"
         owner := if starts: changed_owner(node.parts[0]) else: expression(node.parts[0], UNKNOWN)
         looking = false
+        peeking = false
         needs_value(owner, node.line)
         if node.name == "length":
             if owner.type == "text": return call("int", "rt_text_length", [owner])
@@ -3781,7 +3859,7 @@ model Compiler:
         take(place, node.line)
 
     index_value(node: Node, starts = false) =
-        owner := if starts: changed_owner(node.parts[0]) else: look(node.parts[0], [node.parts[1]])
+        owner := if starts: changed_owner(node.parts[0]) else: glance(node.parts[0], [node.parts[1]])
         if is_maybe(owner.type) and is_tuple(owner.type[0..-2]): owner = there(owner, "[{node.parts[1].name}]", node.line)
         # low, high := bounds(x) and for [low, high] in pairs: also takes the fields of a record or model in order
         if owner.type in models and (node.parts[0].name.starts_with(" ") or is_tuple(owner.type)):
@@ -4002,7 +4080,7 @@ model Compiler:
             new := list_item(owner, holder, arguments[0], at)
             return call("Nothing", "rt_heap_push", [owner, new, whole(list_kind(type)), comparer(type, at)])
         if name == "heap_pop": return from_item(call_at("int", "rt_heap_pop", [owner, comparer(type, at)], at), type)
-        if name == "remove_last": return from_item(call_at("int", for_items("rt_remove_last", type), [owner], at), type)
+        if name == "remove_last": return from_item(call_at("int", if type == "float": "rt_remove_last" else: for_items("rt_remove_last", type), [owner], at), type)
         if name == "remove_at":
             position = check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["int"], at)[0]
             return from_item(call_at("int", "rt_list_remove_at", [owner, position], at), type)
@@ -4299,7 +4377,7 @@ model Compiler:
         label("end{n}")
         load("bool", answer)
 
-    compare_value(node: Node) = compare_sides(node, expression(node.parts[0], UNKNOWN), expression(node.parts[1], UNKNOWN))
+    compare_value(node: Node) = compare_sides(node, peek(node.parts[0]), peek(node.parts[1]))
 
     compare_sides(node: Node, a_side: Value, b_side: Value) =
         needs_value(a_side, node.line)
@@ -4336,7 +4414,7 @@ model Compiler:
         items := node.parts[1]
         at := node.line
         value := expression(node.parts[0], UNKNOWN)
-        if items.kind != "range" or items.parts.length == 3: return inside(value, look(items), at)
+        if items.kind != "range" or items.parts.length == 3: return inside(value, glance(items), at)
         low := expression(items.parts[0], UNKNOWN)
         high := expression(items.parts[1], UNKNOWN)
         for x in [value, low, high]: number(x, at, "a range")
@@ -4399,6 +4477,10 @@ model Compiler:
             if operator == ">>": return call_at(type, "rt_shift_right", [left, right], at)
             return produce(type, "{{"|" = "or", "^" = "xor", "&" = "and"}[operator]} i64 {left.code}, {right.code}")
         if type == "int":
+            # n // 2, n % 8: one instruction, as these round down like // and %
+            power := if operator in ["//", "%"]: power_of_two(right.code) else: -1
+            if power >= 0:
+                return produce(type, if operator == "//": "ashr i64 {left.code}, {power}" else: "and i64 {left.code}, {(1 << power) - 1}")
             name := {"+" = "rt_add", "-" = "rt_sub", "*" = "rt_mul", "//" = "rt_floordiv", "%" = "rt_mod"}[operator]
             return call_at(type, name, [left, right], at)
         if operator == "//" or operator == "%": mistake(at, "\"{operator}\" needs whole numbers")
@@ -4644,7 +4726,7 @@ model Compiler:
     # The test of an "if" or "while". Text, a list or a map is true if there is something in it.
     condition(node: Node, at, what) =
         if node.kind == "logic": return logic_value(node, true)
-        truth(look(node), at, what)
+        truth(glance(node), at, what)
 
     truth(value: Value, at, what) =
         if value.type == "text":

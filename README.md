@@ -29,7 +29,7 @@ Sum: 16.00
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
 - **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz took 40% fewer tokens than C, 22% fewer than Rust, 17% fewer than Go and 9% fewer than JavaScript, but 8% more than Python and 2% more than Nim.
-- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 13 times as fast as in Python, and took 1.8 times as long as in C.
+- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 16 times as fast as in Python, and took 1.7 times as long as in C.
 - **Small in memory:** the middle one of the ten needed 14 MB, against 25 MB in Python and 66 MB in JavaScript. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** menus, tables and charts in the terminal, JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.

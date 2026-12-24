@@ -87,13 +87,15 @@ if PART == PARTS:
 if PART == PARTS:
     run_with_files([COMPILER, "llvm", "compiler/kurz.kurz"], "", OUTPUT)
     first := read(OUTPUT)
-    write("cache/kurz.kurz", read("compiler/kurz.kurz"))
-    write("cache/llvm.c", read("compiler/llvm.c"))
-    write("cache/link.c", read("compiler/link.c"))
-    make_folder("cache/lib")                        # the compiler uses the standard library, which is beside it
-    for file in ["time.kurz", "math.kurz", "web.kurz", "tables.kurz"]: write("cache/lib/{file}", read("lib/{file}"))
-    run_program([COMPILER, "build", "cache/kurz.kurz"])
-    run_with_files([if COMPILER == "./kurz.exe": "cache/kurz.exe" else: "cache/kurz", "llvm", "compiler/kurz.kurz"], "", OUTPUT)
+    # not in cache itself: the compiler keeps translated C files there, and would take an old one for this llvm.c
+    make_folder("cache/self")
+    write("cache/self/kurz.kurz", read("compiler/kurz.kurz"))
+    write("cache/self/llvm.c", read("compiler/llvm.c"))
+    write("cache/self/link.c", read("compiler/link.c"))
+    make_folder("cache/self/lib")                        # the compiler uses the standard library, which is beside it
+    for file in ["time.kurz", "math.kurz", "web.kurz", "tables.kurz"]: write("cache/self/lib/{file}", read("lib/{file}"))
+    run_program([COMPILER, "build", "cache/self/kurz.kurz"])
+    run_with_files([if COMPILER == "./kurz.exe": "cache/self/kurz.exe" else: "cache/self/kurz", "llvm", "compiler/kurz.kurz"], "", OUTPUT)
     expect("the compiler compiling itself", if read(OUTPUT) == first and first.length > 100000: "same" else: "different", "same")
     print("The compiler compiled itself")
 

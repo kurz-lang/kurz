@@ -10,18 +10,18 @@ An AI wrote the same ten programs in each language, in its usual style and with 
 
 | Language | Tokens | Kurz saves | Time | Memory | Right the first time |
 |---|---|---|---|---|---|
-| Kurz | 5536 |  | 2.38 s | 14 MB | 5 of 10 |
-| Python | 5113 | −8% | 35.22 s | 25 MB | – |
-| JavaScript | 6077 | 9% | 6.24 s | 66 MB | 10 of 10 |
-| Lua | 7033 | 21% | 22.48 s | 20 MB | 10 of 10 |
-| Nim | 5437 | −2% | 2.57 s | 11 MB | 10 of 10 |
-| Go | 6692 | 17% | 2.14 s | 17 MB | 10 of 10 |
-| C | 9194 | 40% | 1.98 s | 7 MB | 9 of 10 |
-| Rust | 7105 | 22% | 2.91 s | 8 MB | 10 of 10 |
+| Kurz | 5536 |  | 1.98 s | 14 MB | 5 of 10 |
+| Python | 5113 | −8% | 35.21 s | 25 MB | – |
+| JavaScript | 6077 | 9% | 5.58 s | 66 MB | 10 of 10 |
+| Lua | 7033 | 21% | 21.47 s | 20 MB | 10 of 10 |
+| Nim | 5437 | −2% | 2.35 s | 11 MB | 10 of 10 |
+| Go | 6692 | 17% | 1.96 s | 17 MB | 10 of 10 |
+| C | 9194 | 40% | 1.83 s | 7 MB | 9 of 10 |
+| Rust | 7105 | 22% | 2.79 s | 8 MB | 10 of 10 |
 
 Tokens and time are for all ten together, and memory is the middle one.
 
-**Kurz is not the shortest here:** it takes 8% more tokens than Python and 2% more than Nim, but 9% fewer than JavaScript, 17% fewer than Go, 22% fewer than Rust and 40% fewer than C. Counting all ten programs equally, it is about as fast as Nim, Rust and Go, takes 1.8 times as long as C, and is 2.4 times as fast as JavaScript, 10 times as fast as Lua and 13 times as fast as Python.
+**Kurz is not the shortest here:** it takes 8% more tokens than Python and 2% more than Nim, but 9% fewer than JavaScript, 17% fewer than Go, 22% fewer than Rust and 40% fewer than C. Counting all ten programs equally, it is about as fast as Rust and Go, slightly faster than Nim, takes 1.7 times as long as C, and is 2.6 times as fast as JavaScript, 11 times as fast as Lua and 16 times as fast as Python.
 
 ### Tokens of each program
 
@@ -43,21 +43,21 @@ Tokens and time are for all ten together, and memory is the middle one.
 
 | Program | Kurz | Python | JavaScript | Lua | Nim | Go | C | Rust |
 |---|---|---|---|---|---|---|---|---|
-| Collatz numbers | 267 | 10152 | 824 | 4096 | 193 | 201 | 127 | 107 |
-| Look and say | 176 | 1747 | 389 | 1393 | 124 | 70 | 25 | 230 |
-| Mandelbrot set | 85 | 3536 | 187 | 735 | 85 | 97 | 81 | 88 |
-| Heat in a plate | 123 | 6563 | 267 | 1795 | 105 | 92 | 48 | 105 |
-| Huffman coding | 195 | 1536 | 797 | 1451 | 158 | 157 | 54 | 130 |
-| JSON reader | 349 | 1936 | 676 | 3629 | 236 | 256 | 304 | 458 |
-| Cheapest road | 141 | 1819 | 285 | 1710 | 166 | 233 | 85 | 137 |
-| Autocomplete | 214 | 873 | 333 | 915 | 398 | 220 | 144 | 212 |
-| Spreadsheet | 728 | 5901 | 2160 | 4805 | 924 | 588 | 1054 | 1347 |
-| Airport simulation | 102 | 1155 | 318 | 1948 | 181 | 221 | 62 | 97 |
-| **Together** | **2381** | **35219** | **6235** | **22478** | **2569** | **2135** | **1984** | **2910** |
+| Collatz numbers | 236 | 10152 | 824 | 4096 | 193 | 201 | 127 | 107 |
+| Look and say | 176 | 1747 | 356 | 1393 | 116 | 63 | 25 | 230 |
+| Mandelbrot set | 80 | 3529 | 170 | 735 | 76 | 84 | 81 | 78 |
+| Heat in a plate | 97 | 6563 | 241 | 1795 | 98 | 84 | 38 | 94 |
+| Huffman coding | 154 | 1536 | 680 | 1425 | 133 | 139 | 50 | 112 |
+| JSON reader | 265 | 1936 | 676 | 3268 | 236 | 256 | 296 | 458 |
+| Cheapest road | 137 | 1819 | 285 | 1383 | 141 | 200 | 73 | 114 |
+| Autocomplete | 144 | 873 | 304 | 915 | 290 | 188 | 100 | 186 |
+| Spreadsheet | 597 | 5901 | 1763 | 4511 | 911 | 588 | 988 | 1347 |
+| Airport simulation | 96 | 1155 | 285 | 1948 | 159 | 155 | 56 | 64 |
+| **Together** | **1982** | **35212** | **5583** | **21471** | **2352** | **1958** | **1835** | **2790** |
 
-Five Kurz programs did not work at first: three used the name `random`, which Kurz already has, one had the names of a loop the wrong way round, and one was far too slow. That one added to a long text with `+=`, which copies the whole text each time: 120,000 letters took about 5 seconds, and 0.2 seconds with a list and `join`. Kurz still does this. The C program used a function that Windows does not have. Python is not counted, because its programs were written first.
+Five Kurz programs did not work at first: three used the name `random`, which Kurz already has, one had the names of a loop the wrong way round, and one was far too slow. That one added to a long text with `+=`, which copied the whole text each time. Since then Kurz writes behind the text where it can, and 120,000 letters take 0.03 seconds instead of 5; the program is measured as it was, with a list and `join`. The C program used a function that Windows does not have. Python is not counted, because its programs were written first.
 
-Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs and the way to run them again are in [fresh_ten](fresh_ten/README.md).
+Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. The other languages were also measured earlier the same day, and their fastest run counts from both times. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs and the way to run them again are in [fresh_ten](fresh_ten/README.md).
 
 ## Limits
 

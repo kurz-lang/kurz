@@ -1,0 +1,92 @@
+# Text that grows with += stays right when something else holds an earlier part of it
+out, kept := "", []
+for i in 1..12:
+    out += "{i},"
+    if i % 4 == 0: kept.add(out)
+print(kept, out)
+
+copy := out
+out += "more"
+print(copy, out)
+
+twice := "ab"
+for i in 1..5: twice += twice
+print(twice.length, twice[0], twice[-1])
+
+line := "x"
+line = line + "y" + line + "z"
+line = line + line
+print(line)
+
+# lengths, letters and comparisons in between, also of letters that take several bytes
+grown := ""
+for i in 1..300:
+    if grown.length > 0: grown += " "
+    if grown != "" and grown[-1] != " ": print("wrong")
+    grown += if i % 7 == 0: "é" else: "a"
+    if "é" in grown and i < 7: print("too early")
+print(grown.length, grown[13], grown.count("é"))
+
+# in functions: the input, a try, a small function that remembers it, and a return
+add_all(start: text, parts: [text]): text =
+    before := start
+    for part in parts:
+        start += part
+        try:
+            start += "."
+            if part == "c": fail("no c")
+            start += "!"
+        catch problem: start += " ({problem}) "
+    seen := parts.map(x => start + x)
+    start += "|"
+    "{before}: {start} {seen[0]}"
+print(add_all("s", ["a", "b", "c"]))
+
+# a variable of the main program that functions read and change
+log := ""
+note(what) =
+    log += what
+    log
+for i in 1..3: log += note("{i}") + "-"
+print(log)
+
+# the letters of a text that grows meanwhile
+word := "abc"
+for letter in word: word += letter.upper()
+print(word)
+
+# random steps, against a list of the parts
+seed := 7
+pick(n: int): int =
+    seed = (seed * 3877 + 29573) % 139968
+    seed % n
+for round in 1..60:
+    text_now, parts, old, old_parts := "", [""], "", ""
+    for step in 1..pick(200) + 1:
+        part := "{pick(10)}" * pick(40)
+        if pick(20) == 0: part = "b" * 5000
+        text_now += part
+        parts.add(part)
+        if pick(9) == 0:
+            old = text_now
+            old_parts = parts.join("")
+        if pick(30) == 0:
+            text_now = "new"
+            parts = ["new"]
+    if text_now != parts.join("") or old != old_parts: print("wrong", round)
+
+long := ""
+for i in 1..200000: long += "ab"
+print(long.length, long[399998..])
+
+# // and % by powers of two round down, too
+print([-9, -8, -1, 0, 1, 7, 8, 9].map(it // 8), [-9, -8, -1, 0, 1, 7, 8, 9].map(it % 8), [-3, 3].map(it // 1), [-3, 3].map(it % 1))
+
+# decimals in lists of lists, added, changed, sorted, copied and shown
+grid := [[1.5, 2.5], [3.5]]
+grid[1].add(0.25)
+grid[0][1] += grid[1][1]
+grid.add(grid[0].copy())
+grid[2].insert(1, 9.0)
+grid[2].add_all(grid[1])
+print(grid, grid[2].sort(), grid[2].reverse(), grid[2].remove_last(), grid[2].sum(), grid[2].max(), grid.map(.length))

@@ -242,3 +242,4 @@ screen_widgets
 screen_sizes
 screen_questions
 screen_controls
+growing_text
