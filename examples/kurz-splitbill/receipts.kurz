@@ -1,0 +1,48 @@
+# Restaurant Tax, Tip & CSV Export helpers for Kurz Split-Bill
+use "models.kurz"
+
+model BillBreakdown:
+    subtotal: float
+    tax_amount: float
+    tip_amount: float
+    grand_total: float
+    per_person: float
+
+# Calculate total restaurant bill with tax % and tip %
+calculate_restaurant_bill(subtotal: float, tax_pct: float, tip_pct: float, people_count: int) =
+    clean_sub := max(0.0, subtotal)
+    clean_tax := max(0.0, tax_pct)
+    clean_tip := max(0.0, tip_pct)
+    tax_val := round(clean_sub * (clean_tax / 100.0), 2)
+    tip_val := round(clean_sub * (clean_tip / 100.0), 2)
+    total := round(clean_sub + tax_val + tip_val, 2)
+    each := split_share(total, people_count)
+    BillBreakdown(clean_sub, tax_val, tip_val, total, each)
+
+# Escape commas/quotes for safe CSV cells
+csv_cell(raw: text) =
+    cleaned := raw.replace("\"", "\"\"")
+    if "," in cleaned or "\n" in cleaned: "\"{cleaned}\"" else: cleaned
+
+# Convert a list of expenses into a downloadable CSV report
+expenses_to_csv(items: [Expense]) =
+    lines := ["ID,Group,Title,Amount,Paid By,Members,Settled,Date"]
+    for item in items:
+        status := if item.settled: "Yes" else: "No"
+        row := "{item.id},{csv_cell(item.group_name)},{csv_cell(item.title)},{item.amount:.2f},{csv_cell(item.paid_by)},{csv_cell(item.members)},{status},{csv_cell(item.created_at)}"
+        lines.add(row)
+    lines.join("\n")
+
+# Built-in unit tests
+test "calculate_restaurant_bill computes tax, tip and per-person split":
+    bill := calculate_restaurant_bill(2000.0, 15.0, 10.0, 4)
+    check(bill.tax_amount == 300.0)
+    check(bill.tip_amount == 200.0)
+    check(bill.grand_total == 2500.0)
+    check(bill.per_person == 625.0)
+
+test "expenses_to_csv formats header and rows":
+    sample := [Expense("Restaurant", "Karahi, Naan", 1800.0, "Shayan", "Shayan, Abdullah", false, "2026-12-24")]
+    csv := expenses_to_csv(sample)
+    check(csv.starts_with("ID,Group,Title,Amount"))
+    check("\"Karahi, Naan\"" in csv)

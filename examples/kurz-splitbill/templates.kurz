@@ -1,0 +1,29 @@
+# Saved Restaurant & Outing Presets for Kurz Split-Bill
+use "models.kurz"
+use "receipts.kurz"
+
+model BillTemplate:
+    owner_name: text
+    group_name: text
+    title: text
+    default_amount: float
+    tax_pct: float
+    tip_pct: float
+    members: text
+    check(default_amount > 0, "Preset amount must be greater than zero")
+
+templates_table() = table("splitbill.db", BillTemplate)
+
+# Create an Expense directly from a saved preset
+expense_from_template(tpl: BillTemplate, paid_by: text, date_str: text) =
+    people := parse_members(tpl.members)
+    bill := calculate_restaurant_bill(tpl.default_amount, tpl.tax_pct, tpl.tip_pct, people.length)
+    Expense(tpl.group_name, tpl.title, bill.grand_total, paid_by, tpl.members, false, date_str)
+
+# Unit tests
+test "expense_from_template applies preset tax and tip":
+    tpl := BillTemplate("Shayan", "Restaurant", "Friday Karahi", 2000.0, 10.0, 5.0, "Shayan, Abdullah")
+    exp := expense_from_template(tpl, "Shayan", "2026-12-24")
+    check(exp.amount == 2300.0)
+    check(exp.group_name == "Restaurant")
+    check(exp.title == "Friday Karahi")

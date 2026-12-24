@@ -1,0 +1,187 @@
+# Main web server and routes for Kurz Split-Bill
+use "models.kurz"
+use "auth.kurz"
+use "views.kurz"
+use "budgets.kurz"
+use "receipts.kurz"
+use "analytics.kurz"
+use "templates.kurz"
+
+unique_groups(all_items: [Expense]) =
+    groups: [text] = []
+    for item in all_items:
+        if item.group_name not in groups:
+            groups.add(item.group_name)
+    groups
+
+show_auth(request) =
+    if current_user(request): return redirect("/")
+    err := request.query.get("error", "")
+    auth_page(err, current_theme(request))
+
+show_dashboard(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+
+    all_items := expenses_table().all().reverse()
+    groups := unique_groups(all_items)
+    active_group := request.query.get("group", "").trim()
+    err := request.query.get("error", "")
+
+    visible := if active_group:
+        all_items.where(it.group_name == active_group)
+    else:
+        all_items
+
+    dashboard_page(account, visible, groups, active_group, err, current_theme(request))
+
+
+create_expense(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+
+    group_name := request.form.get("group_name", "").trim()
+    title := request.form.get("title", "").trim()
+    paid_by := request.form.get("paid_by", "").trim()
+    members := request.form.get("members", "").trim()
+    raw_amount := request.form.get("amount", "0").trim()
+    amount := try: float(raw_amount) catch: 0.0
+    raw_tax := request.form.get("tax_pct", "0").trim()
+    raw_tip := request.form.get("tip_pct", "0").trim()
+    tax_pct := try: float(raw_tax) catch: 0.0
+    tip_pct := try: float(raw_tip) catch: 0.0
+    people_list := parse_members(members)
+    bill := calculate_restaurant_bill(amount, tax_pct, tip_pct, people_list.length)
+
+    if not group_name or not title or not paid_by:
+        return redirect("/?error=Please+fill+in+all+expense+fields")
+    if amount <= 0:
+        return redirect("/?error=Amount+must+be+greater+than+zero")
+    if not people_list:
+        return redirect("/?error=Add+at+least+one+person+to+split+with")
+
+    stamp := today().date()
+    expenses_table().add(Expense(group_name, title, bill.grand_total, paid_by, members, false, stamp))
+    redirect("/")
+
+settle_expense(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    exp := expenses_table()
+    if exp.has(request.id):
+        item := exp.get(request.id)
+        item.settled = true
+        exp.save(item)
+    redirect("/")
+
+delete_expense(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    exp := expenses_table()
+    if exp.has(request.id):
+        exp.remove(request.id)
+    redirect("/")
+
+api_balances(request) =
+    calculate_balances(expenses_table().all())
+
+save_budget(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    budgets := budgets_table()
+    g_name := request.form.get("group_name", "").trim()
+    raw_lim := request.form.get("limit_amount", "0").trim()
+    lim := try: float(raw_lim) catch: 0.0
+    if not g_name or lim <= 0:
+        return redirect("/?error=Enter+a+valid+group+name+and+budget+limit")
+
+    existing := budgets.where("owner_name = ? and lower(group_name) = ? limit 1", account.name, g_name.lower())
+    if existing:
+        b := existing[0]
+        b.limit_amount = lim
+        budgets.save(b)
+    else:
+        budgets.add(Budget(account.name, g_name, lim))
+    redirect("/")
+
+export_csv(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    csv_text := expenses_to_csv(expenses_table().all())
+    Response(200, csv_text, {
+        "Content-Type" = "text/csv; charset=utf-8",
+        "Content-Disposition" = "attachment; filename=\"splitbill-report.csv\""
+    })
+
+show_analytics(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    analytics_page(account, expenses_table().all(), current_theme(request))
+
+create_template(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    g_name := request.form.get("group_name", "").trim()
+    title := request.form.get("title", "").trim()
+    members := request.form.get("members", "").trim()
+    amt := try: float(request.form.get("default_amount", "0").trim()) catch: 0.0
+    tax := try: float(request.form.get("tax_pct", "0").trim()) catch: 0.0
+    tip := try: float(request.form.get("tip_pct", "0").trim()) catch: 0.0
+    if not g_name or not title or amt <= 0 or not parse_members(members):
+        return redirect("/?error=Fill+all+preset+fields+correctly")
+    templates_table().add(BillTemplate(account.name, g_name, title, amt, tax, tip, members))
+    redirect("/")
+
+apply_template(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    tpls := templates_table()
+    if tpls.has(request.id):
+        tpl := tpls.get(request.id)
+        exp := expense_from_template(tpl, account.name, today().date())
+        expenses_table().add(exp)
+    redirect("/")
+
+delete_template(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    tpls := templates_table()
+    if tpls.has(request.id):
+        tpls.remove(request.id)
+    redirect("/")
+
+users := users_table()
+budgets := budgets_table()
+templates := templates_table()
+users.unique("name")
+users.index("session")
+budgets.index("owner_name")
+templates.index("owner_name")
+
+delete_budget(request) =
+    account := current_user(request)
+    if not account: return redirect("/auth")
+    b_tbl := budgets_table()
+    if b_tbl.has(request.id):
+        b_tbl.remove(request.id)
+    redirect("/")
+
+serve(8000, {
+    "GET /" = show_dashboard
+    "GET /auth" = show_auth
+    "POST /signup" = handle_signup
+    "POST /login" = handle_login
+    "POST /logout" = handle_logout
+    "POST /theme" = toggle_theme
+    "POST /expenses" = create_expense
+    "POST /expenses/:id/settle" = settle_expense
+    "POST /expenses/:id/delete" = delete_expense
+    "GET /api/balances" = api_balances
+    "POST /budgets" = save_budget
+    "GET /export/csv" = export_csv
+    "GET /analytics" = show_analytics
+    "POST /templates" = create_template
+    "POST /templates/:id/use" = apply_template
+    "POST /templates/:id/delete" = delete_template
+    "POST /budgets/:id/delete" = delete_budget
+})
