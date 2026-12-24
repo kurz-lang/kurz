@@ -14,3 +14,8 @@ print(log)
 
 try: print(sqrt(-1))
 catch problem: print(problem)
+
+# With numbers that are only known when the program runs, so that the maths functions of the system are called
+some := arguments().length + 0.5
+print(sqrt(some + 3.5), power(some + 1.5, 10), round(some * 5), floor(some), ceil(some), round(some / 3, 2))
+print("{sin(some):.4f} {cos(some):.4f} {tan(some):.4f} {log(some):.4f} {exp(some):.4f}")

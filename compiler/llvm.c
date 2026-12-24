@@ -151,6 +151,11 @@ int64_t llvm_start(Text path) {
     }
     void *library = LoadLibraryExW(wide, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
 #else
+#ifdef __linux__
+    /* Programs that run from memory find functions such as floor and sin here. The compiler uses none of them itself,
+       so nothing else loads this library for all to see. */
+    dlopen("libm.so.6", RTLD_NOW | RTLD_GLOBAL);
+#endif
     void *library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
 #endif
     if (!library) return 0;
