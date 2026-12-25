@@ -1,9 +1,0 @@
-secret := random(1, 100)
-guess := 0
-tries := 0
-while guess != secret:
-    guess = ask_number("Guess 1-100: ")
-    tries += 1
-    if guess < secret: print("Too low")
-    if guess > secret: print("Too high")
-print("Correct! Tries: {tries}")

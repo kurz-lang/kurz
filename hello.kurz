@@ -1,0 +1,4 @@
+name := ask("What is your name? ")
+print("Hello, {name}!")
+
+for n in 1..3: print("{n} x {n} = {n * n}")

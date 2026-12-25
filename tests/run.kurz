@@ -58,7 +58,7 @@ examples := 0
 number := 0
 kind := ""
 example := ""
-for block in read("index.html").replace("\r\n", "\n").split("<pre class=\""):
+for block in read("docs/index.html").replace("\r\n", "\n").split("<pre class=\""):
     if block.has("</pre>") and not block.starts_with("<!"):
         this_kind := block[0..<block.find("\">")]
         if this_kind in ["run", "bad", "code", "test"]: number += 1

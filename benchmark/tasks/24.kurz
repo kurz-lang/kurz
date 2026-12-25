@@ -1,5 +1,0 @@
-for line in read("doc.md").lines():
-    marks := line.split(" ")[0]
-    if marks and not marks.replace("#", ""):
-        title := line[marks.length + 1..]
-        print("{"  ".repeat(marks.length - 1)}- [{title}](#{title.lower().replace(" ", "-")})")

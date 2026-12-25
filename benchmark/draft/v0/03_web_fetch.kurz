@@ -1,5 +1,0 @@
-use web
-
-for page in args.parallel(try fetch(it) else none):
-    if page: print "{page.url} {page.status} {page.body.length}"
-    else: print "failed"

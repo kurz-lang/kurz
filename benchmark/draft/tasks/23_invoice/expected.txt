@@ -1,6 +1,0 @@
-Invoice for Ana
-3 x pen: 4.50
-2 x book: 24.50
-Subtotal: 29.00
-Tax: 2.90
-Total: 31.90

@@ -1,9 +1,0 @@
-# Print the date of every Friday the 13th from 2026-01-01 to 2027-12-31 as `2026-02-13`, one per line, then the number of days from 2026-01-01 to 2027-12-31.
-
-start := parse_time("2026-01-01")
-finish := parse_time("2027-12-31")
-total := start.days_until(finish)
-for i in 0..total:
-    d := start.add_days(i)
-    if d.day == 13 and d.weekday() == "Friday": print(d.date())
-print(total)

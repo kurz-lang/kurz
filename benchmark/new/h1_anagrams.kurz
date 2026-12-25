@@ -1,3 +1,0 @@
-words := ["listen", "silent", "enlist", "google", "elbow", "below"]
-for key, group in words.group(.characters().sort().join("")):
-    if group.length > 1: print(*group)

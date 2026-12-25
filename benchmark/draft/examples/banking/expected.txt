@@ -1,9 +1,0 @@
-error: not enough money
-error: no account 9
-error: amount must be positive
-Ana 44.50
-  +100.00 deposit
-  -25.50 withdrawal
-  -30.00 to account 2
-Bo 30.00
-  +30.00 from account 1

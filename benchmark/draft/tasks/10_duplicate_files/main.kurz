@@ -1,4 +1,0 @@
-use crypto
-
-for hash, found in files("files", deep).sort(.path).group(sha256(.bytes)):
-    if found.length > 1: print found.map(.path).join(" ")

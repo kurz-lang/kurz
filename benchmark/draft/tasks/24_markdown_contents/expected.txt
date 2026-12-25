@@ -1,4 +1,0 @@
-- [My Guide](#my-guide)
-  - [Getting Started](#getting-started)
-    - [On Windows](#on-windows)
-  - [What comes next](#what-comes-next)

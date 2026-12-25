@@ -1,9 +1,0 @@
-use game
-
-step(cells) = cells.map((alive, x, y) =>
-    count = cells.around(x, y, wrap).count("#")
-    "#" if count == 3 or (count == 2 and alive == "#") else ".")
-
-cells = grid(".#.... ..#... ###... ...... ...... ......")
-repeat 4: cells = step(cells)
-print cells

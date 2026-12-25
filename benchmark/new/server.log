@@ -1,7 +1,0 @@
-2026-12-01 10:00 INFO started
-2026-12-01 10:01 ERROR disk full
-2026-12-01 10:02 INFO request done
-2026-12-01 10:03 WARN slow answer
-2026-12-01 10:04 ERROR disk full
-2026-12-01 10:05 INFO request done
-2026-12-01 10:06 ERROR no database

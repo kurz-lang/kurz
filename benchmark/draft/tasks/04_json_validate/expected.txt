@@ -1,4 +1,0 @@
-row 2: name is required
-row 3: age must be at least 0
-row 4: email must contain @
-valid: 2

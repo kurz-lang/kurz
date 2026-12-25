@@ -1,6 +1,0 @@
-readings := {Mon = [12, 15, 11], Tue = [18, 21, 17], Wed = [9, 14, 10]}
-for day, values in readings:
-    low := values.min()
-    high := values.max()
-    print("{day} {low:>3} to {high:>3} {"#".repeat(high - low)} average {values.average():.1f}")
-print("warmest:", readings.keys().max(readings[it].max()))

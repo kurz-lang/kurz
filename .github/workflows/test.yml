@@ -27,7 +27,7 @@ jobs:
           kurz=./kurz
           [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
           [ ! -e tools/zig ] || { echo "::error::setup downloaded Clang"; exit 1; }
-          $kurz run examples/primes.kurz
+          $kurz run tests/programs/primes.kurz
           $kurz test tests/cases/tests.kurz > /dev/null || true
           [ ! -e tools/zig ] || { echo "::error::running a program downloaded Clang"; exit 1; }
       - name: Build programs without Clang
@@ -36,12 +36,12 @@ jobs:
           kurz=./kurz
           [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
           # Kurz's own linker makes these; if it could not, Kurz would download Clang
-          $kurz build examples/primes.kurz
-          examples/primes | tail -1
-          $kurz build examples/linking.kurz
-          examples/linking > linking.txt
-          diff --strip-trailing-cr linking.txt examples/linking.out
-          $kurz build examples/store/store.kurz
+          $kurz build tests/programs/primes.kurz
+          tests/programs/primes | tail -1
+          $kurz build tests/programs/linking.kurz
+          tests/programs/linking > linking.txt
+          diff --strip-trailing-cr linking.txt tests/programs/linking.out
+          $kurz build tests/programs/store/store.kurz
           [ ! -e tools/zig ] || { echo "::error::building a program downloaded Clang"; exit 1; }
       - name: Get Clang
         if: runner.os != 'Windows'
@@ -61,8 +61,8 @@ jobs:
             cat output.txt
             [ $code = 0 ] || { head -10 output.txt | sed 's/^/::error::/'; echo "::error::exit $code: $*"; exit 1; }
           }
-          try $kurz run examples/primes.kurz
-          try $kurz build examples/primes.kurz
+          try $kurz run tests/programs/primes.kurz
+          try $kurz build tests/programs/primes.kurz
           for part in 1 2 3 4; do
             $kurz run tests/run.kurz $part 4 > part$part.txt 2>&1 &
             jobs[$part]=$!
@@ -93,12 +93,18 @@ jobs:
       - name: Run a program built for Intel Macs
         if: runner.os == 'macOS'
         run: |
-          ./kurz build examples/primes.kurz mac-x64
-          arch -x86_64 examples/primes-mac-x64
+          ./kurz build tests/programs/primes.kurz mac-x64
+          arch -x86_64 tests/programs/primes-mac-x64
       - uses: actions/setup-node@v5
         if: matrix.os != 'ubuntu-24.04-arm'
         with:
           node-version: 22
+      # The extension gives people the newest compiler that passed these tests, so it is tested here as well
+      - uses: actions/checkout@v5
+        if: matrix.os != 'ubuntu-24.04-arm'
+        with:
+          repository: kurz-lang/vscode-kurz
+          path: vscode
       - name: Test how the extension chooses a version of Kurz
         if: matrix.os != 'ubuntu-24.04-arm'
         shell: bash

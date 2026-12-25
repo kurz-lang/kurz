@@ -21,7 +21,7 @@ mkdir tools\llvm || goto failed
 "%SYS%\tar.exe" -xf tools\download\llvm.zip -C tools\llvm --strip-components 1 llvmlite.libs || goto failed
 "%SYS%\tar.exe" -xf tools\download\llvm.zip -C tools\llvm --strip-components 2 llvmlite/binding/llvmlite.dll || goto failed
 rmdir /s /q tools\download
-echo Done. Try: .\kurz run examples\game.kurz
+echo Done. Try: .\kurz run hello.kurz
 exit /b 0
 
 :clang

@@ -1,1 +1,0 @@
-for extension, size in files("files", deep).group(.extension).sum(.size).top(): print extension, size

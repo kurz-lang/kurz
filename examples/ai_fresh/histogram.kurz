@@ -1,6 +1,0 @@
-numbers := [3, 8, 12, 15, 21, 22, 27, 29, 34, 38]
-for start in [0, 10, 20, 30]:
-    n := numbers.where(it // 10 == start // 10).length
-    label := "{start}-{start + 9}"
-    bar := "#".repeat(n)
-    print("{label:<6}| {bar}")

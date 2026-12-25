@@ -1,8 +1,0 @@
-invoice = read_json("invoice.json")
-print "Invoice for", invoice.customer
-for line in invoice.lines: print "{line.quantity} x {line.item}:", (line.quantity * line.price):.2f
-subtotal = invoice.lines.sum(.quantity * .price)
-tax = subtotal * invoice.tax
-print "Subtotal:", subtotal:.2f
-print "Tax:", tax:.2f
-print "Total:", (subtotal + tax):.2f

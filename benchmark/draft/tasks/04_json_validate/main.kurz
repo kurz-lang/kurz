@@ -1,5 +1,0 @@
-model Person(name: Text not empty, age: Integer >= 0, email: Text has "@")
-
-people = read_json("people.json", [Person])
-for row, error in people.errors: print "row {row}: {error}"
-print "valid:", people.valid.length

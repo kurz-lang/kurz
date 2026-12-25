@@ -1,2 +1,0 @@
-for word, count in read("text.txt").lower.words.count().sort(.key).sort(.value, desc).take(5):
-    print "{word} {count}"

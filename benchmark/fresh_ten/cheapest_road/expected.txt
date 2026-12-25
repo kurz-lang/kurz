@@ -1,4 +1,0 @@
-cost 4428
-cells 1399
-turns 776
-settled 490000

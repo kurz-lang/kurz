@@ -85,4 +85,4 @@ echo "Unpacking..."
 unpack tools/download/LLVM.zip tools/download/llvm
 mv "tools/download/llvm/llvmlite/binding/$library" tools/llvm/ || fail "Could not unpack."
 rm -rf tools/download
-echo "Done. Try: ./kurz run examples/game.kurz"
+echo "Done. Try: ./kurz run hello.kurz"

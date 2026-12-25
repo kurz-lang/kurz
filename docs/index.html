@@ -1,0 +1,2309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kurz documentation</title>
+<!-- tests/run.kurz runs every example here: "run" is followed by its output, "bad" by its error message. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#17181a,#ececee);--soft:light-dark(#5a5d63,#a5a8ae);
+--panel:light-dark(#f1f2f4,#222427);--line:light-dark(#d8dade,#34373b);--accent:light-dark(#c43c00,#ff7a3d);--string:light-dark(#0b6b50,#7fd1b2);
+--mono:"Geist Mono",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Segoe UI",system-ui,sans-serif}
+a{color:var(--acce  nt);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wide{max-width:1180px;width:calc(100% - 2*max(5vw,20px));margin:auto}
+#top{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+#top>div{display:flex;align-items:center;gap:20px;height:60px}
+#top a{color:var(--ink);text-decoration:none;font-size:15px}
+#top a:hover{color:var(--accent)}
+#top .name{font-weight:600;font-size:19px;margin-right:auto}
+#top button{font:inherit;font-size:15px;color:var(--soft);background:none;border:1px solid var(--line);border-radius:8px;height:38px;padding:0 10px 0 14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+#top button:hover{color:var(--ink);background:var(--panel)}
+#open{width:280px}#menu{display:none!important}
+kbd{font:13px var(--mono);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+header{padding:64px 0;border-bottom:1px solid var(--line)}
+header .wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:48px;align-items:center}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.08;margin:0 0 16px;font-weight:600;text-wrap:balance}
+h2{font-size:28px;line-height:1.2;margin:72px 0 12px;font-weight:600}
+main>h2:first-child{margin-top:48px}
+h3{font-size:19px;margin:32px 0 8px;font-weight:600}
+h2 a,h3 a{color:inherit;text-decoration:none}
+h2 a:hover,h3 a:hover{color:var(--accent)}
+p,ul,ol{max-width:68ch}li{margin:4px 0}
+header p{font-size:18px;margin:0 0 16px}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.go a{padding:9px 18px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.go a:hover{background:var(--panel)}
+.go a:first-child{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#17181a)}
+.go a:first-child:hover{filter:brightness(1.1)}
+.page{padding-bottom:80px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+nav{position:sticky;top:61px;align-self:start;max-height:calc(100vh - 61px);overflow-y:auto;padding:40px 0 24px;margin-left:-12px}
+nav b{display:block;font-size:14px;font-weight:600;padding:0 12px;margin:20px 0 4px}
+nav b:first-child{margin-top:0}
+nav a{display:block;padding:4px 12px;border-radius:6px;color:var(--soft);text-decoration:none;font-size:15px}
+nav a:hover{color:var(--ink)}
+nav a[aria-current]{background:var(--panel);color:var(--ink)}
+code,pre{font-family:var(--mono);font-size:14.5px}
+code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:16px 0;overflow-x:auto;line-height:1.55;tab-size:4}
+.card{position:relative;border:1px solid var(--line);border-radius:10px;margin:16px 0;overflow:hidden}
+.card pre{border:0;border-radius:0;margin:0}
+header .card{margin:0}
+pre.out,pre.msg{background:var(--panel);color:var(--soft)}
+.card pre+pre{border-top:1px solid var(--line);padding:10px 18px 14px}
+pre.out::before,pre.msg::before{content:"Output";display:block;font:13px/1.8 Geist,"Segoe UI",system-ui,sans-serif}
+pre.msg::before{content:"Error message"}
+.copy{position:absolute;top:8px;right:8px;font:inherit;font-size:13px;color:var(--soft);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer;opacity:0}
+.card:hover .copy,.copy:focus-visible{opacity:1}
+.copy:hover{color:var(--ink)}
+@media(hover:none){.copy{opacity:1}}
+.k{color:var(--accent)}.s{color:var(--string)}.c{color:var(--soft)}
+.scroll{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-weight:600;font-size:14px;background:var(--panel)}td code{overflow-wrap:normal}
+tr:hover td:not([rowspan]){background:color-mix(in srgb,var(--panel) 45%,transparent)}
+figure{margin:16px 0}figcaption{font-weight:600;font-size:14px;margin-bottom:8px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:24px 40px}
+.bars{display:grid;grid-template-columns:86px 1fr 44px;gap:6px 12px;align-items:center;font-size:14px;max-width:68ch}
+.bars.one{grid-template-columns:200px 1fr 44px}
+.bars i{display:block;height:16px;min-width:2px;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--soft) 55%,var(--bg))}
+.bars .us,.bars.one i{background:var(--accent)}
+.bars span:nth-child(3n){font-variant-numeric:tabular-nums}
+tr.us td{font-weight:600}
+.versus{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 20px;margin:16px 0}
+.versus b,.versus select{display:block;font:600 15px/24px Geist,"Segoe UI",system-ui,sans-serif;height:38px;padding:6px 0}
+.versus select{padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.versus .card{margin:8px 0}.versus pre{height:460px;overflow:auto;font-size:13px}
+.note{background:var(--panel);padding:14px 18px;border-radius:10px;max-width:none}
+dialog{width:min(620px,calc(100% - 32px));max-width:none;margin:12vh auto auto;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog::backdrop{background:#0008}
+dialog input{font:inherit;font-size:18px;width:100%;padding:14px 18px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;outline:0!important}
+#found{max-height:min(430px,60vh);overflow-y:auto;padding:6px}
+#found div{padding:8px 12px;border-radius:6px;cursor:pointer}
+#found [aria-selected=true]{background:var(--panel)}
+#found b{font:600 14.5px var(--mono);overflow-wrap:anywhere}
+#found small{float:right;color:var(--soft);font-size:13px;margin-left:12px}
+#found span{display:block;color:var(--soft);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#found p{margin:0;padding:12px;color:var(--soft)}
+.here{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+tr.here{outline-offset:-2px}
+@media(max-width:820px){
+.page{display:block}#menu{display:flex!important}#open{width:auto;gap:12px}#open kbd,#top .repo{display:none}#top>div{gap:10px}header{padding:40px 0}
+nav{display:none;position:fixed;inset:61px 0 0;max-height:none;z-index:1;margin:0;padding:20px max(5vw,20px) 40px;background:var(--bg)}
+nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
+}
+</style>
+</head>
+<body>
+<div id="top"><div class="wide">
+<a class="name" href="#">Kurz</a>
+<button type="button" id="open">Search <kbd>/</kbd></button>
+<a class="repo" href="https://github.com/kurz-lang/kurz">GitHub</a>
+<button type="button" id="menu" aria-expanded="false" aria-controls="contents">Menu</button>
+</div></div>
+<header><div class="wide">
+<div>
+<h1>Kurz documentation</h1>
+<p>Kurz is a small, readable programming language, a little shorter than Python. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
+<p>The compiler is written in Kurz itself. <strong>It is at an early stage:</strong> names and rules can still change.</p>
+<div class="go"><a href="#start">Get started</a><a href="https://github.com/kurz-lang/examples">See examples</a><a href="#results">Compare</a></div>
+</div>
+<pre class="code">secret := random(1, 100)
+guess := 0
+tries := 0
+while guess != secret:
+    guess = ask_number("Guess 1-100: ")
+    tries++
+    if guess &lt; secret: print("Too low")
+    if guess &gt; secret: print("Too high")
+print("Correct! Tries: {tries}")</pre>
+</div></header>
+
+<div class="page wide">
+<nav id="contents" aria-label="Contents">
+<b>Begin</b>
+<a href="#start">Get started</a>
+<b>Language</b>
+<a href="#values">Values and variables</a>
+<a href="#text">Text</a>
+<a href="#operators">Operators</a>
+<a href="#if">Choices</a>
+<a href="#loops">Loops</a>
+<a href="#lists">Lists</a>
+<a href="#maps">Maps</a>
+<a href="#functions">Functions</a>
+<a href="#models">Models</a>
+<a href="#tests">Tests</a>
+<b>Built in</b>
+<a href="#standard">Standard library</a>
+<a href="#builtins">Functions</a>
+<a href="#files">Files and programs</a>
+<a href="#packages">Packages</a>
+<a href="#time">Dates and times</a>
+<a href="#math">Maths</a>
+<a href="#screen">The terminal</a>
+<a href="#json">JSON</a>
+<a href="#tables">Tables</a>
+<a href="#web">The web</a>
+<a href="#c">Using C code</a>
+<b>Reference</b>
+<a href="#errors">Errors</a>
+<a href="#keywords">Keywords</a>
+<b>More</b>
+<a href="#ai">Use with AI</a>
+<a href="#compiler">How it compiles</a>
+<a href="#results">Comparison</a>
+<a href="#limits">Current limits</a>
+</nav>
+<main>
+
+<h2 id="start">Get started</h2>
+<p>Kurz works on 64-bit Windows, on Linux (Intel, AMD or Arm) and on Macs with an Apple chip.</p>
+<h3>The easy way: VS Code</h3>
+<p>In VS Code, open the Extensions view, search for <strong>Kurz</strong> and install <a href="https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang">Kurz Language</a>. You do not need anything else: it comes with the whole language, and gives run and build buttons.</p>
+<p>Open any <code>.kurz</code> file and click <strong>▷ Run Kurz File</strong> at the top right. The first time, the extension downloads LLVM, about 50 MB. After that it works offline. The button beside it builds a program file, and your code is coloured too.</p>
+<p>The extension comes with the whole language, and once a day it gets a newer version of Kurz from GitHub, if there is one that passed all tests. <strong>Kurz: Get the Newest Version</strong> in the command palette checks right away; the setting <code>kurz.updates</code> turns this off.</p>
+<p>If your program is in a Kurz folder that is already set up, as described below, the extension uses that compiler instead.</p>
+<p class="note"><strong>The extension is out of date.</strong> It comes with an older Kurz, without the newest parts such as the backend features, <code>it</code>, widths in <code>{}</code> and open parts like <code>s[2..]</code>. Run <strong>Kurz: Get the Newest Version</strong> to get the newest Kurz right away, or set it up without VS Code as described below.</p>
+<h3>In a terminal</h3>
+<p>On Windows:</p>
+<pre class="shell">git clone https://github.com/kurz-lang/kurz.git
+cd kurz
+.\setup.cmd
+.\kurz run hello.kurz</pre>
+<p>On Linux or a Mac:</p>
+<pre class="shell">git clone https://github.com/kurz-lang/kurz.git
+cd kurz
+./setup.sh
+./kurz run hello.kurz</pre>
+<p>The setup script downloads LLVM, about 45 MB (60 MB on Linux), into the <code>tools</code> folder. That is all that running programs needs, and building program files too: Kurz has its own linker for Windows, Linux and Macs with Apple chips. Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, by itself the first time. Nothing is installed anywhere else. The rest of this page shows the Windows commands; on Linux and Mac, write <code>./kurz</code> instead of <code>.\kurz</code>.</p>
+<div class="scroll"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>.\kurz run game.kurz</code></td><td>Runs the program straight from memory, without creating a program file. Anything after the file name is passed to your program</td></tr>
+<tr><td><code>.\kurz build game.kurz</code></td><td>Creates <code>game.exe</code> (<code>game</code> on Linux and Mac) beside the source file. It runs without Kurz</td></tr>
+<tr><td><code>.\kurz build game.kurz linux-x64</code></td><td>Creates a program for another system: <code>windows-x64</code>, <code>linux-x64</code>, <code>linux-arm64</code>, <code>mac-arm64</code> (Apple chips) or <code>mac-x64</code> (Intel)</td></tr>
+<tr><td><code>.\kurz test game.kurz</code></td><td>Runs the <a href="#tests">tests</a> in the file</td></tr>
+<tr><td><code>.\kurz llvm game.kurz</code></td><td>Shows the LLVM code made from your program</td></tr>
+</table></div>
+<p>The first <code>run</code> takes a few extra seconds. When a build needs Clang, the first one downloads it and can take several minutes while it prepares its libraries; after that, small programs build in a second or two.</p>
+<h3>Your first program</h3>
+<p>Save this as <code>hello.kurz</code>, then run it with <code>.\kurz run hello.kurz</code>.</p>
+<pre class="run">name := "Ana"
+print("Hello {name}!")</pre>
+<pre class="out">Hello Ana!</pre>
+
+<h2 id="values">Values and variables</h2>
+<p>Make a new variable with <code>:=</code>, and change it later with <code>=</code>. Kurz works out its type.</p>
+<pre class="run"># Everything after # is a comment
+age := 30
+price := 4.5
+name := "Ana"
+ready := true
+age++
+print(name, age, price, ready)</pre>
+<pre class="out">Ana 31 4.5 true</pre>
+<div class="scroll"><table>
+<tr><th>Type</th><th>Holds</th><th>Example</th></tr>
+<tr><td><code>int</code></td><td>Whole numbers up to about 9.2 quintillion, positive or negative (64-bit)</td><td><code>42</code></td></tr>
+<tr><td><code>float</code></td><td>Numbers with a decimal point (64-bit floating point, so not exact for money)</td><td><code>4.5</code></td></tr>
+<tr><td><code>bool</code></td><td>True or false</td><td><code>true</code></td></tr>
+<tr><td><code>text</code></td><td>Any text, in double quotes</td><td><code>"Ana"</code></td></tr>
+<tr><td><code>[int]</code></td><td>A <a href="#lists">list</a> of any one type</td><td><code>[1, 2, 3]</code></td></tr>
+<tr><td><code>{text: int}</code></td><td>A <a href="#maps">map</a> from keys to values</td><td><code>{"Ana": 30}</code></td></tr>
+<tr><td><code>Item or nothing</code></td><td>An item of a <a href="#models">model</a>, or <code>nothing</code></td><td><code>nothing</code></td></tr>
+</table></div>
+<p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code> and <code>%=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
+<p>You rarely need to write a type, even for an empty list or map: in <code>scores := []</code>, Kurz works out the type from what the program adds later. You can write one: <code>scores: [float] = []</code> makes a new variable with that type. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3, and <code>int(true)</code> gives 1, so <code>total += int(a != b)</code> counts differences.</p>
+<h3>New names, changes and constants</h3>
+<p>Every new name starts with <code>:</code>. A constant is a name that cannot be given another value.</p>
+<pre class="run">price := 50
+count: int = 3
+TAX :: 0.2
+LIMIT: int : 100
+price = 60
+print(price * count * (1 + TAX), LIMIT)</pre>
+<pre class="out">216.0 100</pre>
+<div class="scroll"><table>
+<tr><th>Write</th><th>What it does</th></tr>
+<tr><td><code>price := 50</code></td><td>Makes a new variable</td></tr>
+<tr><td><code>count: int = 3</code></td><td>Makes a new variable with the type written out</td></tr>
+<tr><td><code>TAX :: 0.2</code></td><td>Makes a constant</td></tr>
+<tr><td><code>LIMIT: int : 100</code></td><td>Makes a constant with the type written out</td></tr>
+<tr><td><code>RED, GREEN, BLUE :: 0..2</code></td><td>Makes several constants, numbered in order</td></tr>
+<tr><td><code>price = 60</code></td><td>Changes a variable that already exists</td></tr>
+<tr><td><code>low, high := 0, 9</code></td><td>Several at once. <code>a, b = b, a</code> swaps two, and <code>name, city := line.split(",")</code> takes a list apart. Tuples, records and models work too, in order: <code>low, high := bounds(x)</code></td></tr>
+</table></div>
+<p>The rule is <code>name : type = value</code> for a variable and <code>name : type : value</code> for a constant. Without the type, the two signs meet: <code>:=</code> and <code>::</code>. Because new names are always marked, a misspelt name is found at once:</p>
+<pre class="bad">total := 0
+totl = total + 5</pre>
+<pre class="msg">example.kurz, line 2: "totl" does not exist yet; make it with totl := ...
+    totl = total + 5</pre>
+<p>After a loop or another block has ended, <code>:=</code> can use the names that were made in it again. In a function, <code>:=</code> makes a variable of the function itself, even if the main program has one with the same name. A function can also change the main program's variables: <code>money = 0</code> or <code>money += 5</code>, without <code>:=</code>, always means the one that is already there.</p>
+<pre class="bad">TAX :: 0.2
+TAX = 0.3</pre>
+<pre class="msg">example.kurz, line 2: "TAX" is a constant, so it cannot be changed
+    TAX = 0.3</pre>
+<p>A constant can hold any value, even one that is only known when the program runs. If it holds a list, map or model, the contents can still change.</p>
+<h3>Names for types</h3>
+<p><code>type</code> gives a type a name, which you can use wherever a type is written, also before the line that names it.</p>
+<pre class="run">type Phonebook = {text: text}
+
+book: Phonebook = {"Ana" = "555-1234"}
+book.Bo = "555-9876"
+print(book)</pre>
+<pre class="out">{Ana = "555-1234", Bo = "555-9876"}</pre>
+
+<h2 id="text">Text</h2>
+<p>Put any value inside text with <code>{ }</code>. This is also how you join text with numbers; <code>+</code> only joins text with text.</p>
+<pre class="run">item := "tea"
+price := 2.5
+print("{item} costs {price:.2f}, two cost {price * 2:.2f}")
+print("change: {price:+.1f}")
+print("A plain bracket: \{ and a quote: \"")</pre>
+<pre class="out">tea costs 2.50, two cost 5.00
+change: +2.5
+A plain bracket: { and a quote: "</pre>
+<div class="scroll"><table>
+<tr><th>Write</th><th>To get</th></tr>
+<tr><td><code>{x:.2f}</code></td><td>A number with 2 decimal places (any number of digits works)</td></tr>
+<tr><td><code>{x:+.2f}</code></td><td>The same, always showing + or -</td></tr>
+<tr><td><code>{name:&lt;10}</code> <code>{x:&gt;5}</code> <code>{x:^7}</code></td><td>At least 10, 5 or 7 characters wide, on the left, right or in the middle, as for a table. Without <code>&lt;</code> or <code>&gt;</code>, numbers go to the right and text to the left. It works with decimals too: <code>{price:&gt;8.2f}</code></td></tr>
+<tr><td><code>{n:02}</code> <code>{x:06.2f}</code></td><td>A number with zeros in front, at least 2 or 6 characters wide, such as <code>05</code> and <code>003.50</code>; for a clock, <code>{t // 60}:{t % 60:02}</code></td></tr>
+<tr><td><code>\n</code>, <code>\t</code> and <code>\r</code></td><td>A new line, a tab and a carriage return</td></tr>
+<tr><td><code>\"</code> <code>\\</code> <code>\{</code> <code>\}</code></td><td>The character itself</td></tr>
+</table></div>
+
+<p>Text can also continue over several lines. Between three quotes, <code>"""</code>, it can hold plain quotes without <code>\</code>. Positions count characters from 0, and negative positions count from the end. <code>name[4..]</code> goes on to the end, and <code>name[..&lt;3]</code> is the first three characters. <code>+</code> joins two texts, and <code>line += "!"</code> adds to one.</p>
+<pre class="run">name := "Zoë Smith"
+print(name.length, name[0], name[-1], name[0..2], name[4..])
+print(name.upper(), name.find("Smith"), name.split(" "))
+print("Dr " + name[..&lt;3])
+print(name.replace("Smith", "Jones"), "Zo" in name)</pre>
+<pre class="out">9 Z h Zoë Smith
+ZOë SMITH 4 ["Zoë", "Smith"]
+Dr Zoë
+Zoë Jones true</pre>
+<div class="scroll"><table>
+<tr><th>On a text</th><th>What it gives</th></tr>
+<tr><td><code>.length</code></td><td>The number of characters</td></tr>
+<tr><td><code>.has(part)</code> <code>.starts_with(part)</code> <code>.ends_with(part)</code></td><td>True or false</td></tr>
+<tr><td><code>.is_digit()</code> <code>.is_letter()</code> <code>.is_space()</code></td><td>Whether there is something in the text and all of it is 0 to 9, letters, or spaces and line ends. Every character that is not plain ASCII, such as é, counts as a letter</td></tr>
+<tr><td><code>.find(part)</code></td><td>The position of the first match, or -1. <code>.find(part, 5)</code> starts at position 5</td></tr>
+<tr><td><code>.replace(old, new)</code></td><td>A copy with every match replaced</td></tr>
+<tr><td><code>.find_all("\d+")</code></td><td>A list of all parts that fit a pattern. If the pattern has several groups in <code>( )</code>, each match gives a list of them: <code>for [key, value] in line.find_all("(\w+)=(\d+)")</code></td></tr>
+<tr><td><code>.match("(\w+)=(\d+)")</code></td><td>The groups of the first match, or an empty list if there is none</td></tr>
+<tr><td><code>.matches("\w+")</code></td><td>Whether the whole text fits a pattern</td></tr>
+<tr><td><code>.replace_all("(\w+) (\w+)", "$2 $1")</code></td><td>A copy with every match of a pattern replaced; <code>$1</code> is the first group</td></tr>
+<tr><td><code>.trim()</code></td><td>A copy without spaces at the ends</td></tr>
+<tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters (A to Z only)</td></tr>
+<tr><td><code>.title()</code></td><td>A copy with each word starting with a capital: <code>"ana khan".title()</code> is <code>Ana Khan</code></td></tr>
+<tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
+<tr><td><code>.any(...)</code> <code>.all(...)</code> <code>.where(...)</code> <code>.map(...)</code> <code>.count(...)</code></td><td>Work on the characters, as on a list: <code>word.any(it in "aeiou")</code>. <code>.count("an")</code> counts how often a part is there</td></tr>
+<tr><td><code>.before("=")</code> <code>.after("=")</code></td><td>The part before or after the first match: <code>"size=10".after("=")</code> is <code>10</code></td></tr>
+<tr><td><code>.words()</code></td><td>A list of the words, without spaces, commas and other signs</td></tr>
+<tr><td><code>.repeat(3)</code></td><td>The text 3 times in a row; <code>"-" * 20</code> does the same</td></tr>
+<tr><td><code>.reverse()</code></td><td>A copy with the characters from last to first</td></tr>
+<tr><td><code>.code()</code></td><td>The number of the first character in Unicode: <code>"A".code()</code> is 65, and <code>char(65)</code> is <code>A</code></td></tr>
+<tr><td><code>.wrap(30)</code></td><td>A list of lines of at most 30 characters, with the words in order. A longer word gets a line of its own</td></tr>
+<tr><td><code>.bytes()</code></td><td>A list of the numbers the text is stored as (UTF-8)</td></tr>
+</table></div>
+
+<p>Patterns are the regular expressions of other languages: <code>\d</code> is a digit, <code>\w</code> a letter, digit or <code>_</code>, <code>\s</code> a space, <code>+</code> one or more, <code>*</code> any number, <code>?</code> perhaps one and <code>|</code> or. A brace is written <code>\{</code>, as in every text. Looking ahead with <code>(?=</code> and going back to a group with <code>\1</code> are not there.</p>
+<pre class="run">line := "tea=4 milk=12"
+print(line.find_all("\d+"), line.match("(\w+)=(\d+)"))
+for [name, count] in line.find_all("(\w+)=(\d+)"): print(name, int(count) * 2)
+print("tea".matches("[a-z]+"), line.replace_all("(\w+)=(\d+)", "$2 $1"))</pre>
+<pre class="out">["4", "12"] ["tea", "4"]
+tea 8
+milk 24
+true 4 tea 12 milk</pre>
+
+<h2 id="operators">Operators</h2>
+<div class="scroll"><table>
+<tr><th>Operators</th><th>Meaning</th></tr>
+<tr><td><code>+</code> <code>-</code> <code>*</code></td><td>Add, subtract, multiply</td></tr>
+<tr><td><code>/</code></td><td>Divide; always gives a decimal</td></tr>
+<tr><td><code>//</code></td><td>Divide whole numbers and round down</td></tr>
+<tr><td><code>%</code></td><td>Remainder of whole numbers</td></tr>
+<tr><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Compare two values; text is compared character by character</td></tr>
+<tr><td><code>0 &lt;= x &lt; 10</code></td><td>Several comparisons in the same direction. A function call in the middle needs a name first</td></tr>
+<tr><td><code>x in 1..10</code></td><td>True when x is from 1 to 10. <code>1..&lt;10</code> leaves out 10</td></tr>
+<tr><td><code>x in items</code></td><td>True when a list has the item, a map has the key or a text has the part. <code>x not in items</code> is the opposite</td></tr>
+<tr><td><code>and</code> <code>or</code> <code>not</code></td><td>Combine true and false</td></tr>
+<tr><td><code>&amp;</code> <code>|</code> <code>^</code> <code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>Work on the bits of whole numbers: and, or, either but not both, move left, move right</td></tr>
+</table></div>
+<pre class="run">print(10 / 4, 7 // 2, -7 // 2, 7 % 3)
+print(5 in 1..5, 5 in 1..&lt;5)
+print(2 + 3 * 4, (2 + 3) * 4)</pre>
+<pre class="out">2.5 3 -4 1
+true false
+14 20</pre>
+<p>From first to last, Kurz works out: minus signs, then <code>* / // %</code>, then <code>+ -</code>, then comparisons and <code>in</code>, then <code>not</code>, <code>and</code>, <code>or</code>. Use brackets to change the order.</p>
+
+<h2 id="if">Choices</h2>
+<p>Put one statement after the colon, or several on indented lines below it.</p>
+<pre class="run">age := 15
+if age &lt; 13:
+    print("child")
+elif age &lt; 20:
+    print("teenager")
+else:
+    print("adult")</pre>
+<pre class="out">teenager</pre>
+<p><code>elif</code> is short for <code>else if</code>, which works too. An <code>if</code> can also give a value. It then needs an <code>else</code>.</p>
+<pre class="run">age := 15
+ticket := if age &lt; 18: 5 else: 9
+print("Ticket: {ticket}")</pre>
+<pre class="out">Ticket: 5</pre>
+
+<p>In a test, text, a list or a map counts as true if there is something in it.</p>
+<pre class="run">names := ["Ana"]
+missing := ""
+if names and not missing: print("ready")</pre>
+<pre class="out">ready</pre>
+
+<p><code>match</code> picks the first case that fits. A case is one or more values, a range or a comparison. Like <code>if</code>, it can also give a value. It works with <a href="#cases">models of several kinds</a> too.</p>
+<pre class="run">for n in [0, 2, 7, 40]:
+    size := match n:
+        0: "none"
+        1, 2: "few"
+        3..9: "some"
+        else: "many"
+    print(n, size)</pre>
+<pre class="out">0 none
+2 few
+7 some
+40 many</pre>
+
+<h2 id="loops">Loops</h2>
+<p><code>for</code> counts through whole numbers. <code>1..3</code> includes the 3; <code>1..&lt;3</code> stops before it. If the first number is larger, the loop does not run. Add <code>by</code> to count in other steps, or backwards.</p>
+<pre class="run">for n in 1..3: print("{n} squared is {n * n}")</pre>
+<pre class="out">1 squared is 1
+2 squared is 4
+3 squared is 9</pre>
+<pre class="run">for n in 10..0 by -5: print(n)</pre>
+<pre class="out">10
+5
+0</pre>
+<p><code>for</code> also goes through the items of a list, the keys of a map or the characters of a text. With two names, you get the position and the item, or the key and the value.</p>
+<pre class="run">for [start, end] in [[1, 3], [8, 10]]: print(end - start)</pre>
+<pre class="out">2
+2</pre>
+<p>Names in <code>[ ]</code> take the items of each list, as above, and names in <code>( )</code> those of each <a href="#records">tuple</a>. Two names without brackets give the position and the item.</p>
+<pre class="run">for i, name in ["Ana", "Bo"]: print(i, name)</pre>
+<pre class="out">0 Ana
+1 Bo</pre>
+<p><code>while</code> repeats as long as its test is true.</p>
+<pre class="run">number := 100
+steps := 0
+while number &gt; 1:
+    number = number // 2
+    steps++
+print(steps)</pre>
+<pre class="out">6</pre>
+<p><code>break</code> leaves the loop, and <code>continue</code> goes on with the next round.</p>
+<pre class="run">for n in 1..100:
+    if n % 2 == 1: continue
+    if n &gt; 6: break
+    print(n)</pre>
+<pre class="out">2
+4
+6</pre>
+
+<h2 id="lists">Lists</h2>
+<p>A list holds any number of items of one type. Positions start at 0, and <code>-1</code> is the last item.</p>
+<pre class="run">numbers := [5, 2, 9]
+numbers.add(4)
+numbers[0] = 7
+print(numbers, numbers.length, numbers[-1], numbers[0..1])
+print(numbers.sort(), numbers.sum(), 9 in numbers)</pre>
+<pre class="out">[7, 2, 9, 4] 4 4 [7, 2]
+[2, 4, 7, 9] 22 true</pre>
+<p>Some list functions take a small function, written <code>x =&gt; ...</code>. Inside such a call, <code>.age</code> is short for the <code>age</code> of each item: <code>people.map(.age)</code> means <code>people.map(x =&gt; x.age)</code>, and <code>people.sort(-.age)</code> puts the oldest first. <code>it</code> is each item: <code>numbers.where(it &gt; 4)</code> means <code>numbers.where(x =&gt; x &gt; 4)</code>. It belongs to the nearest call that takes a function, and cannot be the name of a variable.</p>
+<pre class="run">numbers := [5, 2, 9]
+print(numbers.map(x =&gt; x * 10))
+print(numbers.where(x =&gt; x &gt; 4), numbers.any(x =&gt; x &gt; 8), numbers.all(x =&gt; x &gt; 8))
+print(numbers.sort(x =&gt; -x), numbers.sum(x =&gt; x / 2))
+print(numbers.where(it &gt; 4), numbers.map(it * it))</pre>
+<pre class="out">[50, 20, 90]
+[5, 9] true false
+[9, 5, 2] 8.0
+[5, 9] [25, 4, 81]</pre>
+<div class="scroll"><table>
+<tr><th>On a list</th><th>What it does</th></tr>
+<tr><td><code>.length</code></td><td>The number of items</td></tr>
+<tr><td><code>.add(item)</code> <code>.add_all(list)</code></td><td>Adds to the end; <code>items += list</code> is the same as <code>.add_all</code>, and <code>a + b</code> makes a new list with the items of both</td></tr>
+<tr><td><code>.first()</code> <code>.last()</code></td><td>The same as <code>items[0]</code> and <code>items[-1]</code></td></tr>
+<tr><td><code>.insert(position, item)</code></td><td>Adds before that position</td></tr>
+<tr><td><code>.pop()</code> <code>.pop(position)</code></td><td>Takes the last item, or the one at a position, out and gives it back. <code>.remove_last()</code> and <code>.remove_at(position)</code> do the same</td></tr>
+<tr><td><code>.find(item)</code></td><td>The position of the first match, or -1</td></tr>
+<tr><td><code>.sort()</code> <code>.reverse()</code> <code>.copy()</code></td><td>Gives a new list and leaves the old one as it was</td></tr>
+<tr><td><code>.join(", ")</code></td><td>Joins the items into one text</td></tr>
+<tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result. With two names you also get the position: <code>items.map((i, x) =&gt; i * x)</code>. The other functions below that take a function can do this too</td></tr>
+<tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test. As in <code>if</code>, empty text and empty lists do not pass: <code>lines.where(it.trim())</code></td></tr>
+<tr><td><code>.any(x =&gt; ...)</code> <code>.all(x =&gt; ...)</code></td><td>Whether any or all items pass a test</td></tr>
+<tr><td><code>.sum()</code> <code>.sum(x =&gt; ...)</code></td><td>Adds up the items or the results</td></tr>
+<tr><td><code>.sort(x =&gt; ...)</code></td><td>Sorts by the result. <code>people.sort(-.age, .name)</code> sorts by age, and by name where the age is the same</td></tr>
+<tr><td><code>.heap_push(item)</code> <code>.heap_pop()</code></td><td>Keeps the list as a priority queue: <code>heap_pop</code> takes out the smallest item. Tuples, records and models compare by their values in order</td></tr>
+<tr><td><code>.min()</code> <code>.max()</code> <code>.max(x =&gt; ...)</code></td><td>The smallest or largest item, or the item with the smallest or largest result</td></tr>
+<tr><td><code>.average()</code> <code>.average(x =&gt; ...)</code></td><td>The average of the items or the results</td></tr>
+<tr><td><code>.top(3)</code> <code>.top()</code></td><td>The 3 largest items, or all of them, largest first</td></tr>
+<tr><td><code>.count()</code> <code>.count(x =&gt; ...)</code></td><td>A map with how often each item or result is there. With a test, such as <code>x =&gt; x &gt; 5</code>, the number of items that pass</td></tr>
+<tr><td><code>.group(x =&gt; ...)</code></td><td>A map with a list of the items for each result</td></tr>
+<tr><td><code>.by(.id)</code></td><td>A map that finds each item by its <code>id</code></td></tr>
+<tr><td><code>.unique()</code></td><td>A new list with each item once</td></tr>
+<tr><td><code>.flat()</code></td><td>One list with the items of all the lists in it</td></tr>
+<tr><td><code>.chunks(3)</code></td><td>A list of lists with 3 items each; the last can have fewer</td></tr>
+</table></div>
+<pre class="run">words := "the cat and the dog".words()
+print(words.count(), words.max(.length))
+print(words.group(.length))</pre>
+<pre class="out">{the = 2, cat = 1, and = 1, dog = 1} the
+{3 = ["the", "cat", "and", "the", "dog"]}</pre>
+<pre class="run">people := [(id = 7, name = "Ana"), (id = 9, name = "Bo")]
+print(people.by(.id)[9].name)
+print([3, 1, 3].unique(), [[1, 2], [3]].flat(), [1..5].chunks(2))
+
+jobs: [int] = []
+for n in [5, 2, 8]: jobs.heap_push(n)
+print(jobs.heap_pop(), jobs.heap_pop())</pre>
+<pre class="out">Bo
+[3, 1] [1, 2, 3] [[1, 2], [3, 4], [5]]
+2 5</pre>
+<p>A range in brackets is a list too.</p>
+<pre class="run">print([1..5], (1..5).map(x =&gt; x * x), [0..20 by 5])</pre>
+<pre class="out">[1, 2, 3, 4, 5] [1, 4, 9, 16, 25] [0, 5, 10, 15, 20]</pre>
+<p><code>[0] * 5</code> is a list with the same item five times. It works for numbers, text, true and false, and <a href="#cases">kinds</a> that hold nothing, such as <code>[Empty] * 5</code>.</p>
+<p>Lists, maps and models are shared, not copied, when you store them in another variable or give them to a function. Use <code>.copy()</code> for a separate list or map.</p>
+
+<h2 id="maps">Maps</h2>
+<p>A map finds a value by its key. Keys are text, whole numbers or <a href="#records">tuples</a> of them, and stay in the order they were added.</p>
+<pre class="run">ages := {"Ana" = 30, "Bo" = 25}
+ages.Cy = 41
+ages.Bo++
+for name, age in ages: print(name, age)
+print("Ana" in ages, ages.get("Dee", 0), ages.length)</pre>
+<pre class="out">Ana 30
+Bo 26
+Cy 41
+true 0 3</pre>
+<p>Write <code>=</code> between each key and its value. A key that is a simple word needs no quotes; use quotes when it has spaces or signs. You can leave out the comma at the end of a line, in maps and in lists.</p>
+<pre class="run">user := {
+    name = "Ana"
+    city = "Lahore"
+    "full name" = "Ana Khan"
+}
+print(user.name, user)</pre>
+<pre class="out">Ana {name = "Ana", city = "Lahore", "full name" = "Ana Khan"}</pre>
+<p class="note">A word without quotes is the key itself: <code>{key = 30}</code> has the key <code>"key"</code>. To use the value of a variable as the key, put it in brackets: if <code>who</code> holds <code>"Ana"</code>, <code>{(who) = 30}</code> has the key <code>"Ana"</code>. Numbers work as keys too: <code>{1 = "one"}</code>. Inside <code>{ }</code>, <code>:</code> only appears in types, such as <code>{text: int}</code>.</p>
+<div class="scroll"><table>
+<tr><th>On a map</th><th>What it does</th></tr>
+<tr><td><code>ages.Ana</code></td><td>The value; stops the program if the key is missing. For a key in a variable, with spaces or signs, or a number, use brackets: <code>ages[name]</code>, <code>ages["full name"]</code>, <code>squares[2]</code>. <code>ages["Ana"]</code> is the same as <code>ages.Ana</code></td></tr>
+<tr><td><code>ages.Ana += 1</code></td><td>Adds to the value. A missing key starts from 0. <code>-=</code> and <code>++</code> work too</td></tr>
+<tr><td><code>groups[key].add(x)</code></td><td>Adds to the list kept under the key. A missing key starts with an empty list, so <code>for word in words: groups[word[0..0]].add(word)</code> groups words by their first letter</td></tr>
+<tr><td><code>sales[shop][item] += 1</code></td><td>Changes a map inside a map. The inner map starts empty if it is missing; reading a missing key still stops the program</td></tr>
+<tr><td><code>.get(key, other)</code></td><td>The value, or the other one if the key is missing</td></tr>
+<tr><td><code>.remove(key)</code></td><td>Removes the key and gives back whether it was there</td></tr>
+<tr><td><code>seen.add(key)</code></td><td>Uses the map as a set: it holds only keys. Test with <code>key in seen</code></td></tr>
+<tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
+<tr><td><code>.length</code> <code>.copy()</code></td><td>The number of keys, and a separate copy</td></tr>
+<tr><td><code>.map(x =&gt; ...)</code></td><td>The same keys, with each value changed</td></tr>
+<tr><td><code>.sort()</code> <code>.top(3)</code> <code>.top()</code></td><td>A copy in the order of its keys, or with the largest values first</td></tr>
+</table></div>
+<pre class="run">counts := {}
+for word in "red blue red".words(): counts[word]++
+for word, count in counts.top(): print(word, count)</pre>
+<pre class="out">red 2
+blue 1</pre>
+
+<h2 id="functions">Functions</h2>
+<p>Write the name, its inputs, then <code>=</code>. A function gives back its last value.</p>
+<pre class="run">area(width, height) = width * height
+
+grade(score) =
+    if score &gt;= 80: return "A"
+    if score &gt;= 60: return "B"
+    "C"
+
+print(area(3, 4), area(1.5, 2))
+print(grade(72))</pre>
+<pre class="out">12 3.0
+B</pre>
+<ul>
+<li>Use <code>return</code> to finish early.</li>
+<li>Functions can be used before the line where they are written, and can call themselves.</li>
+<li>One function can work with several types, like <code>area</code> above.</li>
+<li>To require a type, add it after the input: <code>half(x: float) = x / 2</code>.</li>
+<li>Kurz works out what a function gives back. You can also write it after the inputs, before the <code>=</code>, and the compiler checks it: <code>half(x: float): float = x / 2</code>. <code>nothing</code> there means that it gives nothing back.</li>
+<li>An input can have a value for when it is left out. Such inputs come last.</li>
+<li>A function can read the main program's variables. <code>:=</code> inside a function makes a separate variable of its own.</li>
+</ul>
+<pre class="run">greet(name, greeting = "Hello") = "{greeting}, {name}!"
+print(greet("Ana"), greet("Bo", "Hi"))</pre>
+<pre class="out">Hello, Ana! Hi, Bo!</pre>
+<h3>Inputs: copied or shared</h3>
+<p>Numbers, <code>true</code> and <code>false</code>, and text are copied: changing an input inside a function does not change it outside. Lists, maps and models are shared: a function that adds to a list changes the caller's list too. Giving an input a whole new value only changes the function's own name for it.</p>
+<p>Functions are written with <code>=</code>. Out of habit from Python, <code>area(r):</code> is accepted too and means the same.</p>
+<pre class="run">change(count, words, other) =
+    count += 1
+    words.add("new")
+    other = ["replaced"]
+
+count := 1
+words := ["old"]
+other := ["kept"]
+change(count, words, other)
+print(count, words, other)</pre>
+<pre class="out">1 ["old", "new"] ["kept"]</pre>
+<p>To give a function a list it may change without touching yours, pass a copy: <code>change(count, words.copy(), other)</code>.</p>
+<h3>Variables that keep their value</h3>
+<p>Normally a function's variables start again at each call. Write <code>keep</code> before one to give it its first value only once; after that it keeps its value from one call to the next.</p>
+<pre class="run">next_ticket() =
+    keep number := 0
+    number++
+    "ticket {number}"
+
+print(next_ticket(), next_ticket(), next_ticket())</pre>
+<pre class="out">ticket 1 ticket 2 ticket 3</pre>
+<ul>
+<li>A type can be written too: <code>keep seen: [text] = []</code>.</li>
+<li>In a model's function, the kept variable is shared by all items of the model.</li>
+<li><code>keep</code> only works inside functions, and only has this meaning right before a name and <code>:=</code>, so it can still be the name of a variable.</li>
+<li>Use it sparingly: a function that remembers things can give a different answer each time, which makes it harder to read and test.</li>
+</ul>
+<pre class="run">factorial(n) = if n &lt;= 1: 1 else: n * factorial(n - 1)
+print(factorial(10))</pre>
+<pre class="out">3628800</pre>
+<h3>Functions as values</h3>
+<p>You can store a function in a variable, a list or a map, and give it to another function. Use the name of a function without brackets, or write a small one on the spot with <code>=&gt;</code>.</p>
+<pre class="run">twice(action, x) = action(action(x))
+triple(x) = x * 3
+
+double := x =&gt; x * 2
+print(twice(double, 5), twice(triple, 5), [1, 2].map(triple))
+
+actions := {"add" = (a, b) =&gt; a + b, "subtract" = (a, b) =&gt; a - b}
+for name, action in actions: print(name, action(6, 2))</pre>
+<pre class="out">20 45 [3, 6]
+add 8
+subtract 4</pre>
+<p>A small function remembers the inputs and variables of the function it was made in.</p>
+<pre class="run">make_adder(amount) = x =&gt; x + amount
+
+add_five := make_adder(5)
+print(add_five(1), make_adder(100)(1))</pre>
+<pre class="out">6 101</pre>
+<h3>Functions inside functions</h3>
+<p>A helper that only one function needs can be written inside it. It can read the variables of the function around it, and call itself.</p>
+<pre class="run">bill(prices: [float], tax) =
+    with_tax(price) = price + price * tax / 100
+    prices.map(with_tax).sum()
+
+print(bill([10.0, 20.0], 10))</pre>
+<pre class="out">33.0</pre>
+<p>It cannot set those variables, only those of the main program. Let it give back a value, or change a list, map or model.</p>
+<h3>Small functions with several lines</h3>
+<p>End the line with <code>=&gt;</code> and put the statements in an indented block under it. The last value is given back.</p>
+<pre class="run">greet := name =&gt;
+    print("Hello {name}")
+    print("Welcome")
+
+is_big := (x: float) =&gt;
+    half := x / 2
+    half &gt; 2
+
+greet("Ana")
+print([1, 5, 9].where(is_big))</pre>
+<pre class="out">Hello Ana
+Welcome
+[5, 9]</pre>
+<ul>
+<li>With no inputs, write <code>() =&gt; ...</code>.</li>
+<li>A block cannot start inside brackets, so give such a function a name first, like <code>is_big</code> above.</li>
+<li>Remembered values are the ones from when the small function was made. Variables of the main program, apart from those of a <code>for</code> loop, are read each time it is called.</li>
+</ul>
+
+<h2 id="models">Models</h2>
+<p>A model is your own type. Give each field a type and, if you like, a value to start with. Functions inside a model use its fields and its other functions by name, and <code>self</code> is the whole item. If the main program has a function with the same name, the model's own comes first.</p>
+<pre class="run">model Account:
+    owner: text
+    balance: float = 0
+    history: [text] = []
+    deposit(amount) =
+        check(amount &gt; 0, "the amount must be above zero")
+        balance += amount
+        history.add("deposit {amount}")
+
+ana := Account("Ana")
+bo := Account("Bo", 50)
+ana.deposit(20)
+print("{ana.owner} has {ana.balance:.2f}", ana.history)
+print([ana, bo].sort(.balance).map(.owner), [ana, bo].sum(.balance))</pre>
+<pre class="out">Ana has 20.00 ["deposit 20"]
+["Ana", "Bo"] 70.0</pre>
+<p>The inputs can be named, which leaves out the ones between: <code>Account("Bo", history = ["old"])</code>. A model with functions called <code>plus</code>, <code>minus</code>, <code>times</code> or <code>divided</code> works with <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code>.</p>
+<pre class="run">model Vector:
+    x, y: float
+    plus(other: Vector) = Vector(x + other.x, y + other.y)
+    times(size: float) = Vector(x * size, y * size)
+
+print(Vector(1, 2) + Vector(3, 0) * 2)</pre>
+<pre class="out">Vector(x = 7.0, y = 2.0)</pre>
+<p><code>print</code> and text show an item with its fields:</p>
+<pre class="run">model Point:
+    x, y: int = 0
+
+print(Point(3, 4), [Point()])
+print("start at {Point(1, 2)}")</pre>
+<pre class="out">Point(x = 3, y = 4) [Point(x = 0, y = 0)]
+start at Point(x = 1, y = 2)</pre>
+<p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
+<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>; <code>next: Item = nothing</code> means the same. Without types, it is <code>model Item(name, next = nothing)</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and so does giving nothing to an input, a field or a list written as <code>Item</code>.</p>
+<pre class="run">model Item:
+    name: text
+    next: Item or nothing
+
+first := Item("tea", Item("milk", Item("cake")))
+item := first
+while item:
+    print(item.name)
+    item = item.next
+print(first.next.next.next == nothing)</pre>
+<pre class="out">tea
+milk
+cake
+true</pre>
+
+<p>Kurz can also work out the types of the fields, from how the model is used. Then the fields fit on one line, and the functions, if there are any, follow in a block. Models that are read from JSON or saved in a table need their types written.</p>
+<pre class="run">model Point(x, y = 0)
+
+model Route(points = []):
+    add(x, y) = points.add(Point(x, y))
+    length() = points.length
+
+route := Route()
+route.add(3, 4)
+print(Point(5), route.points, route.length())</pre>
+<pre class="out">Point(x = 5, y = 0) [Point(x = 3, y = 4)] 1</pre>
+<h3 id="rules">Rules</h3>
+<p>A <code>check</code> line in a model is a rule that always has to hold. A second input is the message; without one, the message shows the rule.</p>
+<pre class="run">model Account:
+    owner: text
+    balance: int = 0
+    check(balance &gt;= 0, "{owner} does not have that much")
+
+    withdraw(amount) = balance -= amount
+
+account := Account("Ana", 50)
+try: account.withdraw(80)
+catch problem: print(problem)
+print(account.balance)</pre>
+<pre class="out">Ana does not have that much
+50</pre>
+<p>Rules are checked when a model is made, also from JSON; when one of its fields is set from outside; and when one of its functions, called from outside, has ended. Inside its own functions a rule may be broken on the way. If a rule is broken, the fields get their old values back, and the program stops with the message unless <code>try</code> catches it.</p>
+<p>Two things a rule does not see: a list or map in a field that is changed directly, as in <code>order.items.add(x)</code>, so change those in a function of the model; and a function that stops halfway with another error, which leaves the changes that it made. A list or map that was changed itself also stays changed.</p>
+<h3 id="cases">Several kinds of value</h3>
+<p>When a value is one of several kinds, write each kind on a line of its own, with what it holds in brackets. <code>match</code> finds the kind and gives names to what is in it; <code>_</code> stands for a part that is not needed. If a <code>match</code> leaves out a kind, the compiler says which.</p>
+<pre class="run">model Shape:
+    Circle(radius: float)
+    Box(width: float, height: float)
+    Empty
+
+area(shape: Shape) =
+    match shape:
+        Circle(r): PI * r * r
+        Box(w, h): w * h
+        Empty: 0.0
+
+shapes := [Box(2, 3), Circle(1), Empty]
+for shape in shapes: print("{shape}: {area(shape):.2f}")
+print(shapes.count(it is Box), shapes[1] is not Empty)
+if shapes[0] is Box: print(shapes[0].width)</pre>
+<pre class="out">Box(width = 2.0, height = 3.0): 6.00
+Circle(radius = 1.0): 3.14
+Empty: 0.00
+1 true
+2.0</pre>
+<p>Kinds can also share a line: <code>model Light: Red, Green</code>. Such a model can also have functions, and a pattern can look inside a value: <code>Box(_, 0.0): "flat"</code>. Using a field of another kind stops the program with a message.</p>
+<pre class="run">model Light:
+    Red, Yellow, Green
+    next() =
+        match self:
+            Red: Green
+            Yellow: Red
+            Green: Yellow
+
+print(Red.next(), Green.next() == Yellow, Red in [Yellow, Green])</pre>
+<pre class="out">Green true false</pre>
+<h3>Comparing</h3>
+<p>Lists, maps and models are equal if they hold the same. The order of the keys in a map does not matter.</p>
+<pre class="run">model Point:
+    x, y: int
+
+print(Point(1, 2) == Point(1, 2), [1, 2] == [2, 1], {a = 1, b = 2} == {b = 2, a = 1})
+print(Point(3, 4) in [Point(1, 2), Point(3, 4)])</pre>
+<pre class="out">true false true
+true</pre>
+<h3 id="records">Tuples and records</h3>
+<p>For two or three values that belong together, write them in brackets: a tuple. A function can give several values back this way. Tuples compare by their first value, then by the next, and cannot be changed. They can be the keys of a map: <code>cells[(row, column)] = 5</code>, <code>if (row, column) in cells:</code>.</p>
+<pre class="run">bounds(numbers) = (numbers.min(), numbers.max())
+
+low, high := bounds([4, 9, 2])
+print(low, high)
+pairs := [(3, "Bo"), (1, "Ana")]
+for (count, name) in pairs.sort(): print(name, count)
+print(pairs[0][1])
+for (name, age) in zip(["Ana", "Bo"], [30, 25]): print(name, age)</pre>
+<pre class="out">2 9
+Ana 1
+Bo 3
+Bo
+Ana 30
+Bo 25</pre>
+<p><code>zip(a, b)</code> puts the items of two lists in pairs, up to the end of the shorter one.</p>
+<p>When the values should have names, use a record, which needs no model: write each field's name and value in brackets. Kurz works out the types of the fields. Records with the same field names have the same type, so they can share a list.</p>
+<pre class="run">queue := [(distance = 4, node = "B"), (distance = 1, node = "C")]
+queue.add((distance = 3, node = "D"))
+nearest := queue.min(.distance)
+print(nearest.node, queue.sort(.distance).map(.node))
+print(nearest)</pre>
+<pre class="out">C ["C", "D", "B"]
+(distance = 1, node = "C")</pre>
+<p>Use a model when the item has functions, fields with values to start with, or is read from JSON or a table.</p>
+
+<h2 id="tests">Tests</h2>
+<p>A test checks that your code does what you expect. Write tests in the same file as the code: the word <code>test</code>, a name in quotes, then one or more <code>check</code>s. Run them with <code>.\kurz test example.kurz</code>.</p>
+<pre class="test">MAX :: 100
+
+add(a, b) = a + b
+limit(n) = if n &gt; MAX: MAX else: n
+
+test "add works": check(add(2, 3) == 5)
+
+test "limit keeps small numbers":
+    n := limit(40)
+    check(n == 40)
+
+test "limit stops at the maximum": check(limit(500) == 500)</pre>
+<pre class="out">passed  add works
+passed  limit keeps small numbers
+FAILED  limit stops at the maximum, line 12: limit(500) == 500
+        left: 100, right: 500
+2 passed, 1 failed</pre>
+<p>A failed check shows both values it compared. A test stops at its first problem, including errors such as dividing by zero, and the other tests still run. If any test fails, the exit code is 1.</p>
+<ul>
+<li><code>run</code> and <code>build</code> leave tests out, so they do not make your program slower or bigger. Their code is not fully checked then either.</li>
+<li>The main program does not run during tests. They can use your functions, your models, and constants with fixed values, such as <code>MAX :: 100</code>. Make any other values inside the test.</li>
+<li>Add a message if you like: <code>check(total == 5, "wrong total")</code>.</li>
+<li>Lists, maps and models are compared by what they hold: <code>check(items == [1, 2])</code>.</li>
+<li><code>test</code> is not a keyword, so you can still use it as a name.</li>
+</ul>
+
+<h2 id="standard">Standard library</h2>
+<p>These come with Kurz and are always there, like <code>print</code>: just call them. Only the parts you use go into your program, and your own function or variable with the same name always comes first, so the library never takes a name from you. Writing <code>use time</code> to show where things come from is allowed and changes nothing.</p>
+<p>Everything else is a <a href="#packages">package</a>, which always needs <code>kurz install</code> and a <code>use</code> line. So there is one rule: <strong>no <code>use</code> line means it comes with Kurz.</strong> <code>kurz search</code> finds both.</p>
+<div class="scroll"><table>
+<tr><th>Part</th><th>What it gives</th><th>Like Python's</th></tr>
+<tr><td><a href="#time">Dates and times</a></td><td><code>now()</code> <code>today()</code> <code>parse_time(text)</code> and a <code>Time</code> to add to and compare</td><td><code>datetime</code></td></tr>
+<tr><td><a href="#math">Maths</a></td><td><code>sqrt</code> <code>power</code> <code>abs</code> <code>round</code> <code>floor</code> <code>ceil</code> <code>sin</code> <code>cos</code> <code>log</code> <code>PI</code></td><td><code>math</code></td></tr>
+<tr><td><a href="#screen">The terminal</a></td><td><code>screen()</code> <code>read_key()</code> and areas with boxes, lists, tables and charts</td><td><code>curses</code>, or Textual</td></tr>
+<tr><td><a href="#json">JSON</a></td><td><code>to_json(value)</code> <code>from_json(text, Type)</code></td><td><code>json</code></td></tr>
+<tr><td><a href="#tables">Tables</a></td><td>A database in a file: <code>table("app.db", Model)</code></td><td><code>sqlite3</code></td></tr>
+<tr><td><a href="#web">The web</a></td><td>Servers with <code>serve</code>, and asking other servers with <code>fetch</code> and <code>send</code></td><td><code>http.server</code> <code>urllib</code>, or Flask and Requests</td></tr>
+<tr><td><a href="#files">Files and programs</a></td><td><code>read</code> <code>write</code> <code>read_csv</code> <code>read_bytes</code> <code>write_bytes</code> <code>run_program</code> <code>arguments()</code></td><td><code>os</code> <code>csv</code> <code>subprocess</code> <code>sys.argv</code></td></tr>
+<tr><td><a href="#tests">Tests</a></td><td><code>test "name":</code> and <code>check</code>, run with <code>kurz test</code></td><td><code>unittest</code>, or pytest</td></tr>
+<tr><td><a href="#builtins">Input and random</a></td><td><code>ask</code> <code>ask_number</code> <code>random(1, 6)</code></td><td><code>input</code> <code>random</code></td></tr>
+<tr><td><a href="#c">C code</a></td><td><code>use "tools.c":</code> with the functions you need</td><td><code>ctypes</code></td></tr>
+</table></div>
+<p>The parts written in Kurz are in the <code>lib</code> folder, where you can read them: <code>lib/time.kurz</code>, <code>lib/math.kurz</code>, <code>lib/screen.kurz</code>, <code>lib/web.kurz</code> and <code>lib/tables.kurz</code>. JSON, <code>table(...)</code> and files are built into the compiler, because they work with the types of your models.</p>
+
+<h2 id="builtins">Built-in functions</h2>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>print(a, b, ...)</code></td><td>Shows the values with a space between them, then starts a new line. <code>print(*items)</code> shows the items of a list the same way</td></tr>
+<tr><td><code>ask("Name? ")</code></td><td>Shows the question and gives back the typed text</td></tr>
+<tr><td><code>ask_number("Age? ")</code></td><td>Gives back a whole number, asking again until it gets one</td></tr>
+<tr><td><code>min(a, b)</code> <code>max(a, b)</code></td><td>The smallest or largest of two or more values</td></tr>
+<tr><td><code>random(1, 6)</code></td><td>Gives a random whole number from 1 to 6, both included. Not suitable for passwords or security</td></tr>
+<tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. Without a message, it shows the code that was checked and the values it compared</td></tr>
+<tr><td><code>fail("message")</code></td><td>Stops the program with the message and the line number</td></tr>
+<tr><td><code>fail(404, "message")</code></td><td>The same, and a web server answers with this status (400 to 599) and the message</td></tr>
+<tr><td><code>exit("message")</code> <code>exit(0)</code></td><td>Ends the program with a message for the user, or with an exit code</td></tr>
+</table></div>
+<pre class="code">name := ask("Name? ")
+age := ask_number("Age? ")
+check(age in 0..130, "that age is not possible")
+print("{name} will be {age + 1} next year")</pre>
+
+<h2 id="files">Files and programs</h2>
+<pre class="run">write("notes.txt", "first\nsecond\n")
+for line in read("notes.txt").lines(): print(line)
+print(delete_file("notes.txt"), file_exists("notes.txt"))</pre>
+<pre class="out">first
+second
+true false</pre>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>read(path)</code></td><td>The text in a file</td></tr>
+<tr><td><code>read(path, other)</code></td><td>The text in a file, or other if there is no such file: <code>read("todo.json", "[]")</code></td></tr>
+<tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
+<tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
+<tr><td><code>append(path, text)</code></td><td>Adds to the end of a file, and creates it if needed</td></tr>
+<tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/kurz-lang/examples/blob/main/picture.kurz">picture.kurz</a> makes a picture</td></tr>
+<tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
+<tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
+<tr><td><code>arguments()</code></td><td>A list of what was typed after the program's name</td></tr>
+<tr><td><code>run_program(["git", "status"])</code></td><td>Runs another program and gives back its exit code, or -1 if it cannot start</td></tr>
+<tr><td><code>run_with_files(command, input, output)</code></td><td>The same, with its input read from a file (<code>""</code> for none) and everything it shows saved to a file</td></tr>
+<tr><td><code>warn("message")</code></td><td>Shows a message on the error output</td></tr>
+</table></div>
+
+<h3>Programs in several files</h3>
+<p>Put <code>use "bank.kurz"</code> at the top of a file to use the functions, models and <code>::</code> constants of another one. The path starts from the folder of the file that says <code>use</code>. The main program of the other file does not run.</p>
+<pre class="plan">use "bank.kurz"
+
+ana := Account("Ana")
+ana.deposit(20)</pre>
+
+<h2 id="packages">Packages</h2>
+<p>A package is a library that someone else wrote. Get one with <code>kurz install</code>, then use it with one line:</p>
+<pre class="shell">kurz install money            # a package from the list
+kurz install ana/money        # or straight from GitHub
+kurz install ana/money@v1.2   # a tag, branch or commit</pre>
+<pre class="plan">use money
+
+print(convert(20, "EUR", "USD"))</pre>
+<p>The package goes into the folder <code>packages</code> of your project, and <code>packages.txt</code> notes its exact version. Keep <code>packages.txt</code> with your program: on another computer, <code>kurz install</code> gets the same versions, and <code>kurz run</code> gets any that are missing by itself. The folder <code>packages</code> does not need to be saved, so Kurz tells git to leave it out.</p>
+<div class="scroll"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>kurz install money</code></td><td>Gets a package, and the packages it needs</td></tr>
+<tr><td><code>kurz install</code></td><td>Gets every package that <code>packages.txt</code> names, at its version</td></tr>
+<tr><td><code>kurz update</code> <code>kurz update money</code></td><td>Gets the newest version of every package, or of one</td></tr>
+<tr><td><code>kurz remove money</code></td><td>Removes a package</td></tr>
+<tr><td><code>kurz search word</code></td><td>Searches the list of packages</td></tr>
+</table></div>
+<ul>
+<li>A program only gets the parts of a package that it uses, so packages do not make it bigger or slower.</li>
+<li>If a package and your program, or two packages, have something with the same name, Kurz says so before the program runs.</li>
+<li>Packages are downloaded with <a href="https://git-scm.com">git</a>.</li>
+<li>The <a href="#standard">standard library</a>, such as dates, JSON, tables and the web, needs no <code>use</code> line. <code>kurz install json</code> says so.</li>
+</ul>
+<h3>Making a package</h3>
+<p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.kurz</code>. The repository can also be called <code>kurz-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.kurz"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
+<p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to <a href="https://github.com/kurz-lang/kurz/blob/main/package-list.txt">package-list.txt</a> with a pull request.</p>
+
+<h2 id="time">Dates and times</h2>
+<p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>
+<pre class="run">start := parse_time("2026-12-21 14:30")
+print(start.text(), start.weekday(), start.month_name())
+
+due := start.add_days(30)
+print(due.date(), start.days_until(due), due.after(start))
+print(Time(2024, 1, 31).add_months(1).date())</pre>
+<pre class="out">2026-12-21 14:30:00 Monday December
+2027-01-20 30 true
+2024-02-29</pre>
+<div class="scroll"><table>
+<tr><th>Method</th><th>What it gives</th></tr>
+<tr><td><code>text()</code> <code>date()</code> <code>clock()</code></td><td><code>"2026-12-21 14:30:00"</code>, <code>"2026-12-21"</code>, <code>"14:30"</code></td></tr>
+<tr><td><code>weekday()</code> <code>month_name()</code></td><td><code>"Monday"</code>, <code>"December"</code></td></tr>
+<tr><td><code>add_seconds(n)</code> <code>add_minutes(n)</code> <code>add_hours(n)</code> <code>add_days(n)</code></td><td>A new time; <code>n</code> can be below zero</td></tr>
+<tr><td><code>add_months(n)</code> <code>add_years(n)</code></td><td>A new time. A day that the month does not have becomes its last day, so January 31 plus one month is February 28 or 29</td></tr>
+<tr><td><code>days_until(other)</code> <code>seconds_until(other)</code></td><td>How many whole days or seconds there are until the other time</td></tr>
+<tr><td><code>before(other)</code> <code>after(other)</code></td><td>Whether it comes before or after the other time. <code>&lt;</code>, <code>&gt;</code> and <code>==</code> work too, and lists sort by times: <code>people.sort(.born)</code></td></tr>
+<tr><td><code>stamp()</code></td><td>Seconds since 1970, to sort or compare times: <code>meetings.sort(.stamp())</code></td></tr>
+</table></div>
+<h3>Time zones</h3>
+<p><code>now("Asia/Tokyo")</code> gives the time in another time zone, and <code>convert</code> tells what clocks in one zone show when they show this time in another. It knows summer time. Zones have names such as <code>Europe/Oslo</code>, <code>America/New_York</code> and <code>UTC</code>.</p>
+<pre class="run">meeting := parse_time("2026-07-01 09:00")
+print(meeting.convert("Europe/Oslo", "Asia/Tokyo").text())
+print(meeting.convert("Europe/Oslo", "UTC").text())</pre>
+<pre class="out">2026-07-01 16:00:00
+2026-07-01 07:00:00</pre>
+<p>A <code>Time</code> does not remember its zone, so it is best to save times in UTC. Without a second zone, <code>convert("UTC")</code> gives the time on the computer's own clock. <code>now()</code> and <code>today()</code> use that clock too. The zones come from the system: Windows 10 from 2019 or newer, or the time zone files (<code>tzdata</code>) of Linux and Mac.</p>
+<p>These functions are written in Kurz, in <code>lib/time.kurz</code>, and are part of the <strong>standard library</strong>: a program can use them without a <code>use</code> line, and only the parts it uses are compiled into it. A function, model or variable of your own with the same name, such as <code>today</code>, takes the place of the library's.</p>
+
+<h2 id="math">Maths</h2>
+<pre class="run">print(sqrt(16), power(2, 10), abs(-3))
+print(round(2.5), floor(2.7), ceil(2.1))
+area(r) = PI * r * r
+print(round(area(2)), sin(PI / 2))</pre>
+<pre class="out">4.0 1024.0 3
+3 2 3
+13 1.0</pre>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it gives</th></tr>
+<tr><td><code>sqrt(x)</code></td><td>The square root, as a decimal. Below zero is an error</td></tr>
+<tr><td><code>power(x, y)</code></td><td>x to the power y, as a decimal</td></tr>
+<tr><td><code>abs(x)</code></td><td>The number without its sign, of the same type</td></tr>
+<tr><td><code>round(x)</code> <code>floor(x)</code> <code>ceil(x)</code></td><td>A whole number: the nearest (halves away from zero), the one at or below, or the one at or above. To show 2 decimals, write <code>{x:.2f}</code> in text</td></tr>
+<tr><td><code>round(x, 2)</code></td><td>A decimal number, rounded to 2 places as <code>{x:.2f}</code> does. With <code>-2</code>, to whole hundreds</td></tr>
+<tr><td><code>sin(x)</code> <code>cos(x)</code> <code>tan(x)</code></td><td>With the angle in radians</td></tr>
+<tr><td><code>log(x)</code> <code>exp(x)</code></td><td>The natural logarithm, and e to the power x</td></tr>
+<tr><td><code>PI</code></td><td>3.141592653589793</td></tr>
+</table></div>
+<p>They are in the standard library, in <code>lib/math.kurz</code>. Your own function or variable with the same name, such as <code>log</code>, takes their place.</p>
+
+<h2 id="screen">Programs in the terminal</h2>
+<p>For menus, lists, tables and charts that fill the terminal. Draw the whole picture each time round, then wait for a key; Kurz only sends what changed.</p>
+<pre class="run">test_screen(44, 9, "down enter")      # for trying things out; leave this line out to use the terminal
+tasks := ["Buy tea", "Write to Bo", "Water the plants"]
+chosen := 0
+while true:
+    top, middle, bottom := screen().rows("1 * 1")
+    top.write("My tasks", "bold")
+    left, right := middle.columns("* 14", gap = 1)
+    left.box("Tasks", border = "round").list(tasks, chosen, mark = "&gt; ")
+    right.box("Done").progress(chosen / 2)
+    bottom.write("up/down: choose   enter: stop", "gray")
+    key := read_key()
+    if key == "enter": break
+    chosen = move(chosen, key, tasks.length)
+print(screen_text())</pre>
+<pre class="out">My tasks
+╭ Tasks ────────────────────╮ ┌ Done ──────┐
+│  Buy tea                  │ │            │
+│&gt; Write to Bo              │ │            │
+│  Water the plants         │ │    50%     │
+│                           │ │            │
+│                           │ │            │
+╰───────────────────────────╯ └────────────┘
+up/down: choose   enter: stop</pre>
+<div class="scroll"><table>
+<tr><th>Program</th><th>What it does</th></tr>
+<tr><td><code>screen()</code></td><td>A new, empty picture of the whole terminal, as an <code>Area</code></td></tr>
+<tr><td><code>read_key()</code></td><td>Shows the picture and waits for a key: <code>"a"</code> <code>"enter"</code> <code>"escape"</code> <code>"space"</code> <code>"up"</code> <code>"page_down"</code> <code>"f1"</code> <code>"ctrl+s"</code>, or <code>"resize"</code> if the window changed. <code>read_key(0.5)</code> waits half a second at most, then gives <code>""</code></td></tr>
+<tr><td><code>move(chosen, key, count)</code></td><td>The number of the chosen item after an arrow key, page up or down, home or end</td></tr>
+<tr><td><code>edit(content, key)</code></td><td>What a simple text field holds after a key: letters are added at the end</td></tr>
+<tr><td><code>TextField("start")</code></td><td>A text field with a cursor that can go anywhere: <code>field.press(key)</code> changes it, <code>area.show_field(field)</code> shows it, and <code>field.content</code> is the text</td></tr>
+<tr><td><code>move_tab(chosen, key, count)</code></td><td>The same for tabs: left, right, tab and shift+tab, around the ends</td></tr>
+<tr><td><code>use_mouse()</code></td><td><code>read_key()</code> also gives <code>"click"</code>, <code>"right_click"</code>, <code>"scroll_up"</code> and <code>"scroll_down"</code>; <code>area.is_clicked()</code>, <code>.mouse_row()</code> and <code>.mouse_column()</code> tell where, and <code>area.clicked_item(first, count)</code> which item of a list (<code>first</code> is what <code>.list</code> gave)</td></tr>
+<tr><td><code>close_screen()</code></td><td>Gives the terminal back, for a program that goes on with <code>print</code></td></tr>
+<tr><td><code>test_screen(40, 10, "down enter")</code></td><td>A screen that nobody sees, with these keys, for tests; <code>screen_text()</code> is what is on it</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Area</th><th>What it does</th></tr>
+<tr><td><code>.rows("3 * 1")</code> <code>.columns("30% *", gap = 1)</code></td><td>Splits it: a number of lines or letters, a part in percent, <code>*</code> for the rest (<code>2*</code> takes twice as much), <code>10+</code> for the rest but at least 10, and <code>10-30</code> for 10 to 30</td></tr>
+<tr><td><code>.pad(left = 1, top = 1)</code> <code>.place(20, 5, "top right")</code></td><td>Room at some of the sides (also <code>right</code> and <code>bottom</code>), and an area of this size at a side or in a corner</td></tr>
+<tr><td><code>.dialog("Title", 30, 5)</code></td><td>An empty box in the middle, on top of what is there, which gives the area of this size inside it</td></tr>
+<tr><td><code>.scroll(view, 40)</code></td><td>A window on an area of 40 lines: draw on what it gives as if all of it fits. <code>view := ScrollView()</code> remembers the place, and <code>view.press(key)</code> moves it</td></tr>
+<tr><td><code>.shrink()</code> <code>.middle(40, 10)</code> <code>.clear()</code></td><td>The area without its edge, an area in the middle for a message, and an empty one</td></tr>
+<tr><td><code>.write(text, look, align, scroll)</code></td><td>Text that goes on in the next line when it is too long. <code>.write_at(column, line, text)</code> puts it in one place, and <code>.write_parts([("Hi ", ""), ("Ana", "bold")])</code> gives each part its own look</td></tr>
+<tr><td><code>.box("Title", look, border, footer)</code></td><td>A box, which gives the area inside it. Borders: <code>"plain"</code> <code>"round"</code> <code>"double"</code> <code>"thick"</code></td></tr>
+<tr><td><code>.list(items, chosen, mark = "&gt; ")</code></td><td>A list that scrolls to the chosen item</td></tr>
+<tr><td><code>.checklist(items, ticked, chosen)</code></td><td>A list with a box to tick in front of each item; <code>ticked</code> is a list of <code>true</code> and <code>false</code></td></tr>
+<tr><td><code>.table(rows, titles, widths, chosen)</code></td><td>Columns with titles, and a chosen row</td></tr>
+<tr><td><code>.tabs(names, chosen)</code> <code>.input(text, hint = "")</code></td><td>A row of tabs, and a text field (<code>secret = true</code> hides the letters)</td></tr>
+<tr><td><code>.progress(0.4)</code> <code>.thin_progress(0.4)</code></td><td>How much is done, from 0 to 1</td></tr>
+<tr><td><code>.bars({Ana = 3, Bo = 5})</code> <code>.bar_groups(map)</code> <code>.small_bars(list)</code></td><td>Bars with names (<code>across = true</code> for flat ones), several for each name, and a tiny one for each number</td></tr>
+<tr><td><code>.chart({price = points})</code></td><td>Lines through points <code>(x, y)</code>, with both axes; <code>dots = true</code> for only the points</td></tr>
+<tr><td><code>.drawing(100, 50)</code></td><td>A canvas with <code>.dot</code> <code>.line</code> <code>.box</code> <code>.circle</code> <code>.points</code> and <code>.write</code></td></tr>
+<tr><td><code>.calendar(today())</code> <code>.scroll_bar(at, total)</code></td><td>A month, and a scroll bar at the right edge</td></tr>
+<tr><td><code>.key_help({q = "quit"})</code> <code>.spinner(step, "working")</code></td><td>What the keys do, for the last line, and a sign that turns while <code>step</code> goes up</td></tr>
+</table></div>
+<h3 id="questions">Ready-made questions</h3>
+<p>A program that uses <code>screen()</code> can ask something in one line. The question comes up in the middle, on top of the picture, and the program goes on with the answer.</p>
+<pre class="run">test_screen(44, 5, "T e a enter down enter y")      # leave this line out to use the terminal
+screen().write("My shop")
+name := ask_text("What do you want?")
+size := ask_choice("Size", ["small", "large"])
+if ask_yes("Order it?"): print(name, size)</pre>
+<pre class="out">Tea 1</pre>
+<div class="scroll"><table>
+<tr><th>Question</th><th>What it gives</th></tr>
+<tr><td><code>ask_text("Name", start = "", secret = false, hint = "")</code></td><td>What was typed; <code>start</code> after escape</td></tr>
+<tr><td><code>ask_yes("Delete it?")</code></td><td><code>true</code> or <code>false</code>; arrows and enter, or just y and n</td></tr>
+<tr><td><code>ask_choice("Sort by", items, chosen = 0)</code></td><td>The number of the item, or -1 after escape. A letter goes to the next item that starts with it</td></tr>
+<tr><td><code>ask_form("New person", {Name = "", Town = "Rome"})</code></td><td>A map with the same names and what was typed, or an empty map after escape</td></tr>
+<tr><td><code>show_message("Saved")</code></td><td>Nothing: it waits for a key</td></tr>
+</table></div>
+<h3 id="controls">Buttons, fields and lists together</h3>
+<p><code>Controls</code> knows which one is active and gives it the keys. Tab, shift+tab, up, down and the mouse go to another one. There is nothing to set up: each control is one call that draws it and gives back what happened.</p>
+<pre class="run">test_screen(34, 4, "B o tab space tab right tab enter")      # leave this line out to use the terminal
+ui, name := Controls(), TextField()
+wants_news, size := false, 0
+while ui.next():
+    a, b, c, d := screen().rows("1 1 1 1")
+    ui.field(a, name, hint = "your name")
+    wants_news = ui.checkbox(b, "Send me news", wants_news)
+    size = ui.select(c, ["small", "large"], size)
+    if ui.button(d, "Order") or ui.key == "escape": break
+print(name.content, wants_news, size)
+print(screen_text())</pre>
+<pre class="out">Bo true 1
+Bo
+[x] Send me news
+large ▾
+[ Order ]</pre>
+<div class="scroll"><table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td><code>ui.next()</code></td><td>Shows the picture and waits for a key. It is always true, so the loop ends with <code>break</code>. <code>ui.next(0.1)</code> waits a tenth of a second at most. <code>ui.key</code> is the key, or <code>""</code> if a control used it</td></tr>
+<tr><td><code>ui.button(area, "Save")</code></td><td><code>true</code> when it is pressed with enter, space or the mouse</td></tr>
+<tr><td><code>ui.field(area, field, hint, secret)</code></td><td>A <code>TextField</code>; <code>true</code> when enter is pressed in it</td></tr>
+<tr><td><code>ui.text_box(area, box, hint)</code></td><td>Several lines of text, in a <code>TextBox("start")</code>; <code>box.content</code> is the text</td></tr>
+<tr><td><code>on = ui.checkbox(area, "News", on)</code></td><td>A box to tick</td></tr>
+<tr><td><code>size = ui.select(area, items, size)</code></td><td>One of several in one line: left and right change it, enter opens the list</td></tr>
+<tr><td><code>chosen = ui.list(area, items, chosen)</code> <code>page = ui.tabs(area, names, page)</code></td><td>A list and a row of tabs, which give the number of the chosen one</td></tr>
+<tr><td><code>ui.tree(area, tree)</code></td><td>Items in items: <code>tree := TreeView([TreeItem("fruit", [TreeItem("apple")])])</code>. Left and right close and open them, and <code>tree.item()</code> is the chosen one</td></tr>
+<tr><td><code>ui.scroll(area, view, 40)</code></td><td>As <code>area.scroll</code>, and keeps the active control in view. One in each picture</td></tr>
+<tr><td><code>ui.go_to(0)</code> <code>ui.is_active(area)</code> <code>ui.use_key()</code></td><td>Makes a control active, by its number in the order they are drawn. The other two are for controls of your own that use keys</td></tr>
+</table></div>
+<p>A bigger control is a function that gets <code>ui</code> and an area, and draws others on parts of it. For colors with a meaning, make a <code>Theme(accent = "green", chosen = "black on green")</code>: <code>Controls(theme)</code> uses it, and so can you, as in <code>area.write("Saved", theme.good)</code>. It has <code>title</code>, <code>text_look</code>, <code>muted</code>, <code>accent</code>, <code>good</code>, <code>bad</code>, <code>field</code> and <code>chosen</code>.</p>
+<p>To test a program, give <code>test_screen</code> the keys, and look at one part with <code>area.shown()</code>. Mouse clicks cannot be tested this way yet. <a href="https://github.com/kurz-lang/examples/blob/main/address_book.kurz"><code>address_book.kurz</code></a> uses most of this.</p>
+<p>A look is a few words: <code>"bold red"</code>, <code>"white on blue"</code>, <code>"light green"</code>, <code>"underlined"</code>, <code>"inverted"</code> or <code>"#ff8800"</code>. The terminal gets its old text back when the program ends, also after an error or Ctrl+C. <a href="https://github.com/kurz-lang/examples/blob/main/tasks.kurz"><code>tasks.kurz</code></a> is a whole program, and all of it is written in Kurz in <code>lib/screen.kurz</code>.</p>
+
+<h2 id="json">JSON</h2>
+<p><code>to_json</code> turns a value into JSON. <code>from_json</code> reads JSON into the type you name, so a mistake in the data is found right away.</p>
+<pre class="run">model Person:
+    name: text
+    age: int
+    city: text = "unknown"
+
+saved := to_json([Person("Ana", 30), Person("Bo", 25, "Oslo")])
+print(saved)
+
+people := from_json(saved, [Person])
+print(people.map(.city))
+
+try: print(from_json("\{}", Person).name)
+catch problem: print(problem)</pre>
+<pre class="out">[{"name":"Ana","age":30,"city":"unknown"},{"name":"Bo","age":25,"city":"Oslo"}]
+["unknown", "Oslo"]
+"name" is missing (line 1 of the JSON)</pre>
+<ul>
+<li>The type can be a model, a list such as <code>[Person]</code>, a map such as <code>{text: int}</code>, or <code>int</code>, <code>float</code>, <code>bool</code> or <code>text</code>.</li>
+<li>A <code>Time</code> field is read from text such as <code>"2026-12-21"</code> or <code>"2026-12-21 14:30"</code>, and written the same way.</li>
+<li>A field that is missing or <code>null</code> gets the value from the model. Without one, it is an error. Fields that the model does not have are skipped.</li>
+</ul>
+
+<h2 id="tables">Saving data in tables</h2>
+<p>A table keeps the items of one model in a database file. Each item gets a number, <code>id</code>, when you add it. The model gets the field <code>id: int</code> by itself if it does not have one.</p>
+<pre class="run">model User:
+    name: text
+    age: int
+
+users := table(":memory:", User)    # or a file, such as "app.db"
+users.add(User("Ana", 30))
+users.add(User("Bo", 12))
+
+ana := users.get(1)
+ana.age += 1
+users.save(ana)
+
+for user in users.where("age &gt; ?", 18): print(user.name, user.age)
+print(users.count())</pre>
+<pre class="out">Ana 31
+2</pre>
+<div class="scroll"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>table("app.db", User)</code></td><td>Opens the table, and creates the file and the table if needed. <code>":memory:"</code> keeps the data only until the program ends</td></tr>
+<tr><td><code>users.add(user)</code></td><td>Adds an item and gives back its id</td></tr>
+<tr><td><code>users.get(1)</code> <code>users.has(1)</code></td><td>The item with this id, or whether there is one. <code>get</code> stops if it is missing</td></tr>
+<tr><td><code>users.all()</code></td><td>A list of all items, in the order of their ids</td></tr>
+<tr><td><code>users.where("age &gt; ?", 18)</code></td><td>The items that pass an SQL condition. Put a <code>?</code> for each value, so that text from a user can never change the condition. It can end with <code>order by</code> and <code>limit</code>, as in SQL</td></tr>
+<tr><td><code>users.unique("email")</code></td><td>No two items can have the same email. Adding another stops with the status 409, "another User already has this email"</td></tr>
+<tr><td><code>users.index("age")</code></td><td>Makes searches by age faster in a big table. Both also take several fields: <code>"name, city"</code></td></tr>
+<tr><td><code>users.save(user)</code></td><td>Saves the changes you made to an item</td></tr>
+<tr><td><code>users.remove(1)</code></td><td>Removes an item and gives back whether it was there</td></tr>
+<tr><td><code>users.count()</code></td><td>How many items there are</td></tr>
+<tr><td><code>users.all_or_nothing(action)</code></td><td>Runs a function. If it fails, all its changes in that file are undone</td></tr>
+</table></div>
+<pre class="run">model Account:
+    owner: text
+    balance: int
+
+accounts := table(":memory:", Account)
+accounts.add(Account("Ana", 100))
+accounts.add(Account("Bo", 0))
+
+change(id, amount) =
+    account := accounts.get(id)
+    account.balance += amount
+    check(account.balance &gt;= 0, "{account.owner} has too little money")
+    accounts.save(account)
+
+transfer(from, to, amount) =
+    change(to, amount)
+    change(from, -amount)
+
+try: accounts.all_or_nothing(() =&gt; transfer(1, 2, 500))
+catch problem: print(problem)
+print(accounts.all().map(.balance))</pre>
+<pre class="out">Ana has too little money
+[100, 0]</pre>
+<pre class="run">model Post:
+    title: text
+    likes: int
+    written: Time
+
+posts := table(":memory:", Post)
+posts.unique("title")
+posts.add(Post("Hello", 5, parse_time("2026-03-01 09:00")))
+posts.add(Post("Kurz", 12, parse_time("2026-05-20 18:30")))
+posts.add(Post("Tables", 8, parse_time("2026-06-02 12:00")))
+
+for post in posts.where("likes &gt; ? order by likes desc limit 2", 6): print(post.title, post.likes)
+print(posts.where("written &lt; ?", parse_time("2026-04-01")).map(.title))
+try: posts.add(Post("Hello", 0, now()))
+catch problem: print(problem)</pre>
+<pre class="out">Kurz 12
+Tables 8
+["Hello"]
+another Post already has this title</pre>
+<p>Tables can hold <code>int</code>, <code>float</code>, <code>bool</code>, <code>text</code> and <code>Time</code>. A new field in the model is added to an old file by itself. The database is SQLite, which comes with Windows and macOS; most Linux systems have it too, and otherwise it is one package.</p>
+<p>For PostgreSQL, give its address instead of a file: <code>table("postgres://ana:secret@localhost/shop", User)</code>, or better <code>table(environment("DATABASE_URL"), User)</code>, so that the password stays out of the code. Everything else is the same, also <code>where</code> with <code>?</code>, <code>all_or_nothing</code> and <code>unique</code>. It needs libpq: on Linux the package <code>libpq5</code>, on a Mac <code>brew install libpq</code>, and on Windows PostgreSQL itself, or <code>libpq.dll</code> and the files beside it next to the program. <code>bool</code> fields are kept as 0 and 1, as in SQLite, so write <code>where("open = ?", true)</code> rather than <code>open = true</code>.</p>
+
+<h2 id="web">The web</h2>
+<h3>A server</h3>
+<p>Give <code>serve</code> a port and a map from routes to functions. Each function gets the request, and what it gives back is the answer: text stays text, and other values become JSON.</p>
+<p>A function can take what was sent instead, with its type: <code>add_user(user: User)</code> reads the JSON into a <code>User</code>, and wrong JSON gets the answer 400. To have both, write <code>change(request, user: User)</code>.</p>
+<pre class="code">model User:
+    name: text
+    age: int
+
+users := table("app.db", User)
+
+add_user(user: User) =
+    if user.age &lt; 18: fail(422, "you must be 18 or older")
+    users.add(user)
+    user
+
+show_user(request) = users.get(request.id)
+home() = page("&lt;h1&gt;Welcome&lt;/h1&gt;")
+
+serve(8000, {
+    "GET /" = home
+    "GET /users" = request =&gt; users.all()
+    "GET /users/:id" = show_user
+    "POST /users" = add_user
+})</pre>
+<div class="scroll"><table>
+<tr><th>Part</th><th>What it holds</th></tr>
+<tr><td><code>request.text</code></td><td>What was sent, such as JSON</td></tr>
+<tr><td><code>request.id</code></td><td>The number in the address for <code>:id</code> in the route, or 0 if it is not a whole number</td></tr>
+<tr><td><code>request.values.name</code></td><td>The part of the address for any <code>:name</code> in the route, as text</td></tr>
+<tr><td><code>request.query</code> <code>request.headers</code></td><td>Maps of text. The names of headers are in small letters</td></tr>
+<tr><td><code>request.form</code> <code>request.cookies</code></td><td>Maps of text: what a form on a web page sent, and the cookies of the browser</td></tr>
+<tr><td><code>request.files</code></td><td>The files that a form sent. Each has <code>field</code>, <code>name</code>, <code>type</code>, <code>size</code> and <code>save(path)</code></td></tr>
+<tr><td><code>request.method</code> <code>request.path</code></td><td>Such as <code>GET</code> and <code>/users/1</code></td></tr>
+<tr><td><code>Response(404, "not here")</code></td><td>An answer with its own status. A map of headers can come after the text</td></tr>
+<tr><td><code>page("&lt;h1&gt;Hi&lt;/h1&gt;")</code></td><td>An answer that is a web page. Text from users must not go into it as it is: <code>escape_html(text)</code> makes it safe</td></tr>
+<tr><td><code>file("public/logo.png")</code></td><td>A file as the answer, with the type its name ends in. A path with <code>..</code> is never sent, and a missing file gives 404</td></tr>
+<tr><td><code>redirect("/")</code></td><td>Sends the browser to another address</td></tr>
+<tr><td><code>answer.cookie("session", key)</code></td><td>Asks the browser to keep a cookie for 30 days. <code>.cookie("session", key, 1)</code> keeps it for 1 day, and 0 days removes it. Scripts on the page cannot read it</td></tr>
+</table></div>
+<ul>
+<li>If a function fails, the server goes on. It shows the problem in the terminal, and the visitor only gets "Internal Server Error". <code>fail(422, "the age is too low")</code> answers with that status and message instead, also from deep inside other functions or <code>all_or_nothing</code>. Wrong JSON gets 400 with the reason, and a missing item of a table gets 404.</li>
+<li>Only this computer can reach the server. <code>serve(8000, routes, "0.0.0.0")</code> opens it to others.</li>
+<li>Requests are answered one at a time, so two of them can never change the same data at once, but a slow route makes the others wait. Each request is shown in the terminal, such as <code>GET /users/1 200 (2 ms)</code>; <code>log_requests(false)</code> stops that.</li>
+<li><code>use_https("fullchain.pem", "privkey.pem")</code> before <code>serve</code> makes it speak HTTPS, with a certificate such as one from Let's Encrypt. It needs OpenSSL 3: on Linux the package <code>libssl3</code>, which most systems have; on a Mac <code>brew install openssl@3</code>; on Windows the files <code>libssl-3-x64.dll</code> and <code>libcrypto-3-x64.dll</code> beside the program, or Git for Windows. A server such as Caddy in front works too. Cookies get the Secure mark over HTTPS, also when the server in front says the visitor used it (the header <code>X-Forwarded-Proto</code>).</li>
+<li><code>allow_origin("https://myapp.com")</code> before <code>serve</code> lets pages of that site call the server, such as a front end on its own address; <code>allow_origin("*")</code> lets every site. Kurz answers the browser's questions about it (CORS) by itself.</li>
+</ul>
+<h3>Logins, files and jobs</h3>
+<pre class="code">model Account:
+    name: text
+    password: text
+    session: text = ""
+
+accounts := table("app.db", Account)
+accounts.unique("name")
+accounts.index("session")
+
+sign_up(request) =
+    accounts.add(Account(request.form.name, hash_password(request.form.password)))
+    redirect("/")
+
+log_in(request) =
+    found := accounts.where("name = ?", request.form.name)
+    if found.length == 0 or not check_password(request.form.password, found[0].password): fail(401, "wrong name or password")
+    account := found[0]
+    account.session = secret()
+    accounts.save(account)
+    redirect("/").cookie("session", account.session)
+
+home(request) =
+    found := accounts.where("session = ? and session != ''", request.cookies.get("session", ""))
+    if found.length == 0: return page("&lt;a href=/login&gt;Log in&lt;/a&gt;")
+    page("&lt;h1&gt;Hello {escape_html(found[0].name)}&lt;/h1&gt;")
+
+serve(8000, {
+    "GET /" = home
+    "POST /signup" = sign_up
+    "POST /login" = log_in
+    "GET /public/*path" = request =&gt; file("public/{request.values.path}")
+    "EVERY 1 day" = request =&gt; print("one more day")
+})</pre>
+<ul>
+<li><code>hash_password</code> makes a password safe to keep, and <code>check_password</code> checks one against it. Never keep passwords themselves. The hashes are the same kind as Django's, and making one takes most of a second, on purpose, so that guessing is slow.</li>
+<li><code>secret()</code> gives 43 random letters that nobody can guess, for session keys and links in emails. <code>random</code> is for games, not for this.</li>
+<li><code>"GET /public/*path"</code> takes the rest of the address, slashes and all, so one route serves a whole folder. Browsers keep the files and ask each time whether one changed; if not, the answer is a short 304 without the file.</li>
+<li><code>"EVERY 10 minutes"</code> runs a function between requests, from the start of the server on: seconds, minutes, hours or days.</li>
+<li><code>environment("API_KEY")</code> reads a setting from outside the program, so that keys stay out of the code; <code>environment("PORT", "8000")</code> gives another value if it is not set. <code>sha256(text)</code> and <code>hmac(key, text)</code> make fingerprints, such as to check messages from payment services.</li>
+<li>Uploads can be up to 10 MB, and are kept only while their request is answered: call <code>save</code> before then.</li>
+</ul>
+<p><a href="https://github.com/kurz-lang/examples/blob/main/expenses.kurz"><code>expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>kurz run expenses.kurz</code>.</p>
+<h3>Asking other servers</h3>
+<pre class="code">model Repo:
+    name: text
+    stargazers_count: int
+
+answer := fetch("https://api.github.com/repos/python/cpython", {"User-Agent" = "kurz"})
+if answer.status == 200:
+    repo := from_json(answer.text, Repo)
+    print("{repo.name} has {repo.stargazers_count} stars")
+else: print("the server answered {answer.status}")
+
+send("POST", "https://example.com/notes", to_json({"note" = "hello"}))</pre>
+<p>Both give back a <code>Response</code> with <code>status</code>, <code>text</code> and <code>headers</code>. The headers you send are optional. If the server cannot be reached, that is an error, which <a href="#errors"><code>try</code></a> can catch. Kurz uses the program <code>curl</code> for this, which comes with Windows and macOS.</p>
+
+<h2 id="c">Using C code</h2>
+<p>Name a C file after <code>use</code>, then list the functions you need with their types. The file is compiled for you.</p>
+<pre class="plan">use "tools.c":
+    cube(x: int): int
+    greet(name: text)
+
+print(cube(3))</pre>
+<div class="scroll"><table>
+<tr><th>Kurz type</th><th>C type</th></tr>
+<tr><td><code>int</code></td><td><code>int64_t</code></td></tr>
+<tr><td><code>float</code></td><td><code>double</code>, not C's <code>float</code></td></tr>
+<tr><td><code>bool</code></td><td><code>bool</code></td></tr>
+<tr><td><code>text</code></td><td><code>const char *</code>, UTF-8; Kurz copies any text you give back</td></tr>
+</table></div>
+
+<h2 id="errors">Errors</h2>
+<p>Kurz finds many mistakes before the program runs, and shows the line where each was found. It also says what was probably meant: the name closest to a misspelled one, or what Kurz writes instead of a habit from Python, such as <code>items.length</code> for <code>len(items)</code> and <code>nothing</code> for <code>None</code>.</p>
+<pre class="bad">age := 30
+print(aeg)</pre>
+<pre class="msg">example.kurz, line 2: nothing is called "aeg"; did you mean "age"?
+    print(aeg)</pre>
+<pre class="bad">count := 1
+count = "one"</pre>
+<pre class="msg">example.kurz, line 2: "count" already holds a whole number, so it cannot become text
+    count = "one"</pre>
+<p>It also reports variables that may not have a value yet, wrong input types, wrong numbers of inputs and results that are never used.</p>
+<p>Other problems only appear while the program runs. The program then stops instead of carrying on with a wrong result.</p>
+<pre class="bad">people := 0
+print(100 / people)</pre>
+<pre class="msg">error on line 2: cannot divide by zero</pre>
+<pre class="bad">big := 9223372036854775807
+print(big + 1)</pre>
+<pre class="msg">error on line 2: the number is too large</pre>
+<p>A program that stops this way ends with exit code 1.</p>
+<h3>Going on after an error</h3>
+<p><code>try</code> runs some code. If anything in it fails, the rest of it is skipped and the code after <code>catch</code> runs. A name after <code>catch</code> holds the message, also when <code>try</code> gives a value.</p>
+<pre class="run">to_number(answer) =
+    try:
+        return int(answer)
+    catch problem:
+        print("sorry, {problem}")
+    0
+
+print(to_number("12") + to_number("many"))
+
+size := try: int("large") catch: 10
+print(size)
+print(try: "{int("2.5")}" catch problem: "no: {problem}")</pre>
+<pre class="out">sorry, "many" is not a whole number
+12
+10
+no: "2.5" is not a whole number</pre>
+
+<h2 id="keywords">Keywords</h2>
+<p>Kurz has 16 keywords:</p>
+<p><code>if</code> <code>else</code> <code>elif</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>try</code> <code>fail</code> <code>model</code> <code>use</code></p>
+<p><code>match</code> is only special at the start of a choice, and <code>use</code> at the start of a line that names a file or a package, so both can also be names.</p>
+<h3>Layout rules</h3>
+<ul>
+<li>Indentation marks a block. Use spaces, not tabs; four is the usual style.</li>
+<li>Each statement usually goes on its own line. You can put short ones on the same line with <code>;</code> between them, such as <code>x := 1; y := 2</code>. A <code>;</code> at the end of a line is allowed but changes nothing. Long lines of code are hard to read, so this is not recommended for more than two or three short statements. After <code>if ready:</code>, or anything else that starts a block, the whole rest of the line belongs to the block.</li>
+<li>A line can continue inside open <code>( )</code>, <code>[ ]</code> or <code>{ }</code>.</li>
+<li>Names use letters, digits and <code>_</code>, and cannot start with a digit.</li>
+</ul>
+
+<h2 id="ai">Use Kurz with AI</h2>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,500 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so it can correct itself: in <a href="#fresh">our test</a>, an AI without the guide, with only these messages, got 5 of 10 programs right the first time, and all of them after corrections.</p>
+<h3>Let AI tools look things up</h3>
+<p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
+<pre class="shell">{
+  "mcpServers": {
+    "kurz": {
+      "command": "C:/Kurz/kurz.exe",
+      "args": ["run", "C:/Kurz/mcp.kurz", "C:/Kurz"]
+    }
+  }
+}</pre>
+<p>On Linux and Mac, the command ends in <code>kurz</code> instead of <code>kurz.exe</code>. The tool then has <code>kurz_guide</code>, which gives the short guide, and <code>kurz_search</code>, which finds one function or topic.</p>
+<h3>Search from Raycast</h3>
+<p>On this page, press <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> to search. To search from anywhere with Raycast, on Windows or a Mac, open its Settings, choose <strong>Script Commands</strong>, then <strong>Add Script Directory</strong>, and pick a copy of <a href="https://github.com/kurz-lang/raycast-kurz">raycast-kurz</a>. Then run <strong>Search Kurz</strong>.</p>
+
+<h2 id="compiler">How it compiles</h2>
+<p>The compiler, <code>compiler/kurz.kurz</code>, is a Kurz program that can compile itself.</p>
+<ol>
+<li><strong>Read:</strong> the source is split into words and symbols, then into a tree of statements.</li>
+<li><strong>Work out types:</strong> the compiler goes over the whole program until every type is settled. It makes a separate version of a function for each set of input types.</li>
+<li><strong>Write LLVM code:</strong> the program becomes simple low-level instructions, joined to the support code in <code>runtime.c</code>, which comes already translated to LLVM code in <code>compiler/support</code>.</li>
+<li><strong>Optimise:</strong> LLVM improves the whole program and turns it into machine code.</li>
+<li><strong>Run or build:</strong> <code>run</code> starts the machine code directly in memory. <code>build</code> saves it as a program file. Kurz's own linker in <code>compiler/link.c</code> turns it into a program file that uses only what the system itself has: a <code>.exe</code> on Windows, and on a Mac a signed program, as Macs with Apple chips need. Anything it cannot do, Clang does.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>File</th><th>Contents</th></tr>
+<tr><td><code>kurz.exe</code></td><td>The compiler, ready to use on Windows</td></tr>
+<tr><td><code>bin/</code></td><td>The compiler for Linux and Mac</td></tr>
+<tr><td><code>compiler/kurz.kurz</code></td><td>The source of the compiler, written in Kurz</td></tr>
+<tr><td><code>compiler/llvm.c</code></td><td>Connects the compiler to LLVM</td></tr>
+<tr><td><code>compiler/link.c</code></td><td>Kurz's own linker: makes program files for Windows, Linux and Macs with Apple chips without Clang</td></tr>
+<tr><td><code>compiler/runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files, errors, JSON, tables and the web</td></tr>
+<tr><td><code>compiler/support/</code></td><td><code>runtime.c</code> translated to LLVM code for each system, so that running programs needs no Clang</td></tr>
+<tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Download LLVM. With <code>clang</code> after them, they download Clang, which only builds for other systems, on Intel Macs and of programs with their own C files need</td></tr>
+<tr><td><code>docs/llms.txt</code>, <code>docs/llms-web.txt</code>, <code>docs/llms-full.txt</code></td><td>The language in one short file for AI, what it needs for JSON, databases and the web, and all of it</td></tr>
+<tr><td><code>mcp.kurz</code></td><td>Lets AI tools search that file</td></tr>
+<tr><td><code>docs/</code></td><td>This page and the guides for AI</td></tr>
+<tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>.\kurz run tests\run.kurz</code>. <code>tests/web.sh</code> tests the web features</td></tr>
+</table></div>
+<p>Other parts of Kurz have repositories of their own: the <a href="https://github.com/kurz-lang/vscode-kurz">VS Code extension</a>, the <a href="https://github.com/kurz-lang/examples">examples</a>, the <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a> and the <a href="https://github.com/kurz-lang/raycast-kurz">Raycast search</a>.</p>
+
+<h3>Memory</h3>
+<p>You never free memory yourself. From time to time, the program finds the text, lists, maps and models that nothing uses any more and reuses their memory. Lists of whole numbers take 4 bytes for each item while the numbers are small enough, and 8 when one is not. Lists of true and false take 1 byte for each.</p>
+<h3 id="changing">Changing the compiler</h3>
+<p>After editing <code>compiler/kurz.kurz</code>, build it with <code>.\kurz build compiler\kurz.kurz</code>, move the new <code>kurz.exe</code> from <code>compiler</code> to the Kurz folder, then run the tests. For the other systems, build it for <code>linux-x64</code>, <code>linux-arm64</code> and <code>mac-arm64</code> and move the results to <code>bin/</code>. After changing <code>runtime.c</code>, run <code>.\kurz support</code> to translate it again into <code>compiler/support</code>; the tests check that this was done. GitHub runs the tests on Windows, Linux and Mac after every push.</p>
+<h3>Licence</h3>
+<p>Kurz is free to use, change and share under the MIT licence.</p>
+
+<h2 id="results">Comparison</h2>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 and 25 December 2026, and you can repeat it with the programs in the <a href="https://github.com/kurz-lang/benchmarks"><code>benchmark</code></a> folder.</p>
+<h3 id="fresh">Ten programs in eight languages</h3>
+<p>An AI wrote the same ten programs in each language, in its usual style and with only what comes with it. It did not get the Kurz guide or any documentation, only the compiler and its messages. So the Kurz programs do not use its newest forms, such as tuples and models without types. Nim and Go are the languages closest to Kurz.</p>
+<div class="scroll"><table>
+<tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Time</th><th>Memory</th><th>Right the first time</th></tr>
+<tr class="us"><td>Kurz</td><td>5536</td><td></td><td>1.98 s</td><td>14 MB</td><td>5 of 10</td></tr>
+<tr><td>Python</td><td>5113</td><td>−8%</td><td>35.21 s</td><td>25 MB</td><td>–</td></tr>
+<tr><td>JavaScript</td><td>6077</td><td>9%</td><td>5.58 s</td><td>66 MB</td><td>10 of 10</td></tr>
+<tr><td>Lua</td><td>7033</td><td>21%</td><td>21.47 s</td><td>20 MB</td><td>10 of 10</td></tr>
+<tr><td>Nim</td><td>5437</td><td>−2%</td><td>2.35 s</td><td>11 MB</td><td>10 of 10</td></tr>
+<tr><td>Go</td><td>6692</td><td>17%</td><td>1.96 s</td><td>17 MB</td><td>10 of 10</td></tr>
+<tr><td>C</td><td>9194</td><td>40%</td><td>1.83 s</td><td>7 MB</td><td>9 of 10</td></tr>
+<tr><td>Rust</td><td>7105</td><td>22%</td><td>2.79 s</td><td>8 MB</td><td>10 of 10</td></tr>
+</table></div>
+<p>Tokens and time are for all ten together, and memory is the middle one.</p>
+<p><strong>Kurz is not the shortest here:</strong> it takes 8% more tokens than Python and 2% more than Nim, but 9% fewer than JavaScript, 17% fewer than Go, 22% fewer than Rust and 40% fewer than C. Counting all ten programs equally, it is about as fast as Rust and Go, slightly faster than Nim, takes 1.7 times as long as C, and is 2.6 times as fast as JavaScript, 11 times as fast as Lua and 16 times as fast as Python.</p>
+<p>Tokens of each program:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Nim</th><th>Go</th><th>C</th><th>Rust</th></tr>
+<tr><td>Collatz numbers</td><td><strong>103</strong></td><td>115</td><td>126</td><td>128</td><td>118</td><td>132</td><td>145</td><td>132</td></tr>
+<tr><td>Look and say</td><td><strong>120</strong></td><td>114</td><td>135</td><td>172</td><td>118</td><td>162</td><td>247</td><td>179</td></tr>
+<tr><td>Mandelbrot set</td><td><strong>201</strong></td><td>188</td><td>212</td><td>240</td><td>205</td><td>212</td><td>239</td><td>272</td></tr>
+<tr><td>Heat in a plate</td><td><strong>224</strong></td><td>217</td><td>288</td><td>327</td><td>240</td><td>322</td><td>371</td><td>285</td></tr>
+<tr><td>Huffman coding</td><td><strong>580</strong></td><td>483</td><td>612</td><td>678</td><td>521</td><td>756</td><td>1033</td><td>689</td></tr>
+<tr><td>JSON reader</td><td><strong>1020</strong></td><td>1074</td><td>1011</td><td>1305</td><td>1142</td><td>1159</td><td>1815</td><td>1397</td></tr>
+<tr><td>Cheapest road</td><td><strong>686</strong></td><td>444</td><td>760</td><td>810</td><td>461</td><td>739</td><td>919</td><td>595</td></tr>
+<tr><td>Autocomplete</td><td><strong>455</strong></td><td>427</td><td>486</td><td>592</td><td>465</td><td>566</td><td>912</td><td>674</td></tr>
+<tr><td>Spreadsheet</td><td><strong>935</strong></td><td>987</td><td>1088</td><td>1260</td><td>1043</td><td>1250</td><td>1705</td><td>1421</td></tr>
+<tr><td>Airport simulation</td><td><strong>1212</strong></td><td>1064</td><td>1359</td><td>1521</td><td>1124</td><td>1394</td><td>1808</td><td>1461</td></tr>
+<tr class="us"><td>Together</td><td>5536</td><td>5113</td><td>6077</td><td>7033</td><td>5437</td><td>6692</td><td>9194</td><td>7105</td></tr>
+</table></div>
+<p>Time in milliseconds:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz</th><th>Python</th><th>JavaScript</th><th>Lua</th><th>Nim</th><th>Go</th><th>C</th><th>Rust</th></tr>
+<tr><td>Collatz numbers</td><td><strong>236</strong></td><td>10152</td><td>824</td><td>4096</td><td>193</td><td>201</td><td>127</td><td>107</td></tr>
+<tr><td>Look and say</td><td><strong>176</strong></td><td>1747</td><td>356</td><td>1393</td><td>116</td><td>63</td><td>25</td><td>230</td></tr>
+<tr><td>Mandelbrot set</td><td><strong>80</strong></td><td>3529</td><td>170</td><td>735</td><td>76</td><td>84</td><td>81</td><td>78</td></tr>
+<tr><td>Heat in a plate</td><td><strong>97</strong></td><td>6563</td><td>241</td><td>1795</td><td>98</td><td>84</td><td>38</td><td>94</td></tr>
+<tr><td>Huffman coding</td><td><strong>154</strong></td><td>1536</td><td>680</td><td>1425</td><td>133</td><td>139</td><td>50</td><td>112</td></tr>
+<tr><td>JSON reader</td><td><strong>265</strong></td><td>1936</td><td>676</td><td>3268</td><td>236</td><td>256</td><td>296</td><td>458</td></tr>
+<tr><td>Cheapest road</td><td><strong>137</strong></td><td>1819</td><td>285</td><td>1383</td><td>141</td><td>200</td><td>73</td><td>114</td></tr>
+<tr><td>Autocomplete</td><td><strong>144</strong></td><td>873</td><td>304</td><td>915</td><td>290</td><td>188</td><td>100</td><td>186</td></tr>
+<tr><td>Spreadsheet</td><td><strong>597</strong></td><td>5901</td><td>1763</td><td>4511</td><td>911</td><td>588</td><td>988</td><td>1347</td></tr>
+<tr><td>Airport simulation</td><td><strong>96</strong></td><td>1155</td><td>285</td><td>1948</td><td>159</td><td>155</td><td>56</td><td>64</td></tr>
+<tr class="us"><td>Together</td><td>1982</td><td>35212</td><td>5583</td><td>21471</td><td>2352</td><td>1958</td><td>1835</td><td>2790</td></tr>
+</table></div>
+<p>Five Kurz programs did not work at first: three used the name <code>random</code>, which Kurz already has, one had the names of a loop the wrong way round, and one was far too slow. That one added to a long text with <code>+=</code>, which copied the whole text each time. Since then Kurz writes behind the text where it can, and 120,000 letters take 0.03 seconds instead of 5; the program is measured as it was, with a list and <code>join</code>. The C program used a function that Windows does not have. Python is not counted, because its programs were written first.</p>
+<p>Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. The other languages were also measured earlier the same day, and their fastest run counts from both times. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fresh_ten"><code>fresh_ten</code></a>.</p>
+<h3 id="fair">Kurz and Python with the guide</h3>
+<p>Four new AI agents each wrote the same ten programs from a description: two in Kurz and two in Python. The Kurz agents got the short guide, <a href="llms.txt"><code>llms.txt</code></a>. All were asked for normal, clean code, and were not told that the length would be compared.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
+<tr><td>Tokens of the ten programs</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Right in the end</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>17,596</td><td>15,276</td><td>12,148</td><td>11,876</td></tr>
+<tr><td>Time of the ten programs</td><td>1.81 s</td><td>1.40 s</td><td>32.57 s</td><td>37.07 s</td></tr>
+<tr><td>Memory, the middle one</td><td>12 MB</td><td>12 MB</td><td>27 MB</td><td>26 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 18% shorter on average.</strong> Even the longer Kurz set is 15% shorter than the shorter Python set. All Python programs put their code in a <code>main</code> function, which is usual there; without it, that difference is still 12%. Python is shorter in look and say.</p>
+<p><strong>But the Kurz agents wrote more in total,</strong> 37% more on average. This counts everything: thinking, programs, corrections and the final report. They also had to read the guide, about 1,390 tokens, and made mistakes: four checks failed for the first agent and one for the second, while Python had none. Every one of these mistakes stopped with a message, and none gave a wrong answer. So Kurz saves tokens when code is read again or kept in a conversation, but not yet when an AI writes a small program once.</p>
+<p>Tokens of each program:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
+<tr><td>Collatz numbers</td><td>124</td><td>83</td><td>136</td><td>141</td></tr>
+<tr><td>Look and say</td><td>119</td><td>110</td><td>98</td><td>98</td></tr>
+<tr><td>Mandelbrot set</td><td>188</td><td>184</td><td>207</td><td>207</td></tr>
+<tr><td>Heat in a plate</td><td>199</td><td>220</td><td>257</td><td>237</td></tr>
+<tr><td>Huffman coding</td><td>407</td><td>461</td><td>519</td><td>446</td></tr>
+<tr><td>JSON reader</td><td>1022</td><td>1052</td><td>1330</td><td>1248</td></tr>
+<tr><td>Cheapest road</td><td>403</td><td>388</td><td>494</td><td>473</td></tr>
+<tr><td>Autocomplete</td><td>444</td><td>432</td><td>541</td><td>510</td></tr>
+<tr><td>Spreadsheet</td><td>1029</td><td>914</td><td>1205</td><td>1191</td></tr>
+<tr><td>Airport simulation</td><td>960</td><td>911</td><td>1261</td><td>1236</td></tr>
+<tr class="us"><td>Together</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
+</table></div>
+<p>Two agents for each language are few, and all four are the same AI. The one who described the tasks had also worked on Kurz. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fair_ten"><code>fair_ten</code></a>.</p>
+<h3 id="fair-new">Ten new programs</h3>
+<p>The same test again, with six new agents and ten other programs. In between, Kurz was improved, mostly where the first agents had made mistakes.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
+<tr><td>Right on the first check</td><td>10 of 10</td><td>9 of 10</td><td>8 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>13,066</td><td>13,257</td><td>13,297</td><td>8,960</td><td>9,421</td><td>8,918</td></tr>
+<tr><td>Time of the ten programs</td><td>0.53 s</td><td>0.56 s</td><td>0.54 s</td><td>10.48 s</td><td>10.24 s</td><td>9.51 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>18 MB</td><td>18 MB</td><td>18 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 13% shorter on average.</strong> The longest Kurz set is 9% shorter than the shortest Python set, or 4% without Python's <code>main</code> functions. Python is shorter in the game of life, the maze and the matrices.</p>
+<p><strong>The Kurz agents made fewer mistakes than in the first test, but still wrote more in total:</strong> 3 failed checks for 30 programs instead of 5 for 20, and 45% more tokens than the Python agents. Even the Kurz agent without any mistake wrote more than every Python agent, so most of the difference is thinking about a language that the AI has not learned, not corrections.</p>
+<p>Tokens of each program:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
+<tr><td>Prime numbers</td><td>182</td><td>184</td><td>182</td><td>243</td><td>246</td><td>199</td></tr>
+<tr><td>Nine queens</td><td>247</td><td>174</td><td>172</td><td>215</td><td>246</td><td>154</td></tr>
+<tr><td>Game of life</td><td>399</td><td>381</td><td>359</td><td>354</td><td>363</td><td>349</td></tr>
+<tr><td>Word count</td><td>307</td><td>310</td><td>313</td><td>350</td><td>345</td><td>351</td></tr>
+<tr><td>Bank</td><td>545</td><td>667</td><td>635</td><td>746</td><td>705</td><td>705</td></tr>
+<tr><td>Calculator</td><td>852</td><td>881</td><td>873</td><td>1107</td><td>1146</td><td>1107</td></tr>
+<tr><td>Maze</td><td>600</td><td>654</td><td>625</td><td>583</td><td>605</td><td>581</td></tr>
+<tr><td>Sales report</td><td>443</td><td>469</td><td>445</td><td>611</td><td>644</td><td>647</td></tr>
+<tr><td>Cache</td><td>513</td><td>530</td><td>544</td><td>628</td><td>708</td><td>625</td></tr>
+<tr><td>Matrices</td><td>348</td><td>413</td><td>376</td><td>361</td><td>351</td><td>381</td></tr>
+<tr class="us"><td>Together</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
+</table></div>
+<p>All 60 programs were right in the end. The computer was busy with other programs while the times were measured, so small differences in them mean nothing. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fair_ten_new"><code>fair_ten_new</code></a>.</p>
+<h3 id="sealed">Ten sealed tasks</h3>
+<p>Nine new agents wrote ten more programs: three agents each in Kurz, Python and Rust. An agent that did not know the languages had made up the tasks, and they stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th><th>Rust 1</th><th>Rust 2</th><th>Rust 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>7000</td><td>7196</td><td>7181</td><td>9626</td><td>8858</td><td>8722</td><td>13,307</td><td>13,322</td><td>13,775</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>10 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>20,122</td><td>19,647</td><td>20,098</td><td>16,801</td><td>15,458</td><td>15,254</td><td>24,333</td><td>23,681</td><td>23,968</td></tr>
+<tr><td>Time of the ten programs</td><td>0.87 s</td><td>0.84 s</td><td>0.79 s</td><td>14.66 s</td><td>15.45 s</td><td>14.35 s</td><td>0.74 s</td><td>0.77 s</td><td>0.57 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>15 MB</td><td>14 MB</td><td>14 MB</td><td>5 MB</td><td>5 MB</td><td>5 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 21% shorter than the Python ones</strong> and 47% shorter than the Rust ones. The longest Kurz set is 17% shorter than the shortest Python set. Without type hints and <code>main</code> functions in Python, the average difference is still 18%. Kurz is shorter in all ten programs.</p>
+<p><strong>Kurz is slower than Rust here:</strong> averaged over the ten programs, it takes 1.4 times as long and 1.4 times the memory. It is faster in lifts and spelling, about as fast in orders and merge sort, and three times as slow in the small computer. Against Python it is 17 times as fast and takes about half the memory.</p>
+<p><strong>The Kurz agents still wrote more in total,</strong> 26% more than the Python agents, after 37% and 45% in the tests before. They knew Kurz only from the short guide. Three of their 30 programs had a mistake at first, each time a form that Kurz did not have, and the compiler found all three.</p>
+<p>Tokens, times and memory of each program, averaged over the three agents:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Tokens Kurz</th><th>Tokens Python</th><th>ms Kurz</th><th>ms Rust</th><th>ms Python</th><th>MB Kurz</th><th>MB Rust</th></tr>
+<tr><td>Long numbers</td><td>374</td><td>465</td><td>59</td><td>33</td><td>2370</td><td>8</td><td>5</td></tr>
+<tr><td>Spelling</td><td>630</td><td>791</td><td>154</td><td>181</td><td>1824</td><td>8</td><td>5</td></tr>
+<tr><td>Small computer</td><td>999</td><td>1201</td><td>76</td><td>24</td><td>1912</td><td>5</td><td>5</td></tr>
+<tr><td>Poker</td><td>788</td><td>927</td><td>80</td><td>42</td><td>1366</td><td>7</td><td>5</td></tr>
+<tr><td>Orders in CSV</td><td>718</td><td>1028</td><td>132</td><td>133</td><td>1862</td><td>21</td><td>14</td></tr>
+<tr><td>Build order</td><td>723</td><td>963</td><td>79</td><td>62</td><td>941</td><td>10</td><td>7</td></tr>
+<tr><td>Planets</td><td>805</td><td>1011</td><td>38</td><td>27</td><td>1064</td><td>5</td><td>5</td></tr>
+<tr><td>Merge sort</td><td>509</td><td>691</td><td>83</td><td>78</td><td>1653</td><td>12</td><td>6</td></tr>
+<tr><td>Paragraphs</td><td>764</td><td>858</td><td>91</td><td>46</td><td>660</td><td>9</td><td>5</td></tr>
+<tr><td>Lifts</td><td>816</td><td>1133</td><td>38</td><td>46</td><td>1116</td><td>7</td><td>5</td></tr>
+</table></div>
+<p>All 90 programs were right in the end. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/sealed_ten"><code>sealed_ten</code></a>.</p>
+<h3 id="strange">Ten strange tasks</h3>
+<p>After more work on speed and memory, nine new agents wrote ten programs on stranger subjects, such as bell ringing, knitting patterns, dice that beat each other in a ring, and the pedigree of a herd. The tasks were again made by another agent and sealed until this version of Kurz was finished.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th><th>Rust 1</th><th>Rust 2</th><th>Rust 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>8124</td><td>8042</td><td>7899</td><td>9186</td><td>9120</td><td>9132</td><td>14,864</td><td>15,165</td><td>14,618</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>21,521</td><td>20,938</td><td>22,032</td><td>17,991</td><td>18,858</td><td>17,860</td><td>28,269</td><td>33,358</td><td>32,656</td></tr>
+<tr><td>Time of the ten programs</td><td>0.96 s</td><td>0.77 s</td><td>0.80 s</td><td>9.34 s</td><td>6.51 s</td><td>6.53 s</td><td>0.51 s</td><td>0.58 s</td><td>0.55 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>16 MB</td><td>17 MB</td><td>20 MB</td><td>6 MB</td><td>6 MB</td><td>6 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 12% shorter than the Python ones</strong> and 46% shorter than the Rust ones. That is less than the 21% of the test before. Without <code>main</code> functions in Python the difference is 10%. Kurz is shorter in eight programs and slightly longer in two, sound shifts and bell ringing.</p>
+<p><strong>Kurz takes 1.3 times as long as Rust,</strong> averaged over the ten programs, and 1.2 times the memory. It is faster in swapping flats, about as fast in three others, and 2.9 times as slow in bell ringing, where the Kurz programs keep each row of bells as a text. Against Python it is 12 times as fast and takes 38% of the memory.</p>
+<p><strong>The work on speed did not help these programs.</strong> The same Kurz programs, built with the version of the test before, take the same time (four of the 30 are left out, because they use a form that is new). The memory is 18% lower. The programs that the work was measured on did become faster, so that gain did not carry over to new programs.</p>
+<p><strong>The Kurz agents wrote 18% more in total</strong> than the Python agents. Three of their 30 programs had a mistake at first, and the compiler found all three: twice a name that was used again for another kind of value, and once a range kept in a variable.</p>
+<p>Tokens, times and memory of each program, averaged over the three agents:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Tokens Kurz</th><th>Tokens Python</th><th>ms Kurz</th><th>ms Rust</th><th>ms Python</th><th>MB Kurz</th><th>MB Rust</th></tr>
+<tr><td>Odd dice</td><td>490</td><td>501</td><td>25</td><td>22</td><td>530</td><td>5</td><td>5</td></tr>
+<tr><td>Sound shifts</td><td>867</td><td>813</td><td>117</td><td>118</td><td>818</td><td>11</td><td>11</td></tr>
+<tr><td>Watershed</td><td>875</td><td>1061</td><td>51</td><td>36</td><td>988</td><td>8</td><td>7</td></tr>
+<tr><td>Ballot count</td><td>827</td><td>899</td><td>46</td><td>45</td><td>793</td><td>10</td><td>7</td></tr>
+<tr><td>Bell ringing</td><td>548</td><td>539</td><td>383</td><td>133</td><td>1133</td><td>6</td><td>5</td></tr>
+<tr><td>Light through a lens</td><td>783</td><td>836</td><td>25</td><td>18</td><td>419</td><td>5</td><td>5</td></tr>
+<tr><td>Knitting</td><td>1226</td><td>1487</td><td>36</td><td>21</td><td>478</td><td>5</td><td>5</td></tr>
+<tr><td>Noisy line</td><td>624</td><td>884</td><td>68</td><td>47</td><td>861</td><td>7</td><td>5</td></tr>
+<tr><td>Swapping flats</td><td>810</td><td>970</td><td>40</td><td>63</td><td>629</td><td>9</td><td>8</td></tr>
+<tr><td>Pedigree</td><td>972</td><td>1156</td><td>44</td><td>40</td><td>537</td><td>21</td><td>18</td></tr>
+</table></div>
+<p>All 90 programs were right in the end. The Rust compiler was missing when the Rust agents first wanted to check, so they read their programs again and two of them changed a few lines before the first real check; this also makes the total of what they wrote larger. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/strange_ten"><code>strange_ten</code></a>.</p>
+<h3>See the code</h3>
+<p>The whole sudoku solver, side by side, without comments.</p>
+<div class="versus">
+<div><b>Kurz, 538 tokens</b><pre class="plan" tabindex="0">model Sudoku(cells, rows, columns, boxes, tries = 0, solution = ""):
+    put(cell, digit, is_there) =
+        row, column := cell // 9, cell % 9
+        cells[cell] = if is_there: digit else: 0
+        rows[row][digit] = is_there
+        columns[column][digit] = is_there
+        boxes[row // 3 * 3 + column // 3][digit] = is_there
+
+    possible(cell) =
+        row, column := cell // 9, cell % 9
+        in_row, in_column, in_box := rows[row], columns[column], boxes[row // 3 * 3 + column // 3]
+        (1..9).where(not (in_row[it] or in_column[it] or in_box[it]))
+
+    solve() =
+        best_cell := -1
+        best: [int] = []
+        for cell in 0..80:
+            if cells[cell] == 0:
+                digits := possible(cell)
+                if best_cell &lt; 0 or digits.length &lt; best.length:
+                    best_cell = cell
+                    best = digits
+                    if digits.length &lt; 2: break
+        if best_cell &lt; 0:
+            solution = cells.join("")
+            return 1
+        found := 0
+        for digit in best:
+            tries++
+            put(best_cell, digit, true)
+            found += solve()
+            put(best_cell, digit, false)
+            if found &gt; 1: break
+        found
+
+empty_table() = (1..9).map(x =&gt; [false] * 10)
+
+total := 0
+for i, line in read(arguments()[0]).lines():
+    sudoku := Sudoku([0] * 81, empty_table(), empty_table(), empty_table())
+    for cell, c in line:
+        if c != "0": sudoku.put(cell, int(c), true)
+    found := sudoku.solve()
+    total += sudoku.tries
+    if i == 0:
+        for row in 0..8:
+            if row in [3, 6]: print("------+-------+------")
+            digits := sudoku.solution[row * 9..&lt;row * 9 + 9].characters()
+            print(digits.chunks(3).map(.join(" ")).join(" | "))
+    print("{i + 1:&gt;2} {sudoku.solution} {if found == 1: "one solution" else: "more solutions"}, {sudoku.tries} tries")
+print("{total} tries")</pre></div>
+<div><select id="other" aria-label="Language to compare with"><option value="0">Python, 588 tokens</option><option value="1">JavaScript, 737 tokens</option><option value="2">Lua, 764 tokens</option><option value="3">Ruby, 572 tokens</option><option value="4">Perl, 841 tokens</option><option value="5">C, 841 tokens</option><option value="6">Rust, 849 tokens</option></select>
+<div class="other"><pre class="other-code" tabindex="0">import sys
+
+
+class Sudoku:
+    def __init__(self, text):
+        self.cells = [0] * 81
+        self.rows, self.columns, self.boxes = ([[False] * 10 for _ in range(9)] for _ in range(3))
+        self.tries = 0
+        self.solution = ""
+        for i, c in enumerate(text):
+            if c != "0":
+                self.put(i, int(c), True)
+
+    def put(self, cell, digit, is_there):
+        row, column = divmod(cell, 9)
+        self.cells[cell] = digit if is_there else 0
+        self.rows[row][digit] = self.columns[column][digit] = self.boxes[row // 3 * 3 + column // 3][digit] = is_there
+
+    def possible(self, cell):
+        row, column = divmod(cell, 9)
+        in_row, in_column, in_box = self.rows[row], self.columns[column], self.boxes[row // 3 * 3 + column // 3]
+        return [d for d in range(1, 10) if not (in_row[d] or in_column[d] or in_box[d])]
+
+    def solve(self):
+        best_cell, best = -1, []
+        for cell in range(81):
+            if self.cells[cell] == 0:
+                digits = self.possible(cell)
+                if best_cell &lt; 0 or len(digits) &lt; len(best):
+                    best_cell, best = cell, digits
+                    if len(digits) &lt; 2:
+                        break
+        if best_cell &lt; 0:
+            self.solution = "".join(map(str, self.cells))
+            return 1
+        found = 0
+        for digit in best:
+            self.tries += 1
+            self.put(best_cell, digit, True)
+            found += self.solve()
+            self.put(best_cell, digit, False)
+            if found &gt; 1:
+                break
+        return found
+
+
+total = 0
+for number, line in enumerate(open(sys.argv[1]), 1):
+    sudoku = Sudoku(line.strip())
+    found = sudoku.solve()
+    total += sudoku.tries
+    if number == 1:
+        for row in range(9):
+            if row in (3, 6):
+                print("------+-------+------")
+            digits = sudoku.solution[row * 9 : row * 9 + 9]
+            print(" | ".join(" ".join(digits[i : i + 3]) for i in (0, 3, 6)))
+    print(f"{number:&gt;2} {sudoku.solution} {'one solution' if found == 1 else 'more solutions'}, {sudoku.tries} tries")
+print(f"{total} tries")</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">const fs = require("fs");
+
+const table = () =&gt; Array.from({ length: 9 }, () =&gt; Array(10).fill(false));
+const place = (cell) =&gt; {
+  const [row, column] = [Math.floor(cell / 9), cell % 9];
+  return [row, column, Math.floor(row / 3) * 3 + Math.floor(column / 3)];
+};
+
+class Sudoku {
+  constructor(text) {
+    this.cells = Array(81).fill(0);
+    [this.rows, this.columns, this.boxes] = [table(), table(), table()];
+    this.tries = 0;
+    [...text].forEach((c, cell) =&gt; {
+      if (c !== "0") this.put(cell, Number(c), true);
+    });
+  }
+
+  put(cell, digit, isThere) {
+    const [row, column, box] = place(cell);
+    this.cells[cell] = isThere ? digit : 0;
+    this.rows[row][digit] = this.columns[column][digit] = this.boxes[box][digit] = isThere;
+  }
+
+  possible(cell) {
+    const [row, column, box] = place(cell);
+    const [inRow, inColumn, inBox] = [this.rows[row], this.columns[column], this.boxes[box]];
+    const digits = [];
+    for (let d = 1; d &lt;= 9; d++) if (!(inRow[d] || inColumn[d] || inBox[d])) digits.push(d);
+    return digits;
+  }
+
+  solve() {
+    let [bestCell, best] = [-1, []];
+    for (let cell = 0; cell &lt; 81; cell++) {
+      if (this.cells[cell] !== 0) continue;
+      const digits = this.possible(cell);
+      if (bestCell &lt; 0 || digits.length &lt; best.length) {
+        [bestCell, best] = [cell, digits];
+        if (digits.length &lt; 2) break;
+      }
+    }
+    if (bestCell &lt; 0) {
+      this.solution = this.cells.join("");
+      return 1;
+    }
+    let found = 0;
+    for (const digit of best) {
+      this.tries++;
+      this.put(bestCell, digit, true);
+      found += this.solve();
+      this.put(bestCell, digit, false);
+      if (found &gt; 1) break;
+    }
+    return found;
+  }
+}
+
+let total = 0;
+fs.readFileSync(process.argv[2], "utf8").trim().split("\n").forEach((line, i) =&gt; {
+  const sudoku = new Sudoku(line);
+  const found = sudoku.solve();
+  total += sudoku.tries;
+  if (i === 0) {
+    for (let row = 0; row &lt; 9; row++) {
+      if (row === 3 || row === 6) console.log("------+-------+------");
+      const digits = [...sudoku.solution.slice(row * 9, row * 9 + 9)];
+      console.log([0, 3, 6].map((k) =&gt; digits.slice(k, k + 3).join(" ")).join(" | "));
+    }
+  }
+  const result = found === 1 ? "one solution" : "more solutions";
+  console.log(`${String(i + 1).padStart(2)} ${sudoku.solution} ${result}, ${sudoku.tries} tries`);
+});
+console.log(`${total} tries`);</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">local floor = math.floor
+
+local function empty_table()
+  local result = {}
+  for i = 0, 8 do result[i] = {} end
+  return result
+end
+
+local Sudoku = {}
+Sudoku.__index = Sudoku
+
+function Sudoku.new(text)
+  local self = setmetatable({ cells = {}, rows = empty_table(), columns = empty_table(), boxes = empty_table(), tries = 0 }, Sudoku)
+  for cell = 0, 80 do
+    local digit = tonumber(text:sub(cell + 1, cell + 1))
+    self.cells[cell] = 0
+    if digit &gt; 0 then self:put(cell, digit, true) end
+  end
+  return self
+end
+
+local function place(cell)
+  local row, column = floor(cell / 9), cell % 9
+  return row, column, floor(row / 3) * 3 + floor(column / 3)
+end
+
+function Sudoku:put(cell, digit, is_there)
+  local row, column, box = place(cell)
+  self.cells[cell] = is_there and digit or 0
+  self.rows[row][digit], self.columns[column][digit], self.boxes[box][digit] = is_there, is_there, is_there
+end
+
+function Sudoku:possible(cell)
+  local row, column, box = place(cell)
+  local in_row, in_column, in_box = self.rows[row], self.columns[column], self.boxes[box]
+  local digits = {}
+  for d = 1, 9 do
+    if not (in_row[d] or in_column[d] or in_box[d]) then digits[#digits + 1] = d end
+  end
+  return digits
+end
+
+function Sudoku:solve()
+  local best_cell, best
+  for cell = 0, 80 do
+    if self.cells[cell] == 0 then
+      local digits = self:possible(cell)
+      if not best or #digits &lt; #best then
+        best_cell, best = cell, digits
+        if #digits &lt; 2 then break end
+      end
+    end
+  end
+  if not best then
+    self.solution = self.cells[0] .. table.concat(self.cells)
+    return 1
+  end
+  local found = 0
+  for _, digit in ipairs(best) do
+    self.tries = self.tries + 1
+    self:put(best_cell, digit, true)
+    found = found + self:solve()
+    self:put(best_cell, digit, false)
+    if found &gt; 1 then break end
+  end
+  return found
+end
+
+local total, number = 0, 0
+for line in io.lines(arg[1]) do
+  number = number + 1
+  local sudoku = Sudoku.new(line)
+  local found = sudoku:solve()
+  total = total + sudoku.tries
+  if number == 1 then
+    for row = 0, 8 do
+      if row == 3 or row == 6 then print("------+-------+------") end
+      local digits = sudoku.solution:sub(row * 9 + 1, row * 9 + 9)
+      print((digits:gsub("(.)(.)(.)", "%1 %2 %3 | "):sub(1, -4)))
+    end
+  end
+  print(("%2d %s %s, %d tries"):format(number, sudoku.solution, found == 1 and "one solution" or "more solutions", sudoku.tries))
+end
+print(total .. " tries")</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">class Sudoku
+  attr_reader :solution, :tries
+
+  def initialize(text)
+    @cells = [0] * 81
+    @rows, @columns, @boxes = Array.new(3) { Array.new(9) { [false] * 10 } }
+    @tries = 0
+    text.each_char.with_index { |c, cell| put(cell, c.to_i, true) if c != "0" }
+  end
+
+  def put(cell, digit, is_there)
+    row, column = cell.divmod(9)
+    @cells[cell] = is_there ? digit : 0
+    @rows[row][digit] = @columns[column][digit] = @boxes[row / 3 * 3 + column / 3][digit] = is_there
+  end
+
+  def possible(cell)
+    row, column = cell.divmod(9)
+    in_row, in_column, in_box = @rows[row], @columns[column], @boxes[row / 3 * 3 + column / 3]
+    (1..9).reject { |d| in_row[d] || in_column[d] || in_box[d] }
+  end
+
+  def solve
+    best_cell = best = nil
+    81.times do |cell|
+      next if @cells[cell] != 0
+      digits = possible(cell)
+      if !best || digits.size &lt; best.size
+        best_cell, best = cell, digits
+        break if digits.size &lt; 2
+      end
+    end
+    unless best
+      @solution = @cells.join
+      return 1
+    end
+    found = 0
+    best.each do |digit|
+      @tries += 1
+      put(best_cell, digit, true)
+      found += solve
+      put(best_cell, digit, false)
+      break if found &gt; 1
+    end
+    found
+  end
+end
+
+total = 0
+File.foreach(ARGV[0], chomp: true).with_index(1) do |line, number|
+  sudoku = Sudoku.new(line)
+  found = sudoku.solve
+  total += sudoku.tries
+  if number == 1
+    sudoku.solution.chars.each_slice(9).with_index do |digits, row|
+      puts "------+-------+------" if row == 3 || row == 6
+      puts digits.each_slice(3).map { |three| three.join(" ") }.join(" | ")
+    end
+  end
+  puts format("%2d %s %s, %d tries", number, sudoku.solution, found == 1 ? "one solution" : "more solutions", sudoku.tries)
+end
+puts "#{total} tries"</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">package Sudoku;
+use strict;
+use warnings;
+
+my @PLACES = map { my ($row, $column) = (int($_ / 9), $_ % 9); [$row, $column, int($row / 3) * 3 + int($column / 3)] } 0 .. 80;
+
+sub new {
+    my ($class, $text) = @_;
+    my $self = bless {cells =&gt; [(0) x 81], tries =&gt; 0}, $class;
+    $self-&gt;{$_} = [map { [] } 1 .. 9] for qw(rows columns boxes);
+    my @digits = split //, $text;
+    for my $cell (0 .. 80) {
+        $self-&gt;put($cell, $digits[$cell], 1) if $digits[$cell];
+    }
+    return $self;
+}
+
+sub put {
+    my ($self, $cell, $digit, $is_there) = @_;
+    my ($row, $column, $box) = @{$PLACES[$cell]};
+    $self-&gt;{cells}[$cell] = $is_there ? $digit : 0;
+    $self-&gt;{rows}[$row][$digit] = $self-&gt;{columns}[$column][$digit] = $self-&gt;{boxes}[$box][$digit] = $is_there;
+}
+
+sub possible {
+    my ($self, $cell) = @_;
+    my ($row, $column, $box) = @{$PLACES[$cell]};
+    my ($in_row, $in_column, $in_box) = ($self-&gt;{rows}[$row], $self-&gt;{columns}[$column], $self-&gt;{boxes}[$box]);
+    return grep { !($in_row-&gt;[$_] || $in_column-&gt;[$_] || $in_box-&gt;[$_]) } 1 .. 9;
+}
+
+sub solve {
+    my ($self) = @_;
+    my ($best_cell, @best);
+    for my $cell (0 .. 80) {
+        next if $self-&gt;{cells}[$cell];
+        my @digits = $self-&gt;possible($cell);
+        if (!defined $best_cell || @digits &lt; @best) {
+            ($best_cell, @best) = ($cell, @digits);
+            last if @digits &lt; 2;
+        }
+    }
+    if (!defined $best_cell) {
+        $self-&gt;{solution} = join '', @{$self-&gt;{cells}};
+        return 1;
+    }
+    my $found = 0;
+    for my $digit (@best) {
+        $self-&gt;{tries}++;
+        $self-&gt;put($best_cell, $digit, 1);
+        $found += $self-&gt;solve;
+        $self-&gt;put($best_cell, $digit, 0);
+        last if $found &gt; 1;
+    }
+    return $found;
+}
+
+package main;
+
+my ($total, $number) = (0, 0);
+open my $file, '&lt;', $ARGV[0] or die "cannot open $ARGV[0]";
+while (my $line = &lt;$file&gt;) {
+    $line =~ s/\s+$//;
+    my $sudoku = Sudoku-&gt;new($line);
+    my $found = $sudoku-&gt;solve;
+    $total += $sudoku-&gt;{tries};
+    if (++$number == 1) {
+        my $row = 0;
+        for my $digits ($sudoku-&gt;{solution} =~ /.{9}/g) {
+            print "------+-------+------\n" if $row == 3 || $row == 6;
+            print join(' | ', map { join ' ', split // } $digits =~ /.{3}/g), "\n";
+            $row++;
+        }
+    }
+    my $result = $found == 1 ? 'one solution' : 'more solutions';
+    printf "%2d %s %s, %d tries\n", $number, $sudoku-&gt;{solution}, $result, $sudoku-&gt;{tries};
+}
+print "$total tries\n";</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">#include &lt;stdbool.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+typedef struct {
+    int cells[81];
+    bool rows[9][10], columns[9][10], boxes[9][10];
+    int tries;
+    char solution[82];
+} Sudoku;
+
+static void put(Sudoku *sudoku, int cell, int digit, bool is_there) {
+    int row = cell / 9, column = cell % 9;
+    sudoku-&gt;cells[cell] = is_there ? digit : 0;
+    sudoku-&gt;rows[row][digit] = sudoku-&gt;columns[column][digit] = sudoku-&gt;boxes[row / 3 * 3 + column / 3][digit] = is_there;
+}
+
+static int find_possible(const Sudoku *sudoku, int cell, int digits[9]) {
+    int row = cell / 9, column = cell % 9, length = 0;
+    const bool *in_row = sudoku-&gt;rows[row], *in_column = sudoku-&gt;columns[column], *in_box = sudoku-&gt;boxes[row / 3 * 3 + column / 3];
+    for (int d = 1; d &lt; 10; d++) {
+        if (!(in_row[d] || in_column[d] || in_box[d])) digits[length++] = d;
+    }
+    return length;
+}
+
+static int solve(Sudoku *sudoku) {
+    int best_cell = -1, best[9], best_length = 10;
+    for (int cell = 0; cell &lt; 81 &amp;&amp; best_length &gt; 1; cell++) {
+        if (sudoku-&gt;cells[cell]) continue;
+        int digits[9], length = find_possible(sudoku, cell, digits);
+        if (length &lt; best_length) {
+            best_cell = cell;
+            best_length = length;
+            memcpy(best, digits, sizeof best);
+        }
+    }
+    if (best_cell &lt; 0) {
+        for (int i = 0; i &lt; 81; i++) sudoku-&gt;solution[i] = (char)('0' + sudoku-&gt;cells[i]);
+        return 1;
+    }
+    int found = 0;
+    for (int i = 0; i &lt; best_length &amp;&amp; found &lt; 2; i++) {
+        sudoku-&gt;tries++;
+        put(sudoku, best_cell, best[i], true);
+        found += solve(sudoku);
+        put(sudoku, best_cell, best[i], false);
+    }
+    return found;
+}
+
+int main(int count, char **arguments) {
+    FILE *file = count &gt; 1 ? fopen(arguments[1], "r") : NULL;
+    if (!file) return 1;
+    char line[128];
+    int total = 0;
+    for (int number = 1; fgets(line, sizeof line, file); number++) {
+        Sudoku sudoku = {0};
+        for (int cell = 0; cell &lt; 81; cell++) {
+            if (line[cell] != '0') put(&amp;sudoku, cell, line[cell] - '0', true);
+        }
+        int found = solve(&amp;sudoku);
+        total += sudoku.tries;
+        if (number == 1) {
+            for (int row = 0; row &lt; 9; row++) {
+                if (row == 3 || row == 6) puts("------+-------+------");
+                const char *d = sudoku.solution + row * 9;
+                printf("%c %c %c | %c %c %c | %c %c %c\n", d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]);
+            }
+        }
+        printf("%2d %s %s, %d tries\n", number, sudoku.solution, found == 1 ? "one solution" : "more solutions", sudoku.tries);
+    }
+    fclose(file);
+    printf("%d tries\n", total);
+    return 0;
+}</pre></div>
+<div class="other" hidden><pre class="other-code" tabindex="0">type Table = [[bool; 10]; 9];
+
+struct Sudoku {
+    cells: [usize; 81],
+    rows: Table,
+    columns: Table,
+    boxes: Table,
+    tries: u32,
+    solution: String,
+}
+
+impl Sudoku {
+    fn new(text: &amp;str) -&gt; Sudoku {
+        let empty = [[false; 10]; 9];
+        let mut sudoku = Sudoku { cells: [0; 81], rows: empty, columns: empty, boxes: empty, tries: 0, solution: String::new() };
+        for (cell, c) in text.chars().enumerate() {
+            if c != '0' {
+                sudoku.put(cell, c.to_digit(10).unwrap() as usize, true);
+            }
+        }
+        sudoku
+    }
+
+    fn put(&amp;mut self, cell: usize, digit: usize, is_there: bool) {
+        let (row, column) = (cell / 9, cell % 9);
+        self.cells[cell] = if is_there { digit } else { 0 };
+        self.rows[row][digit] = is_there;
+        self.columns[column][digit] = is_there;
+        self.boxes[row / 3 * 3 + column / 3][digit] = is_there;
+    }
+
+    fn possible(&amp;self, cell: usize) -&gt; Vec&lt;usize&gt; {
+        let (row, column) = (cell / 9, cell % 9);
+        let (in_row, in_column, in_box) = (&amp;self.rows[row], &amp;self.columns[column], &amp;self.boxes[row / 3 * 3 + column / 3]);
+        (1..10).filter(|&amp;d| !(in_row[d] || in_column[d] || in_box[d])).collect()
+    }
+
+    fn solve(&amp;mut self) -&gt; u32 {
+        let mut best: Option&lt;(usize, Vec&lt;usize&gt;)&gt; = None;
+        for cell in 0..81 {
+            if self.cells[cell] == 0 {
+                let digits = self.possible(cell);
+                if best.as_ref().is_none_or(|(_, least)| digits.len() &lt; least.len()) {
+                    let is_enough = digits.len() &lt; 2;
+                    best = Some((cell, digits));
+                    if is_enough {
+                        break;
+                    }
+                }
+            }
+        }
+        let Some((cell, digits)) = best else {
+            self.solution = self.cells.iter().map(usize::to_string).collect();
+            return 1;
+        };
+        let mut found = 0;
+        for digit in digits {
+            self.tries += 1;
+            self.put(cell, digit, true);
+            found += self.solve();
+            self.put(cell, digit, false);
+            if found &gt; 1 {
+                break;
+            }
+        }
+        found
+    }
+}
+
+fn main() {
+    let puzzles = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();
+    let mut total = 0;
+    for (i, line) in puzzles.lines().enumerate() {
+        let mut sudoku = Sudoku::new(line);
+        let found = sudoku.solve();
+        total += sudoku.tries;
+        if i == 0 {
+            for row in 0..9 {
+                if row == 3 || row == 6 {
+                    println!("------+-------+------");
+                }
+                let digits: Vec&lt;&amp;str&gt; = (row * 9..row * 9 + 9).map(|k| &amp;sudoku.solution[k..k + 1]).collect();
+                let parts: Vec&lt;String&gt; = digits.chunks(3).map(|three| three.join(" ")).collect();
+                println!("{}", parts.join(" | "));
+            }
+        }
+        let result = if found == 1 { "one solution" } else { "more solutions" };
+        println!("{:&gt;2} {} {result}, {} tries", i + 1, sudoku.solution, sudoku.tries);
+    }
+    println!("{total} tries");
+}</pre></div>
+</div>
+</div>
+<h3>Which mistakes are found</h3>
+<p>Three common mistakes, and what each language does with them.</p>
+<div class="scroll"><table>
+<tr><th>Language</th><th>A wrong name in a line that rarely runs</th><th>A position after the end of a list</th><th>A number that gets too large</th></tr>
+<tr class="us"><td>Kurz</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✓ Stops and shows the line</td></tr>
+<tr><td>C</td><td>✓ Found before it runs</td><td>✗ Goes on with a wrong value</td><td>✗ Goes on with a wrong number</td></tr>
+<tr><td>Rust</td><td>✓ Found before it runs</td><td>✓ Stops and shows the line</td><td>✗ Goes on with a wrong number; without <code>-O</code> it stops and shows the line</td></tr>
+<tr><td>Perl</td><td>✓ Found before it runs, with <code>use strict</code></td><td>✗ Goes on with nothing; <code>use warnings</code> shows the line</td><td>✗ Large numbers lose their last digits</td></tr>
+<tr><td>Python</td><td>✗ Only found when the line runs</td><td>✓ Stops and shows the line</td><td>✓ Correct: numbers can have any size</td></tr>
+<tr><td>Ruby</td><td>✗ Only found when the line runs</td><td>✗ Goes on with <code>nil</code></td><td>✓ Correct: numbers can have any size</td></tr>
+<tr><td>JavaScript</td><td>✗ Only found when the line runs</td><td>✗ Goes on with <code>undefined</code></td><td>✗ Large numbers lose their last digits</td></tr>
+<tr><td>Lua</td><td>✗ Not found: the name is <code>nil</code></td><td>✗ Goes on with <code>nil</code></td><td>✗ Goes on with a wrong number; LuaJIT loses the last digits</td></tr>
+</table></div>
+<h3>Where the others are better</h3>
+<ul>
+<li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,500 tokens, and they make <a href="#fair">more mistakes</a> and write more in total in Kurz.</li>
+<li>C is still faster in most programs, and C, Rust and Nim need less memory. Python and Nim programs can be shorter. C and Rust can also do several things at once.</li>
+</ul>
+
+<h2 id="limits">Current limits</h2>
+<ul>
+<li>The compiler does not run on Intel Macs or on Linux systems without glibc 2.28 or newer, such as Alpine. You can still build programs for Intel Macs from another computer.</li>
+<li>The fields of a model cannot hold functions. Built-in functions cannot be stored directly; put them in a small function, such as <code>x =&gt; print(x)</code>. Giving one to a list function works: <code>row.map(text)</code>.</li>
+<li>A program cannot do several things at once.</li>
+<li>A <a href="#cases">model of several kinds</a> cannot be read from or written as JSON, or be saved in a table.</li>
+<li>The cases of a <code>match</code> cannot be inside brackets; give the <code>match</code> a name first, or put it in a function.</li>
+<li>A function that is never called is not checked. The compiler prints a note naming it.</li>
+</ul>
+
+</main>
+</div>
+<dialog id="search" aria-label="Search the documentation">
+<input id="query" type="search" placeholder="Search functions, methods and topics" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="found" aria-label="Search">
+<div id="found" role="listbox" aria-label="Results"></div>
+</dialog>
+<script>
+{
+  const word = /(#.*)|("(?:\\.|[^"\\\n])*")|\b(if|else|elif|for|in|while|break|continue|return|and|or|not|model|use|try|catch(?=:| \w+:)|keep(?= \w+ *[=:])|type(?= \w+ *=)|fail)\b/g;
+  const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  for (const pre of document.querySelectorAll("pre.run, pre.bad, pre.code, pre.test, pre.plan")) {
+    let html = "", last = 0;
+    const text = pre.textContent;
+    for (const m of text.matchAll(word)) {
+      html += safe(text.slice(last, m.index)) + `<span class="${m[1] ? "c" : m[2] ? "s" : "k"}">${safe(m[0])}</span>`;
+      last = m.index + m[0].length;
+    }
+    pre.innerHTML = html + safe(text.slice(last));
+  }
+}
+// Cards that hold an example and its output, with a copy button
+for (const pre of document.querySelectorAll("pre:not(.out, .msg)")) {
+  const card = document.createElement("div"), copy = document.createElement("button"), next = pre.nextElementSibling;
+  card.className = "card";
+  copy.className = "copy";
+  copy.type = "button";
+  copy.textContent = "Copy";
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      copy.textContent = "Copied";
+    } catch { copy.textContent = "Could not copy"; }
+    setTimeout(() => copy.textContent = "Copy", 1500);
+  };
+  pre.replaceWith(card);
+  card.append(pre, ...(next?.matches(".out, .msg") ? [next] : []), copy);
+}
+// The language beside Kurz in the comparison
+{
+  const other = document.getElementById("other");
+  const show = () => document.querySelectorAll(".other").forEach((code, i) => code.hidden = i !== +other.value);
+  other.onchange = show;
+  show();
+}
+// Marks the section being read, and opens the menu on small screens
+{
+  const nav = document.getElementById("contents"), menu = document.getElementById("menu");
+  const links = [...nav.querySelectorAll("a")], parts = links.map(link => document.querySelector(link.hash));
+  const mark = () => {
+    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    const now = atEnd ? parts.length - 1 : parts.findLastIndex(part => part.getBoundingClientRect().top < 140);
+    links.forEach((link, i) => {
+      if (i !== now) link.removeAttribute("aria-current");
+      else if (!link.hasAttribute("aria-current")) {
+        link.setAttribute("aria-current", "true");
+        const box = link.getBoundingClientRect(), around = nav.getBoundingClientRect();
+        if (box.top < around.top || box.bottom > around.bottom) nav.scrollTop += box.top - around.top - around.height / 2;
+      }
+    });
+  };
+  const toggle = open => {
+    nav.classList.toggle("open", open);
+    menu.setAttribute("aria-expanded", open);
+    menu.textContent = open ? "Close" : "Menu";
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+  menu.onclick = () => toggle(!nav.classList.contains("open"));
+  nav.onclick = event => { if (event.target.matches("a")) toggle(false); };
+  addEventListener("keydown", event => { if (event.key === "Escape") toggle(false); });
+}
+// Search: the headings, keywords and first columns of the tables on this page
+{
+  const entries = [];
+  let section = "";
+  for (const item of document.querySelectorAll("main h2, main h3, main td:first-child, #keywords ~ p code")) {
+    if (/^H[23]$/.test(item.tagName)) {
+      if (item.tagName === "H2") section = item.textContent;
+      entries.push({ name: item.textContent, about: "", section, item });
+    } else if (item.tagName === "TD") {
+      const about = item.parentElement.cells[1].textContent;
+      for (const code of item.querySelectorAll("code")) entries.push({ name: code.textContent, about, section, item: item.parentElement });
+    } else if (section === "Keywords") entries.push({ name: item.textContent, about: "Keyword", section, item });
+  }
+  const dialog = document.getElementById("search"), query = document.getElementById("query"), found = document.getElementById("found");
+  let results = [], chosen = 0;
+
+  // Lower is better: the exact name, its start, inside the name, then the description
+  const rank = (entry, words) => {
+    const name = entry.name.toLowerCase(), bare = name.replace(/^\W+/, ""), all = `${name} ${entry.about} ${entry.section}`.toLowerCase();
+    if (!words.every(word => all.includes(word))) return -1;
+    const first = words[0];
+    if (name === first || bare.split("(")[0] === first) return 0;
+    return bare.startsWith(first) ? 1 : name.includes(first) ? 2 : 3;
+  };
+  const choose = i => {
+    chosen = i;
+    [...found.children].forEach((row, j) => row.setAttribute("aria-selected", j === i));
+    found.children[i]?.scrollIntoView({ block: "nearest" });
+    query.setAttribute("aria-activedescendant", results.length ? `found${i}` : "");
+  };
+  const show = () => {
+    const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
+    results = words.length ? entries.map(entry => [rank(entry, words), entry]).filter(([r]) => r >= 0).sort((a, b) => a[0] - b[0]).map(([, entry]) => entry)
+      : entries.filter(entry => entry.item.tagName === "H2");
+    found.replaceChildren(...results.map((entry, i) => {
+      const row = document.createElement("div");
+      row.id = `found${i}`;
+      row.setAttribute("role", "option");
+      for (const [tag, text] of [["small", entry.name === entry.section ? "" : entry.section], ["b", entry.name], ["span", entry.about]]) {
+        if (text) row.appendChild(document.createElement(tag)).textContent = text;
+      }
+      row.onclick = () => go(entry);
+      row.onmousemove = () => { if (chosen !== i) choose(i); };
+      return row;
+    }));
+    if (!results.length) found.appendChild(document.createElement("p")).textContent = "Nothing found. Try one shorter word.";
+    else choose(0);
+  };
+  const go = ({ item }) => {
+    dialog.close();
+    document.querySelector(".here")?.classList.remove("here");
+    item.classList.add("here");
+    item.scrollIntoView({ block: "center" });
+    setTimeout(() => item.classList.remove("here"), 2500);
+  };
+  const open = text => {
+    query.value = text;
+    if (!dialog.open) dialog.showModal();
+    query.focus();
+    show();
+  };
+  query.oninput = show;
+  query.onkeydown = event => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step && results.length) {
+      event.preventDefault();
+      choose((chosen + step + results.length) % results.length);
+    } else if (event.key === "Enter" && results[chosen]) {
+      event.preventDefault();
+      go(results[chosen]);
+    }
+  };
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  document.getElementById("open").onclick = () => open("");
+  document.addEventListener("keydown", event => {
+    if ((event.key === "/" && !dialog.open) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")) {
+      event.preventDefault();
+      open("");
+    }
+  });
+  // .../Kurz/?q=sort opens the search straight away
+  const asked = new URLSearchParams(location.search).get("q");
+  if (asked) open(asked);
+}
+</script>
+</body>
+</html>

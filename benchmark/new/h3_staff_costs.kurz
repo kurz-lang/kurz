@@ -1,2 +1,0 @@
-for name, staff in read_csv("staff.csv").group(.dept).sort():
-    print("{name}: {staff.length} people, total {staff.sum(int(.pay))}, best paid {staff.max(int(.pay)).name}")

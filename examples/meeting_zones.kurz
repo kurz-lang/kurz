@@ -1,8 +1,0 @@
-# What the clocks show in other places when a meeting starts
-
-meeting := parse_time("2026-03-10 15:00")
-print("In Oslo: {meeting.clock()} on {meeting.weekday()}")
-for zone in ["Europe/London", "America/New_York", "Asia/Kolkata", "Asia/Tokyo", "Australia/Sydney"]:
-    there := meeting.convert("Europe/Oslo", zone)
-    city := zone.split("/")[1].replace("_", " ")
-    print("{city:<10}{there.clock()} on {there.weekday()}")

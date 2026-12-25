@@ -1,7 +1,0 @@
-needs := {cook = "shop light", eat = "cook set", shop = "list", light = "", set = "", list = ""}
-done: [text] = []
-for step in 1..needs.length:
-    ready := needs.keys().where(t => not (t in done) and needs[t].split().all(d => d in done))
-    next := ready.sort()[0]
-    done.add(next)
-print(done.join(" "))

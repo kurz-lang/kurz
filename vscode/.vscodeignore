@@ -1,5 +1,0 @@
-test/**
-pack.js
-*.vsix
-node_modules/**
-.gitignore

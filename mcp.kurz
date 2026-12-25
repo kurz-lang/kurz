@@ -141,9 +141,9 @@ handle(line) =
     else: answer_problem(id, -32601, "this server does not support {method}")
 
 folder := if arguments().length > 0: arguments()[0] else: "."
-if not file_exists("{folder}/llms.txt"): exit("cannot find llms.txt; start this with: kurz run mcp.kurz <the Kurz folder>")
-guide := read("{folder}/llms.txt").replace("\r\n", "\n")
-full_guide := if file_exists("{folder}/llms-full.txt"): read("{folder}/llms-full.txt").replace("\r\n", "\n") else: guide
+if not file_exists("{folder}/docs/llms.txt"): exit("cannot find docs/llms.txt; start this with: kurz run mcp.kurz <the Kurz folder>")
+guide := read("{folder}/docs/llms.txt").replace("\r\n", "\n")
+full_guide := if file_exists("{folder}/docs/llms-full.txt"): read("{folder}/docs/llms-full.txt").replace("\r\n", "\n") else: guide
 # The AI tool closes the input when it is done, and then this ends quietly
 while true:
     message := ""

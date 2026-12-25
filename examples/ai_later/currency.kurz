@@ -1,8 +1,0 @@
-rates := [(code = "USD", rate = 1.0842), (code = "GBP", rate = 0.8517), (code = "JPY", rate = 163.27)]
-euros := 100.0
-amounts := rates.map(r => round(euros * r.rate, 2))
-total := 0.0
-for i, r in rates:
-    print("{r.code} {amounts[i]:.2f}")
-    total += amounts[i] / r.rate
-print("{round(total, 3):.3f}")

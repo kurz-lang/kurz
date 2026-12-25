@@ -1,3 +1,0 @@
-paid = read_csv("payments.csv").group(.person_id).sum(.amount)
-for person in read_csv("people.csv").sort(.name):
-    print person.name, (paid[person.id] or 0):.2f

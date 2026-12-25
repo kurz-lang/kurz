@@ -10,7 +10,8 @@ __pycache__/
 /compiler/kurz-*
 *.db
 node_modules/
-/vscode/kurz/
-/vscode/LICENSE
-.vscode-test/
-/benchmark/projects/log_analyzer/input.txt
+# Other repositories of kurz-lang, which work from inside this folder
+/benchmark/
+/examples/
+/raycast/
+/vscode/

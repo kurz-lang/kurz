@@ -1,7 +1,0 @@
-model Student:
-    name: text
-    scores: [int]
-
-students := [Student("Ana", [90, 80]), Student("Bo", [60, 75]), Student("Cy", [100, 95])].sort(-.scores.average())
-for i, student in students: print("{i + 1}. {student.name} {student.scores.average():.1f}")
-print("passed:", students.where(.scores.average() >= 70).map(.name).join(", "))

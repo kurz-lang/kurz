@@ -1,3 +1,0 @@
-east 30.00
-north 19.50
-south 18.00

@@ -1,4 +1,0 @@
-X wins
-O wins
-draw
-playing

@@ -1,7 +1,0 @@
-[
-  {"name": "Ana", "age": 31, "email": "ana@example.com"},
-  {"name": "", "age": 20, "email": "bo@example.com"},
-  {"name": "Cy", "age": -4, "email": "cy@example.com"},
-  {"name": "Di", "age": 45, "email": "di.example.com"},
-  {"name": "Ed", "age": 52, "email": "ed@example.com"}
-]

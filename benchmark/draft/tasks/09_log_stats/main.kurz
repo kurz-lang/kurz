@@ -1,3 +1,0 @@
-entries = read("app.log").lines.match("{date} {hour}:{minute}:{second} {level} {message}")
-for level, count in entries.count(.level).sort(): print level, count
-for hour, count in entries.where(.level == "ERROR").count(.hour).sort(): print "{hour}:00", count

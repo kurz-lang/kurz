@@ -1,8 +1,0 @@
-LETTERS := "abcdefghijklmnopqrstuvwxyz"
-
-shift(text, amount) =
-    text.map(if it in LETTERS: LETTERS[(LETTERS.find(it) + amount) % 26] else: it).join("")
-
-secret := shift("meet me at noon", 3)
-print(secret)
-print(shift(secret, -3))

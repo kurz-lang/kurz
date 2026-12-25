@@ -28,8 +28,8 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz took 40% fewer tokens than C, 22% fewer than Rust, 17% fewer than Go and 9% fewer than JavaScript, but 8% more than Python and 2% more than Nim. When [new AI agents](benchmark/README.md#kurz-and-python-with-the-guide) wrote programs with the short guide, the Kurz ones were 18%, 13%, 21% and 12% shorter than the Python ones in four tests, though the agents wrote more in total to get there.
-- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 16 times as fast as in Python, and took 1.7 times as long as in C. In two tests with ten sealed tasks each ([first](benchmark/README.md#ten-sealed-tasks), [second](benchmark/README.md#ten-strange-tasks)), Kurz was 17 and 12 times as fast as Python and took 1.4 and 1.3 times as long as Rust.
+- **Few tokens:** in [ten programs](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-programs-in-eight-languages) in eight languages, Kurz took 40% fewer tokens than C, 22% fewer than Rust, 17% fewer than Go and 9% fewer than JavaScript, but 8% more than Python and 2% more than Nim. When [new AI agents](https://github.com/kurz-lang/benchmarks/blob/main/README.md#kurz-and-python-with-the-guide) wrote programs with the short guide, the Kurz ones were 18%, 13%, 21% and 12% shorter than the Python ones in four tests, though the agents wrote more in total to get there.
+- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 16 times as fast as in Python, and took 1.7 times as long as in C. In two tests with ten sealed tasks each ([first](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-sealed-tasks), [second](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-strange-tasks)), Kurz was 17 and 12 times as fast as Python and took 1.4 and 1.3 times as long as Rust.
 - **Small in memory:** the middle one of the ten needed 14 MB, against 25 MB in Python and 66 MB in JavaScript. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** menus, tables and charts in the terminal, JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
@@ -52,7 +52,7 @@ The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that runnin
 git clone https://github.com/kurz-lang/kurz.git
 cd kurz
 .\setup.cmd
-.\kurz run examples\game.kurz
+.\kurz run hello.kurz
 ```
 
 **Linux** (64-bit Intel, AMD or Arm) and **Mac** (Apple chips):
@@ -61,7 +61,7 @@ cd kurz
 git clone https://github.com/kurz-lang/kurz.git
 cd kurz
 ./setup.sh
-./kurz run examples/game.kurz
+./kurz run hello.kurz
 ```
 
 | Command | What it does |
@@ -73,43 +73,35 @@ cd kurz
 
 ## Examples
 
-| Program | What it shows |
-|---|---|
-| [game.kurz](examples/game.kurz) | A number guessing game |
-| [tasks.kurz](examples/tasks.kurz) | A to-do list that fills the terminal |
-| [primes.kurz](examples/primes.kurz) | Counting prime numbers, to see the speed |
-| [expenses.kurz](examples/expenses.kurz) | A web app that keeps shared expenses in a database |
-| [login.kurz](examples/login.kurz) | Accounts with passwords and cookies |
-| [account_rules.kurz](examples/account_rules.kurz) | Rules in a model, and a function inside a function |
-| [meeting_zones.kurz](examples/meeting_zones.kurz) | A meeting in the time zones of several cities |
-| [everyday/](examples/everyday) | A to-do list, a sales report, a log summary, memberships and a link shortener |
-| [ai/](examples/ai) | 20 small programs that an AI wrote from the short guide |
-| [ai_fresh/](examples/ai_fresh) | 20 more, for other tasks |
-| [ai_unseen/](examples/ai_unseen) | 30 more, for harder tasks |
-| [ai_later/](examples/ai_later) | 20 programs by an AI, among them web apps and reports |
-| [store/](examples/store) | An online store with products, customers, orders and a web page |
-| [linking.kurz](examples/linking.kurz) | A tour of many features at once; the tests build it to check Kurz's own linker |
+The [examples](https://github.com/kurz-lang/examples) go from a guessing game to an online store: programs that fill the terminal, web apps with accounts and databases, and small everyday tools.
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,500 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://kurz-lang.github.io/kurz/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](docs/llms.txt), the language in one short file of about 1,500 tokens; [llms-web.txt](docs/llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](docs/llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://kurz-lang.github.io/kurz/#ai) to it.
 
-We [tested](benchmark/README.md#ten-programs-in-eight-languages) how well it goes without the guide: an AI that only had the compiler and its messages got 5 of 10 Kurz programs right the first time, against 9 or 10 in the other languages, and all of them after corrections.
+We [tested](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-programs-in-eight-languages) how well it goes without the guide: an AI that only had the compiler and its messages got 5 of 10 Kurz programs right the first time, against 9 or 10 in the other languages, and all of them after corrections.
 
-## What is in this folder
+## Where things are
+
+| Repository | Contents |
+|---|---|
+| [kurz](https://github.com/kurz-lang/kurz) | This one: the compiler, the standard library, the tests and the documentation |
+| [vscode-kurz](https://github.com/kurz-lang/vscode-kurz) | The VS Code extension |
+| [examples](https://github.com/kurz-lang/examples) | Programs to read and try |
+| [benchmarks](https://github.com/kurz-lang/benchmarks) | Comparisons of tokens, speed and memory with other languages |
+| [raycast-kurz](https://github.com/kurz-lang/raycast-kurz) | A search of the documentation from Raycast |
+
+In this repository:
 
 | Path | Contents |
 |---|---|
 | `kurz.exe`, `bin/` | The compiler, ready to use on Windows, and on Linux and Mac |
 | `compiler/` | Its source: the compiler is written in Kurz, with support code in C |
 | `lib/` | The standard library, written in Kurz: used without a `use` line |
-| `package-list.txt` | The packages that `kurz install name` knows; add yours with a pull request |
-| `examples/` | Programs to try |
+| `docs/` | The documentation website, and the guides for AI: `llms.txt`, `llms-web.txt` and `llms-full.txt` |
 | `tests/` | Tests: `kurz run tests/run.kurz` and `bash tests/web.sh` |
-| `benchmark/` | Comparisons of [tokens and speed](benchmark/README.md) with other languages |
-| `index.html` | The documentation website |
-| `llms.txt`, `llms-web.txt`, `llms-full.txt`, `mcp.kurz` | The short guide for AI, its part about the web and data, the whole guide, and a program that lets AI tools search them |
-| `vscode/`, `raycast/` | The VS Code extension, and a search of the documentation from Raycast |
+| `package-list.txt` | The packages that `kurz install name` knows; add yours with a pull request |
+| `mcp.kurz` | Lets AI tools search the guides |
 
 To change the compiler, see [Changing the compiler](https://kurz-lang.github.io/kurz/#changing).
 
