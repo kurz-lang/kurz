@@ -1,0 +1,47 @@
+SYLLABLES := "ka lo mi ne ru ta shi po ve da gu ri so be fa no li tu ma ze".split()
+
+model Node:
+    children: {text: Node} = {}
+    count = 0
+
+seed := 42
+next_random(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_word() =
+    word := ""
+    for i in 1..2 + next_random(3): word += SYLLABLES[next_random(20)]
+    word
+
+insert(root, word) =
+    node := root
+    for letter in word:
+        if letter not in node.children: node.children[letter] = Node()
+        node = node.children[letter]
+    node.count++
+
+collect(node: Node, word, found) =
+    if node.count > 0: found.add((word, node.count))
+    for letter, child in node.children: collect(child, word + letter, found)
+
+complete(root, prefix) =
+    node, found := root, []
+    for letter in prefix:
+        if letter not in node.children: return found
+        node = node.children[letter]
+    collect(node, prefix, found)
+    found.sort(-it[1], it[0])
+
+root := Node()
+for i in 1..100000: insert(root, make_word())
+matches, best_total := 0, 0
+for i in 0..<3000:
+    prefix := make_word()[..<4]
+    found := complete(root, prefix)
+    best := found[..<3]
+    matches += found.length
+    best_total += best.sum(it[1])
+    if i < 5: print("{prefix}: {best.map("{it[0]} {it[1]}").join(", ")}")
+print("matches", matches)
+print("best", best_total)

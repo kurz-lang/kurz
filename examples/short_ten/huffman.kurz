@@ -1,0 +1,48 @@
+model Node(count, letter = "", left: Node or nothing = nothing, right: Node or nothing = nothing)
+
+make_text(length) =
+    seed, letters := 42, []
+    for i in 1..length:
+        seed = (seed * 3877 + 29573) % 139968
+        a := seed % 26
+        seed = (seed * 3877 + 29573) % 139968
+        b := seed % 26
+        letters.add(char(97 + min(a, b)))
+    letters.join("")
+
+build_tree(counts) =
+    heap, nodes := [], []
+    add(node) =
+        heap.heap_push((node.count, nodes.length))
+        nodes.add(node)
+    for letter, count in counts.sort(): add(Node(count, letter))
+    while heap.length > 1:
+        left := nodes[heap.heap_pop()[1]]
+        right := nodes[heap.heap_pop()[1]]
+        add(Node(left.count + right.count, "", left, right))
+    nodes.last()
+
+fill_codes(node: Node, code, codes) =
+    if node.letter: codes[node.letter] = code
+    else:
+        fill_codes(node.left, code + "0", codes)
+        fill_codes(node.right, code + "1", codes)
+
+decode(bits, root: Node) =
+    letters, node := [], root
+    for bit in bits:
+        node = if bit == "0": node.left else: node.right
+        if node.letter:
+            letters.add(node.letter)
+            node = root
+    letters.join("")
+
+message := make_text(1000000)
+counts := message.characters().count()
+root := build_tree(counts)
+codes := {}
+fill_codes(root, "", codes)
+bits := message.map(codes[it]).join("")
+for letter, code in codes.sort(): print(letter, counts[letter], code)
+print("bits", bits.length)
+print("same", if decode(bits, root) == message: "yes" else: "no")

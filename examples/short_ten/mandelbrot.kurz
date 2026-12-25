@@ -1,0 +1,19 @@
+WIDTH, HEIGHT, LIMIT :: 600, 400, 200
+
+escape_time(cx, cy) =
+    x, y := 0.0, 0.0
+    for i in 0..<LIMIT:
+        x2 := x * x
+        y2 := y * y
+        if x2 + y2 > 4: return i
+        y = 2 * x * y + cy
+        x = x2 - y2 + cx
+    LIMIT
+
+inside, total := 0, 0
+for row in 0..<HEIGHT:
+    for col in 0..<WIDTH:
+        n := escape_time(col * 3 / WIDTH - 2, row * 2 / HEIGHT - 1)
+        total += n
+        if n == LIMIT: inside++
+print("inside {inside}, total {total}")

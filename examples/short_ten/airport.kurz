@@ -1,0 +1,93 @@
+FLIGHTS :: 60000
+
+model Flight(airline, arrival, deadline, heavy, landing = true, ready = 0)
+
+model Airline(name, landed = 0, diverted = 0, departed = 0, delay = 0):
+    average_delay() = delay * 100 // max(1, landed)
+
+seed := 42
+next_random(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+model Airport:
+    airlines: [Airline]
+    events: [(int, int)] = []
+    planned: [(text, Flight or nothing)] = []
+    landing: [Flight] = []
+    leaving: [Flight] = []
+    runways = 2
+    gates = 22
+    longest_queue = 0
+    time = 0
+
+    schedule(when, kind, flight: Flight or nothing = nothing) =
+        events.heap_push((when, planned.length))
+        planned.add((kind, flight))
+
+    use_runway(flight, is_landing) =
+        runways--
+        flight.landing = is_landing
+        schedule(time + (if flight.heavy: 3 else: 2), "runway free", flight)
+
+    runway_free(flight) =
+        runways++
+        if flight.landing: schedule(time + (if flight.heavy: 65 else: 40), "ready", flight)
+        else: airlines[flight.airline].departed++
+
+    divert() =
+        for flight in landing:
+            if flight.deadline < time: airlines[flight.airline].diverted++
+        landing = landing.where(.deadline >= time)
+
+    land_next() =
+        flight := landing.min(.deadline)
+        landing.remove_at(landing.find(flight))
+        gates--
+        airline := airlines[flight.airline]
+        airline.landed++
+        airline.delay += time - flight.arrival
+        use_runway(flight, true)
+
+    leave_next() =
+        flight := leaving.pop(0)
+        gates++
+        airlines[flight.airline].delay += time - flight.ready
+        use_runway(flight, false)
+
+    assign() =
+        divert()
+        longest_queue = max(longest_queue, landing.length)
+        if time % 1000 < 50: return
+        while runways > 0:
+            if landing and gates > 0: land_next()
+            elif leaving: leave_next()
+            else: break
+
+    run() =
+        while events:
+            now, number := events.heap_pop()
+            time = now
+            kind, flight := planned[number]
+            match kind:
+                "arrive": landing.add(flight)
+                "runway free": runway_free(flight)
+                "ready":
+                    flight.ready = time
+                    leaving.add(flight)
+            assign()
+
+airport := Airport("Aero Borealis Condor Delta Eagle Falcon".split().map(Airline(it)))
+time := 0
+for i in 1..FLIGHTS:
+    time += next_random(6)
+    airline := next_random(6)
+    fuel := 20 + next_random(40)
+    airport.schedule(time, "arrive", Flight(airline, time, time + fuel, next_random(5) == 0))
+for storm in 0..time // 1000 + 1: airport.schedule(storm * 1000 + 50, "storm over")
+airport.run()
+print("{"airline":<10}{"landed":>8}{"diverted":>10}{"departed":>10}{"delay":>8}")
+for a in airport.airlines.sort(.average_delay(), .name):
+    print("{a.name:<10}{a.landed:>8}{a.diverted:>10}{a.departed:>10}{a.average_delay() / 100:>8.2f}")
+print("longest queue", airport.longest_queue)
+print("end", airport.time)

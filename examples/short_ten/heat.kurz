@@ -1,0 +1,18 @@
+SIZE, STEPS :: 200, 500
+
+step(plate, next) =
+    for r in 1..<SIZE - 1:
+        for c in 1..<SIZE - 1:
+            next[r][c] = (plate[r - 1][c] + plate[r + 1][c] + plate[r][c - 1] + plate[r][c + 1]) / 4
+
+make_plate() =
+    plate := (1..SIZE).map(r => [0.0] * SIZE)
+    plate[0] = [100.0] * SIZE
+    plate
+
+plate, next := make_plate(), make_plate()
+for i in 1..STEPS:
+    step(plate, next)
+    plate, next = next, plate
+print("total {plate.sum(.sum()):.3f}")
+for r in [1, 10, 50, 100]: print("row {r}: {plate[r][SIZE // 2]:.4f}")
