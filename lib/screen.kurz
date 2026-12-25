@@ -31,6 +31,12 @@ screen() =
 # Ctrl+C ends the program.
 read_key(seconds: float = -1) = kurz_screen_key(seconds)
 
+# Whether this key is down, also together with others, as games need: is_held("left") and is_held("space"). It goes
+# together with read_key(0.02) in the loop, which takes in what the keyboard does. Names are small: "a", "up", "shift".
+# Terminals that do not say when a key goes up (such as Terminal on a Mac) count it as held for a moment after it came.
+# In a test, "+left" in the keys of test_screen goes down and "-left" goes up.
+is_held(key: text) = kurz_screen_held(key)
+
 # Gives the terminal back, for a program that goes on with print
 close_screen() = kurz_screen_close()
 

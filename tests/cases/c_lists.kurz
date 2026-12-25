@@ -1,0 +1,44 @@
+# Lists go to C as the address of their items, and C can change them
+use "c_lists/lists.c":
+    link linux "-lm"
+    link "-DUNUSED=1"
+    total(numbers: [int], count: int): int
+    squares(numbers: [int], count: int)
+    halve(samples: [float], count: int)
+    invert(bytes: [byte], count: int)
+    flip(flags: [bool], count: int)
+    letters(words: [text], count: int): int
+    both(a: [int], b: [byte]): int
+
+small := [1, 2, 3]
+print(total(small, small.length), total([], 0), total([5000000000, 1], 2))
+bytes := (0..<40).map(it % 7)
+print(total(bytes, 40), bytes.sum())
+squares(bytes, 40)
+print(bytes[39], bytes.sum())
+bytes.add(-1)
+bytes.add(9000000000000000000)
+print(bytes[-3..], bytes.length)
+for i in 0..<3:
+    squares(small, 3)
+    small[i] = 7
+    print(small, small.sum())
+samples := [1.0, 0.5, -3]
+halve(samples, 3)
+print(samples)
+rom := [0x00, 0xFF, 0x10]
+invert(rom, 3)
+print(rom, total(rom, 3))
+invert(rom, 3)
+print(rom)
+flags := [true, false, false]
+flip(flags, 3)
+print(flags)
+print(letters(["Ana", "a", "ü"], 3), letters("hello".characters(), 5))
+print(both([1], [2]))
+try: invert([1, 256], 2)
+catch problem: print(problem)
+ones := [1, 1]
+try: print(both(ones, ones))
+catch problem: print(problem)
+print(small)

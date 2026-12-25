@@ -1,0 +1,14 @@
+# Writes down each key, and which ones are held then. keys.py types them in a terminal.
+NAMES :: ["a", "left", "space", "shift", "ctrl", "1", "escape"]
+lines: [text] := []
+note(key) = lines.add("{key}: {NAMES.where(is_held(it)).join(" ")}")
+before := ""
+while true:
+    screen().write("ready")
+    key := read_key(0.02)
+    now_held := NAMES.where(is_held(it)).join(" ")
+    if key == "q": break
+    if key != "" or now_held != before: note(key)
+    before = now_held
+close_screen()
+write(arguments()[0], lines.join("\n"))

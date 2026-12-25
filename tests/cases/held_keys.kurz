@@ -1,0 +1,6 @@
+# Keys that are held, as a test gives them
+test_screen(20, 3, "+left a +space -left b -space q")
+while true:
+    key := read_key(0.02)
+    print(key, is_held("left"), is_held("space"), is_held("a"))
+    if key == "q": break

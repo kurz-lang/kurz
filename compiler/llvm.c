@@ -37,17 +37,6 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
 }
 typedef void *Ref; /* something that belongs to LLVM */
 
-/* The same layout as in runtime.c */
-#ifdef __linux__
-typedef unsigned long long Count;
-#else
-typedef unsigned long Count;
-#endif
-typedef struct List {
-    void *items;
-    Count length, capacity, kind;
-} List;
-
 /* result, name, inputs */
 #define LLVM_FUNCTIONS(F) \
     F(void, InitializeNativeTarget, (void)) \
@@ -168,6 +157,28 @@ int64_t llvm_start(Text path) {
 }
 
 #ifdef _WIN32
+static HMODULE own_libraries[64]; /* those that the program's C files are linked with */
+static int own_count;
+#endif
+
+/* Lets the program that is about to run use the functions of a library */
+bool load_library(Text path) {
+#ifdef _WIN32
+    if (own_count == 64) return false;
+    wchar_t wide[4096];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 4096);
+    for (wchar_t *c = wide; *c; c++) {
+        if (*c == '/') *c = '\\';
+    }
+    HMODULE library = LoadLibraryW(wide);
+    if (library) own_libraries[own_count++] = library;
+    return library != NULL;
+#else
+    return dlopen(path, RTLD_NOW | RTLD_GLOBAL) != NULL;
+#endif
+}
+
+#ifdef _WIN32
 /* Takes every system function from the same library, so that they all share one output. */
 static void add_system_functions(Text code) {
     Text libraries[] = {"ucrtbase.dll", "kernel32.dll", "shell32.dll", "ws2_32.dll"};
@@ -178,6 +189,12 @@ static void add_system_functions(Text code) {
         if (*start == '"' || end - start >= 256 || strncmp(start, "llvm.", 5) == 0) continue;
         memcpy(name, start, end - start);
         name[end - start] = '\0';
+        void *own = NULL;
+        for (int i = 0; i < own_count && !own; i++) own = find(own_libraries[i], name);
+        if (own) {
+            AddSymbol(name, own);
+            continue;
+        }
         for (int i = 0; i < 4; i++) {
             if (!loaded[i]) loaded[i] = LoadLibraryA(libraries[i]);
             void *found = find(loaded[i], strcmp(name, "_setjmp") ? name : "__intrinsic_setjmp");
@@ -806,7 +823,7 @@ static Ref engine_of_kept_code(void) {
 }
 
 /* Runs the program straight from memory. Gives back its exit code. */
-int64_t llvm_run(List *arguments) {
+int64_t llvm_run(Text *arguments, int64_t count) {
     Ref engine = cache_folder ? engine_of_kept_code() : NULL;
     if (!engine) {
         /* the machine code could not be kept: the code goes to LLVM as before, unless it is there already */
@@ -825,8 +842,8 @@ int64_t llvm_run(List *arguments) {
         if (heavy_code) MCJITAddObjectFile(engine, CreateObjectFile(heavy_code, heavy_size));
     }
     FinalizeObject(engine);
-    int (*start)(int, int64_t *) = (int (*)(int, int64_t *))GetFunctionAddress(engine, "kurz_main");
-    return start((int)arguments->length, (int64_t *)arguments->items);
+    int (*start)(int, Text *) = (int (*)(int, Text *))GetFunctionAddress(engine, "kurz_main");
+    return start((int)count, arguments);
 }
 
 /* Saves the program as an object file, ready to be turned into a program file. */

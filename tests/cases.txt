@@ -257,3 +257,8 @@ quick_loops
 quoted_text
 only_measured
 heap_kinds
+hint_range
+screen_dashboard
+c_lists
+hex_numbers
+held_keys

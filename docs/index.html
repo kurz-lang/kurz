@@ -1063,6 +1063,13 @@ large ▾
 <p>One line at the start gives the whole program its colors:</p>
 <pre>use_theme(Theme(accent = "#ff8800", text_look = "white on #14141f", chosen = "black on accent"))</pre>
 <p>The names in a theme are looks, which work everywhere: <code>area.write("Saved", "good")</code> or <code>area.box("Shop", "bold accent")</code>. They are <code>accent</code>, <code>muted</code>, <code>good</code>, <code>bad</code>, <code>title</code>, <code>field</code> and <code>chosen</code>. Lists, charts, questions and controls use them by themselves, and <code>text_look</code> is what the whole screen starts with. Without <code>use_theme</code>, the accent is cyan and the screen has the colors of the terminal.</p>
+<h3 id="held">Keys that are held</h3>
+<p>Games need to know which keys are down, also two at once. <code>is_held</code> says so, in a loop with a short <code>read_key</code>:</p>
+<pre>while read_key(0.02) != "escape":
+    if is_held("left"): x -= 1
+    if is_held("right"): x += 1
+    if is_held("space"): jump()</pre>
+<p>It also knows <code>"shift"</code>, <code>"ctrl"</code> and <code>"alt"</code>. This is exact on Windows and in terminals with the keyboard protocol of Kitty, such as Kitty, Ghostty, WezTerm and foot. Other terminals, such as Terminal on a Mac, never say when a key goes up: there a key counts as held for a moment after it came, and only the last key repeats. For a test, <code>test_screen(40, 10, "+left a -left q")</code> holds a key and lets it go.</p>
 <h3 id="moving">Things that move while something loads</h3>
 <p><code>read_key(0.1)</code> waits a tenth of a second at most, so the picture can change without a key. <code>start_fetch</code> asks a server and does not wait for the answer:</p>
 <pre>loading, step := start_fetch("https://api.github.com/repos/python/cpython/languages"), 0
@@ -1292,7 +1299,20 @@ print(cube(3))</pre>
 <tr><td><code>float</code></td><td><code>double</code>, not C's <code>float</code></td></tr>
 <tr><td><code>bool</code></td><td><code>bool</code></td></tr>
 <tr><td><code>text</code></td><td><code>const char *</code>, UTF-8; Kurz copies any text you give back</td></tr>
+<tr><td><code>[int]</code> <code>[float]</code> <code>[bool]</code></td><td><code>int64_t *</code>, <code>double *</code>, <code>bool *</code></td></tr>
+<tr><td><code>[byte]</code></td><td><code>uint8_t *</code>; in Kurz it is a <code>[int]</code> with numbers from 0 to 255, such as from <code>read_bytes</code></td></tr>
+<tr><td><code>[text]</code></td><td><code>const char *const *</code>, only to read</td></tr>
 </table></div>
+<p>A list goes to C as the address of its items, so nothing is copied for each call, and what C changes is changed in the list. Give the length as well. C must not keep the address after the function ends.</p>
+<pre class="plan">use "sound.c":
+    link linux "-lasound"
+    link mac "-framework CoreAudio"
+    link windows "-lwinmm"
+    play(samples: [float], count: int)
+    show(pixels: [byte], count: int)
+
+play(samples, samples.length)</pre>
+<p><code>link</code> names what the C file needs besides itself, for one system or, without a system, for all: <code>-lNAME</code> for a library, <code>-LFOLDER</code> and <code>-IFOLDER</code> for where libraries and headers are, as seen from the C file, <code>-DNAME=1</code>, or a library file. On Linux, <code>-lm -lpthread -ldl</code> are always there. On Windows, a program needs its <code>.dll</code> files beside it.</p>
 
 <h2 id="errors">Errors</h2>
 <p>Kurz finds many mistakes before the program runs, and shows the line where each was found. It also says what was probably meant: the name closest to a misspelled one, or what Kurz writes instead of a habit from Python, such as <code>items.length</code> for <code>len(items)</code> and <code>nothing</code> for <code>None</code>.</p>

@@ -88,7 +88,7 @@ while true:
     name = edit(name, key)                            # letters and backspace
 ```
 
-- Keys: `"a" "enter" "escape" "space" "tab" "backspace" "up" "left" "f1" "ctrl+s" "alt+x" "shift+tab" "resize"`. After `use_mouse()` also `"click" "right_click" "scroll_up" "scroll_down"`, with `area.is_clicked() .mouse_row() .mouse_column() .clicked_item(first, count)`.
+- Keys: `"a" "enter" "escape" "space" "tab" "backspace" "up" "left" "f1" "ctrl+s" "alt+x" "shift+tab" "resize"`. `is_held("left")` says whether a key is down, also several at once, in a loop with `read_key(0.02)`. After `use_mouse()` also `"click" "right_click" "scroll_up" "scroll_down"`, with `area.is_clicked() .mouse_row() .mouse_column() .clicked_item(first, count)`.
 - Questions on top of the picture, in one line each, in a program that uses `screen()`: `ask_text("Name", start = "")` (gives `start` after escape), `ask_yes("Delete it?")`, `ask_choice("Sort by", items)` (a number, -1 after escape), `ask_form("Person", {Name = "", Town = ""})` (a map, empty after escape), `show_message("Saved")`.
 - Controls that work together (tab, arrows and the mouse go between them; each call draws one and gives what happened):
 
@@ -162,7 +162,7 @@ use "tools.c":
     cube(x: int): int
 ```
 
-int is `int64_t`, float `double`, bool `bool`, text `const char *`.
+int is `int64_t`, float `double`, bool `bool`, text `const char *`, `[int]` `int64_t *`, `[float]` `double *`, `[byte]` `uint8_t *` (a `[int]` of 0 to 255 in Kurz). C can change the items; give the length too: `total(items, items.length)`. Libraries go in the same block: `link "-lSDL2"`, `link mac "-framework CoreAudio"` (also `windows`, `linux`).
 
 ## What Kurz does not have
 

@@ -83,6 +83,14 @@ jobs:
           sudo -u postgres createdb kurz_test
           ./kurz run tests/postgres.kurz > postgres.txt 2>&1 || true
           diff postgres.txt tests/postgres.out > difference.txt || { sed 's/^/::error::/' difference.txt; exit 1; }
+      - name: Test held keys in a terminal
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p cache
+          python3 tests/keys/keys.py > output.txt 2>&1 && code=0 || code=$?
+          cat output.txt
+          [ $code = 0 ] || tail -10 output.txt | sed 's/^/::error::/'
+          exit $code
       - name: Test the web features
         shell: bash
         run: |

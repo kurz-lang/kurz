@@ -1575,6 +1575,23 @@ __attribute__((noinline)) static void widen(List *list, int64_t item) {
     move_items(list, list->capacity ? (int64_t)list->capacity : 4, kind);
 }
 
+/* For a function in C: gives every item of a list the size that C knows. They stay that way, so this is done once. */
+void rt_items_for_c(List *list, int64_t kind, int line) {
+    if (list->kind == (Count)kind) return;
+    int64_t length = rt_length(list);
+    for (int64_t i = 0; kind == BYTES && i < length; i++) {
+        int64_t item = item_at(list, i);
+        if (!fits(BYTES, item)) rt_fail(rt_join("a list of bytes for C needs numbers from 0 to 255, not ", rt_int_text(item)), line);
+    }
+    move_items(list, length < 4 ? 4 : length, (Count)kind);
+}
+
+/* The items themselves, just before the call */
+void *rt_items_of(List *list, int64_t kind, int line) {
+    if (list->kind != (Count)kind) rt_fail("the same list cannot be both [byte] and [int] in one call to C", line);
+    return list->items;
+}
+
 /* An empty list can be made before the type of its items is known. */
 static inline void settle(List *list, Count kind) {
     if (list->kind == REFERENCES && !list->length) {
@@ -4367,12 +4384,48 @@ static void screen_send(void) {
     screen.length = 0;
 }
 
+/* The keys that are held. Windows says when a key goes up, and so do terminals with the keyboard protocol of Kitty.
+   In others a key counts as held for a moment after it came, which its repeats make longer. */
+typedef struct {
+    int code;                  /* of the key on the keyboard, 0: free */
+    char name[16];
+    double until;              /* below 0: until it goes up */
+} HeldKey;
+static struct {
+    HeldKey keys[32];
+    bool wanted, asked, is_told; /* is_told: the terminal says when keys go up */
+} held;
+
+static void release_key(int code) {
+    for (int i = 0; i < 32; i++)
+        if (held.keys[i].code == code) held.keys[i].code = 0;
+}
+
+static void hold_key(int code, Text name, double until) {
+    if (strlen(name) >= sizeof held.keys[0].name) return;
+    release_key(code);
+    for (int i = 0; i < 32; i++)
+        if (!held.keys[i].code) {
+            held.keys[i].code = code;
+            held.keys[i].until = until;
+            strcpy(held.keys[i].name, name);
+            return;
+        }
+}
+
+static void release_all(void) {
+    memset(held.keys, 0, sizeof held.keys);
+}
+
 static void leave_screen(void) {
     if (!screen.is_open) return;
+    release_all();
     screen.is_open = false;
     if (screen.is_test) return;
     screen.length = 0;
     if (screen.has_mouse) screen_say("\x1b[?1006l\x1b[?1000l");
+    if (held.asked) screen_say("\x1b[<u\x1b[?1004l");
+    held.asked = held.is_told = false;
     screen_say("\x1b[0m\x1b[?25h\x1b[?1049l");
     screen_send();
     screen.has_mouse = false;
@@ -4700,6 +4753,12 @@ static void screen_show(void) {
         screen_say("\x1b[?1000h\x1b[?1006h");
 #endif
     }
+#ifndef _WIN32
+    if (held.wanted && !held.asked) {
+        held.asked = true;
+        screen_say("\x1b[>27u\x1b[?u\x1b[?1004h");    /* every key, also going up; whether it can; and when the window is left */
+    }
+#endif
     Square style = {{0}, 0, 0, 0};
     screen_say("\x1b[0m");
     int at_x = -1, at_y = -1;
@@ -4769,6 +4828,17 @@ static double seconds_now(void) {
 #endif
 }
 
+static bool is_down(Text name) {
+    for (int i = 0; i < 32; i++)
+        if (held.keys[i].code && !strcmp(held.keys[i].name, name) && (held.keys[i].until < 0 || seconds_now() < held.keys[i].until)) return true;
+    return false;
+}
+
+bool rt_screen_held(Text name) {
+    held.wanted = true;
+    return is_down(name);
+}
+
 #ifdef _WIN32
 /* The key of this event, or NULL if it is none */
 static Text event_key(INPUT_RECORD *event) {
@@ -4786,11 +4856,16 @@ static Text event_key(INPUT_RECORD *event) {
         if (is_wheel) return (int32_t)mouse->dwButtonState > 0 ? "scroll_up" : "scroll_down";
         return fresh & 1 ? "click" : fresh & 2 ? "right_click" : "middle_click";
     }
-    if (event->EventType != KEY_EVENT || !event->Event.KeyEvent.bKeyDown) return NULL;
+    if (event->EventType == FOCUS_EVENT && !event->Event.FocusEvent.bSetFocus) release_all();
+    if (event->EventType != KEY_EVENT) return NULL;
     KEY_EVENT_RECORD *key = &event->Event.KeyEvent;
-    DWORD held = key->dwControlKeyState;
-    bool ctrl = held & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED), alt = held & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED), shift = held & SHIFT_PRESSED;
     int code = key->wVirtualKeyCode;
+    if (!key->bKeyDown) {
+        release_key(code);
+        return NULL;
+    }
+    DWORD with = key->dwControlKeyState;
+    bool ctrl = with & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED), alt = with & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED), shift = with & SHIFT_PRESSED;
     Text name = NULL;
     switch (code) {
     case VK_RETURN: name = "enter"; break;
@@ -4810,8 +4885,12 @@ static Text event_key(INPUT_RECORD *event) {
     case VK_SPACE: name = "space"; break;
     }
     if (code >= VK_F1 && code <= VK_F12) name = rt_join("f", rt_int_text(code - VK_F1 + 1));
-    if (name) return named_key(name, ctrl, alt, shift && code != VK_SPACE);
     WCHAR unit = key->uChar.UnicodeChar;
+    Text base = name ? name : code == VK_SHIFT ? "shift" : code == VK_CONTROL ? "ctrl" : code == VK_MENU ? "alt" : NULL;
+    if (!base && ((code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9'))) base = rt_char(code >= 'A' ? code + 32 : code, 0);
+    if (!base && unit > 32 && (unit < 0xd800 || unit > 0xdfff)) base = rt_char(unit, 0);
+    if (base && code) hold_key(code, base, -1);
+    if (name) return named_key(name, ctrl, alt, shift && code != VK_SPACE);
     if (ctrl && !alt && code >= 'A' && code <= 'Z') return named_key(rt_char(code + 32, 0), true, false, false);
     if (unit < 32) return NULL;
     int letter = unit;
@@ -4866,6 +4945,30 @@ static void use_bytes(int count) {
     memmove(screen.bytes, screen.bytes + count, (size_t)screen.count);
 }
 
+static int code_of(Text name) {
+    unsigned code = 7;
+    for (; *name; name++) code = code * 31 + (unsigned char)*name;
+    return (int)(code | 1);
+}
+
+/* The name of a key with this number in the keyboard protocol of Kitty, or NULL. Below 57344 it is the character. */
+static Text numbered_key(int number) {
+    switch (number) {
+    case 9: return "tab";
+    case 13: case 57414: return "enter";
+    case 27: return "escape";
+    case 32: return "space";
+    case 127: return "backspace";
+    case 57441: case 57447: return "shift";
+    case 57442: case 57448: return "ctrl";
+    case 57443: case 57449: return "alt";
+    }
+    if (number >= 57399 && number <= 57413) return rt_char("0123456789./*-+"[number - 57399], 0);
+    static const Text pad[] = {"left", "right", "up", "down", "page_up", "page_down", "home", "end", "insert", "delete"};
+    if (number >= 57417 && number <= 57426) return pad[number - 57417];
+    return number > 32 && number < 55296 ? rt_char(number, 0) : NULL;
+}
+
 /* The key at the start of the bytes, or NULL if they are not one */
 static Text byte_key(void) {
     unsigned char *b = screen.bytes;
@@ -4889,11 +4992,15 @@ static Text byte_key(void) {
             use_bytes(screen.count);
             return NULL;
         }
-        int numbers[3] = {0, 0, 0}, part = 0;
-        bool is_mouse = b[2] == '<';
+        int numbers[3] = {0, 0, 0}, part = 0, event = 0, small = 0;    /* 1;5:3 has the event 3: the key went up */
+        bool is_mouse = b[2] == '<', is_answer = b[2] == '?', is_alone = b[1] == '[' && end == 2;
         for (int i = is_mouse ? 3 : 2; i < end; i++) {
-            if (b[i] == ';') part++;
-            else if (b[i] >= '0' && b[i] <= '9' && part < 3 && numbers[part] < 10000) numbers[part] = numbers[part] * 10 + b[i] - '0';
+            if (b[i] == ';') part++, small = 0;
+            else if (b[i] == ':') small++;
+            else if (b[i] >= '0' && b[i] <= '9' && part < 3 && numbers[part] < 1000000) {
+                if (!small) numbers[part] = numbers[part] * 10 + b[i] - '0';
+                else if (part == 1 && small == 1) event = b[i] - '0';
+            }
         }
         char last = (char)b[end];
         use_bytes(end + 1);
@@ -4904,9 +5011,21 @@ static Text byte_key(void) {
             int button = numbers[0] & ~28;
             return button == 0 ? "click" : button == 1 ? "middle_click" : button == 2 ? "right_click" : button == 64 ? "scroll_up" : button == 65 ? "scroll_down" : NULL;
         }
-        int held = part && numbers[1] ? numbers[1] - 1 : 0;
+        if (is_answer) {
+            if (last == 'u' && numbers[0] & 2) {
+                held.is_told = true;
+                release_all();
+            }
+            return NULL;
+        }
+        if (is_alone && (last == 'I' || last == 'O')) {    /* the window is used again, or left */
+            if (last == 'O') release_all();
+            return NULL;
+        }
+        int with = part && numbers[1] ? numbers[1] - 1 : 0;
         Text name = NULL;
         switch (last) {
+        case 'u': name = numbered_key(numbers[0]); break;
         case 'A': name = "up"; break;
         case 'B': name = "down"; break;
         case 'C': name = "right"; break;
@@ -4930,7 +5049,17 @@ static Text byte_key(void) {
                 }
             }
         }
-        return name ? named_key(name, held & 4, held & 2, held & 1) : NULL;
+        if (!name) return NULL;
+        if (event == 3) {
+            release_key(code_of(name));
+            return NULL;
+        }
+        if (held.is_told) hold_key(code_of(name), name, -1);
+        if (last != 'u') return named_key(name, with & 4, with & 2, with & 1);
+        if (!strcmp(name, "shift") || !strcmp(name, "ctrl") || !strcmp(name, "alt")) return NULL;
+        bool is_letter = numbers[0] > 32 && numbers[0] != 127 && numbers[0] < 57344;
+        if (is_letter && !(with & 4) && numbers[2] >= 32) return named_key(rt_char(numbers[2], 0), false, with & 2, false);
+        return named_key(name, with & 4, with & 2, with & 1 && !is_letter && numbers[0] != 32);
     }
     unsigned char first = b[0];
     if (first < 32 || first == 127) {
@@ -4964,7 +5093,17 @@ static Text wait_for_key(double end) {
     for (;;) {
         while (screen.count) {
             Text key = byte_key();
-            if (key) return key;
+            if (!key) continue;
+            if (!held.is_told) {
+                Text name = strrchr(key, '+');
+                name = name && name[1] && name != key ? name + 1 : key;
+                char base[16] = "";
+                if (strlen(name) < sizeof base) strcpy(base, name);
+                if (base[0] >= 'A' && base[0] <= 'Z') base[0] += 32;
+                /* a key repeats after about half a second, and then many times in one */
+                if (base[0]) hold_key(code_of(base), base, seconds_now() + (is_down(base) ? 0.15 : 0.5));
+            }
+            return key;
         }
         double left = end < 0 ? 0.25 : end - seconds_now();
         if (left < 0) left = 0;
@@ -4979,12 +5118,20 @@ static Text wait_for_key(double end) {
 Text rt_screen_key(double seconds, int line) {
     if (!screen.is_open) rt_fail("read_key() needs a screen: draw something on screen() first", line);
     if (screen.is_test) {
-        while (*screen.keys == ' ') screen.keys++;
-        size_t length = strcspn(screen.keys, " ");
-        if (!length) rt_fail("the test has no more keys for read_key(); its last key should end the program's loop", line);
-        Text key = copy_part(screen.keys, length);
-        screen.keys += length;
-        return key;
+        for (;;) {
+            while (*screen.keys == ' ') screen.keys++;
+            size_t length = strcspn(screen.keys, " ");
+            if (!length) rt_fail("the test has no more keys for read_key(); its last key should end the program's loop", line);
+            Text key = copy_part(screen.keys, length);
+            screen.keys += length;
+            if (length == 1 || (*key != '+' && *key != '-')) return key;
+            int code = 7;                      /* +left goes down and stays down, and -left goes up */
+            for (Text c = key + 1; *c; c++) code = code * 31 + *c;
+            release_key(code | 1);
+            if (*key == '-') continue;
+            hold_key(code | 1, key + 1, -1);
+            return key + 1;
+        }
     }
     screen_show();
     Text key = wait_for_key(seconds < 0 ? -1 : seconds_now() + seconds);
