@@ -1,0 +1,99 @@
+WORDS :: "a of the and rain cloud window yellow evening mountain butterfly understand comfortable neighbourhood".split()
+WIDTH :: 50
+PARAGRAPHS :: 400
+
+model Layout(breaks, penalty, wide)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_paragraph() =
+    count := 80 + next(120)
+    (0..<count).map(i => WORDS[next(14)])
+
+penalty(length) = (WIDTH - length) * (WIDTH - length)
+
+greedy_breaks(words) =
+    breaks := [0]
+    length := words[0].length
+    for i in 1..<words.length:
+        length += 1 + words[i].length
+        if length > WIDTH:
+            breaks.add(i)
+            length = words[i].length
+    breaks.add(words.length)
+    breaks
+
+best_breaks(words) =
+    count := words.length
+    sums := [0] * (count + 1)
+    ends := [count] * (count + 1)
+    for start in count - 1..0 by -1:
+        smallest := -1
+        length := words[start].length
+        end := start + 1
+        while length <= WIDTH:
+            total := if end == count: 0 else: penalty(length) + sums[end]
+            if smallest < 0 or total <= smallest:
+                smallest = total
+                ends[start] = end
+            if end == count: break
+            length += 1 + words[end].length
+            end += 1
+        sums[start] = smallest
+
+    breaks := [0]
+    while breaks[-1] < count: breaks.add(ends[breaks[-1]])
+    breaks
+
+line_words(words, breaks, line) = words[breaks[line]..<breaks[line + 1]]
+
+stretch(words) =
+    if words.length == 1: return words[0]
+    gaps := words.length - 1
+    spaces := WIDTH - words.sum(.length)
+    line := words[0]
+    for i in 0..<gaps:
+        size := spaces // gaps
+        if i < spaces % gaps: size += 1
+        line += " " * size + words[i + 1]
+    line
+
+lay_out(words, breaks) =
+    total := 0
+    wide := 0
+    for i in 0..<breaks.length - 2:
+        line := line_words(words, breaks, i)
+        total += penalty(line.join(" ").length)
+        if stretch(line).has("   "): wide += 1
+    Layout(breaks, total, wide)
+
+summarize(name, layouts) =
+    print(name, layouts.sum(it.breaks.length - 1), layouts.sum(.penalty), layouts.sum(.wide))
+
+show(words, breaks) =
+    print()
+    for i in 0..<8: print(stretch(line_words(words, breaks, i)))
+    print(line_words(words, breaks, breaks.length - 2).join(" "))
+
+paragraphs := (0..<PARAGRAPHS).map(i => make_paragraph())
+greedy := paragraphs.map(lay_out(it, greedy_breaks(it)))
+best := paragraphs.map(lay_out(it, best_breaks(it)))
+summarize("greedy", greedy)
+summarize("best", best)
+
+same := 0
+gains := []
+for (first, second) in zip(greedy, best):
+    if first.breaks == second.breaks: same += 1
+    gains.add(first.penalty - second.penalty)
+print(same)
+
+highest := gains.max()
+winner := gains.find(highest)
+print(winner + 1, highest)
+show(paragraphs[winner], greedy[winner].breaks)
+show(paragraphs[winner], best[winner].breaks)

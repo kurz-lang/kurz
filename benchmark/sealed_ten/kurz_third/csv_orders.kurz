@@ -1,0 +1,82 @@
+CUSTOMERS :: ["Miller, Anna", "Chen", "Bob \"Bo\" Ray", "Silva", "Haddad, Omar", "Novak", "Okafor, Ada", "Berg"]
+NOTES :: ["", "fine", "call back, please", "he said \"later\"", "two\nlines", "\""]
+ORDERS :: 40000
+MISSING :: "n/a"
+
+model Order(number, customer, note, cents)
+
+model State:
+    Outside, Inside, AfterQuote
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+euros(cents) = "{cents // 100}.{cents % 100:02}"
+
+write_field(field) =
+    if field.has(",") or field.has("\"") or field.has("\n"):
+        "\"" + field.replace("\"", "\"\"") + "\""
+    else: field
+
+write_record(fields) = fields.map(write_field(it)).join(",") + "\n"
+
+make_order(number) =
+    customer := CUSTOMERS[next(8)]
+    note := NOTES[next(6)]
+    amount := euros(1 + next(90000))
+    match next(40):
+        0: [text(number), customer, note, MISSING]
+        1: [text(number), customer, note, amount, "extra"]
+        2: [text(number), customer, note]
+        else: [text(number), customer, note, amount]
+
+read_records(document) =
+    records := []
+    record := []
+    field := ""
+    state := Outside
+    for letter in document.characters():
+        if state is Inside:
+            if letter == "\"": state = AfterQuote
+            else: field += letter
+        elif letter == "\"":
+            if state is AfterQuote: field += letter
+            state = Inside
+        elif letter == "," or letter == "\n":
+            record.add(field)
+            field = ""
+            state = Outside
+            if letter == "\n":
+                records.add(record)
+                record = []
+        else: field += letter
+    records
+
+lines := [write_record(["number", "customer", "note", "amount"])]
+for number in 1..ORDERS: lines.add(write_record(make_order(number)))
+document := lines.join("")
+letters := document.characters()
+print(letters.length, letters.count(it == "\n"), letters.count(it == "\""))
+
+records := read_records(document)[1..]
+complete := records.where(it.length == 4)
+good := complete.where(it[3] != MISSING)
+print(records.length, records.length - complete.length, complete.length - good.length)
+
+orders := good.map(Order(int(it[0]), it[1], it[2], int(it[3].replace(".", ""))))
+by_customer := orders.group(.customer)
+totals := {}
+for customer, group in by_customer: totals[customer] = group.sum(.cents)
+
+for customer in totals.keys().sort(-totals[it], it):
+    group := by_customer[customer]
+    total := totals[customer]
+    average := total / group.length / 100
+    largest := group.max(.cents)
+    print("{customer:<14}{group.length:>6}{euros(total):>13}{average:>9.2f}  #{largest.number} {euros(largest.cents)}")
+
+by_note := orders.group(.note)
+for note in by_note.keys().sort(it.length): print(note.length, by_note[note].length)

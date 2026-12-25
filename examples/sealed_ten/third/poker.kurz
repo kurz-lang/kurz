@@ -1,0 +1,85 @@
+RANKS :: "6789TJQKA"
+SUITS :: "CDHS"
+KINDS :: ["straight flush", "four", "full house", "flush", "straight", "three", "two pairs", "pair", "high card"]
+PLAYERS :: 5
+HAND_SIZE :: 5
+ROUNDS :: 8000
+STAKE :: 10
+
+model Card(rank, suit):
+    show() = RANKS[rank] + SUITS[suit]
+
+model Hand(cards, kind, strength)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+shuffled_deck() =
+    deck := []
+    for suit in 0..<SUITS.length:
+        for rank in 0..<RANKS.length: deck.add(Card(rank, suit))
+    for i in 35..1 by -1:
+        other := next(i + 1)
+        card := deck[i]
+        deck[i] = deck[other]
+        deck[other] = card
+    deck
+
+find_kind(cards, ranks, most_equal) =
+    flush := cards.all(it.suit == cards[0].suit)
+    straight := ranks.length == HAND_SIZE and ranks[0] - ranks[-1] == HAND_SIZE - 1
+    if straight and flush: 0
+    elif most_equal == 4: 1
+    elif ranks.length == 2: 2
+    elif flush: 3
+    elif straight: 4
+    elif most_equal == 3: 5
+    elif ranks.length == 3: 6
+    elif ranks.length == 4: 7
+    else: 8
+
+judge(cards) =
+    counts := [0] * RANKS.length
+    for card in cards: counts[card.rank] += 1
+    ranks := cards.map(.rank).unique().sort(-counts[it], -it)
+    kind := find_kind(cards, ranks, counts.max())
+    strength := KINDS.length - kind
+    for i in 0..<HAND_SIZE:
+        rank := if i < ranks.length: ranks[i] else: 0
+        strength = strength * RANKS.length + rank
+    Hand(cards, kind, strength)
+
+dealt := [0] * KINDS.length
+won := [0] * KINDS.length
+chips := [0] * PLAYERS
+pot := 0
+shared_rounds := 0
+best_strength := 0
+best_line := ""
+
+for round_number in 1..ROUNDS:
+    deck := shuffled_deck()
+    hands := (0..<PLAYERS).map(player => judge((0..<HAND_SIZE).map(deck[player + it * PLAYERS])))
+    for player, hand in hands:
+        dealt[hand.kind] += 1
+        chips[player] -= STAKE
+        pot += STAKE
+        if hand.strength > best_strength:
+            best_strength = hand.strength
+            best_line = "round {round_number}, player {player + 1}: " + hand.cards.map(.show()).join(" ")
+
+    best := hands.max(.strength)
+    winners := (0..<PLAYERS).where(hands[it].strength == best.strength)
+    won[best.kind] += 1
+    if winners.length > 1: shared_rounds += 1
+    share := pot // winners.length
+    for winner in winners: chips[winner] += share
+    pot -= share * winners.length
+
+for kind, name in KINDS: print("{name:<15}{dealt[kind]:>6}{won[kind]:>6}")
+for player, amount in chips: print("player {player + 1}: {amount}")
+print(shared_rounds, pot)
+print(best_line)

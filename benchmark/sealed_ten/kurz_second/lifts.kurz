@@ -1,0 +1,95 @@
+FLOORS :: 20
+ROOM :: 4
+ARRIVALS_END :: 40000
+
+model Person(came, goal)
+model Lift(floor, inside, direction = 0, doors = 0, carried = 0, moved = 0, opened = 0, rested = 0):
+    full() = inside.length == ROOM
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+queues := []
+for floor in 0..<FLOORS: queues.add([])
+lifts := [Lift(0, []), Lift(0, []), Lift(10, [])]
+second := 0
+came := 0
+travel_total := 0
+longest_wait := 0
+longest_travel := 0
+most_waiting := 0
+
+person_comes() =
+    floor := next(20)
+    goal := next(19)
+    if goal >= floor: goal += 1
+    queues[floor].add(Person(second, goal))
+    came += 1
+
+must_open(lift) =
+    lift.inside.any(it.goal == lift.floor) or (queues[lift.floor].length > 0 and not lift.full())
+
+open_doors(lift) =
+    lift.opened += 1
+    lift.doors = 3
+    for person in lift.inside:
+        if person.goal == lift.floor:
+            travel := second - person.came
+            travel_total += travel
+            longest_travel = max(longest_travel, travel)
+            lift.carried += 1
+    lift.inside = lift.inside.where(it.goal != lift.floor)
+    queue := queues[lift.floor]
+    while queue.length > 0 and not lift.full():
+        person := queue.pop(0)
+        longest_wait = max(longest_wait, second - person.came)
+        lift.inside.add(person)
+
+find_targets(lift) =
+    targets := lift.inside.map(.goal)
+    if not lift.full():
+        for floor, queue in queues:
+            if queue.length > 0: targets.add(floor)
+    targets
+
+move(lift, targets) =
+    if lift.direction == 0:
+        nearest := targets.sort(abs(it - lift.floor), it)[0]
+        lift.direction = if nearest > lift.floor: 1 else: -1
+    elif not targets.any((it - lift.floor) * lift.direction > 0):
+        lift.direction = -lift.direction
+    lift.floor += lift.direction
+    lift.moved += 1
+
+act(lift) =
+    if lift.doors > 0:
+        lift.doors -= 1
+    elif must_open(lift):
+        open_doors(lift)
+    else:
+        targets := find_targets(lift)
+        if targets.length > 0:
+            move(lift, targets)
+        else:
+            lift.direction = 0
+            lift.rested += 1
+
+waiting := 0
+while second < ARRIVALS_END or waiting > 0 or lifts.any(it.inside.length > 0):
+    if second < ARRIVALS_END and next(5) == 0: person_comes()
+    for lift in lifts: act(lift)
+    waiting = queues.sum(.length)
+    most_waiting = max(most_waiting, waiting)
+    second += 1
+    if second % 10000 == 0:
+        places := lifts.map(lift => "{lift.floor} ({lift.inside.length})").join(", ")
+        print("{second}: {places}, waiting {waiting}")
+
+print(came, second)
+print("{travel_total / came:.2f}")
+print(longest_wait, longest_travel, most_waiting)
+for i, lift in lifts:
+    print("lift {i + 1}: carried {lift.carried}, moved {lift.moved}, opened {lift.opened}, rested {lift.rested}")

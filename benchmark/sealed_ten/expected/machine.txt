@@ -1,0 +1,25 @@
+4
+3835
+7834
+880
+2
+6765
+65 instructions, 528301 steps, stack 39
+a=6765 b=4181 c=0 d=0 e=1 f=4 g=1 h=2
+jless   112489
+add     101843
+load     90301
+set      60224
+store    48062
+sub      22488
+call     22191
+ret      22191
+pop      21890
+push     21890
+mod       1575
+jsame     1574
+jump      1275
+mul        300
+print        6
+div          1
+halt         1

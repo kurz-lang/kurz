@@ -1483,6 +1483,34 @@ no: "2.5" is not a whole number</pre>
 <tr class="us"><td>Together</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
 </table></div>
 <p>All 60 programs were right in the end. The computer was busy with other programs while the times were measured, so small differences in them mean nothing. The programs, the tasks and every check are in <code>benchmark/fair_ten_new</code>.</p>
+<h3 id="sealed">Ten sealed tasks</h3>
+<p>Nine new agents wrote ten more programs: three agents each in Kurz, Python and Rust. An agent that did not know the languages had made up the tasks, and they stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th><th>Rust 1</th><th>Rust 2</th><th>Rust 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>7000</td><td>7196</td><td>7181</td><td>9626</td><td>8858</td><td>8722</td><td>13,307</td><td>13,322</td><td>13,775</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>10 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>20,122</td><td>19,647</td><td>20,098</td><td>16,801</td><td>15,458</td><td>15,254</td><td>24,333</td><td>23,681</td><td>23,968</td></tr>
+<tr><td>Time of the ten programs</td><td>0.87 s</td><td>0.84 s</td><td>0.79 s</td><td>14.66 s</td><td>15.45 s</td><td>14.35 s</td><td>0.74 s</td><td>0.77 s</td><td>0.57 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>15 MB</td><td>14 MB</td><td>14 MB</td><td>5 MB</td><td>5 MB</td><td>5 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 21% shorter than the Python ones</strong> and 47% shorter than the Rust ones. The longest Kurz set is 17% shorter than the shortest Python set. Without type hints and <code>main</code> functions in Python, the average difference is still 18%. Kurz is shorter in all ten programs.</p>
+<p><strong>Kurz is slower than Rust here:</strong> averaged over the ten programs, it takes 1.4 times as long and 1.4 times the memory. It is faster in lifts and spelling, about as fast in orders and merge sort, and three times as slow in the small computer. Against Python it is 17 times as fast and takes about half the memory.</p>
+<p><strong>The Kurz agents still wrote more in total,</strong> 26% more than the Python agents, after 37% and 45% in the tests before. They knew Kurz only from the short guide. Three of their 30 programs had a mistake at first, each time a form that Kurz did not have, and the compiler found all three.</p>
+<p>Tokens, times and memory of each program, averaged over the three agents:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Tokens Kurz</th><th>Tokens Python</th><th>ms Kurz</th><th>ms Rust</th><th>ms Python</th><th>MB Kurz</th><th>MB Rust</th></tr>
+<tr><td>Long numbers</td><td>374</td><td>465</td><td>59</td><td>33</td><td>2370</td><td>8</td><td>5</td></tr>
+<tr><td>Spelling</td><td>630</td><td>791</td><td>154</td><td>181</td><td>1824</td><td>8</td><td>5</td></tr>
+<tr><td>Small computer</td><td>999</td><td>1201</td><td>76</td><td>24</td><td>1912</td><td>5</td><td>5</td></tr>
+<tr><td>Poker</td><td>788</td><td>927</td><td>80</td><td>42</td><td>1366</td><td>7</td><td>5</td></tr>
+<tr><td>Orders in CSV</td><td>718</td><td>1028</td><td>132</td><td>133</td><td>1862</td><td>21</td><td>14</td></tr>
+<tr><td>Build order</td><td>723</td><td>963</td><td>79</td><td>62</td><td>941</td><td>10</td><td>7</td></tr>
+<tr><td>Planets</td><td>805</td><td>1011</td><td>38</td><td>27</td><td>1064</td><td>5</td><td>5</td></tr>
+<tr><td>Merge sort</td><td>509</td><td>691</td><td>83</td><td>78</td><td>1653</td><td>12</td><td>6</td></tr>
+<tr><td>Paragraphs</td><td>764</td><td>858</td><td>91</td><td>46</td><td>660</td><td>9</td><td>5</td></tr>
+<tr><td>Lifts</td><td>816</td><td>1133</td><td>38</td><td>46</td><td>1116</td><td>7</td><td>5</td></tr>
+</table></div>
+<p>All 90 programs were right in the end. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in <code>benchmark/sealed_ten</code>.</p>
 <h3>See the code</h3>
 <p>The whole sudoku solver, side by side, without comments.</p>
 <div class="versus">

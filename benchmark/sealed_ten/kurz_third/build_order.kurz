@@ -1,0 +1,81 @@
+JOBS :: 15000
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+times := []
+needs := (1..JOBS).map([])
+needed_by := (1..JOBS).map([])
+
+add_need(job, needed) =
+    if needed not in needs[job]:
+        needs[job].add(needed)
+        needed_by[needed].add(job)
+
+for job in 0..<JOBS:
+    times.add(1 + next(20))
+    if job > 0:
+        for i in 1..next(4): add_need(job, job - 1 - next(min(job, 50)))
+
+rests := times.copy()
+for job in JOBS - 1..0 by -1:
+    for later in needed_by[job]: rests[job] = max(rests[job], times[job] + rests[later])
+
+longest_first(jobs) = jobs.sort(-rests[it], it)
+
+find_chain() =
+    chain := [longest_first((0..<JOBS).map(it))[0]]
+    while needed_by[chain[-1]]: chain.add(longest_first(needed_by[chain[-1]])[0])
+    chain
+
+simulate(workers) =
+    open_needs := needs.map(.length)
+    ready := []
+    for job, count in open_needs:
+        if count == 0: ready.heap_push((-rests[job], job))
+    running := []
+    time := 0
+    longest_queue := 0
+    while ready or running:
+        while ready and running.length < workers:
+            job := ready.heap_pop()[1]
+            running.heap_push((time + times[job], job))
+        longest_queue = max(longest_queue, ready.length)
+        time = running[0][0]
+        while running and running[0][0] == time:
+            finished := running.heap_pop()[1]
+            for later in needed_by[finished]:
+                open_needs[later] -= 1
+                if open_needs[later] == 0: ready.heap_push((-rests[later], later))
+    return time, longest_queue
+
+count_finishable() =
+    open_needs := needs.map(.length)
+    ready := (0..<JOBS).where(open_needs[it] == 0)
+    finished := 0
+    while ready:
+        job := ready.pop()
+        finished += 1
+        for later in needed_by[job]:
+            open_needs[later] -= 1
+            if open_needs[later] == 0: ready.add(later)
+    finished
+
+print(needs.sum(.length), needs.count(it.length == 0), needed_by.count(it.length == 0))
+chain := find_chain()
+print(rests[chain[0]], chain.length)
+print(chain[..<8].join(" "))
+
+total_time := times.sum()
+for workers in [1, 3, 6, 9, 12, 15, 20]:
+    time, longest_queue := simulate(workers)
+    print("{workers} workers: {time}, idle {workers * time - total_time}, queue {longest_queue}")
+
+for i in 1..8:
+    job := next(JOBS)
+    needed := next(JOBS)
+    add_need(job, needed)
+    print("{job} needs {needed}: {count_finishable()}")

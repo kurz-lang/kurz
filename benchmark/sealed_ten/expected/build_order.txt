@@ -1,0 +1,18 @@
+22293 3706 3299
+9781 819
+0 1 2 13 16 29 31 35
+1 workers: 157357, idle 0, queue 3720
+3 workers: 52453, idle 2, queue 3718
+6 workers: 26227, idle 5, queue 3715
+9 workers: 17485, idle 8, queue 3708
+12 workers: 13114, idle 11, queue 3695
+15 workers: 10491, idle 8, queue 3691
+20 workers: 9781, idle 38263, queue 3686
+12609 needs 4466: 15000
+11117 needs 10045: 15000
+8920 needs 13375: 11653
+6451 needs 9705: 11651
+10993 needs 8910: 11651
+3904 needs 6052: 11651
+9506 needs 3601: 11651
+637 needs 321: 11651

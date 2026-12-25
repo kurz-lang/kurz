@@ -2,7 +2,7 @@
 
 How Kurz compares with other languages in tokens, speed and memory. Every program runs, and gives the same answers in each language. Everything was measured on 24 and 25 December 2026.
 
-The programs are in [fresh_ten](fresh_ten/README.md), [fair_ten](fair_ten/README.md) and [fair_ten_new](fair_ten_new/README.md), which also say how to run them again. The other folders have programs from earlier studies, whose results are no longer shown.
+The programs are in [fresh_ten](fresh_ten/README.md), [fair_ten](fair_ten/README.md), [fair_ten_new](fair_ten_new/README.md) and [sealed_ten](sealed_ten/README.md), which also say how to run them again. The other folders have programs from earlier studies, whose results are no longer shown.
 
 ## Ten programs in eight languages
 
@@ -123,6 +123,41 @@ The same test again, with six new agents and ten other programs. In between, Kur
 | **Together** | 4436 | 4663 | 4524 | 5198 | 5359 | 5099 |
 
 All 60 programs were right in the end. The computer was busy with other programs while the times were measured, so small differences in them mean nothing. The programs, the tasks and every check are in [fair_ten_new](fair_ten_new/README.md).
+
+### Ten sealed tasks
+
+Nine new agents wrote ten more programs: three agents each in Kurz, Python and Rust. An agent that did not know the languages had made up the tasks, and they stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.
+
+|  | Kurz 1 | Kurz 2 | Kurz 3 | Python 1 | Python 2 | Python 3 | Rust 1 | Rust 2 | Rust 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| Tokens of the ten programs | 7000 | 7196 | 7181 | 9626 | 8858 | 8722 | 13,307 | 13,322 | 13,775 |
+| Right on the first check | 8 of 10 | 10 of 10 | 9 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| Everything the agent wrote, in tokens | 20,122 | 19,647 | 20,098 | 16,801 | 15,458 | 15,254 | 24,333 | 23,681 | 23,968 |
+| Time of the ten programs | 0.87 s | 0.84 s | 0.79 s | 14.66 s | 15.45 s | 14.35 s | 0.74 s | 0.77 s | 0.57 s |
+| Memory, the middle one | 8 MB | 8 MB | 8 MB | 15 MB | 14 MB | 14 MB | 5 MB | 5 MB | 5 MB |
+
+**The Kurz programs are 21% shorter than the Python ones** and 47% shorter than the Rust ones. The longest Kurz set is 17% shorter than the shortest Python set. Without type hints and `main` functions in Python, the average difference is still 18%. Kurz is shorter in all ten programs.
+
+**Kurz is slower than Rust here:** averaged over the ten programs, it takes 1.4 times as long and 1.4 times the memory. It is faster in lifts and spelling, about as fast in orders and merge sort, and three times as slow in the small computer. Against Python it is 17 times as fast and takes about half the memory.
+
+**The Kurz agents still wrote more in total,** 26% more than the Python agents, after 37% and 45% in the tests before. They knew Kurz only from the short guide. Three of their 30 programs had a mistake at first, each time a form that Kurz did not have, and the compiler found all three.
+
+Tokens, times and memory of each program, averaged over the three agents:
+
+| Program | Tokens Kurz | Tokens Python | ms Kurz | ms Rust | ms Python | MB Kurz | MB Rust |
+|---|---|---|---|---|---|---|---|
+| Long numbers | 374 | 465 | 59 | 33 | 2370 | 8 | 5 |
+| Spelling | 630 | 791 | 154 | 181 | 1824 | 8 | 5 |
+| Small computer | 999 | 1201 | 76 | 24 | 1912 | 5 | 5 |
+| Poker | 788 | 927 | 80 | 42 | 1366 | 7 | 5 |
+| Orders in CSV | 718 | 1028 | 132 | 133 | 1862 | 21 | 14 |
+| Build order | 723 | 963 | 79 | 62 | 941 | 10 | 7 |
+| Planets | 805 | 1011 | 38 | 27 | 1064 | 5 | 5 |
+| Merge sort | 509 | 691 | 83 | 78 | 1653 | 12 | 6 |
+| Paragraphs | 764 | 858 | 91 | 46 | 660 | 9 | 5 |
+| Lifts | 816 | 1133 | 38 | 46 | 1116 | 7 | 5 |
+
+All 90 programs were right in the end. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in [sealed_ten](sealed_ten/README.md).
 
 ## Limits
 

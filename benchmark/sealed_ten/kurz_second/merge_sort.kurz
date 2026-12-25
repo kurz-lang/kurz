@@ -1,0 +1,63 @@
+ALPHABET :: "abcdefghijklmnopqrstuvwxyz"
+TOWNS :: ["Quito", "Bergen", "Delhi", "Accra", "Kyoto", "Boston", "Lyon"]
+PEOPLE :: 20000
+
+model Person(number, name, town, year, points)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_person(number) =
+    name := ""
+    for i in 0..<4: name += ALPHABET[next(26)]
+    town := TOWNS[next(7)]
+    year := 1950 + next(60)
+    Person(number, name, town, year, next(1000))
+
+by_points(a, b) = a.points > b.points
+
+by_town(a, b) =
+    if a.town != b.town: a.town < b.town
+    elif a.year != b.year: a.year > b.year
+    else: a.name < b.name
+
+merge_sort(items, comes_before) =
+    comparisons := 0
+    jumps := 0
+    width := 1
+    while width < items.length:
+        merged := []
+        start := 0
+        while start < items.length:
+            middle := min(start + width, items.length)
+            end := min(middle + width, items.length)
+            left := start
+            right := middle
+            while left < middle and right < end:
+                comparisons += 1
+                if comes_before(items[right], items[left]):
+                    jumps += middle - left
+                    merged.add(items[right])
+                    right += 1
+                else:
+                    merged.add(items[left])
+                    left += 1
+            for i in left..<middle: merged.add(items[i])
+            for i in right..<end: merged.add(items[i])
+            start = end
+        items = merged
+        width = width * 2
+    return items, comparisons, jumps
+
+show(person) = print(person.number, person.name, person.town, person.year, person.points)
+
+people := (1..PEOPLE).map(make_person(it))
+for order in [by_points, by_town, by_points]:
+    sorted, comparisons, jumps := merge_sort(people, order)
+    people = sorted
+    print(comparisons, jumps)
+    for person in people[..<4]: show(person)
+    for person in people[-2..]: show(person)

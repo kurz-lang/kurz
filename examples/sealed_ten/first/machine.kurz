@@ -1,0 +1,138 @@
+SOURCE :: "
+# make 300 numbers
+      set a 0
+      set b 7
+fill: mul b 421
+      add b 1663
+      mod b 7875
+      store a b
+      add a 1
+      jless a 300 fill
+      call sort
+      load c 0
+      print c
+      load c 150
+      print c
+      load c 299
+      print c
+
+# add up the greatest common divisors of neighbours
+      set a 1
+      set h 0
+more: load b a
+      set c a
+      sub c 1
+      load c c
+      call gcd
+      add h b
+      add a 1
+      jless a 300 more
+      print h
+      div h 299
+      print h
+      set a 20
+      call fib
+      print a
+      halt
+
+gcd:  jsame c 0 end   # of b and c, into b
+      set d b
+      mod d c
+      set b c
+      set c d
+      jump gcd
+end:  ret
+
+sort: set d 299
+pass: set e 0
+step: load f e
+      set g e
+      add g 1
+      load c g
+      jless f c keep
+      store e c
+      store g f
+keep: add e 1
+      jless e d step
+      sub d 1
+      jless 0 d pass
+      ret
+
+fib:  jless a 2 end   # of a, into a
+      push a
+      sub a 1
+      call fib
+      pop b
+      push a
+      set a b
+      sub a 2
+      call fib
+      pop b
+      add a b
+      ret
+"
+
+model Instruction(name, parts)
+
+program := []
+labels := {}
+for line in SOURCE.lines():
+    code := line.split("#")[0].trim()
+    if code.has(":"):
+        labels[code.before(":")] = program.length
+        code = code.after(":").trim()
+    if code:
+        words := code.split()
+        program.add(Instruction(words[0], words[1..]))
+
+registers := {}
+for name in "abcdefgh".characters(): registers[name] = 0
+memory := [0] * 1000
+stack := []
+highest_stack := 0
+steps := 0
+used := {}
+
+value(part) =
+    if part in registers: return registers[part]
+    return int(part)
+
+push(number) =
+    stack.add(number)
+    highest_stack = max(highest_stack, stack.length)
+
+place := 0
+while place < program.length:
+    instruction := program[place]
+    parts := instruction.parts
+    place += 1
+    steps += 1
+    used[instruction.name] += 1
+    match instruction.name:
+        "set": registers[parts[0]] = value(parts[1])
+        "add": registers[parts[0]] += value(parts[1])
+        "sub": registers[parts[0]] -= value(parts[1])
+        "mul": registers[parts[0]] *= value(parts[1])
+        "div": registers[parts[0]] = registers[parts[0]] // value(parts[1])
+        "mod": registers[parts[0]] = registers[parts[0]] % value(parts[1])
+        "load": registers[parts[0]] = memory[value(parts[1])]
+        "store": memory[value(parts[0])] = value(parts[1])
+        "jump": place = labels[parts[0]]
+        "jless":
+            if value(parts[0]) < value(parts[1]): place = labels[parts[2]]
+        "jsame":
+            if value(parts[0]) == value(parts[1]): place = labels[parts[2]]
+        "push": push(value(parts[0]))
+        "pop": registers[parts[0]] = stack.pop()
+        "call":
+            push(place)
+            place = labels[parts[0]]
+        "ret": place = stack.pop()
+        "print": print(value(parts[0]))
+        "halt": place = program.length
+        else: fail("unknown instruction {instruction.name}")
+
+print("{program.length} instructions, {steps} steps, stack {highest_stack}")
+print(registers.keys().map("{it}={registers[it]}").join(" "))
+for name in used.keys().sort(-used[it], it):
+    print("{name:<6}{used[name]:>8}")

@@ -1,0 +1,79 @@
+CONSONANTS :: "bdfgklmnprst"
+VOWELS :: "aeiou"
+ALPHABET :: "abcdefghijklmnopqrstuvwxyz"
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_word() =
+    word := ""
+    syllables := 2 + next(3)
+    for i in 0..<syllables:
+        word += CONSONANTS[next(12)]
+        word += VOWELS[next(5)]
+    word
+
+misspell(original) =
+    word := original
+    changes := 1 + next(3)
+    for i in 0..<changes:
+        kind := next(4)
+        n := word.length
+        match kind:
+            0:
+                p := next(n)
+                word = word[..<p] + word[p + 1..]
+            1:
+                p := next(n + 1)
+                word = word[..<p] + ALPHABET[next(26)] + word[p..]
+            2:
+                p := next(n)
+                word = word[..<p] + ALPHABET[next(26)] + word[p + 1..]
+            else:
+                p := next(n - 1)
+                word = word[..<p] + word[p + 1] + word[p] + word[p + 2..]
+    word
+
+distance(a, b) =
+    previous := (0..b.length).map(it)
+    for i in 1..a.length:
+        current := [i]
+        for j in 1..b.length:
+            cost := if a[i - 1] == b[j - 1]: 0 else: 1
+            current.add(min(previous[j - 1] + cost, min(previous[j], current[j - 1]) + 1))
+        previous = current
+    previous[-1]
+
+words := []
+known := {}
+while words.length < 500:
+    word := make_word()
+    if word in known: continue
+    known.add(word)
+    words.add(word)
+
+distance_counts := {}
+first_right := 0
+several := 0
+for i in 0..<100:
+    original := words[next(500)]
+    misspelled := misspell(original)
+    distances := words.map(distance(misspelled, it))
+    smallest := distances.min()
+    suggestions := []
+    for (word, steps) in zip(words, distances):
+        if steps == smallest: suggestions.add(word)
+    suggestions = suggestions.sort()
+
+    distance_counts[smallest] += 1
+    if suggestions[0] == original: first_right += 1
+    if suggestions.length > 1: several += 1
+    if i < 12:
+        shown := suggestions[..<min(4, suggestions.length)].join(" ")
+        print("{misspelled} ({original}): {smallest} {shown}")
+
+for steps in distance_counts.keys().sort(): print("distance {steps}: {distance_counts[steps]}")
+print(first_right, several)

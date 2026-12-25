@@ -1,0 +1,52 @@
+BASE :: 10000
+
+multiply(groups, factor) =
+    carry := 0
+    for i in 0..<groups.length:
+        product := groups[i] * factor + carry
+        groups[i] = product % BASE
+        carry = product // BASE
+    while carry > 0:
+        groups.add(carry % BASE)
+        carry = carry // BASE
+
+add(larger, smaller) =
+    result := []
+    carry := 0
+    for i, group in larger:
+        sum := group + carry
+        if i < smaller.length: sum += smaller[i]
+        result.add(sum % BASE)
+        carry = sum // BASE
+    if carry > 0: result.add(carry)
+    result
+
+to_text(groups) = groups.reverse().map(group => "{group:04}").join("").replace_all("^0+", "")
+
+count_digits(groups) = (groups.length - 1) * 4 + text(groups[-1]).length
+
+factorial := [1]
+for factor in 1..3000: multiply(factorial, factor)
+
+number := to_text(factorial)
+digits := number.characters()
+print(number.length)
+print(digits.sum(int(it)))
+print(number.length - number.replace_all("0+$", "").length)
+print(number[..<30])
+for digit in 0..9:
+    wanted := text(digit)
+    print("{digit}: {digits.count(it == wanted)}")
+
+previous := [1]
+current := [1]
+place := 2
+while count_digits(current) < 1000:
+    following := add(current, previous)
+    previous = current
+    current = following
+    place += 1
+
+fibonacci := to_text(current)
+print(place)
+print(fibonacci[..<20], fibonacci[fibonacci.length - 20..])

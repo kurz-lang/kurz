@@ -1,0 +1,18 @@
+xekodi (kekodi): 1 kekodi
+tief (tefi): 2 tefi tidi tigo tipo
+nitufu (nitupu): 1 nitupu
+reofiyo (refotibo): 3 refotibo
+lemub (lemubi): 1 lemubi
+fnuu (nufu): 2 nudu nufu nunu
+gelosaid (gelosadi): 2 gelosadi
+kope (kofe): 1 kobe kofe
+nubeno (nubenino): 2 nubenino
+dlpuaegi (dupegi): 3 dupegi
+ubpo (bupo): 2 bupo dipo fupo gipo
+tafsaponj (tasapono): 2 tasapono
+distance 0: 4
+distance 1: 29
+distance 2: 42
+distance 3: 22
+distance 4: 3
+68 29

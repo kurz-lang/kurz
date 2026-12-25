@@ -28,8 +28,8 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz took 40% fewer tokens than C, 22% fewer than Rust, 17% fewer than Go and 9% fewer than JavaScript, but 8% more than Python and 2% more than Nim. When [new AI agents](benchmark/README.md#kurz-and-python-with-the-guide) wrote programs with the short guide, the Kurz ones were 18% shorter than the Python ones in a first test and 13% in a second, though the agents wrote more in total to get there.
-- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 16 times as fast as in Python, and took 1.7 times as long as in C.
+- **Few tokens:** in [ten programs](benchmark/README.md#ten-programs-in-eight-languages) in eight languages, Kurz took 40% fewer tokens than C, 22% fewer than Rust, 17% fewer than Go and 9% fewer than JavaScript, but 8% more than Python and 2% more than Nim. When [new AI agents](benchmark/README.md#kurz-and-python-with-the-guide) wrote programs with the short guide, the Kurz ones were 18%, 13% and 21% shorter than the Python ones in three tests, though the agents wrote more in total to get there.
+- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 16 times as fast as in Python, and took 1.7 times as long as in C. In [ten sealed tasks](benchmark/README.md#ten-sealed-tasks), Kurz was 17 times as fast as Python and took 1.4 times as long as Rust.
 - **Small in memory:** the middle one of the ten needed 14 MB, against 25 MB in Python and 66 MB in JavaScript. Memory is freed for you.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** menus, tables and charts in the terminal, JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.

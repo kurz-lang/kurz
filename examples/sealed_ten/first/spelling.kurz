@@ -1,0 +1,73 @@
+CONSONANTS :: "bdfgklmnprst"
+VOWELS :: "aeiou"
+ALPHABET :: "abcdefghijklmnopqrstuvwxyz"
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    return seed * limit // 139968
+
+make_word() =
+    word := ""
+    for syllable in 1..2 + next(3):
+        word += CONSONANTS[next(12)]
+        word += VOWELS[next(5)]
+    return word
+
+change(word) =
+    kind := next(4)
+    n := word.length
+    if kind == 0:
+        place := next(n)
+        return word[..<place] + word[place + 1..]
+    if kind == 1:
+        place := next(n + 1)
+        return word[..<place] + ALPHABET[next(26)] + word[place..]
+    if kind == 2:
+        place := next(n)
+        return word[..<place] + ALPHABET[next(26)] + word[place + 1..]
+    place := next(n - 1)
+    return word[..<place] + word[place + 1] + word[place] + word[place + 2..]
+
+distance(a, b) =
+    previous := (0..b.length).map(it)
+    for i in 1..a.length:
+        current := [i]
+        for j in 1..b.length:
+            replaced := previous[j - 1]
+            if a[i - 1] != b[j - 1]: replaced += 1
+            current.add(min(replaced, min(previous[j], current[j - 1]) + 1))
+        previous = current
+    return previous[-1]
+
+words := []
+known := {}
+while words.length < 500:
+    word := make_word()
+    if not (word in known):
+        known.add(word)
+        words.add(word)
+
+distance_counts := {}
+first_right := 0
+several := 0
+for number in 1..100:
+    original := words[next(500)]
+    misspelled := original
+    for step in 1..1 + next(3): misspelled = change(misspelled)
+
+    distances := words.map(distance(misspelled, it))
+    smallest := distances.min()
+    suggestions := words.where((i, word) => distances[i] == smallest).sort()
+
+    if number <= 12:
+        shown := suggestions[..<min(4, suggestions.length)].join(" ")
+        print("{misspelled} ({original}): {smallest} {shown}")
+    distance_counts[smallest] += 1
+    if suggestions[0] == original: first_right += 1
+    if suggestions.length > 1: several += 1
+
+for smallest in distance_counts.keys().sort():
+    print("distance {smallest}: {distance_counts[smallest]}")
+print(first_right, several)

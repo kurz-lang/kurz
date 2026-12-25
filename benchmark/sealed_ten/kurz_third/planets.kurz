@@ -1,0 +1,77 @@
+STEP :: 0.005
+STEPS :: 24000
+
+model Body(name, mass, x, y, vx, vy, ax = 0.0, ay = 0.0):
+    accelerate(time) =
+        vx += ax * time
+        vy += ay * time
+    move(time) =
+        x += vx * time
+        y += vy * time
+
+model Orbit(body, nearest, farthest, height, rounds = 0)
+
+sun := Body("Sun", 1000.0, 0.0, 0.0, 0.0, 0.0)
+planets := [
+    Body("Ada", 0.5, 10.0, 0.0, 0.0, 10.5),
+    Body("Bix", 1.0, 0.0, 20.0, -7.0, 0.0),
+    Body("Cor", 0.2, -35.0, 0.0, 0.0, -5.0),
+    Body("Dun", 2.0, 0.0, -60.0, 4.2, 0.0),
+]
+bodies := [sun] + planets
+
+distance(a, b) =
+    dx := b.x - a.x
+    dy := b.y - a.y
+    sqrt(dx * dx + dy * dy)
+
+update_accelerations() =
+    for body in bodies:
+        body.ax = 0.0
+        body.ay = 0.0
+    for i, a in bodies:
+        for j in i + 1..<bodies.length:
+            b := bodies[j]
+            dx := b.x - a.x
+            dy := b.y - a.y
+            cube := power(distance(a, b), 3)
+            a.ax += b.mass * dx / cube
+            a.ay += b.mass * dy / cube
+            b.ax -= a.mass * dx / cube
+            b.ay -= a.mass * dy / cube
+
+energy() =
+    total := bodies.sum(it.mass * (it.vx * it.vx + it.vy * it.vy) / 2)
+    for i, a in bodies:
+        for j in i + 1..<bodies.length: total -= a.mass * bodies[j].mass / distance(a, bodies[j])
+    total
+
+make_step() =
+    for body in bodies:
+        body.accelerate(STEP / 2)
+        body.move(STEP)
+    update_accelerations()
+    for body in bodies: body.accelerate(STEP / 2)
+
+observe(orbit) =
+    away := distance(sun, orbit.body)
+    height := orbit.body.y - sun.y
+    orbit.nearest = min(orbit.nearest, away)
+    orbit.farthest = max(orbit.farthest, away)
+    if orbit.height < 0 and height >= 0: orbit.rounds += 1
+    orbit.height = height
+
+sun.vx = -planets.sum(it.mass * it.vx) / sun.mass
+sun.vy = -planets.sum(it.mass * it.vy) / sun.mass
+orbits := planets.map(Orbit(it, distance(sun, it), distance(sun, it), it.y - sun.y))
+update_accelerations()
+
+print("{energy():.6f}")
+for step in 1..STEPS:
+    make_step()
+    for orbit in orbits: observe(orbit)
+    if step % 8000 == 0: print("{energy():.6f}")
+
+for orbit in orbits:
+    body := orbit.body
+    print("{body.name}: {orbit.rounds} rounds, {orbit.nearest:.4f} to {orbit.farthest:.4f}, at {body.x:.4f} {body.y:.4f}")
