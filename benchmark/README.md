@@ -2,7 +2,7 @@
 
 How Kurz compares with other languages in tokens, speed and memory. Every program runs, and gives the same answers in each language. Everything was measured on 24 and 25 December 2026.
 
-The programs are in [fresh_ten](fresh_ten/README.md) and [fair_ten](fair_ten/README.md), which also say how to run them again. The other folders have programs from earlier studies, whose results are no longer shown.
+The programs are in [fresh_ten](fresh_ten/README.md), [fair_ten](fair_ten/README.md) and [fair_ten_new](fair_ten_new/README.md), which also say how to run them again. The other folders have programs from earlier studies, whose results are no longer shown.
 
 ## Ten programs in eight languages
 
@@ -91,6 +91,38 @@ Four new AI agents each wrote the same ten programs from a description: two in K
 | **Together** | 4895 | 4755 | 6048 | 5787 |
 
 Two agents for each language are few, and all four are the same AI. The one who described the tasks had also worked on Kurz. The programs, the tasks and every check are in [fair_ten](fair_ten/README.md).
+
+### Ten new programs
+
+The same test again, with six new agents and ten other programs. In between, Kurz was improved, mostly where the first agents had made mistakes.
+
+|  | Kurz 1 | Kurz 2 | Kurz 3 | Python 1 | Python 2 | Python 3 |
+|---|---|---|---|---|---|---|
+| Tokens of the ten programs | 4436 | 4663 | 4524 | 5198 | 5359 | 5099 |
+| Right on the first check | 10 of 10 | 9 of 10 | 8 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| Everything the agent wrote, in tokens | 13,066 | 13,257 | 13,297 | 8,960 | 9,421 | 8,918 |
+| Time of the ten programs | 0.53 s | 0.56 s | 0.54 s | 10.48 s | 10.24 s | 9.51 s |
+| Memory, the middle one | 8 MB | 8 MB | 8 MB | 18 MB | 18 MB | 18 MB |
+
+**The Kurz programs are 13% shorter on average.** The longest Kurz set is 9% shorter than the shortest Python set, or 4% without Python's `main` functions. Python is shorter in the game of life, the maze and the matrices.
+
+**The Kurz agents made fewer mistakes than in the first test, but still wrote more in total:** 3 failed checks for 30 programs instead of 5 for 20, and 45% more tokens than the Python agents. Even the Kurz agent without any mistake wrote more than every Python agent, so most of the difference is thinking about a language that the AI has not learned, not corrections.
+
+| Tokens | Kurz 1 | Kurz 2 | Kurz 3 | Python 1 | Python 2 | Python 3 |
+|---|---|---|---|---|---|---|
+| Prime numbers | 182 | 184 | 182 | 243 | 246 | 199 |
+| Nine queens | 247 | 174 | 172 | 215 | 246 | 154 |
+| Game of life | 399 | 381 | 359 | 354 | 363 | 349 |
+| Word count | 307 | 310 | 313 | 350 | 345 | 351 |
+| Bank | 545 | 667 | 635 | 746 | 705 | 705 |
+| Calculator | 852 | 881 | 873 | 1107 | 1146 | 1107 |
+| Maze | 600 | 654 | 625 | 583 | 605 | 581 |
+| Sales report | 443 | 469 | 445 | 611 | 644 | 647 |
+| Cache | 513 | 530 | 544 | 628 | 708 | 625 |
+| Matrices | 348 | 413 | 376 | 361 | 351 | 381 |
+| **Together** | 4436 | 4663 | 4524 | 5198 | 5359 | 5099 |
+
+All 60 programs were right in the end. The computer was busy with other programs while the times were measured, so small differences in them mean nothing. The programs, the tasks and every check are in [fair_ten_new](fair_ten_new/README.md).
 
 ## Limits
 

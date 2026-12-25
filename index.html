@@ -1451,6 +1451,34 @@ no: "2.5" is not a whole number</pre>
 <tr class="us"><td>Together</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
 </table></div>
 <p>Two agents for each language are few, and all four are the same AI. The one who described the tasks had also worked on Kurz. The programs, the tasks and every check are in <code>benchmark/fair_ten</code>.</p>
+<h3 id="fair-new">Ten new programs</h3>
+<p>The same test again, with six new agents and ten other programs. In between, Kurz was improved, mostly where the first agents had made mistakes.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
+<tr><td>Right on the first check</td><td>10 of 10</td><td>9 of 10</td><td>8 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>13,066</td><td>13,257</td><td>13,297</td><td>8,960</td><td>9,421</td><td>8,918</td></tr>
+<tr><td>Time of the ten programs</td><td>0.53 s</td><td>0.56 s</td><td>0.54 s</td><td>10.48 s</td><td>10.24 s</td><td>9.51 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>18 MB</td><td>18 MB</td><td>18 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 13% shorter on average.</strong> The longest Kurz set is 9% shorter than the shortest Python set, or 4% without Python's <code>main</code> functions. Python is shorter in the game of life, the maze and the matrices.</p>
+<p><strong>The Kurz agents made fewer mistakes than in the first test, but still wrote more in total:</strong> 3 failed checks for 30 programs instead of 5 for 20, and 45% more tokens than the Python agents. Even the Kurz agent without any mistake wrote more than every Python agent, so most of the difference is thinking about a language that the AI has not learned, not corrections.</p>
+<p>Tokens of each program:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
+<tr><td>Prime numbers</td><td>182</td><td>184</td><td>182</td><td>243</td><td>246</td><td>199</td></tr>
+<tr><td>Nine queens</td><td>247</td><td>174</td><td>172</td><td>215</td><td>246</td><td>154</td></tr>
+<tr><td>Game of life</td><td>399</td><td>381</td><td>359</td><td>354</td><td>363</td><td>349</td></tr>
+<tr><td>Word count</td><td>307</td><td>310</td><td>313</td><td>350</td><td>345</td><td>351</td></tr>
+<tr><td>Bank</td><td>545</td><td>667</td><td>635</td><td>746</td><td>705</td><td>705</td></tr>
+<tr><td>Calculator</td><td>852</td><td>881</td><td>873</td><td>1107</td><td>1146</td><td>1107</td></tr>
+<tr><td>Maze</td><td>600</td><td>654</td><td>625</td><td>583</td><td>605</td><td>581</td></tr>
+<tr><td>Sales report</td><td>443</td><td>469</td><td>445</td><td>611</td><td>644</td><td>647</td></tr>
+<tr><td>Cache</td><td>513</td><td>530</td><td>544</td><td>628</td><td>708</td><td>625</td></tr>
+<tr><td>Matrices</td><td>348</td><td>413</td><td>376</td><td>361</td><td>351</td><td>381</td></tr>
+<tr class="us"><td>Together</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
+</table></div>
+<p>All 60 programs were right in the end. The computer was busy with other programs while the times were measured, so small differences in them mean nothing. The programs, the tasks and every check are in <code>benchmark/fair_ten_new</code>.</p>
 <h3>See the code</h3>
 <p>The whole sudoku solver, side by side, without comments.</p>
 <div class="versus">

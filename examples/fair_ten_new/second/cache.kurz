@@ -1,0 +1,80 @@
+CAPACITY :: 500
+REQUESTS :: 400000
+
+model Entry(key: int, value: int, newer: Entry = nothing, older: Entry = nothing)
+
+model Cache(capacity: int, entries: {int: Entry} = {}, newest: Entry = nothing, oldest: Entry = nothing, thrown_out = 0):
+    has(key: int) = key in entries
+
+    get(key: int) =
+        entry := entries[key]
+        use(entry)
+        entry.value
+
+    set(key: int, value: int) =
+        if key in entries:
+            entry := entries[key]
+            entry.value = value
+            use(entry)
+        else:
+            if entries.length == capacity:
+                remove_oldest()
+                thrown_out += 1
+            entry := Entry(key, value)
+            entries[key] = entry
+            link(entry)
+
+    remove_oldest() =
+        if oldest:
+            entries.remove(oldest.key)
+            unlink(oldest)
+
+    use(entry: Entry) =
+        unlink(entry)
+        link(entry)
+
+    link(entry: Entry) =
+        entry.newer = nothing
+        entry.older = newest
+        if newest: newest.newer = entry
+        else: oldest = entry
+        newest = entry
+
+    unlink(entry: Entry) =
+        if entry.newer: entry.newer.older = entry.older
+        else: newest = entry.older
+        if entry.older: entry.older.newer = entry.newer
+        else: oldest = entry.newer
+
+seed := 42
+
+next(limit: int) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+cache := Cache(CAPACITY)
+hits := 0
+misses := 0
+for request in 1..REQUESTS:
+    row := next(40)
+    column := next(40)
+    key := row * column + next(3)
+    if cache.has(key):
+        hits += 1
+        cache.set(key, cache.get(key) + 1)
+    else:
+        misses += 1
+        cache.set(key, 1)
+    if request % 1000 == 0: cache.remove_oldest()
+
+print(hits)
+print(misses)
+print(cache.thrown_out)
+print(cache.entries.values().sum(.value))
+
+latest: [text] = []
+entry := cache.newest
+while entry and latest.length < 5:
+    latest.add("{entry.key}={entry.value}")
+    entry = entry.older
+print(latest.join(" "))

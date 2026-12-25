@@ -1,0 +1,67 @@
+SIZE :: 301
+DIRECTIONS :: [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+seed := 42
+
+next(limit: int) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+is_inside(row: int, column: int) = 0 < row < SIZE - 1 and 0 < column < SIZE - 1
+
+carve_maze() =
+    is_open := (1..SIZE).map(row => [false] * SIZE)
+    is_open[1][1] = true
+    stack := [(1, 1)]
+    while stack:
+        row, column := stack[-1]
+        choices: [(int, int)] = []
+        for (down, right) in DIRECTIONS:
+            new_row := row + 2 * down
+            new_column := column + 2 * right
+            if is_inside(new_row, new_column) and not is_open[new_row][new_column]: choices.add((new_row, new_column))
+        if choices:
+            new_row, new_column := choices[next(choices.length)]
+            is_open[new_row][new_column] = true
+            is_open[(row + new_row) // 2][(column + new_column) // 2] = true
+            stack.add((new_row, new_column))
+        else: stack.pop()
+    for i in 1..2000:
+        row := next(299) + 1
+        column := next(299) + 1
+        is_open[row][column] = true
+    is_open
+
+find_distances(is_open: [[bool]]) =
+    distances := (1..SIZE).map(row => [-1] * SIZE)
+    distances[1][1] = 0
+    queue := [(1, 1)]
+    position := 0
+    while position < queue.length:
+        row, column := queue[position]
+        position += 1
+        for (down, right) in DIRECTIONS:
+            new_row := row + down
+            new_column := column + right
+            if is_open[new_row][new_column] and distances[new_row][new_column] < 0:
+                distances[new_row][new_column] = distances[row][column] + 1
+                queue.add((new_row, new_column))
+    distances
+
+is_open := carve_maze()
+distances := find_distances(is_open)
+
+farthest := 0
+farthest_row := 1
+farthest_column := 1
+for row, line in distances:
+    for column, distance in line:
+        if distance > farthest:
+            farthest = distance
+            farthest_row = row
+            farthest_column = column
+
+print(is_open.flat().count(it))
+print(distances[299][299])
+print(distances.flat().count(it >= 0))
+print(farthest, farthest_row, farthest_column)

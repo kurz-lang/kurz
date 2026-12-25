@@ -1,0 +1,43 @@
+ROWS :: 100
+COLUMNS :: 120
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+count_living(board: [[bool]]) = board.sum(row => row.count(it))
+
+count_neighbours(board: [[bool]], row, column) =
+    left := (column - 1) % COLUMNS
+    right := (column + 1) % COLUMNS
+    above := board[(row - 1) % ROWS]
+    here := board[row]
+    below := board[(row + 1) % ROWS]
+    count := 0
+    if above[left]: count += 1
+    if above[column]: count += 1
+    if above[right]: count += 1
+    if here[left]: count += 1
+    if here[right]: count += 1
+    if below[left]: count += 1
+    if below[column]: count += 1
+    if below[right]: count += 1
+    count
+
+lives_on(board: [[bool]], row, column) =
+    neighbours := count_neighbours(board, row, column)
+    neighbours == 3 or neighbours == 2 and board[row][column]
+
+next_generation(board: [[bool]]) =
+    (0..<ROWS).map(row => (0..<COLUMNS).map(column => lives_on(board, row, column)))
+
+symbol(alive) = if alive: "#" else: "."
+
+board := (0..<ROWS).map(row => (0..<COLUMNS).map(column => next(3) == 0))
+print(count_living(board))
+for generation in 1..150:
+    board = next_generation(board)
+    if generation % 50 == 0: print(count_living(board))
+for row in board[..<5]: print(row[..<40].map(symbol(it)).join(""))

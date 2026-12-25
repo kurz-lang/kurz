@@ -1,0 +1,28 @@
+SIZE :: 9
+
+queens: [int] = []
+solutions: [[int]] = []
+
+is_safe(column: int) =
+    for row, queen in queens:
+        if queen == column or abs(queen - column) == queens.length - row: return false
+    true
+
+place_queens() =
+    if queens.length == SIZE:
+        solutions.add(queens.copy())
+        return
+    for column in 0..<SIZE:
+        if is_safe(column):
+            queens.add(column)
+            place_queens()
+            queens.pop()
+
+draw(solution: [int]) =
+    for queen in solution:
+        print((0..<SIZE).map(if it == queen: "Q" else: ".").join(" "))
+
+place_queens()
+print(solutions.length)
+draw(solutions[0])
+draw(solutions[-1])

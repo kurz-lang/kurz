@@ -1,0 +1,35 @@
+ROWS :: 100
+COLUMNS :: 120
+GENERATIONS :: 150
+
+seed := 42
+
+next(limit: int) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+next_generation(grid: [[int]]) =
+    result: [[int]] = []
+    for row in 0..<ROWS:
+        above := grid[(row + ROWS - 1) % ROWS]
+        current := grid[row]
+        below := grid[(row + 1) % ROWS]
+        cells: [int] = []
+        for column in 0..<COLUMNS:
+            left := (column + COLUMNS - 1) % COLUMNS
+            right := (column + 1) % COLUMNS
+            neighbours := above[left] + above[column] + above[right] + current[left] + current[right] + below[left] + below[column] + below[right]
+            alive := neighbours == 3 or neighbours == 2 and current[column] == 1
+            cells.add(if alive: 1 else: 0)
+        result.add(cells)
+    result
+
+count_living(grid: [[int]]) = grid.map(.sum()).sum()
+
+grid := (1..ROWS).map(row => (1..COLUMNS).map(column => if next(3) == 0: 1 else: 0))
+print(count_living(grid))
+for generation in 1..GENERATIONS:
+    grid = next_generation(grid)
+    if generation % 50 == 0: print(count_living(grid))
+for row in grid[..<5]:
+    print(row[..<40].map(if it == 1: "#" else: ".").join(""))

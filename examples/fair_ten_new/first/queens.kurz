@@ -1,0 +1,35 @@
+SIZE :: 9
+
+queens := [0] * SIZE
+column_used := [false] * SIZE
+rising_used := [false] * (2 * SIZE)
+falling_used := [false] * (2 * SIZE)
+solutions: [[int]] = []
+
+place(row) =
+    if row == SIZE:
+        solutions.add(queens.copy())
+        return
+    for column in 0..<SIZE:
+        rising := row + column
+        falling := row - column + SIZE
+        if column_used[column] or rising_used[rising] or falling_used[falling]: continue
+        queens[row] = column
+        column_used[column] = true
+        rising_used[rising] = true
+        falling_used[falling] = true
+        place(row + 1)
+        column_used[column] = false
+        rising_used[rising] = false
+        falling_used[falling] = false
+
+draw(solution) =
+    for column in solution:
+        cells := ["."] * SIZE
+        cells[column] = "Q"
+        print(cells.join(" "))
+
+place(0)
+print(solutions.length)
+draw(solutions[0])
+draw(solutions[-1])

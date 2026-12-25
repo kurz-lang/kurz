@@ -1,0 +1,42 @@
+SIZE :: 180
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_matrix() = (0..<SIZE).map(row => (0..<SIZE).map(column => next(19) - 9))
+
+multiply(a: [[int]], b: [[int]]) =
+    product := (0..<SIZE).map(row => [0] * SIZE)
+    for row in 0..<SIZE:
+        for column in 0..<SIZE:
+            sum := 0
+            for i in 0..<SIZE: sum += a[row][i] * b[i][column]
+            product[row][column] = sum
+    product
+
+apply(matrix: [[float]], vector: [float]) =
+    matrix.map(row => (0..<SIZE).sum(row[it] * vector[it]))
+
+a := make_matrix()
+b := make_matrix()
+c := multiply(a, b)
+
+numbers := c.flat()
+row_sums := c.map(.sum())
+largest_sum := row_sums.max()
+print((0..<SIZE).sum(c[it][it]))
+print(numbers.min(), numbers.max())
+print(row_sums.find(largest_sum), largest_sum)
+
+decimals := c.map(row => row.map(it / 100))
+vector := [1.0] * SIZE
+largest := 0.0
+for step in 1..60:
+    result := apply(decimals, vector)
+    largest = result.map(abs(it)).max()
+    vector = result.map(it / largest)
+print(vector[..<4].map("{it:.6f}").join(" "))
+print("{largest:.3f}")

@@ -1,0 +1,69 @@
+ACCOUNTS :: 50
+ORDERS :: 100000
+
+DEPOSIT :: 0
+WITHDRAW :: 1
+TRANSFER :: 2
+CLOSE :: 3
+
+model Entry(kind: text, amount: int)
+
+model Account(number: int, owner: text, balance: int, entries: [Entry], closed = false):
+    change(kind: text, amount: int) =
+        balance += amount
+        entries.add(Entry(kind, abs(amount)))
+
+seed := 42
+
+next(limit: int) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+money(cents: int) = "{cents / 100:.2f}"
+
+find_problem(kind: int, account: Account, other: Account, amount: int): text =
+    if account.closed: return "closed"
+    if kind == CLOSE: return if account.balance >= 100: "not empty" else: ""
+    if amount <= 0: return "bad amount"
+    if kind != DEPOSIT and account.balance < amount: return "too little money"
+    if kind == TRANSFER:
+        if account.number == other.number: return "same account"
+        if other.closed: return "other closed"
+    ""
+
+carry_out(kind: int, account: Account, other: Account, amount: int) =
+    if kind == DEPOSIT: account.change("deposit", amount)
+    elif kind == WITHDRAW: account.change("withdraw", -amount)
+    elif kind == TRANSFER:
+        account.change("send", -amount)
+        other.change("receive", amount)
+    else:
+        account.change("close", 0)
+        account.closed = true
+
+accounts: {text: Account} = {}
+for number in 0..<ACCOUNTS:
+    accounts["A{number}"] = Account(number, "Owner {number}", 10000 + next(50000), [])
+
+problems := {}
+for order in 1..ORDERS:
+    kind := next(4)
+    first := "A{next(52)}"
+    amount := next(20000) - 500
+    second := if kind == TRANSFER: "A{next(50)}" else: first
+    if first in accounts:
+        account := accounts[first]
+        other := accounts[second]
+        problem := find_problem(kind, account, other, amount)
+        if problem: problems[problem] += 1
+        else: carry_out(kind, account, other, amount)
+    else: problems["no account"] += 1
+
+for problem in problems.keys().sort(): print(problem, problems[problem])
+all_accounts := accounts.values()
+print(money(all_accounts.sum(.balance)))
+print(all_accounts.count(.closed))
+richest := all_accounts.sort(-it.balance, it.number)[..<3]
+for account in richest:
+    print("A{account.number} {account.owner} {money(account.balance)} ({account.entries.length} entries)")
+for entry in richest[0].entries[-3..]: print(entry.kind, money(entry.amount))
