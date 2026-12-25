@@ -12,8 +12,8 @@ next_random(limit) =
 
 model Airport:
     airlines: [Airline]
-    events: [(int, int)] = []
-    planned: [(text, Flight or nothing)] = []
+    events: [(int, int, text, Flight or nothing)] = []
+    order = 0
     landing: [Flight] = []
     leaving: [Flight] = []
     runways = 2
@@ -22,8 +22,8 @@ model Airport:
     time = 0
 
     schedule(when, kind, flight: Flight or nothing = nothing) =
-        events.heap_push((when, planned.length))
-        planned.add((kind, flight))
+        events.heap_push((when, order, kind, flight))
+        order++
 
     use_runway(flight, is_landing) =
         runways--
@@ -66,9 +66,8 @@ model Airport:
 
     run() =
         while events:
-            now, number := events.heap_pop()
+            now, _, kind, flight := events.heap_pop()
             time = now
-            kind, flight := planned[number]
             match kind:
                 "arrive": landing.add(flight)
                 "runway free": runway_free(flight)

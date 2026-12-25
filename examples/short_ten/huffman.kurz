@@ -1,4 +1,4 @@
-model Node(count, letter = "", left: Node or nothing = nothing, right: Node or nothing = nothing)
+model Node(count, order, letter = "", left: Node or nothing = nothing, right: Node or nothing = nothing)
 
 make_text(length) =
     seed, letters := 42, []
@@ -11,16 +11,16 @@ make_text(length) =
     letters.join("")
 
 build_tree(counts) =
-    heap, nodes := [], []
-    add(node) =
-        heap.heap_push((node.count, nodes.length))
-        nodes.add(node)
-    for letter, count in counts.sort(): add(Node(count, letter))
+    heap, order := [], 0
+    for letter, count in counts.sort():
+        heap.heap_push(Node(count, order, letter))
+        order++
     while heap.length > 1:
-        left := nodes[heap.heap_pop()[1]]
-        right := nodes[heap.heap_pop()[1]]
-        add(Node(left.count + right.count, "", left, right))
-    nodes.last()
+        left := heap.heap_pop()
+        right := heap.heap_pop()
+        heap.heap_push(Node(left.count + right.count, order, "", left, right))
+        order++
+    heap[0]
 
 fill_codes(node: Node, code, codes) =
     if node.letter: codes[node.letter] = code
@@ -38,7 +38,8 @@ decode(bits, root: Node) =
     letters.join("")
 
 message := make_text(1000000)
-counts := message.characters().count()
+counts := {}
+for letter in message: counts[letter]++
 root := build_tree(counts)
 codes := {}
 fill_codes(root, "", codes)

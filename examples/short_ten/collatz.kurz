@@ -1,0 +1,8 @@
+best, best_start := 0, 0
+for start in 1..500000:
+    n, steps := start, 1
+    while n != 1:
+        n = if n % 2 == 0: n // 2 else: 3 * n + 1
+        steps++
+    if steps > best: best, best_start = steps, start
+print("{best_start} has {best} steps")

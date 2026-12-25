@@ -1,0 +1,119 @@
+rows := 200
+columns := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+model Cell:
+    formula: text
+    state = "new"
+    value = 0
+
+model Sheet:
+    cells: {text: Cell}
+
+    set(name, formula):
+        cells[name] = Cell(formula)
+
+    clear():
+        for name, cell in cells: cell.state = "new"
+
+    get(name): Cell =
+        cell := cells[name]
+        if cell.state == "new":
+            cell.state = "busy"
+            parser := Parser(self, cell.formula)
+            cell.value = parser.sum()
+            cell.state = if parser.bad: "bad" else: "done"
+        elif cell.state == "busy":
+            cell.state = "bad"
+        cell
+
+model Parser:
+    sheet: Sheet
+    formula: text
+    pos = 0
+    bad = false
+
+    peek() = if pos < formula.length: formula[pos] else: ""
+
+    sum(): int =
+        total := product()
+        while peek() in ["+", "-"]:
+            sign := peek()
+            pos++
+            value := product()
+            total += if sign == "+": value else: -value
+        total
+
+    product(): int =
+        total := atom()
+        while peek() == "*":
+            pos++
+            total *= atom()
+        total
+
+    atom(): int =
+        if peek() == "(":
+            pos++
+            value := sum()
+            pos++
+            return value
+        name := word()
+        if name[0].is_digit(): return int(name)
+        if peek() == "(":
+            pos++
+            return call(name)
+        read(name)
+
+    word() =
+        start := pos
+        while peek().is_letter() or peek().is_digit(): pos++
+        formula[start..<pos]
+
+    read(name) =
+        cell := sheet.get(name)
+        if cell.state == "bad": bad = true
+        cell.value
+
+    call(function) =
+        first := word()
+        pos++
+        last := word()
+        pos++
+        values := []
+        for column in first.code()..last.code():
+            for row in int(first[1..])..int(last[1..]):
+                values.add(read("{char(column)}{row}"))
+        match function:
+            "SUM": values.sum()
+            "MAX": values.max()
+            else: values.min()
+
+make_formula(column, row) =
+    if column == 0: return "{row * 37 % 101}"
+    before := columns[column - 1]
+    kind := (column + row) % 4
+    if kind == 0 and row > 1: return "{before}{row}+{before}{row - 1}"
+    if kind == 1: return "MAX(A{row}:{before}{row})-MIN(A{row}:{before}{row})+{column}"
+    if kind == 2: return "SUM(A1:A{row})-{before}{row}"
+    "({before}{row}+3)*2-A{row}"
+
+sheet := Sheet({})
+for column in 0..25:
+    for row in 1..rows: sheet.set("{columns[column]}{row}", make_formula(column, row))
+sheet.set("X9", "Y9+1")
+sheet.set("Y9", "X9*2")
+checksum, total, errors := 0, 0, 0
+for round in 0..29:
+    sheet.set("A1", "{round * 10}")
+    sheet.clear()
+    total, errors = 0, 0
+    for name in sheet.cells.keys():
+        cell := sheet.get(name)
+        if cell.state == "bad": errors++
+        else: total += cell.value
+    checksum = (checksum * 31 + abs(total)) % 1000007
+print("last total", total)
+print("errors", errors)
+print("checksum", checksum)
+for name in ["A1", "E7", "M100", "Z200", "X9", "Z9"]:
+    cell := sheet.get(name)
+    print(name, if cell.state == "bad": "CYCLE" else: "{cell.value}")
