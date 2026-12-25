@@ -1,2 +1,2 @@
-# The list of packages moved to https://github.com/kurz-lang/packages. Older versions of Kurz still read this file.
+# The list of packages moved to https://github.com/kurz-lang/libraries. Older versions of Kurz still read this file.
 statistics https://github.com/kurz-lang/kurz-statistics median, percentiles, deviation, correlation and trends for lists of numbers

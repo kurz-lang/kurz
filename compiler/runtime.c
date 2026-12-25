@@ -2992,11 +2992,22 @@ static inline uint32_t tuple_kind(uint32_t kind, int64_t j) {
     return kind >> (8 + 2 * j) & 3;
 }
 
+/* Takes 8 bytes at a time, because a loop over the letters ends at a place that is hard to guess */
+static inline uint64_t hash_text(uint64_t hash, Text text) {
+    while (true) {
+        Beginning start = start_of(text);
+        hash = (hash ^ bytes_of(start)) * 0x9E3779B97F4A7C15u;
+        hash ^= hash >> 32;
+        if (start.length < 8) return hash;
+        text += 8;
+    }
+}
+
 __attribute__((noinline)) static uint32_t hash_tuple(uint32_t kind, int64_t *tuple) {
     uint64_t hash = 14695981039346656037u;
     for (int64_t j = 0; j < tuple_length(kind); j++) {
         uint32_t what = tuple_kind(kind, j);
-        if (what == 1) for (Text c = (Text)tuple[j]; *c; c++) hash = (hash ^ (unsigned char)*c) * 1099511628211u;
+        if (what == 1) hash = hash_text(hash, (Text)tuple[j]);
         else hash ^= what == 2 ? *(uint8_t *)&tuple[j] : (uint64_t)tuple[j];
         hash *= 0x9E3779B97F4A7C15u;
         hash ^= hash >> 32;
@@ -3027,17 +3038,21 @@ static Text key_text(Map *map, int64_t key) {
     return rt_join(result, ")");
 }
 
-static inline uint32_t hash_key(Map *map, int64_t key) {
+/* What the next functions get as keys is map->text_keys. The functions that search a map have a version for each kind of
+   key, in which it is a constant, so that the others leave nothing behind. */
+#define EACH_KIND static inline __attribute__((always_inline))
+
+EACH_KIND uint32_t hash_key(uint32_t keys, int64_t key) {
     uint64_t hash = 14695981039346656037u;
-    if (map->text_keys > 1) {
-        if (!is_packed(key)) return hash_tuple(map->text_keys, (int64_t *)key);
+    if (keys > 1) {
+        if (!is_packed(key)) return hash_tuple(keys, (int64_t *)key);
         hash = (uint64_t)key * 0x9E3779B97F4A7C15u;
         return (uint32_t)((hash ^ hash >> 32) * 0x9E3779B97F4A7C15u >> 32) | 1;
     }
-    if (map->text_keys) {
+    if (keys) {
         Text letter = (Text)key; /* letters near each other are near each other in memory, and never in the same place */
         if (*letter > 0 && !letter[1]) return (uint32_t)*letter << 1 | 1;
-        for (Text c = (Text)key; *c; c++) hash = (hash ^ (unsigned char)*c) * 1099511628211u;
+        hash = hash_text(hash, letter);
     } else {
         hash ^= (uint64_t)key;
     }
@@ -3045,21 +3060,22 @@ static inline uint32_t hash_key(Map *map, int64_t key) {
     return (uint32_t)(hash >> 32) | 1;
 }
 
-static inline bool is_key(Map *map, int64_t i, int64_t key) {
-    if (map->entries[i].key == key) return true;
-    if (map->text_keys > 1) return !is_packed(map->entries[i].key) && !is_packed(key) && same_tuple(map->text_keys, (int64_t *)map->entries[i].key, (int64_t *)key);
-    return map->text_keys && compare_texts((Text)map->entries[i].key, (Text)key) == 0;
+EACH_KIND bool is_key(Map *map, uint32_t keys, int64_t i, int64_t key) {
+    int64_t other = map->entries[i].key;
+    if (other == key) return true;
+    if (keys > 1) return !is_packed(other) && !is_packed(key) && same_tuple(keys, (int64_t *)other, (int64_t *)key);
+    return keys && same_texts((Text)other, (Text)key);
 }
 
 /* Where the search for a key starts, and how far each next step goes. Whole numbers start at the number itself, so that
    numbers near each other are near each other in memory too. The steps differ, because numbers such as 1000, 2000 and
    3000 can start at the same place. An odd step visits every place. */
-static inline uint32_t first_place(Map *map, int64_t key, uint32_t hash) {
-    return map->text_keys ? hash >> 1 : (uint32_t)key;
+EACH_KIND uint32_t first_place(uint32_t keys, int64_t key, uint32_t hash) {
+    return keys ? hash >> 1 : (uint32_t)key;
 }
 
-static inline uint32_t step_of(Map *map, uint32_t hash) {
-    return map->text_keys ? 1 : hash;
+EACH_KIND uint32_t step_of(uint32_t keys, uint32_t hash) {
+    return keys ? 1 : hash;
 }
 
 /* The bits of a place that hold the entry number. The capacity is a power of two. */
@@ -3068,19 +3084,19 @@ static inline uint32_t number_bits(Map *map) {
 }
 
 /* The entry of a key, or -1. place is where that was found, for a map with more than a few entries. */
-static inline int64_t find_entry(Map *map, int64_t key, uint32_t hash, uint32_t *place) {
+EACH_KIND int64_t find_entry(Map *map, uint32_t keys, int64_t key, uint32_t hash, uint32_t *place) {
     if (!map->length) return -1;
     if (map->capacity <= FEW) {
         for (int64_t i = 0; i < map->used; i++)
-            if (map->hashes[i] == hash && is_key(map, i, key)) return i;
+            if (map->hashes[i] == hash && is_key(map, keys, i, key)) return i;
         return -1;
     }
     uint32_t *places = places_of(map), last = number_bits(map);
-    for (uint32_t i = first_place(map, key, hash), step = step_of(map, hash);; i += step) {
+    for (uint32_t i = first_place(keys, key, hash), step = step_of(keys, hash);; i += step) {
         uint32_t found = places[i & last];
         if (!found) return -1;
         if (((found ^ hash) & ~last) || !(found & last)) continue;
-        if (is_key(map, (found & last) - 1, key)) {
+        if (is_key(map, keys, (found & last) - 1, key)) {
             *place = i & last;
             return (found & last) - 1;
         }
@@ -3090,7 +3106,7 @@ static inline int64_t find_entry(Map *map, int64_t key, uint32_t hash, uint32_t 
 static inline void place_entry(Map *map, uint32_t entry) {
     if (map->capacity <= FEW) return;
     uint32_t *places = places_of(map), last = number_bits(map), hash = map->hashes[entry];
-    uint32_t i = first_place(map, map->entries[entry].key, hash), step = step_of(map, hash);
+    uint32_t i = first_place(map->text_keys, map->entries[entry].key, hash), step = step_of(map->text_keys, hash);
     while (places[i & last]) i += step;
     places[i & last] = (hash & ~last) | (entry + 1);
 }
@@ -3118,9 +3134,9 @@ static void make_room(Map *map) {
 }
 
 /* Where the value of a key is kept. A new key starts with 0. */
-int64_t *rt_map_place(Map *map, int64_t key) {
-    uint32_t hash = hash_key(map, key), place;
-    int64_t found = find_entry(map, key, hash, &place);
+EACH_KIND int64_t *place_in(Map *map, uint32_t keys, int64_t key) {
+    uint32_t hash = hash_key(keys, key), place;
+    int64_t found = find_entry(map, keys, key, hash, &place);
     if (found >= 0) return &map->entries[found].value;
     if (map->used == map->capacity) make_room(map);
     Entry *entry = &map->entries[map->used];
@@ -3129,6 +3145,16 @@ int64_t *rt_map_place(Map *map, int64_t key) {
     place_entry(map, map->used++);
     map->length++;
     return &entry->value;
+}
+
+/* Not marked noinline: where a program has one such place, LLVM puts the whole search there */
+static int64_t *place_text(Map *map, int64_t key) { return place_in(map, 1, key); }
+static int64_t *place_number(Map *map, int64_t key) { return place_in(map, 0, key); }
+static int64_t *place_tuple(Map *map, int64_t key) { return place_in(map, map->text_keys, key); }
+
+int64_t *rt_map_place(Map *map, int64_t key) {
+    if (map->text_keys > 1) return place_tuple(map, key);
+    return map->text_keys ? place_text(map, key) : place_number(map, key);
 }
 
 /* The list kept under a key: groups[key].add(x). A new key starts with an empty list. */
@@ -3180,10 +3206,18 @@ void rt_map_set(Map *map, int64_t key, int64_t value) {
     *rt_map_place(map, key) = value;
 }
 
-/* This stays a call: LLVM knows that it only reads, so "if key in map: map[key]" searches once. */
-__attribute__((noinline)) int64_t rt_map_find(Map *map, int64_t key) {
+EACH_KIND int64_t find_in(Map *map, uint32_t keys, int64_t key) {
     uint32_t place;
-    return find_entry(map, key, hash_key(map, key), &place);
+    return find_entry(map, keys, key, hash_key(keys, key), &place);
+}
+
+/* These stay calls: LLVM knows that they only read, so "if key in map: map[key]" searches once. */
+__attribute__((noinline)) static int64_t find_by_text(Map *map, int64_t key) { return find_in(map, 1, key); }
+__attribute__((noinline)) static int64_t find_by_number(Map *map, int64_t key) { return find_in(map, 0, key); }
+__attribute__((noinline)) static int64_t find_by_tuple(Map *map, int64_t key) { return find_in(map, map->text_keys, key); }
+
+int64_t rt_map_find(Map *map, int64_t key) {
+    return map->text_keys == 1 ? find_by_text(map, key) : map->text_keys ? find_by_tuple(map, key) : find_by_number(map, key);
 }
 
 RARE static void no_key(Map *map, int64_t key, int line) {
@@ -3205,7 +3239,7 @@ int64_t rt_map_get_or(Map *map, int64_t key, int64_t otherwise) {
 /* Gives back whether the key was there. */
 int64_t rt_map_remove(Map *map, int64_t key) {
     uint32_t place;
-    int64_t found = find_entry(map, key, hash_key(map, key), &place);
+    int64_t found = find_entry(map, map->text_keys, key, hash_key(map->text_keys, key), &place);
     if (found < 0) return false;
     if (map->capacity > FEW) places_of(map)[place] = REMOVED;
     map->entries[found] = (Entry){0, 0};
@@ -3557,8 +3591,8 @@ static bool same(int64_t a, int64_t b, Text type, Pair earlier) {
     for (int64_t i = -1; (i = rt_map_next(first, i + 1)) >= 0;) {
         uint32_t at;
         int64_t place = i, key = first->entries[i].key; /* most often the keys are in the same order */
-        bool is_there = i < (int64_t)second->used && second->hashes[i] == first->hashes[i] && first->text_keys == second->text_keys && is_key(second, i, key);
-        if (!is_there) place = find_entry(second, key, first->text_keys == second->text_keys ? first->hashes[i] : hash_key(second, key), &at);
+        bool is_there = i < (int64_t)second->used && second->hashes[i] == first->hashes[i] && first->text_keys == second->text_keys && is_key(second, second->text_keys, i, key);
+        if (!is_there) place = find_entry(second, second->text_keys, key, first->text_keys == second->text_keys ? first->hashes[i] : hash_key(second->text_keys, key), &at);
         if (place < 0 || !same(first->entries[i].value, second->entries[place].value, after_type(type + 1) + 2, earlier)) return false;
     }
     return true;

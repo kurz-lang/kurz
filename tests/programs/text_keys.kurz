@@ -1,0 +1,46 @@
+# Maps with text keys: every length, keys that are nearly the same, and keys that come and go
+letters := "abcdefghijklmnopqrstuvwxyzabcdefghijklmnop"
+places := {}
+for length in 0..40: places[letters[0..<length]] = length
+print(places.length, places[""], places["a"], places["abcdefg"], places["abcdefgh"], places[letters[0..<16]], places[letters[0..<40]])
+
+# made anew, so that each key is at another address than the one in the map
+same := 0
+for length in 0..40:
+    key := ""
+    for i in 0..<length: key += letters[i]
+    if places[key] == length: same += 1
+print(same)
+
+# one letter differs, at each place
+found := 0
+for length in 1..40:
+    for place in 0..<length:
+        key := "{letters[0..<place]}#{letters[place + 1..<length]}"
+        if key in places: found += 1
+print(found)
+
+words := {}
+for word in ["é", "è", "éé", "日本", "日本語", "naïve café", "naïve cafe"]: words[word] += word.length
+print(words)
+
+# against a list that is searched one by one
+present := []
+kept := {}
+seed := 11
+right := true
+for step in 1..20000:
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    key := "key {seed // 65536 % 300}" + (if step % 2 == 0: " with a longer end" else: "")
+    if (key in present) != (key in kept): right = false
+    if key in present:
+        present = present.where(it != key)
+        kept.remove(key)
+    else:
+        present.add(key)
+        kept.add(key)
+print(right, present.length == kept.length, present == kept.keys())
+
+pairs := {}
+for i in 0..999: pairs[("name {i % 10}", i % 3)] += i
+print(pairs.length, pairs[("name 4", 2)])

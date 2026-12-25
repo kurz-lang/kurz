@@ -90,7 +90,7 @@ We [tested](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-prog
 |---|---|
 | [kurz](https://github.com/kurz-lang/kurz) | This one: the compiler, the standard library, the tests and the documentation |
 | **Libraries** | |
-| [packages](https://github.com/kurz-lang/packages) | The list of libraries that `kurz install` knows, and how to add yours |
+| [libraries](https://github.com/kurz-lang/libraries) | The list of libraries that `kurz install` knows, and how to add yours |
 | [kurz-statistics](https://github.com/kurz-lang/kurz-statistics) | A library for statistics, and a template for your own |
 | **Editors and tools** | |
 | [vscode-kurz](https://github.com/kurz-lang/vscode-kurz) | The VS Code extension |
@@ -109,7 +109,7 @@ In this repository:
 | `lib/` | The standard library, written in Kurz: used without a `use` line |
 | `docs/` | The documentation website, and the guides for AI: `llms.txt`, `llms-web.txt` and `llms-full.txt` |
 | `tests/` | Tests: `kurz run tests/run.kurz` and `bash tests/web.sh` |
-| `package-list.txt` | Only for versions of Kurz from before the list moved to [packages](https://github.com/kurz-lang/packages) |
+| `package-list.txt` | Only for versions of Kurz from before the list moved to [libraries](https://github.com/kurz-lang/libraries) |
 | `mcp.kurz` | Lets AI tools search the guides |
 
 To change the compiler, see [Changing the compiler](https://kurz-lang.github.io/kurz/#changing).
