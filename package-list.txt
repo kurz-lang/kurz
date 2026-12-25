@@ -1,3 +1,2 @@
-# The packages that "kurz install name" knows, and that "kurz search" searches.
-# Each line: the name, the git address, and what the package does.
-# To add yours, put it on GitHub with a file name.kurz in it, then add a line here with a pull request.
+# The list of packages moved to https://github.com/kurz-lang/packages. Older versions of Kurz still read this file.
+statistics https://github.com/kurz-lang/kurz-statistics median, percentiles, deviation, correlation and trends for lists of numbers

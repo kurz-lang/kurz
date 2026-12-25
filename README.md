@@ -28,9 +28,10 @@ Sum: 16.00
 ## Why Kurz
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
-- **Few tokens:** in [ten programs](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-programs-in-eight-languages) in eight languages, Kurz took 40% fewer tokens than C, 22% fewer than Rust, 17% fewer than Go and 9% fewer than JavaScript, but 8% more than Python and 2% more than Nim. When [new AI agents](https://github.com/kurz-lang/benchmarks/blob/main/README.md#kurz-and-python-with-the-guide) wrote programs with the short guide, the Kurz ones were 18%, 13%, 21% and 12% shorter than the Python ones in four tests, though the agents wrote more in total to get there.
-- **Fast:** programs become machine code through LLVM. The same ten programs ran about as fast as in Rust, Go and Nim, 16 times as fast as in Python, and took 1.7 times as long as in C. In two tests with ten sealed tasks each ([first](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-sealed-tasks), [second](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-strange-tasks)), Kurz was 17 and 12 times as fast as Python and took 1.4 and 1.3 times as long as Rust.
-- **Small in memory:** the middle one of the ten needed 14 MB, against 25 MB in Python and 66 MB in JavaScript. Memory is freed for you.
+- **Few tokens:** in the [newest test](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-strange-tasks), nine new AI agents wrote ten programs that Kurz had not been prepared for. The Kurz ones were 12% shorter than the Python ones and 46% shorter than the Rust ones, though the Kurz agents wrote more in total to get there.
+- **Fast:** programs become machine code through LLVM. In that test, Kurz was 12 times as fast as Python and took 1.3 times as long as Rust.
+- **Small in memory:** the middle one of the ten needed 8 MB, against 16 to 20 MB in Python and 6 MB in Rust. Memory is freed for you.
+- **Compared openly:** an [older test in eight languages](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-programs-in-eight-languages) also has C, Go, Nim, JavaScript and Lua, and shows where Kurz was behind; without the guide, its programs were 8% longer than the Python ones.
 - **Finds mistakes early:** wrong types, missing inputs and unknown names are found before the program runs.
 - **Everything included:** menus, tables and charts in the terminal, JSON, database tables, dates and times, web servers with forms, cookies, uploads and files, safe passwords, timed jobs, requests and tests need no extra packages.
 
@@ -88,11 +89,16 @@ We [tested](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-prog
 | Repository | Contents |
 |---|---|
 | [kurz](https://github.com/kurz-lang/kurz) | This one: the compiler, the standard library, the tests and the documentation |
+| **Libraries** | |
+| [packages](https://github.com/kurz-lang/packages) | The list of libraries that `kurz install` knows, and how to add yours |
+| [kurz-statistics](https://github.com/kurz-lang/kurz-statistics) | A library for statistics, and a template for your own |
+| **Editors and tools** | |
 | [vscode-kurz](https://github.com/kurz-lang/vscode-kurz) | The VS Code extension |
 | [kurz.nvim](https://github.com/kurz-lang/kurz.nvim) | The Neovim plugin |
+| [raycast-kurz](https://github.com/kurz-lang/raycast-kurz) | A search of the documentation from Raycast |
+| **Programs** | |
 | [examples](https://github.com/kurz-lang/examples) | Programs to read and try |
 | [benchmarks](https://github.com/kurz-lang/benchmarks) | Comparisons of tokens, speed and memory with other languages |
-| [raycast-kurz](https://github.com/kurz-lang/raycast-kurz) | A search of the documentation from Raycast |
 
 In this repository:
 
@@ -103,7 +109,7 @@ In this repository:
 | `lib/` | The standard library, written in Kurz: used without a `use` line |
 | `docs/` | The documentation website, and the guides for AI: `llms.txt`, `llms-web.txt` and `llms-full.txt` |
 | `tests/` | Tests: `kurz run tests/run.kurz` and `bash tests/web.sh` |
-| `package-list.txt` | The packages that `kurz install name` knows; add yours with a pull request |
+| `package-list.txt` | Only for versions of Kurz from before the list moved to [packages](https://github.com/kurz-lang/packages) |
 | `mcp.kurz` | Lets AI tools search the guides |
 
 To change the compiler, see [Changing the compiler](https://kurz-lang.github.io/kurz/#changing).

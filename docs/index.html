@@ -97,6 +97,8 @@ tr.here{outline-offset:-2px}
 nav{display:none;position:fixed;inset:61px 0 0;max-height:none;z-index:1;margin:0;padding:20px max(5vw,20px) 40px;background:var(--bg)}
 nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 }
+details { margin: 1em 0; }
+summary { cursor: pointer; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -897,7 +899,7 @@ print(convert(20, "EUR", "USD"))</pre>
 </ul>
 <h3>Making a package</h3>
 <p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.kurz</code>. The repository can also be called <code>kurz-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.kurz"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
-<p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to <a href="https://github.com/kurz-lang/kurz/blob/main/package-list.txt">package-list.txt</a> with a pull request.</p>
+<p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to the <a href="https://github.com/kurz-lang/packages">list of packages</a> with a pull request. The quickest start is to copy <a href="https://github.com/kurz-lang/kurz-statistics">kurz-statistics</a>, a small library with tests, with <strong>Use this template</strong>.</p>
 
 <h2 id="time">Dates and times</h2>
 <p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>
@@ -1368,7 +1370,7 @@ no: "2.5" is not a whole number</pre>
 <tr><td><code>docs/</code></td><td>This page and the guides for AI</td></tr>
 <tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>.\kurz run tests\run.kurz</code>. <code>tests/web.sh</code> tests the web features</td></tr>
 </table></div>
-<p>Other parts of Kurz have repositories of their own: the <a href="https://github.com/kurz-lang/vscode-kurz">VS Code extension</a>, the <a href="https://github.com/kurz-lang/kurz.nvim">Neovim plugin</a>, the <a href="https://github.com/kurz-lang/examples">examples</a>, the <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a> and the <a href="https://github.com/kurz-lang/raycast-kurz">Raycast search</a>.</p>
+<p>Other parts of Kurz have repositories of their own: the <a href="https://github.com/kurz-lang/packages">list of packages</a>, the <a href="https://github.com/kurz-lang/vscode-kurz">VS Code extension</a>, the <a href="https://github.com/kurz-lang/kurz.nvim">Neovim plugin</a>, the <a href="https://github.com/kurz-lang/examples">examples</a>, the <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a> and the <a href="https://github.com/kurz-lang/raycast-kurz">Raycast search</a>.</p>
 
 <h3>Memory</h3>
 <p>You never free memory yourself. From time to time, the program finds the text, lists, maps and models that nothing uses any more and reuses their memory. Lists of whole numbers take 4 bytes for each item while the numbers are small enough, and 8 when one is not. Lists of true and false take 1 byte for each.</p>
@@ -1378,8 +1380,38 @@ no: "2.5" is not a whole number</pre>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 and 25 December 2026, and you can repeat it with the programs in the <a href="https://github.com/kurz-lang/benchmarks"><code>benchmark</code></a> folder.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 and 25 December 2026, and you can repeat it with the programs in the repository <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a>. The newest test comes first; the <a href="#older-tests">older ones</a> are at the end.</p>
+<h3 id="strange">The newest test: ten strange tasks</h3>
+<p>Nine new AI agents wrote ten programs on strange subjects, such as bell ringing, knitting patterns, dice that beat each other in a ring, and the pedigree of a herd. Three wrote them in Kurz, three in Python and three in Rust. The tasks were made by another agent and stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th><th>Rust 1</th><th>Rust 2</th><th>Rust 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>8124</td><td>8042</td><td>7899</td><td>9186</td><td>9120</td><td>9132</td><td>14,864</td><td>15,165</td><td>14,618</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>21,521</td><td>20,938</td><td>22,032</td><td>17,991</td><td>18,858</td><td>17,860</td><td>28,269</td><td>33,358</td><td>32,656</td></tr>
+<tr><td>Time of the ten programs</td><td>0.96 s</td><td>0.77 s</td><td>0.80 s</td><td>9.34 s</td><td>6.51 s</td><td>6.53 s</td><td>0.51 s</td><td>0.58 s</td><td>0.55 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>16 MB</td><td>17 MB</td><td>20 MB</td><td>6 MB</td><td>6 MB</td><td>6 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 12% shorter than the Python ones</strong> and 46% shorter than the Rust ones. That is less than the 21% of the <a href="#sealed">sealed test before</a>. Without <code>main</code> functions in Python the difference is 10%. Kurz is shorter in eight programs and slightly longer in two, sound shifts and bell ringing.</p>
+<p><strong>Kurz takes 1.3 times as long as Rust,</strong> averaged over the ten programs, and 1.2 times the memory. It is faster in swapping flats, about as fast in three others, and 2.9 times as slow in bell ringing, where the Kurz programs keep each row of bells as a text. Against Python it is 12 times as fast and takes 38% of the memory.</p>
+<p><strong>The work on speed did not help these programs.</strong> The same Kurz programs, built with the version of the test before, take the same time (four of the 30 are left out, because they use a form that is new). The memory is 18% lower. The programs that the work was measured on did become faster, so that gain did not carry over to new programs.</p>
+<p><strong>The Kurz agents wrote 18% more in total</strong> than the Python agents. Three of their 30 programs had a mistake at first, and the compiler found all three: twice a name that was used again for another kind of value, and once a range kept in a variable.</p>
+<p>Tokens, times and memory of each program, averaged over the three agents:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Tokens Kurz</th><th>Tokens Python</th><th>ms Kurz</th><th>ms Rust</th><th>ms Python</th><th>MB Kurz</th><th>MB Rust</th></tr>
+<tr><td>Odd dice</td><td>490</td><td>501</td><td>25</td><td>22</td><td>530</td><td>5</td><td>5</td></tr>
+<tr><td>Sound shifts</td><td>867</td><td>813</td><td>117</td><td>118</td><td>818</td><td>11</td><td>11</td></tr>
+<tr><td>Watershed</td><td>875</td><td>1061</td><td>51</td><td>36</td><td>988</td><td>8</td><td>7</td></tr>
+<tr><td>Ballot count</td><td>827</td><td>899</td><td>46</td><td>45</td><td>793</td><td>10</td><td>7</td></tr>
+<tr><td>Bell ringing</td><td>548</td><td>539</td><td>383</td><td>133</td><td>1133</td><td>6</td><td>5</td></tr>
+<tr><td>Light through a lens</td><td>783</td><td>836</td><td>25</td><td>18</td><td>419</td><td>5</td><td>5</td></tr>
+<tr><td>Knitting</td><td>1226</td><td>1487</td><td>36</td><td>21</td><td>478</td><td>5</td><td>5</td></tr>
+<tr><td>Noisy line</td><td>624</td><td>884</td><td>68</td><td>47</td><td>861</td><td>7</td><td>5</td></tr>
+<tr><td>Swapping flats</td><td>810</td><td>970</td><td>40</td><td>63</td><td>629</td><td>9</td><td>8</td></tr>
+<tr><td>Pedigree</td><td>972</td><td>1156</td><td>44</td><td>40</td><td>537</td><td>21</td><td>18</td></tr>
+</table></div>
+<p>All 90 programs were right in the end. The Rust compiler was missing when the Rust agents first wanted to check, so they read their programs again and two of them changed a few lines before the first real check; this also makes the total of what they wrote larger. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/strange_ten"><code>strange_ten</code></a>.</p>
 <h3 id="fresh">Ten programs in eight languages</h3>
+<p class="note"><strong>Older test.</strong> It used Kurz from 24 December 2026, before the later work on speed and memory. It is still here because it is the only one with C, Go, Nim, JavaScript and Lua.</p>
 <p>An AI wrote the same ten programs in each language, in its usual style and with only what comes with it. It did not get the Kurz guide or any documentation, only the compiler and its messages. So the Kurz programs do not use its newest forms, such as tuples and models without types. Nim and Go are the languages closest to Kurz.</p>
 <div class="scroll"><table>
 <tr><th>Language</th><th>Tokens</th><th>Kurz saves</th><th>Time</th><th>Memory</th><th>Right the first time</th></tr>
@@ -1426,120 +1458,6 @@ no: "2.5" is not a whole number</pre>
 </table></div>
 <p>Five Kurz programs did not work at first: three used the name <code>random</code>, which Kurz already has, one had the names of a loop the wrong way round, and one was far too slow. That one added to a long text with <code>+=</code>, which copied the whole text each time. Since then Kurz writes behind the text where it can, and 120,000 letters take 0.03 seconds instead of 5; the program is measured as it was, with a list and <code>join</code>. The C program used a function that Windows does not have. Python is not counted, because its programs were written first.</p>
 <p>Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. The other languages were also measured earlier the same day, and their fastest run counts from both times. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fresh_ten"><code>fresh_ten</code></a>.</p>
-<h3 id="fair">Kurz and Python with the guide</h3>
-<p>Four new AI agents each wrote the same ten programs from a description: two in Kurz and two in Python. The Kurz agents got the short guide, <a href="llms.txt"><code>llms.txt</code></a>. All were asked for normal, clean code, and were not told that the length would be compared.</p>
-<div class="scroll"><table>
-<tr><th></th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
-<tr><td>Tokens of the ten programs</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
-<tr><td>Right on the first check</td><td>8 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
-<tr><td>Right in the end</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
-<tr><td>Everything the agent wrote, in tokens</td><td>17,596</td><td>15,276</td><td>12,148</td><td>11,876</td></tr>
-<tr><td>Time of the ten programs</td><td>1.81 s</td><td>1.40 s</td><td>32.57 s</td><td>37.07 s</td></tr>
-<tr><td>Memory, the middle one</td><td>12 MB</td><td>12 MB</td><td>27 MB</td><td>26 MB</td></tr>
-</table></div>
-<p><strong>The Kurz programs are 18% shorter on average.</strong> Even the longer Kurz set is 15% shorter than the shorter Python set. All Python programs put their code in a <code>main</code> function, which is usual there; without it, that difference is still 12%. Python is shorter in look and say.</p>
-<p><strong>But the Kurz agents wrote more in total,</strong> 37% more on average. This counts everything: thinking, programs, corrections and the final report. They also had to read the guide, about 1,390 tokens, and made mistakes: four checks failed for the first agent and one for the second, while Python had none. Every one of these mistakes stopped with a message, and none gave a wrong answer. So Kurz saves tokens when code is read again or kept in a conversation, but not yet when an AI writes a small program once.</p>
-<p>Tokens of each program:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
-<tr><td>Collatz numbers</td><td>124</td><td>83</td><td>136</td><td>141</td></tr>
-<tr><td>Look and say</td><td>119</td><td>110</td><td>98</td><td>98</td></tr>
-<tr><td>Mandelbrot set</td><td>188</td><td>184</td><td>207</td><td>207</td></tr>
-<tr><td>Heat in a plate</td><td>199</td><td>220</td><td>257</td><td>237</td></tr>
-<tr><td>Huffman coding</td><td>407</td><td>461</td><td>519</td><td>446</td></tr>
-<tr><td>JSON reader</td><td>1022</td><td>1052</td><td>1330</td><td>1248</td></tr>
-<tr><td>Cheapest road</td><td>403</td><td>388</td><td>494</td><td>473</td></tr>
-<tr><td>Autocomplete</td><td>444</td><td>432</td><td>541</td><td>510</td></tr>
-<tr><td>Spreadsheet</td><td>1029</td><td>914</td><td>1205</td><td>1191</td></tr>
-<tr><td>Airport simulation</td><td>960</td><td>911</td><td>1261</td><td>1236</td></tr>
-<tr class="us"><td>Together</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
-</table></div>
-<p>Two agents for each language are few, and all four are the same AI. The one who described the tasks had also worked on Kurz. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fair_ten"><code>fair_ten</code></a>.</p>
-<h3 id="fair-new">Ten new programs</h3>
-<p>The same test again, with six new agents and ten other programs. In between, Kurz was improved, mostly where the first agents had made mistakes.</p>
-<div class="scroll"><table>
-<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
-<tr><td>Tokens of the ten programs</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
-<tr><td>Right on the first check</td><td>10 of 10</td><td>9 of 10</td><td>8 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
-<tr><td>Everything the agent wrote, in tokens</td><td>13,066</td><td>13,257</td><td>13,297</td><td>8,960</td><td>9,421</td><td>8,918</td></tr>
-<tr><td>Time of the ten programs</td><td>0.53 s</td><td>0.56 s</td><td>0.54 s</td><td>10.48 s</td><td>10.24 s</td><td>9.51 s</td></tr>
-<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>18 MB</td><td>18 MB</td><td>18 MB</td></tr>
-</table></div>
-<p><strong>The Kurz programs are 13% shorter on average.</strong> The longest Kurz set is 9% shorter than the shortest Python set, or 4% without Python's <code>main</code> functions. Python is shorter in the game of life, the maze and the matrices.</p>
-<p><strong>The Kurz agents made fewer mistakes than in the first test, but still wrote more in total:</strong> 3 failed checks for 30 programs instead of 5 for 20, and 45% more tokens than the Python agents. Even the Kurz agent without any mistake wrote more than every Python agent, so most of the difference is thinking about a language that the AI has not learned, not corrections.</p>
-<p>Tokens of each program:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
-<tr><td>Prime numbers</td><td>182</td><td>184</td><td>182</td><td>243</td><td>246</td><td>199</td></tr>
-<tr><td>Nine queens</td><td>247</td><td>174</td><td>172</td><td>215</td><td>246</td><td>154</td></tr>
-<tr><td>Game of life</td><td>399</td><td>381</td><td>359</td><td>354</td><td>363</td><td>349</td></tr>
-<tr><td>Word count</td><td>307</td><td>310</td><td>313</td><td>350</td><td>345</td><td>351</td></tr>
-<tr><td>Bank</td><td>545</td><td>667</td><td>635</td><td>746</td><td>705</td><td>705</td></tr>
-<tr><td>Calculator</td><td>852</td><td>881</td><td>873</td><td>1107</td><td>1146</td><td>1107</td></tr>
-<tr><td>Maze</td><td>600</td><td>654</td><td>625</td><td>583</td><td>605</td><td>581</td></tr>
-<tr><td>Sales report</td><td>443</td><td>469</td><td>445</td><td>611</td><td>644</td><td>647</td></tr>
-<tr><td>Cache</td><td>513</td><td>530</td><td>544</td><td>628</td><td>708</td><td>625</td></tr>
-<tr><td>Matrices</td><td>348</td><td>413</td><td>376</td><td>361</td><td>351</td><td>381</td></tr>
-<tr class="us"><td>Together</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
-</table></div>
-<p>All 60 programs were right in the end. The computer was busy with other programs while the times were measured, so small differences in them mean nothing. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fair_ten_new"><code>fair_ten_new</code></a>.</p>
-<h3 id="sealed">Ten sealed tasks</h3>
-<p>Nine new agents wrote ten more programs: three agents each in Kurz, Python and Rust. An agent that did not know the languages had made up the tasks, and they stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.</p>
-<div class="scroll"><table>
-<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th><th>Rust 1</th><th>Rust 2</th><th>Rust 3</th></tr>
-<tr><td>Tokens of the ten programs</td><td>7000</td><td>7196</td><td>7181</td><td>9626</td><td>8858</td><td>8722</td><td>13,307</td><td>13,322</td><td>13,775</td></tr>
-<tr><td>Right on the first check</td><td>8 of 10</td><td>10 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
-<tr><td>Everything the agent wrote, in tokens</td><td>20,122</td><td>19,647</td><td>20,098</td><td>16,801</td><td>15,458</td><td>15,254</td><td>24,333</td><td>23,681</td><td>23,968</td></tr>
-<tr><td>Time of the ten programs</td><td>0.87 s</td><td>0.84 s</td><td>0.79 s</td><td>14.66 s</td><td>15.45 s</td><td>14.35 s</td><td>0.74 s</td><td>0.77 s</td><td>0.57 s</td></tr>
-<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>15 MB</td><td>14 MB</td><td>14 MB</td><td>5 MB</td><td>5 MB</td><td>5 MB</td></tr>
-</table></div>
-<p><strong>The Kurz programs are 21% shorter than the Python ones</strong> and 47% shorter than the Rust ones. The longest Kurz set is 17% shorter than the shortest Python set. Without type hints and <code>main</code> functions in Python, the average difference is still 18%. Kurz is shorter in all ten programs.</p>
-<p><strong>Kurz is slower than Rust here:</strong> averaged over the ten programs, it takes 1.4 times as long and 1.4 times the memory. It is faster in lifts and spelling, about as fast in orders and merge sort, and three times as slow in the small computer. Against Python it is 17 times as fast and takes about half the memory.</p>
-<p><strong>The Kurz agents still wrote more in total,</strong> 26% more than the Python agents, after 37% and 45% in the tests before. They knew Kurz only from the short guide. Three of their 30 programs had a mistake at first, each time a form that Kurz did not have, and the compiler found all three.</p>
-<p>Tokens, times and memory of each program, averaged over the three agents:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Tokens Kurz</th><th>Tokens Python</th><th>ms Kurz</th><th>ms Rust</th><th>ms Python</th><th>MB Kurz</th><th>MB Rust</th></tr>
-<tr><td>Long numbers</td><td>374</td><td>465</td><td>59</td><td>33</td><td>2370</td><td>8</td><td>5</td></tr>
-<tr><td>Spelling</td><td>630</td><td>791</td><td>154</td><td>181</td><td>1824</td><td>8</td><td>5</td></tr>
-<tr><td>Small computer</td><td>999</td><td>1201</td><td>76</td><td>24</td><td>1912</td><td>5</td><td>5</td></tr>
-<tr><td>Poker</td><td>788</td><td>927</td><td>80</td><td>42</td><td>1366</td><td>7</td><td>5</td></tr>
-<tr><td>Orders in CSV</td><td>718</td><td>1028</td><td>132</td><td>133</td><td>1862</td><td>21</td><td>14</td></tr>
-<tr><td>Build order</td><td>723</td><td>963</td><td>79</td><td>62</td><td>941</td><td>10</td><td>7</td></tr>
-<tr><td>Planets</td><td>805</td><td>1011</td><td>38</td><td>27</td><td>1064</td><td>5</td><td>5</td></tr>
-<tr><td>Merge sort</td><td>509</td><td>691</td><td>83</td><td>78</td><td>1653</td><td>12</td><td>6</td></tr>
-<tr><td>Paragraphs</td><td>764</td><td>858</td><td>91</td><td>46</td><td>660</td><td>9</td><td>5</td></tr>
-<tr><td>Lifts</td><td>816</td><td>1133</td><td>38</td><td>46</td><td>1116</td><td>7</td><td>5</td></tr>
-</table></div>
-<p>All 90 programs were right in the end. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/sealed_ten"><code>sealed_ten</code></a>.</p>
-<h3 id="strange">Ten strange tasks</h3>
-<p>After more work on speed and memory, nine new agents wrote ten programs on stranger subjects, such as bell ringing, knitting patterns, dice that beat each other in a ring, and the pedigree of a herd. The tasks were again made by another agent and sealed until this version of Kurz was finished.</p>
-<div class="scroll"><table>
-<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th><th>Rust 1</th><th>Rust 2</th><th>Rust 3</th></tr>
-<tr><td>Tokens of the ten programs</td><td>8124</td><td>8042</td><td>7899</td><td>9186</td><td>9120</td><td>9132</td><td>14,864</td><td>15,165</td><td>14,618</td></tr>
-<tr><td>Right on the first check</td><td>8 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
-<tr><td>Everything the agent wrote, in tokens</td><td>21,521</td><td>20,938</td><td>22,032</td><td>17,991</td><td>18,858</td><td>17,860</td><td>28,269</td><td>33,358</td><td>32,656</td></tr>
-<tr><td>Time of the ten programs</td><td>0.96 s</td><td>0.77 s</td><td>0.80 s</td><td>9.34 s</td><td>6.51 s</td><td>6.53 s</td><td>0.51 s</td><td>0.58 s</td><td>0.55 s</td></tr>
-<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>16 MB</td><td>17 MB</td><td>20 MB</td><td>6 MB</td><td>6 MB</td><td>6 MB</td></tr>
-</table></div>
-<p><strong>The Kurz programs are 12% shorter than the Python ones</strong> and 46% shorter than the Rust ones. That is less than the 21% of the test before. Without <code>main</code> functions in Python the difference is 10%. Kurz is shorter in eight programs and slightly longer in two, sound shifts and bell ringing.</p>
-<p><strong>Kurz takes 1.3 times as long as Rust,</strong> averaged over the ten programs, and 1.2 times the memory. It is faster in swapping flats, about as fast in three others, and 2.9 times as slow in bell ringing, where the Kurz programs keep each row of bells as a text. Against Python it is 12 times as fast and takes 38% of the memory.</p>
-<p><strong>The work on speed did not help these programs.</strong> The same Kurz programs, built with the version of the test before, take the same time (four of the 30 are left out, because they use a form that is new). The memory is 18% lower. The programs that the work was measured on did become faster, so that gain did not carry over to new programs.</p>
-<p><strong>The Kurz agents wrote 18% more in total</strong> than the Python agents. Three of their 30 programs had a mistake at first, and the compiler found all three: twice a name that was used again for another kind of value, and once a range kept in a variable.</p>
-<p>Tokens, times and memory of each program, averaged over the three agents:</p>
-<div class="scroll"><table>
-<tr><th>Program</th><th>Tokens Kurz</th><th>Tokens Python</th><th>ms Kurz</th><th>ms Rust</th><th>ms Python</th><th>MB Kurz</th><th>MB Rust</th></tr>
-<tr><td>Odd dice</td><td>490</td><td>501</td><td>25</td><td>22</td><td>530</td><td>5</td><td>5</td></tr>
-<tr><td>Sound shifts</td><td>867</td><td>813</td><td>117</td><td>118</td><td>818</td><td>11</td><td>11</td></tr>
-<tr><td>Watershed</td><td>875</td><td>1061</td><td>51</td><td>36</td><td>988</td><td>8</td><td>7</td></tr>
-<tr><td>Ballot count</td><td>827</td><td>899</td><td>46</td><td>45</td><td>793</td><td>10</td><td>7</td></tr>
-<tr><td>Bell ringing</td><td>548</td><td>539</td><td>383</td><td>133</td><td>1133</td><td>6</td><td>5</td></tr>
-<tr><td>Light through a lens</td><td>783</td><td>836</td><td>25</td><td>18</td><td>419</td><td>5</td><td>5</td></tr>
-<tr><td>Knitting</td><td>1226</td><td>1487</td><td>36</td><td>21</td><td>478</td><td>5</td><td>5</td></tr>
-<tr><td>Noisy line</td><td>624</td><td>884</td><td>68</td><td>47</td><td>861</td><td>7</td><td>5</td></tr>
-<tr><td>Swapping flats</td><td>810</td><td>970</td><td>40</td><td>63</td><td>629</td><td>9</td><td>8</td></tr>
-<tr><td>Pedigree</td><td>972</td><td>1156</td><td>44</td><td>40</td><td>537</td><td>21</td><td>18</td></tr>
-</table></div>
-<p>All 90 programs were right in the end. The Rust compiler was missing when the Rust agents first wanted to check, so they read their programs again and two of them changed a few lines before the first real check; this also makes the total of what they wrote larger. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/strange_ten"><code>strange_ten</code></a>.</p>
 <h3>See the code</h3>
 <p>The whole sudoku solver, side by side, without comments.</p>
 <div class="versus">
@@ -2140,6 +2058,100 @@ fn main() {
 <li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,500 tokens, and they make <a href="#fair">more mistakes</a> and write more in total in Kurz.</li>
 <li>C is still faster in most programs, and C, Rust and Nim need less memory. Python and Nim programs can be shorter. C and Rust can also do several things at once.</li>
 </ul>
+
+<h3 id="older-tests">Older tests</h3>
+<p class="note"><strong>These results are old.</strong> Each test used the Kurz of its time, so the times, the memory and the number of mistakes are not those of Kurz today. They stay here to show what changed, also where a later test came out worse.</p>
+<details id="sealed">
+<summary>Ten sealed tasks: 21% shorter than Python, 1.4 times as long as Rust</summary>
+<p>Nine new agents wrote ten more programs: three agents each in Kurz, Python and Rust. An agent that did not know the languages had made up the tasks, and they stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th><th>Rust 1</th><th>Rust 2</th><th>Rust 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>7000</td><td>7196</td><td>7181</td><td>9626</td><td>8858</td><td>8722</td><td>13,307</td><td>13,322</td><td>13,775</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>10 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>20,122</td><td>19,647</td><td>20,098</td><td>16,801</td><td>15,458</td><td>15,254</td><td>24,333</td><td>23,681</td><td>23,968</td></tr>
+<tr><td>Time of the ten programs</td><td>0.87 s</td><td>0.84 s</td><td>0.79 s</td><td>14.66 s</td><td>15.45 s</td><td>14.35 s</td><td>0.74 s</td><td>0.77 s</td><td>0.57 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>15 MB</td><td>14 MB</td><td>14 MB</td><td>5 MB</td><td>5 MB</td><td>5 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 21% shorter than the Python ones</strong> and 47% shorter than the Rust ones. The longest Kurz set is 17% shorter than the shortest Python set. Without type hints and <code>main</code> functions in Python, the average difference is still 18%. Kurz is shorter in all ten programs.</p>
+<p><strong>Kurz is slower than Rust here:</strong> averaged over the ten programs, it takes 1.4 times as long and 1.4 times the memory. It is faster in lifts and spelling, about as fast in orders and merge sort, and three times as slow in the small computer. Against Python it is 17 times as fast and takes about half the memory.</p>
+<p><strong>The Kurz agents still wrote more in total,</strong> 26% more than the Python agents, after 37% and 45% in the tests before. They knew Kurz only from the short guide. Three of their 30 programs had a mistake at first, each time a form that Kurz did not have, and the compiler found all three.</p>
+<p>Tokens, times and memory of each program, averaged over the three agents:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Tokens Kurz</th><th>Tokens Python</th><th>ms Kurz</th><th>ms Rust</th><th>ms Python</th><th>MB Kurz</th><th>MB Rust</th></tr>
+<tr><td>Long numbers</td><td>374</td><td>465</td><td>59</td><td>33</td><td>2370</td><td>8</td><td>5</td></tr>
+<tr><td>Spelling</td><td>630</td><td>791</td><td>154</td><td>181</td><td>1824</td><td>8</td><td>5</td></tr>
+<tr><td>Small computer</td><td>999</td><td>1201</td><td>76</td><td>24</td><td>1912</td><td>5</td><td>5</td></tr>
+<tr><td>Poker</td><td>788</td><td>927</td><td>80</td><td>42</td><td>1366</td><td>7</td><td>5</td></tr>
+<tr><td>Orders in CSV</td><td>718</td><td>1028</td><td>132</td><td>133</td><td>1862</td><td>21</td><td>14</td></tr>
+<tr><td>Build order</td><td>723</td><td>963</td><td>79</td><td>62</td><td>941</td><td>10</td><td>7</td></tr>
+<tr><td>Planets</td><td>805</td><td>1011</td><td>38</td><td>27</td><td>1064</td><td>5</td><td>5</td></tr>
+<tr><td>Merge sort</td><td>509</td><td>691</td><td>83</td><td>78</td><td>1653</td><td>12</td><td>6</td></tr>
+<tr><td>Paragraphs</td><td>764</td><td>858</td><td>91</td><td>46</td><td>660</td><td>9</td><td>5</td></tr>
+<tr><td>Lifts</td><td>816</td><td>1133</td><td>38</td><td>46</td><td>1116</td><td>7</td><td>5</td></tr>
+</table></div>
+<p>All 90 programs were right in the end. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/sealed_ten"><code>sealed_ten</code></a>.</p>
+</details>
+<details id="fair-new">
+<summary>Ten new programs: 13% shorter than Python</summary>
+<p>The same test again, with six new agents and ten other programs. In between, Kurz was improved, mostly where the first agents had made mistakes.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
+<tr><td>Tokens of the ten programs</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
+<tr><td>Right on the first check</td><td>10 of 10</td><td>9 of 10</td><td>8 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>13,066</td><td>13,257</td><td>13,297</td><td>8,960</td><td>9,421</td><td>8,918</td></tr>
+<tr><td>Time of the ten programs</td><td>0.53 s</td><td>0.56 s</td><td>0.54 s</td><td>10.48 s</td><td>10.24 s</td><td>9.51 s</td></tr>
+<tr><td>Memory, the middle one</td><td>8 MB</td><td>8 MB</td><td>8 MB</td><td>18 MB</td><td>18 MB</td><td>18 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 13% shorter on average.</strong> The longest Kurz set is 9% shorter than the shortest Python set, or 4% without Python's <code>main</code> functions. Python is shorter in the game of life, the maze and the matrices.</p>
+<p><strong>The Kurz agents made fewer mistakes than in the first test, but still wrote more in total:</strong> 3 failed checks for 30 programs instead of 5 for 20, and 45% more tokens than the Python agents. Even the Kurz agent without any mistake wrote more than every Python agent, so most of the difference is thinking about a language that the AI has not learned, not corrections.</p>
+<p>Tokens of each program:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz 1</th><th>Kurz 2</th><th>Kurz 3</th><th>Python 1</th><th>Python 2</th><th>Python 3</th></tr>
+<tr><td>Prime numbers</td><td>182</td><td>184</td><td>182</td><td>243</td><td>246</td><td>199</td></tr>
+<tr><td>Nine queens</td><td>247</td><td>174</td><td>172</td><td>215</td><td>246</td><td>154</td></tr>
+<tr><td>Game of life</td><td>399</td><td>381</td><td>359</td><td>354</td><td>363</td><td>349</td></tr>
+<tr><td>Word count</td><td>307</td><td>310</td><td>313</td><td>350</td><td>345</td><td>351</td></tr>
+<tr><td>Bank</td><td>545</td><td>667</td><td>635</td><td>746</td><td>705</td><td>705</td></tr>
+<tr><td>Calculator</td><td>852</td><td>881</td><td>873</td><td>1107</td><td>1146</td><td>1107</td></tr>
+<tr><td>Maze</td><td>600</td><td>654</td><td>625</td><td>583</td><td>605</td><td>581</td></tr>
+<tr><td>Sales report</td><td>443</td><td>469</td><td>445</td><td>611</td><td>644</td><td>647</td></tr>
+<tr><td>Cache</td><td>513</td><td>530</td><td>544</td><td>628</td><td>708</td><td>625</td></tr>
+<tr><td>Matrices</td><td>348</td><td>413</td><td>376</td><td>361</td><td>351</td><td>381</td></tr>
+<tr class="us"><td>Together</td><td>4436</td><td>4663</td><td>4524</td><td>5198</td><td>5359</td><td>5099</td></tr>
+</table></div>
+<p>All 60 programs were right in the end. The computer was busy with other programs while the times were measured, so small differences in them mean nothing. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fair_ten_new"><code>fair_ten_new</code></a>.</p>
+</details>
+<details id="fair">
+<summary>Kurz and Python with the guide: 18% shorter than Python</summary>
+<p>Four new AI agents each wrote the same ten programs from a description: two in Kurz and two in Python. The Kurz agents got the short guide, <a href="llms.txt"><code>llms.txt</code></a>. All were asked for normal, clean code, and were not told that the length would be compared.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
+<tr><td>Tokens of the ten programs</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Right in the end</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>17,596</td><td>15,276</td><td>12,148</td><td>11,876</td></tr>
+<tr><td>Time of the ten programs</td><td>1.81 s</td><td>1.40 s</td><td>32.57 s</td><td>37.07 s</td></tr>
+<tr><td>Memory, the middle one</td><td>12 MB</td><td>12 MB</td><td>27 MB</td><td>26 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 18% shorter on average.</strong> Even the longer Kurz set is 15% shorter than the shorter Python set. All Python programs put their code in a <code>main</code> function, which is usual there; without it, that difference is still 12%. Python is shorter in look and say.</p>
+<p><strong>But the Kurz agents wrote more in total,</strong> 37% more on average. This counts everything: thinking, programs, corrections and the final report. They also had to read the guide, about 1,390 tokens, and made mistakes: four checks failed for the first agent and one for the second, while Python had none. Every one of these mistakes stopped with a message, and none gave a wrong answer. So Kurz saves tokens when code is read again or kept in a conversation, but not yet when an AI writes a small program once.</p>
+<p>Tokens of each program:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
+<tr><td>Collatz numbers</td><td>124</td><td>83</td><td>136</td><td>141</td></tr>
+<tr><td>Look and say</td><td>119</td><td>110</td><td>98</td><td>98</td></tr>
+<tr><td>Mandelbrot set</td><td>188</td><td>184</td><td>207</td><td>207</td></tr>
+<tr><td>Heat in a plate</td><td>199</td><td>220</td><td>257</td><td>237</td></tr>
+<tr><td>Huffman coding</td><td>407</td><td>461</td><td>519</td><td>446</td></tr>
+<tr><td>JSON reader</td><td>1022</td><td>1052</td><td>1330</td><td>1248</td></tr>
+<tr><td>Cheapest road</td><td>403</td><td>388</td><td>494</td><td>473</td></tr>
+<tr><td>Autocomplete</td><td>444</td><td>432</td><td>541</td><td>510</td></tr>
+<tr><td>Spreadsheet</td><td>1029</td><td>914</td><td>1205</td><td>1191</td></tr>
+<tr><td>Airport simulation</td><td>960</td><td>911</td><td>1261</td><td>1236</td></tr>
+<tr class="us"><td>Together</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
+</table></div>
+<p>Two agents for each language are few, and all four are the same AI. The one who described the tasks had also worked on Kurz. The programs, the tasks and every check are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/fair_ten"><code>fair_ten</code></a>.</p>
+</details>
 
 <h2 id="limits">Current limits</h2>
 <ul>

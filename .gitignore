@@ -13,6 +13,7 @@ node_modules/
 # Other repositories of kurz-lang, which work from inside this folder
 /benchmark/
 /examples/
+/libs/
 /nvim/
 /raycast/
 /vscode/
