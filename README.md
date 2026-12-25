@@ -39,9 +39,7 @@ Kurz is at an early stage, so names and rules can still change.
 
 ## Start
 
-The easiest way: install the [Kurz Language extension](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang) in VS Code (search for "Kurz" in the Extensions view). It comes with the whole language and gives run and build buttons.
-
-> **The extension is out of date.** It comes with an older Kurz, without the newest parts such as the backend features, `match`, `it`, widths in `{}` and open parts like `s[2..]`. It gets the newest Kurz from GitHub once a day; run **Kurz: Get the Newest Version** from the command palette to get it right away, or set Kurz up without VS Code as described below.
+The easiest way: install the [Kurz Language extension](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang) in VS Code (search for "Kurz" in the Extensions view). It comes with the whole language, runs, builds and tests programs with a click, gives suggestions while you type and underlines mistakes.
 
 In Neovim, the plugin [kurz.nvim](https://github.com/kurz-lang/kurz.nvim) does the same.
 

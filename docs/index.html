@@ -167,11 +167,10 @@ print("Correct! Tries: {tries}")</pre>
 <h2 id="start">Get started</h2>
 <p>Kurz works on 64-bit Windows, on Linux (Intel, AMD or Arm) and on Macs with an Apple chip.</p>
 <h3>The easy way: VS Code</h3>
-<p>In VS Code, open the Extensions view, search for <strong>Kurz</strong> and install <a href="https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang">Kurz Language</a>. You do not need anything else: it comes with the whole language, and gives run and build buttons.</p>
+<p>In VS Code, open the Extensions view, search for <strong>Kurz</strong> and install <a href="https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang">Kurz Language</a>. You do not need anything else: it comes with the whole language, runs, builds and tests programs with a click, gives suggestions while you type and underlines mistakes.</p>
 <p>Open any <code>.kurz</code> file and click <strong>▷ Run Kurz File</strong> at the top right. The first time, the extension downloads LLVM, about 50 MB. After that it works offline. The button beside it builds a program file, and your code is coloured too.</p>
 <p>The extension comes with the whole language, and once a day it gets a newer version of Kurz from GitHub, if there is one that passed all tests. <strong>Kurz: Get the Newest Version</strong> in the command palette checks right away; the setting <code>kurz.updates</code> turns this off.</p>
 <p>If your program is in a Kurz folder that is already set up, as described below, the extension uses that compiler instead.</p>
-<p class="note"><strong>The extension is out of date.</strong> It comes with an older Kurz, without the newest parts such as the backend features, <code>it</code>, widths in <code>{}</code> and open parts like <code>s[2..]</code>. Run <strong>Kurz: Get the Newest Version</strong> to get the newest Kurz right away, or set it up without VS Code as described below.</p>
 <h3>In Neovim</h3>
 <p>Add the plugin <a href="https://github.com/kurz-lang/kurz.nvim">kurz-lang/kurz.nvim</a> with your plugin manager, open a <code>.kurz</code> file and type <code>:KurzRun</code>. The first time, it sets up Kurz, about 70 MB. It gives suggestions while you type, colours your code and shows mistakes at their line.</p>
 <h3>In a terminal</h3>
