@@ -1,0 +1,16 @@
+# Text between three quotes, and the kinds of a model on one line
+model Light: Red, Green
+model Shape: Circle(radius), Box(width, height), Empty
+
+name := "Ana"
+page := """
+<p class="note">Hello {name + "!"} "{1 + 1:>3}"</p>
+  a \\ and \{ and a "" pair
+"""
+print(page.lines().length, page)
+print("""one "quoted" word""", """""".length, "".length, """{["a", "b"].join("-")}""")
+for shape in [Circle(2), Box(1, 3), Empty]:
+    match shape:
+        Circle(r): print(r)
+        Box(w, h): print(w * h)
+        Empty: print("empty", Red, Red == Green)
