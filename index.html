@@ -278,7 +278,7 @@ A plain bracket: { and a quote: "</pre>
 <tr><td><code>\"</code> <code>\\</code> <code>\{</code> <code>\}</code></td><td>The character itself</td></tr>
 </table></div>
 
-<p>Text can also continue over several lines. Positions count characters from 0, and negative positions count from the end. <code>name[4..]</code> goes on to the end, and <code>name[..&lt;3]</code> is the first three characters. <code>+</code> joins two texts, and <code>line += "!"</code> adds to one.</p>
+<p>Text can also continue over several lines. Between three quotes, <code>"""</code>, it can hold plain quotes without <code>\</code>. Positions count characters from 0, and negative positions count from the end. <code>name[4..]</code> goes on to the end, and <code>name[..&lt;3]</code> is the first three characters. <code>+</code> joins two texts, and <code>line += "!"</code> adds to one.</p>
 <pre class="run">name := "Zoë Smith"
 print(name.length, name[0], name[-1], name[0..2], name[4..])
 print(name.upper(), name.find("Smith"), name.split(" "))
@@ -729,7 +729,7 @@ Circle(radius = 1.0): 3.14
 Empty: 0.00
 1 true
 2.0</pre>
-<p>Kinds that hold nothing can share a line. Such a model can also have functions, and a pattern can look inside a value: <code>Box(_, 0.0): "flat"</code>. Using a field of another kind stops the program with a message.</p>
+<p>Kinds can also share a line: <code>model Light: Red, Green</code>. Such a model can also have functions, and a pattern can look inside a value: <code>Box(_, 0.0): "flat"</code>. Using a field of another kind stops the program with a message.</p>
 <pre class="run">model Light:
     Red, Yellow, Green
     next() =

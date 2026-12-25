@@ -16,7 +16,7 @@ counts := {}
 for word in "a b a".split(): counts[word] += 1   # a new key starts at 0, or empty: groups[key].add(x)
 for word, count in counts: print(word, count)
 
-model Shape:                                     # one of several kinds; Red, Green on one line makes simple ones
+model Shape:                                     # one of several kinds; simple ones: model Light: Red, Green
     Circle(radius)
     Box(width, height)
     Empty
@@ -31,8 +31,8 @@ if Box(2, 3) is Box: print(area(Box(2, 3)))
 ```
 
 - `x := 5` makes a variable, `x = 6` changes it, `TAX :: 0.2` is a constant. Write no types: they are worked out, also for inputs, results, recursion and empty lists (`found := []`), and never change. If you want one after all: `half(x: float): float = x / 2`; the others are int, bool, text, `[int]`, `{text: int}` and models.
-- Text: only `"..."`, with values inside: `"{a} {b:.2f} {n:02}"`, `\{` for a bracket. Parts: `s[2..]`, `s[..<3]`, `items[-1]`.
-- `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10` does not, `10..0 by -2`, `(1..5).map(it * it)`, a grid: `(1..9).map([0] * 9)`. With positions: `items.map((i, x) => i * x)`. `0 <= x < n` works.
+- Text: only `"..."`, or `"""..."""` when it holds quotes, both also over several lines, with values inside: `"{a} {b:.2f} {n:02}"`, `\{` for a bracket. Parts: `s[2..]`, `s[..<3]`, `items[-1]`.
+- `while`, `break`, `continue`, `and or not` are as in Python. `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10` does not, `10..0 by -2`, `(1..5).map(it * it)`, a grid: `(1..9).map([0] * 9)`. With positions: `items.map((i, x) => i * x)`. `0 <= x < n` works.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `match n:` also takes `1, 2:`, `3..9:`, `"a":` and `else:`, each on a line of its own, so not inside brackets.
 - Functions change the main program's variables with `=`; `:=` makes their own. Lists, maps and models are shared (`.copy()`); `==` compares what they hold.
 - `Item("tea", count = 3)`, `(a, b) => a + b`. Tuples: `return low, high` (always with `return`), `low, high := f(x)`, `pair[0]`, `for (a, b) in pairs:`, `for i, (a, b) in pairs:`, `for (a, b) in zip(xs, ys):`; they sort by the first value, then the next; with names: `(name = "Ana", age = 30)`. Only models can be missing: `model Item(name, next = nothing)`, with a type `next: Item = nothing`, then `if item.next: ...`. `tokens[pos++]` works inside `[ ]`.

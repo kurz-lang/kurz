@@ -412,6 +412,22 @@ after_text(chars: [text], start, line, inside = false) =
         i += 1
     mistake(line, "this text has no closing \"{if has_value: "; a \{ in a text starts a value, so write \\\{ for the bracket itself" else: ""}")
 
+# The same for a text between three quotes, where single quotes need no \. start is its first quote.
+after_long_text(chars: [text], start, line) =
+    i := start + 3
+    depth := 0
+    while i < chars.length:
+        c := chars[i]
+        if c == "\\" and depth == 0: i += 1
+        else if c == "\{": depth += 1
+        else if c == "}" and depth > 0: depth -= 1
+        else if c == "\"" and depth > 0: i = after_text(chars, i, line, true) - 1
+        else if starts_long_text(chars, i): return i + 3
+        i += 1
+    mistake(line, "this text has no closing \"\"\"; a \{ in it starts a value, so write \\\{ for the bracket itself")
+
+starts_long_text(chars: [text], i) = chars[i] == "\"" and char_at(chars, i + 1) == "\"" and char_at(chars, i + 2) == "\""
+
 # The next character that is not a space, or ""
 next_after(chars: [text], start) =
     i := start
@@ -469,8 +485,9 @@ tokenize(text, first_line, inside) =
         else if c == "#":
             while i < chars.length and chars[i] != "\n": i += 1
         else if c == "\"":
-            end := after_text(chars, i, line)
-            raw := chars[i + 1..<end - 1]
+            is_long := starts_long_text(chars, i)
+            end := if is_long: after_long_text(chars, i, line) else: after_text(chars, i, line)
+            raw := if is_long: chars[i + 3..<end - 3] else: chars[i + 1..<end - 1]
             tokens.add(Token("text", raw.join(""), line))
             line += raw.where(x => x == "\n").length
             i = end
@@ -897,6 +914,11 @@ model Parser:
                 end_statement()
                 return
         expect(":", "after the model name")
+        # model Light: Red, Green, on one line
+        if not new.fields and starts_case():
+            read_cases(new)
+            end_statement()
+            return
         open_block()
         while not at_kind("dedent"):
             if starts_function(): read_function(name)
