@@ -11,4 +11,4 @@
 # @raycast.description Finds a function, method or topic in the Kurz documentation
 # @raycast.argument1 { "type": "text", "placeholder": "sort", "percentEncoded": true }
 
-open "https://theabdullahsaleem.github.io/kurz/?q=$1"
+open "https://kurz-lang.github.io/kurz/?q=$1"

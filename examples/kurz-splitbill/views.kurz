@@ -118,7 +118,7 @@ layout_shell(title: text, body_html: text, theme: text = "dark") =
     {body_html}
     <footer class=\"app-footer\">
       <div><strong>Kurz Split-Bill</strong> &bull; Restaurant &amp; Group Expense Tracker</div>
-      <div>Built with <a href=\"https://github.com/TheAbdullahSaleem/kurz\" target=\"_blank\">Kurz</a> &bull; Crafted by Shayan</div>
+      <div>Built with <a href=\"https://github.com/kurz-lang/kurz\" target=\"_blank\">Kurz</a> &bull; Crafted by Shayan</div>
     </footer>
   </div>
 </body>

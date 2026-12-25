@@ -1,6 +1,6 @@
 # Kurz Split-Bill
 
-Made a full-stack restaurant bill-splitter, group expense tracker, and personal budget manager built entirely in [Kurz](https://github.com/TheAbdullahSaleem/kurz) a compiled, readable programming language created by [Jolly Mewton](https://hackclub.enterprise.slack.com/team/U0BNBETF1D2).
+Made a full-stack restaurant bill-splitter, group expense tracker, and personal budget manager built entirely in [Kurz](https://github.com/kurz-lang/kurz) a compiled, readable programming language created by [Jolly Mewton](https://hackclub.enterprise.slack.com/team/U0BNBETF1D2).
 
 ### Description:
 
@@ -37,7 +37,7 @@ Kurz Language, SQLite, HTML, CSS, Git, VS Code, Kairos and Hackatime for time tr
 
 1. **Install Kurz:**
    * **VS Code (Recommended):** Install the **Kurz Language** extension (`Mewton1.kurz-lang`), open the Command Palette (`Ctrl+Shift+P`), and run **`Kurz: Get the Newest Version`**.
-   * **Or via Terminal:** Clone [TheAbdullahSaleem/kurz](https://github.com) and run `.\setup.cmd` (Windows) or `./setup.sh` (Linux/macOS).
+   * **Or via Terminal:** Clone [kurz-lang/kurz](https://github.com) and run `.\setup.cmd` (Windows) or `./setup.sh` (Linux/macOS).
 2. **Run the Unit Tests:**
    ```bash
    kurz test models.kurz

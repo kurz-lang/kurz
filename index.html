@@ -103,7 +103,7 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <div id="top"><div class="wide">
 <a class="name" href="#">Kurz</a>
 <button type="button" id="open">Search <kbd>/</kbd></button>
-<a class="repo" href="https://github.com/TheAbdullahSaleem/kurz">GitHub</a>
+<a class="repo" href="https://github.com/kurz-lang/kurz">GitHub</a>
 <button type="button" id="menu" aria-expanded="false" aria-controls="contents">Menu</button>
 </div></div>
 <header><div class="wide">
@@ -111,7 +111,7 @@ nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
 <h1>Kurz documentation</h1>
 <p>Kurz is a small, readable programming language, a little shorter than Python. It uses LLVM, the same compiler toolkit as Rust and Swift, to run your program as fast native code.</p>
 <p>The compiler is written in Kurz itself. <strong>It is at an early stage:</strong> names and rules can still change.</p>
-<div class="go"><a href="#start">Get started</a><a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/examples">See examples</a><a href="#results">Compare</a></div>
+<div class="go"><a href="#start">Get started</a><a href="https://github.com/kurz-lang/kurz/tree/main/examples">See examples</a><a href="#results">Compare</a></div>
 </div>
 <pre class="code">secret := random(1, 100)
 guess := 0
@@ -172,12 +172,12 @@ print("Correct! Tries: {tries}")</pre>
 <p class="note"><strong>The extension is out of date.</strong> It comes with an older Kurz, without the newest parts such as the backend features, <code>it</code>, widths in <code>{}</code> and open parts like <code>s[2..]</code>. Run <strong>Kurz: Get the Newest Version</strong> to get the newest Kurz right away, or set it up without VS Code as described below.</p>
 <h3>In a terminal</h3>
 <p>On Windows:</p>
-<pre class="shell">git clone https://github.com/TheAbdullahSaleem/kurz.git
+<pre class="shell">git clone https://github.com/kurz-lang/kurz.git
 cd kurz
 .\setup.cmd
 .\kurz run examples\game.kurz</pre>
 <p>On Linux or a Mac:</p>
-<pre class="shell">git clone https://github.com/TheAbdullahSaleem/kurz.git
+<pre class="shell">git clone https://github.com/kurz-lang/kurz.git
 cd kurz
 ./setup.sh
 ./kurz run examples/game.kurz</pre>
@@ -854,7 +854,7 @@ true false</pre>
 <tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
 <tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
 <tr><td><code>append(path, text)</code></td><td>Adds to the end of a file, and creates it if needed</td></tr>
-<tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/picture.kurz">examples/picture.kurz</a> makes a picture</td></tr>
+<tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/kurz-lang/kurz/blob/main/examples/picture.kurz">examples/picture.kurz</a> makes a picture</td></tr>
 <tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
 <tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
 <tr><td><code>arguments()</code></td><td>A list of what was typed after the program's name</td></tr>
@@ -895,7 +895,7 @@ print(convert(20, "EUR", "USD"))</pre>
 </ul>
 <h3>Making a package</h3>
 <p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.kurz</code>. The repository can also be called <code>kurz-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.kurz"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
-<p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/package-list.txt">package-list.txt</a> with a pull request.</p>
+<p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to <a href="https://github.com/kurz-lang/kurz/blob/main/package-list.txt">package-list.txt</a> with a pull request.</p>
 
 <h2 id="time">Dates and times</h2>
 <p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>
@@ -1054,8 +1054,8 @@ large ▾
 <tr><td><code>ui.go_to(0)</code> <code>ui.is_active(area)</code> <code>ui.use_key()</code></td><td>Makes a control active, by its number in the order they are drawn. The other two are for controls of your own that use keys</td></tr>
 </table></div>
 <p>A bigger control is a function that gets <code>ui</code> and an area, and draws others on parts of it. For colors with a meaning, make a <code>Theme(accent = "green", chosen = "black on green")</code>: <code>Controls(theme)</code> uses it, and so can you, as in <code>area.write("Saved", theme.good)</code>. It has <code>title</code>, <code>text_look</code>, <code>muted</code>, <code>accent</code>, <code>good</code>, <code>bad</code>, <code>field</code> and <code>chosen</code>.</p>
-<p>To test a program, give <code>test_screen</code> the keys, and look at one part with <code>area.shown()</code>. Mouse clicks cannot be tested this way yet. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/address_book.kurz"><code>examples/address_book.kurz</code></a> uses most of this.</p>
-<p>A look is a few words: <code>"bold red"</code>, <code>"white on blue"</code>, <code>"light green"</code>, <code>"underlined"</code>, <code>"inverted"</code> or <code>"#ff8800"</code>. The terminal gets its old text back when the program ends, also after an error or Ctrl+C. <a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/tasks.kurz"><code>examples/tasks.kurz</code></a> is a whole program, and all of it is written in Kurz in <code>lib/screen.kurz</code>.</p>
+<p>To test a program, give <code>test_screen</code> the keys, and look at one part with <code>area.shown()</code>. Mouse clicks cannot be tested this way yet. <a href="https://github.com/kurz-lang/kurz/blob/main/examples/address_book.kurz"><code>examples/address_book.kurz</code></a> uses most of this.</p>
+<p>A look is a few words: <code>"bold red"</code>, <code>"white on blue"</code>, <code>"light green"</code>, <code>"underlined"</code>, <code>"inverted"</code> or <code>"#ff8800"</code>. The terminal gets its old text back when the program ends, also after an error or Ctrl+C. <a href="https://github.com/kurz-lang/kurz/blob/main/examples/tasks.kurz"><code>examples/tasks.kurz</code></a> is a whole program, and all of it is written in Kurz in <code>lib/screen.kurz</code>.</p>
 
 <h2 id="json">JSON</h2>
 <p><code>to_json</code> turns a value into JSON. <code>from_json</code> reads JSON into the type you name, so a mistake in the data is found right away.</p>
@@ -1246,7 +1246,7 @@ serve(8000, {
 <li><code>environment("API_KEY")</code> reads a setting from outside the program, so that keys stay out of the code; <code>environment("PORT", "8000")</code> gives another value if it is not set. <code>sha256(text)</code> and <code>hmac(key, text)</code> make fingerprints, such as to check messages from payment services.</li>
 <li>Uploads can be up to 10 MB, and are kept only while their request is answered: call <code>save</code> before then.</li>
 </ul>
-<p><a href="https://github.com/TheAbdullahSaleem/kurz/blob/main/examples/expenses.kurz"><code>examples/expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>.\kurz run examples\expenses.kurz</code>.</p>
+<p><a href="https://github.com/kurz-lang/kurz/blob/main/examples/expenses.kurz"><code>examples/expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>.\kurz run examples\expenses.kurz</code>.</p>
 <h3>Asking other servers</h3>
 <pre class="code">model Repo:
     name: text
@@ -1378,7 +1378,7 @@ no: "2.5" is not a whole number</pre>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 and 25 December 2026, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 and 25 December 2026, and you can repeat it with the programs in the <a href="https://github.com/kurz-lang/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
 <h3 id="fresh">Ten programs in eight languages</h3>
 <p>An AI wrote the same ten programs in each language, in its usual style and with only what comes with it. It did not get the Kurz guide or any documentation, only the compiler and its messages. So the Kurz programs do not use its newest forms, such as tuples and models without types. Nim and Go are the languages closest to Kurz.</p>
 <div class="scroll"><table>

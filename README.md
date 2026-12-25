@@ -1,6 +1,6 @@
 # Kurz
 
-[![Tests](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml/badge.svg)](https://github.com/TheAbdullahSaleem/kurz/actions/workflows/test.yml)
+[![Tests](https://github.com/kurz-lang/kurz/actions/workflows/test.yml/badge.svg)](https://github.com/kurz-lang/kurz/actions/workflows/test.yml)
 [![VS Code extension](https://img.shields.io/visual-studio-marketplace/v/Mewton1.kurz-lang?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang)
 
 Kurz is a small, readable programming language that is a little shorter than Python and runs as fast native code.
@@ -23,7 +23,7 @@ cake: 6.00
 Sum: 16.00
 ```
 
-**[Read the documentation](https://theabdullahsaleem.github.io/kurz/)**
+**[Read the documentation](https://kurz-lang.github.io/kurz/)**
 
 ## Why Kurz
 
@@ -49,7 +49,7 @@ The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that runnin
 **Windows** (64-bit Intel or AMD):
 
 ```
-git clone https://github.com/TheAbdullahSaleem/kurz.git
+git clone https://github.com/kurz-lang/kurz.git
 cd kurz
 .\setup.cmd
 .\kurz run examples\game.kurz
@@ -58,7 +58,7 @@ cd kurz
 **Linux** (64-bit Intel, AMD or Arm) and **Mac** (Apple chips):
 
 ```
-git clone https://github.com/TheAbdullahSaleem/kurz.git
+git clone https://github.com/kurz-lang/kurz.git
 cd kurz
 ./setup.sh
 ./kurz run examples/game.kurz
@@ -69,7 +69,7 @@ cd kurz
 | `kurz run game.kurz` | Runs the program right away |
 | `kurz build game.kurz` | Creates a program file that runs without Kurz |
 | `kurz test game.kurz` | Runs the tests in the file |
-| `kurz install money` | Gets a [package](https://theabdullahsaleem.github.io/kurz/#packages), which a program uses with `use money` |
+| `kurz install money` | Gets a [package](https://kurz-lang.github.io/kurz/#packages), which a program uses with `use money` |
 
 ## Examples
 
@@ -92,7 +92,7 @@ cd kurz
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,500 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,500 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://kurz-lang.github.io/kurz/#ai) to it.
 
 We [tested](benchmark/README.md#ten-programs-in-eight-languages) how well it goes without the guide: an AI that only had the compiler and its messages got 5 of 10 Kurz programs right the first time, against 9 or 10 in the other languages, and all of them after corrections.
 
@@ -111,7 +111,7 @@ We [tested](benchmark/README.md#ten-programs-in-eight-languages) how well it goe
 | `llms.txt`, `llms-web.txt`, `llms-full.txt`, `mcp.kurz` | The short guide for AI, its part about the web and data, the whole guide, and a program that lets AI tools search them |
 | `vscode/`, `raycast/` | The VS Code extension, and a search of the documentation from Raycast |
 
-To change the compiler, see [Changing the compiler](https://theabdullahsaleem.github.io/kurz/#changing).
+To change the compiler, see [Changing the compiler](https://kurz-lang.github.io/kurz/#changing).
 
 ## Licence
 

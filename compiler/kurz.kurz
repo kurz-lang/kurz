@@ -5662,7 +5662,7 @@ if inputs.length == 1 and inputs[0] == "support":
 # exact version in packages.txt, so that "kurz install" gets the same versions on another computer. A program uses it
 # with: use money. The project is the nearest folder, from here up, that has a packages.txt.
 
-PACKAGE_LIST := "https://raw.githubusercontent.com/TheAbdullahSaleem/kurz/main/package-list.txt"
+PACKAGE_LIST := "https://raw.githubusercontent.com/kurz-lang/kurz/main/package-list.txt"
 PACKAGE_COMMANDS := ["install", "remove", "update", "search"]
 
 # The standard library: what comes with Kurz and needs no install or use line. "kurz search" shows these too, and

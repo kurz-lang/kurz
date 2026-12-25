@@ -8,4 +8,4 @@
 # @raycast.description Finds a function, method or topic in the Kurz documentation
 # @raycast.argument1 { "type": "text", "placeholder": "sort", "percentEncoded": true }
 
-Start-Process "https://theabdullahsaleem.github.io/kurz/?q=$($args[0])"
+Start-Process "https://kurz-lang.github.io/kurz/?q=$($args[0])"
