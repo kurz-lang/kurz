@@ -760,10 +760,11 @@ void rt_root(void **variable) {
 
 /* Text */
 
-/* A text for each letter, so that single letters need no memory */
+/* A text for each letter, so that single letters need no memory. A text of one letter in the source is one of these too,
+   so two of them are the same letter exactly when they are at the same address. */
 #define FOUR(i) {i, 0}, {i + 1, 0}, {i + 2, 0}, {i + 3, 0}
 #define SIXTEEN(i) FOUR(i), FOUR(i + 4), FOUR(i + 8), FOUR(i + 12)
-static const char single[128][2] = {SIXTEEN(0),  SIXTEEN(16), SIXTEEN(32), SIXTEEN(48),
+const char rt_single[128][2] = {SIXTEEN(0),  SIXTEEN(16), SIXTEEN(32), SIXTEEN(48),
                                     SIXTEEN(64), SIXTEEN(80), SIXTEEN(96), SIXTEEN(112)};
 
 /* Most texts are short, and going through those here is faster than calling strlen and memcpy. */
@@ -793,25 +794,49 @@ Text rt_join(Text a, Text b) {
     return result;
 }
 
-/* text += more, for a variable that is the only one with this text: more goes behind it if there is room. length: how
-   many bytes the text has, or -1 if something else can have it too, so that it has to stay as it is. */
-__attribute__((noinline)) void rt_extend(Text *variable, Text text, Text more, int64_t *length) {
-    size_t added = strlen(more), used = *length < 0 ? strlen(text) : (size_t)*length, all = used + added;
+/* The bytes that a text can have without moving. Its end mark and the address after that stay inside the object. */
+static inline int64_t room_of(Text text) {
+    return (int64_t)table[unit_of((void *)text)]->size - 2;
+}
+
+__attribute__((noinline)) static void extend_far(Text *variable, Text text, Text more, size_t added, int64_t *length, int64_t *room) {
+    size_t used = *length < 0 ? strlen(text) : (size_t)*length, all = used + added;
     char *result = (char *)text;
     if (*length < 0) {
         result = rt_alloc(all + 1, false);
         memcpy(result, text, used);
     } else {
-        Known *place = &known[(uintptr_t)text / 16 % 16];
-        if (place->text == text) place->text = NULL;
-        if (all + 2 > table[unit_of(result)]->size) {
-            result = enlarge(result, used, all + all / 2 + 16, false);
-            if (result != text) give_back((void *)text);
-        }
+        result = enlarge(result, used, all + all / 2 + 16, false);
     }
-    memcpy(result + used, more, added + 1);
+    memcpy(result + used, more, added);
+    result[all] = '\0';
+    if (*length >= 0 && result != text) give_back((void *)text);
     *length = (int64_t)all;
+    *room = room_of(result);
     *variable = result;
+}
+
+/* A text that changes where it is may not keep what is known about it. */
+static inline void forget(Text text) {
+    Known *place = &known[(uintptr_t)text / 16 % 16];
+    if (place->text == text) place->text = NULL;
+}
+
+/* text += more, for a variable that is the only one with this text: more goes behind it if there is room. length: how
+   many bytes the text has, or -1 if something else can have it too, so that it has to stay as it is. room: how many it
+   can have where it is, once length is known. */
+void rt_grow_text(Text *variable, Text text, Text more, int64_t *length, int64_t *room) {
+    size_t added = short_length(more);
+    int64_t used = *length;
+    if (used >= 0) forget(text);
+    if (__builtin_expect(used < 0 || used + (int64_t)added > *room, false)) {
+        extend_far(variable, text, more, added, length, room);
+        return;
+    }
+    char *end = (char *)text + used;
+    copy_short(end, more, added);
+    end[added] = '\0';
+    *length = used + (int64_t)added;
 }
 
 static Text copy_part(Text text, size_t length) {
@@ -864,6 +889,22 @@ static void write_dec(char *buffer, size_t size, double x) {
 Text rt_int_text(int64_t x) {
     char buffer[32];
     return copy_part(buffer, write_int(buffer, x));
+}
+
+/* text += "{number}", without making a text of the number first */
+void rt_grow_int(Text *variable, Text text, int64_t number, int64_t *length, int64_t *room) {
+    int64_t used = *length;
+    if (__builtin_expect(used < 0 || used + 20 > *room, false)) {
+        rt_grow_text(variable, text, rt_int_text(number), length, room);
+        return;
+    }
+    forget(text);
+    char *end = (char *)text + used;
+    size_t added = 1;
+    if ((uint64_t)number < 10) end[0] = (char)('0' + number);
+    else added = write_int(end, number);
+    end[added] = '\0';
+    *length = used + (int64_t)added;
 }
 
 Text rt_dec_text(double x) {
@@ -954,6 +995,16 @@ int64_t rt_compare(Text a, Text b) {
     return compare_texts(a, b);
 }
 
+static inline bool is_single(Text text) {
+    return (uintptr_t)text - (uintptr_t)rt_single < sizeof rt_single;
+}
+
+/* a == b. Letters are compared by where they are, without a branch that depends on which letter it is. */
+int64_t rt_equal(Text a, Text b) {
+    if (is_single(a) && is_single(b)) return a == b;
+    return compare_texts(a, b) == 0;
+}
+
 /* Positions count characters, not bytes. A character after the first 128 takes 2 to 4 bytes. */
 static bool continues(char c) {
     return ((unsigned char)c & 0xC0) == 0x80;
@@ -994,7 +1045,7 @@ int64_t rt_text_length(Text text) {
 
 /* The letter that starts here */
 static inline Text letter_at(Text text) {
-    if ((unsigned char)*text < 128) return single[(unsigned char)*text];
+    if ((unsigned char)*text < 128) return rt_single[(unsigned char)*text];
     return copy_part(text, skip(text, 1) - text);
 }
 
@@ -1020,7 +1071,7 @@ __attribute__((noinline)) static Text other_letter(Text text, int64_t i, int lin
     if ((uint64_t)i < 16) { /* only what comes before the letter matters */
         int64_t before = 0;
         while (before <= i && (unsigned char)(text[before] - 1) < 127) before++;
-        if (before > i) return single[(unsigned char)text[i]];
+        if (before > i) return rt_single[(unsigned char)text[i]];
     }
     Known all = about(text);
     i = position(i, all.length, line);
@@ -1030,7 +1081,7 @@ __attribute__((noinline)) static Text other_letter(Text text, int64_t i, int lin
 /* Small enough to become part of the code that uses it, for what is nearly always the case */
 Text rt_text_get(Text text, int64_t i, int line) {
     Known *all = &known[(uintptr_t)text / 16 % 16];
-    if (__builtin_expect(all->text == text && all->plain && (uint64_t)i < (uint64_t)all->length, true)) return single[(unsigned char)text[i]];
+    if (__builtin_expect(all->text == text && all->plain && (uint64_t)i < (uint64_t)all->length, true)) return rt_single[(unsigned char)text[i]];
     return other_letter(text, i, line);
 }
 
@@ -1039,7 +1090,7 @@ Text rt_text_slice(Text text, int64_t from, int64_t to) {
     from = limit(from, all.length);
     to = limit(to, all.length);
     if (to <= from) return "";
-    if (all.plain) return to - from == 1 ? single[(int)text[from]] : copy_part(text + from, (size_t)(to - from));
+    if (all.plain) return to - from == 1 ? rt_single[(int)text[from]] : copy_part(text + from, (size_t)(to - from));
     Text start = skip(text, from);
     return copy_part(start, skip(start, to - from) - start);
 }
@@ -1150,7 +1201,7 @@ int64_t rt_code(Text text, int line) {
 
 Text rt_char(int64_t code, int line) {
     if (code < 1 || code > 0x10FFFF || (code >= 0xD800 && code < 0xE000)) rt_fail("there is no letter with this number", line);
-    if (code < 128) return single[code];
+    if (code < 128) return rt_single[code];
     char letter[4];
     size_t length = code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
     for (size_t i = length; --i; code >>= 6) letter[i] = (char)(0x80 | (code & 0x3F));
@@ -1317,7 +1368,7 @@ static inline int64_t item_at(List *list, int64_t i) {
     if (list->kind <= REFERENCES) return slots(list)[i];
     if (list->kind == NUMBERS) return ((int *)list->items)[i];
     unsigned char byte = ((unsigned char *)list->items)[i];
-    return list->kind == BYTES ? byte : (int64_t)single[byte];
+    return list->kind == BYTES ? byte : (int64_t)rt_single[byte];
 }
 
 static inline void put_at(List *list, int64_t i, int64_t item) {
@@ -1433,7 +1484,7 @@ int64_t rt_item_bool(List *list, int64_t i) {
 }
 
 int64_t rt_item_text(List *list, int64_t i) {
-    if (list->kind == LETTERS) return (int64_t)single[((unsigned char *)list->items)[i]];
+    if (list->kind == LETTERS) return (int64_t)rt_single[((unsigned char *)list->items)[i]];
     return addresses(list)[i];
 }
 
@@ -1785,6 +1836,27 @@ List *rt_list_reverse(List *list) {
     return result;
 }
 
+/* The first 8 bytes of a text, and how many of them come before its end mark. That needs no branch that depends on the
+   length, which is hard to guess for texts of a few letters. Memory is only there or not there in pages of 4096 bytes
+   or more, so reading behind the end is safe inside a page. */
+typedef struct Beginning {
+    uint64_t bytes, length;
+} Beginning;
+
+static inline Beginning start_of(Text text) {
+    Beginning start = {0, 8};
+    if (__builtin_expect(((uintptr_t)text & 4095) > 4088, false)) {
+        for (start.length = 0; start.length < 8 && text[start.length]; start.length++)
+            start.bytes |= (uint64_t)(unsigned char)text[start.length] << start.length * 8;
+        return start;
+    }
+    __asm__("" : "+r"(text)); /* keeps the compiler from reasoning about a text it knows, which can be shorter */
+    memcpy(&start.bytes, text, 8);
+    uint64_t ends = (start.bytes - 0x0101010101010101u) & ~start.bytes & 0x8080808080808080u;
+    if (ends) start.length = (uint64_t)__builtin_ctzll(ends) / 8;
+    return start;
+}
+
 /* Most texts are short. For those, looking at each letter here is faster than calling strlen and memcpy. */
 /* It stays a call: as a part of a long function it would leave the address of a list that is not needed any more on the
    stack, which keeps the list in memory. */
@@ -1794,11 +1866,31 @@ __attribute__((noinline)) Text rt_list_join(List *list, Text between) {
     if (list->kind == LETTERS && !gap) return copy_part(list->items, (size_t)count);
     if (count == 1) return (Text)item_at(list, 0);
     if (count > 1) size += gap * (size_t)(count - 1);
-    for (int64_t i = 0; i < count; i++) size += short_length((Text)item_at(list, i));
-    char *result = rt_alloc(size, false), *end = result;
+    for (int64_t i = 0; i < count; i++) {
+        Text item = (Text)item_at(list, i);
+        if (is_single(item) && *item) {
+            size++;
+            continue;
+        }
+        Beginning start = start_of(item);
+        size += start.length < 8 ? start.length : 8 + strlen(item + 8);
+    }
+    char *result = rt_alloc(size, false), *end = result, *last = result + size;
     for (int64_t i = 0; i < count; i++) {
         if (i && gap) end = put_short(end, between);
-        end = put_short(end, (Text)item_at(list, i));
+        Text item = (Text)item_at(list, i);
+        if (is_single(item) && *item) {
+            *end++ = *item;
+            continue;
+        }
+        if (last - end < 8) {
+            end = put_short(end, item);
+            continue;
+        }
+        Beginning start = start_of(item);
+        memcpy(end, &start.bytes, 8);
+        end += start.length;
+        if (start.length == 8) end = put_short(end, item + 8);
     }
     *end = '\0';
     return result;
@@ -2618,6 +2710,8 @@ static void *empty_for(Text type) {
 static inline uint32_t hash_key(Map *map, int64_t key) {
     uint64_t hash = 14695981039346656037u;
     if (map->text_keys) {
+        Text letter = (Text)key; /* letters near each other are near each other in memory, and never in the same place */
+        if (*letter > 0 && !letter[1]) return (uint32_t)*letter << 1 | 1;
         for (Text c = (Text)key; *c; c++) hash = (hash ^ (unsigned char)*c) * 1099511628211u;
     } else {
         hash ^= (uint64_t)key;

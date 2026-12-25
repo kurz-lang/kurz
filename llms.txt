@@ -35,7 +35,7 @@ if Box(2, 3) is Box: print(area(Box(2, 3)))
 - `/` gives float, `//` rounds down. `1..10` includes 10, `1..<10` does not, `10..0 by -2`, `(1..5).map(it * it)`. With positions: `items.map((i, x) => i * x)`. `0 <= x < n` works.
 - `size := if n > 9: "big" else: "small"`. Empty text, lists and maps are false. `match n:` also takes `1, 2:`, `3..9:`, `"a":` and `else:`, each on a line of its own, so not inside brackets.
 - Functions change the main program's variables with `=`; `:=` makes their own. Lists, maps and models are shared (`.copy()`); `==` compares what they hold.
-- `Item("tea", count = 3)`, `(a, b) => a + b`. Tuples: `return low, high` (always with `return`), `low, high := f(x)`, `pair[0]`, `for (a, b) in pairs:`, `for i, (a, b) in pairs:`; with names: `(name = "Ana", age = 30)`. Only models can be missing: `next = nothing`, then `if item.next: ...`. `tokens[pos++]` works inside `[ ]`.
+- `Item("tea", count = 3)`, `(a, b) => a + b`. Tuples: `return low, high` (always with `return`), `low, high := f(x)`, `pair[0]`, `for (a, b) in pairs:`, `for i, (a, b) in pairs:`; with names: `(name = "Ana", age = 30)`. Only models can be missing: `model Item(name, next = nothing)`, with its type `next: Item or nothing` (not `next: Item = nothing`), then `if item.next: ...`. `tokens[pos++]` works inside `[ ]`.
 - `try: ... catch problem: ...`, `x := try: int(s) catch: 0`, `fail("why")`, `check(test, "why")`, `exit(0)`. `test "adds": check(add(2, 3) == 5)` runs with `kurz test f.kurz`.
 
 Built in:

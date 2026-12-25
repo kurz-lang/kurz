@@ -663,7 +663,7 @@ print("start at {Point(1, 2)}")</pre>
 <pre class="out">Point(x = 3, y = 4) [Point(x = 0, y = 0)]
 start at Point(x = 1, y = 2)</pre>
 <p>Inside a model's function, setting a name that is also a field changes the field. Fields of the same type can share a line: <code>x, y: float</code>.</p>
-<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name. Such a field starts as <code>nothing</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and so does giving nothing to an input, a field or a list written as <code>Item</code>.</p>
+<p>A field can hold another item, or nothing: write <code>or nothing</code> after a model's name, not <code>next: Item = nothing</code>. Such a field starts as <code>nothing</code>. Without types, it is <code>model Item(name, next = nothing)</code>. Test it with <code>if</code>, or compare it with <code>nothing</code>. Using a field of nothing stops the program with a clear message, and so does giving nothing to an input, a field or a list written as <code>Item</code>.</p>
 <pre class="run">model Item:
     name: text
     next: Item or nothing
@@ -1313,7 +1313,7 @@ no: "2.5" is not a whole number</pre>
 <h2 id="keywords">Keywords</h2>
 <p>Kurz has 16 keywords:</p>
 <p><code>if</code> <code>else</code> <code>elif</code> <code>for</code> <code>in</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>and</code> <code>or</code> <code>not</code> <code>try</code> <code>fail</code> <code>model</code> <code>use</code></p>
-<p><code>match</code> is only special at the start of a choice, so it can also be a name.</p>
+<p><code>match</code> is only special at the start of a choice, and <code>use</code> at the start of a line that names a file or a package, so both can also be names.</p>
 <h3>Layout rules</h3>
 <ul>
 <li>Indentation marks a block. Use spaces, not tabs; four is the usual style.</li>
@@ -1323,7 +1323,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,390 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so it can correct itself: in <a href="#fresh">our test</a>, an AI without the guide, with only these messages, got 5 of 10 programs right the first time, and all of them after corrections.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,410 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so it can correct itself: in <a href="#fresh">our test</a>, an AI without the guide, with only these messages, got 5 of 10 programs right the first time, and all of them after corrections.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -2048,7 +2048,7 @@ fn main() {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,390 tokens, and they make <a href="#fair">more mistakes</a> and write more in total in Kurz.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,410 tokens, and they make <a href="#fair">more mistakes</a> and write more in total in Kurz.</li>
 <li>C is still faster in most programs, and C, Rust and Nim need less memory. Python and Nim programs can be shorter. C and Rust can also do several things at once.</li>
 </ul>
 

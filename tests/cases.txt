@@ -243,3 +243,6 @@ screen_sizes
 screen_questions
 screen_controls
 growing_text
+match_brackets
+match_function
+same_letters

@@ -1,0 +1,24 @@
+# A function called match, and one called use, also in a model
+match(a: int, b: int) = a == b
+if match(1, 1):
+    print("same")
+if match(1, 2) or match(3, 3):
+    for i in 1..2: print(i)
+
+model Box(size: int, use = 1):
+    use_all() = size * use
+    take(use: int) = size - use
+
+model Tool(name: text):
+    use(times: int) = "{name} x{times}"
+    twice() = "{self.use(1)}, {self.use(2)}"
+
+use(n: int) = n + 1
+print(use(4))
+use(5)
+box := Box(3, use = 2)
+print(box.use, box.use_all(), box.take(1))
+tool := Tool("saw")
+print(tool.use(4), "|", tool.twice())
+places := {use = 5}
+print(places.use, "{use(1)}")

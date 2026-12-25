@@ -1,0 +1,23 @@
+# match (a + b) % 4: is a match, and match(x) can still be a function
+a := 7
+b := 2
+match (a + b) % 4:
+    1: print("one")
+    else: print("other")
+
+match (a, b):
+    (7, 2): print("both")
+    else: print("no")
+
+size := match (a - b) * 2:
+    0, 1: "small"
+    2..10: "medium"
+    else: "large"
+print(size)
+
+kind_of(x: int) =
+    match (x % 3):
+        0: "zero"
+        1: "one"
+        else: "two"
+print(kind_of(9), kind_of(10), kind_of(11))

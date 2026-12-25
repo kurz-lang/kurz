@@ -382,6 +382,18 @@ is_digit(c) = c >= "0" and c <= "9"
 is_letter(c) = c >= "a" and c <= "z" or c >= "A" and c <= "Z" or c == "_" or c > "~"
 char_at(chars: [text], i) = if i < chars.length: chars[i] else: ""
 
+# use is only a keyword at the start of a line that goes on with a file or a package: use "tools.c": or use money
+starts_use(tokens: [Token], chars: [text], after) =
+    if tokens and tokens[-1].kind not in ["newline", "indent", "dedent"]: return false
+    i := after
+    while char_at(chars, i) == " ": i += 1
+    if char_at(chars, i) == "\"": return true
+    word := ""
+    while is_letter(char_at(chars, i)):
+        word += chars[i]
+        i += 1
+    word != "" and word not in ["in", "is", "and", "or", "not", "if"]
+
 # The position after the closing quote. Quotes inside a { } belong to the inner expression.
 after_text(chars: [text], start, line, inside = false) =
     has_value := inside
@@ -477,7 +489,8 @@ tokenize(text, first_line, inside) =
             word := chars[start..<i].join("")
             if word in ["f", "r", "b", "rf", "fr"] and char_at(chars, i) == "\"":
                 mistake(line, "a text needs no {word} before it: values go straight in, as in \"Hi \{name}\"")
-            tokens.add(Token(if word in KEYWORDS: "symbol" else: "name", word, line))
+            is_keyword := word in KEYWORDS and (word != "use" or starts_use(tokens, chars, i))
+            tokens.add(Token(if is_keyword: "symbol" else: "name", word, line))
         else:
             symbol := symbol_at(chars, i)
             if c == "*" and char_at(chars, i + 1) == "*": mistake(line, "write power(x, y) instead of x ** y")
@@ -770,7 +783,7 @@ model Parser:
         end_statement()
 
     # f(x) = ... AI models and Python programmers often write f(x): ..., which can mean nothing else.
-    starts_function() = at_kind("name") and (brackets_before("=", i + 1) or brackets_before(":", i + 1) or brackets_before("-", i + 1))
+    starts_function() = at_kind("name") and not starts_match() and (brackets_before("=", i + 1) or brackets_before(":", i + 1) or brackets_before("-", i + 1))
 
     # What comes before the function's body: = or : or a result type, as in f(x: int): int = ... Gives that type, or "".
     function_sign() =
@@ -1608,7 +1621,25 @@ model Parser:
 
     # "match" only has this meaning right before a value: match kind:
     starts_match() =
-        at_kind("name") and now().value == "match" and tokens[i + 1].kind in ["name", "text", "number"] and (tokens[i - 1].kind != "symbol" or tokens[i - 1].value != ".")
+        if not (at_kind("name") and now().value == "match") or i > 0 and tokens[i - 1].is_symbol("."): return false
+        tokens[i + 1].kind in ["name", "text", "number"] or tokens[i + 1].is_symbol("(") and has_cases()
+
+    # match (a + b) % 4: can also be a call of a function called match, or make one. It is a match if its line ends with
+    # a colon and the block after it starts with a case, which has a colon too: 1, 2: print("few")
+    has_cases() =
+        j := i
+        while not (tokens[j].kind in ["newline", "end"]): j += 1
+        if not tokens[j - 1].is_symbol(":") or tokens[j].kind == "end" or tokens[j + 1].kind != "indent": return false
+        j += 2
+        depth := 0
+        while not (tokens[j].kind in ["newline", "end"]):
+            token := tokens[j]
+            if depth == 0 and token.is_symbol(":"): return true
+            if token.kind == "symbol" and (token.value in KEYWORDS and token.value != "not" or token.value.ends_with("=") and token.value not in ["<=", ">=", "!="]): return false
+            if token.is_symbol("(") or token.is_symbol("[") or token.is_symbol("\{"): depth += 1
+            if token.is_symbol(")") or token.is_symbol("]") or token.is_symbol("}"): depth -= 1
+            j += 1
+        false
 
     # match sign: with a line for each case, "+": a + b. It is short for if sign == "+": ... elif ...
     # stands_alone: whether a statement can come before this one, to keep the value that is matched
@@ -2352,6 +2383,7 @@ model Compiler:
     escaped(text) = text.replace("\\", "\\5C").replace("\"", "\\22").replace("\n", "\\0A").replace("\r", "\\0D").replace("\t", "\\09")
 
     constant(text) =
+        if text.length == 1 and text.code() < 128: return Value("text", "getelementptr (i8, ptr @rt_single, i64 {text.code() * 2})")
         data := "[{text.bytes().length + 1} x i8] c\"{escaped(text)}\\00\""
         if not (data in texts): texts[data] = "@text{texts.length + 1}"
         Value("text", texts[data])
@@ -2444,7 +2476,7 @@ model Compiler:
 
     # Text that grows. After out += "a", out is the only variable that holds this text, so the next one can be written
     # behind it instead of into a copy. The variable "out length" has its length for that, or -1 from when something
-    # reads out, and could keep it, until it grows again. LLVM leaves out what is not needed of this.
+    # reads out, and could keep it, until it grows again; "out room" has the length it can get where it is. LLVM leaves out what is not needed of this.
     can_grow(name) =
         if type_now(name) != "text" or name in scope.renamed or name in scope.kept or not (name in scope.defined): return false
         name in scope.locals and not (scope.function == "" and name in shared)
@@ -2461,16 +2493,31 @@ model Compiler:
         while step.kind == "binary" and step.name == "+":
             steps.insert(0, step)
             step = step.parts[0]
-        values := steps.map(expression(it.parts[1], UNKNOWN))
-        if values.any(it.type != "text"):
+        # out += "{x} {y}" adds each part by itself, so that the text between the quotes is never made
+        parts := steps.map(added_parts(it.parts[1]))
+        if parts.any(it.length == 1 and it[0].type != "text"):
             value := name_value(target)
-            for j, x in values: value = binary_values("+", value, x, steps[j].line)
+            for j, pieces in parts:
+                more := if pieces.length == 1: pieces[0] else: join_texts(pieces.map(value_text(it, steps[j].line)))
+                value = binary_values("+", value, more, steps[j].line)
             store(target.name, value, sum.line)
             return
         scope.types["{target.name} length"] = "int"
-        for x in values:
-            old := load("text", variable(target.name))
-            emit("call void @rt_extend(ptr {variable(target.name)}, ptr {old.code}, ptr {x.code}, ptr {variable("{target.name} length")})")
+        scope.types["{target.name} room"] = "int"
+        for pieces in parts:
+            for x in pieces:
+                old := load("text", variable(target.name))
+                change := if x.type == "int": "rt_grow_int(ptr {variable(target.name)}, ptr {old.code}, i64 {x.code}" else: "rt_grow_text(ptr {variable(target.name)}, ptr {old.code}, ptr {x.code}"
+                emit("call void @{change}, ptr {variable("{target.name} length")}, ptr {variable("{target.name} room")})")
+
+    # What is added to a text that grows: one value, or the parts of "{x} {y}", which are texts and whole numbers
+    added_parts(node: Node): [Value] =
+        if node.kind != "text" or node.parts.length < 2 or node.parts.length > 6: return [expression(node, UNKNOWN)]
+        values: [Value] = []
+        for part in node.parts:
+            value := text_piece(part)
+            values.add(if value.type == "float": value_text(value, node.line) else: value)
+        values
 
     # Says that something else can hold the text of this variable, if it is one that grows
     not_alone(name) =
@@ -4143,11 +4190,12 @@ model Compiler:
             mistake(at, "{name} needs 1 input, but got {arguments.length}")
         keys := owner
         is_best := name == "min" or name == "max"
-        if arguments.length == 1 or is_best and is_clock(type): keys = with_each(if is_best: "keys" else: "map", owner, arguments, at, source)
+        if arguments.length == 1 or is_best and is_clock(type): keys = with_each(if is_best: "keys" else: if name == "count": "count" else: "map", owner, arguments, at, source)
         kind := item_type(keys.type)
         if is_best:
             if kind == "bool": mistake(at, "{name} needs numbers or text to compare, not {a(kind)}")
             return from_item(call_at("int", "rt_list_best", [owner, keys, order(kind, at), whole(if name == "min": -1 else: 1)], at), type)
+        if name == "count" and keys.type == "int": return keys
         if name == "count" and kind == "bool": return call("int", "rt_count_true", [keys])
         if not (kind in ["int", "text", UNKNOWN]): mistake(at, "{name} needs whole numbers or text, not {a(kind)}{if name == "count": "; .length gives the number of items" else: ""}")
         has_text := whole(if kind == "text": 1 else: 0)
@@ -4244,6 +4292,8 @@ model Compiler:
             value = convert(value, "bool")
         if name in ["sort", "keys"] and is_clock(value.type): value = stamp(value, at)
         total := if value.type == NEVER: UNKNOWN else: value.type
+        # count(it > 2) counts while it goes; count(.city) needs the list of what it counts
+        is_count := name == "count" and total == "bool"
         n := fresh()
         if name == "any" or name == "all":
             branch(value, if name == "any": "stop{n}" else: "go{n}", if name == "any": "go{n}" else: "stop{n}")
@@ -4262,17 +4312,22 @@ model Compiler:
             now := load(total, answer)
             if total == "float": keep(produce(total, "fadd double {now.code}, {value.code}"), answer)
             if total == "int": keep(call_at(total, "rt_add", [now, value], at), answer)
+        else if is_count: keep(produce("int", "add i64 {load("int", answer).code}, {to_item(value).code}"), answer)
         else: call("Nothing", adder(total), [collected, to_item(value)])
         if is_range: end_count(loop) else: end_each(loop)
-        if name in ["any", "all", "sum"]:
-            if name != "sum":
+        if is_count: total = "int"
+        if is_count or name in ["any", "all", "sum"]:
+            if name in ["any", "all"]:
                 jump("found{n}")
                 label("found{n}")
             scope.slots.add("    {answer} = alloca {llvm_type(total)}")
             scope.lines[spot] = "    store {llvm_type(total)} {if name == "all": "true" else: zero(total)}, ptr {answer}"
             return load(total, answer)
         new := if name == "where": type else: total
-        scope.lines[spot] = "    {answer} = call ptr @rt_list(i64 0, i64 {list_kind(new)})"
+        # There is one new item for each old one, so that the list has the right size at once
+        size := if not is_range and name != "where" and is_list(owner.type): "%t{fresh()}" else: "0"
+        scope.lines[spot] = "    {answer} = call ptr @rt_list(i64 {size}, i64 {list_kind(new)})"
+        if size != "0": scope.lines[spot] = "    {size} = call i64 @rt_length(ptr {owner.code})\n{scope.lines[spot]}"
         if name == "sort": call(owner.type, "rt_list_sort", [owner, Value("[{new}]", answer), order(new, at)])
         else: Value("[{new}]", answer)
 
@@ -4407,6 +4462,9 @@ model Compiler:
             return produce("bool", "fcmp {if word == "ne": "u" else: "o"}{word} double {left.code}, {right.code}")
         sign := if word == "eq" or word == "ne": "" else: "s"
         if left.type == "text":
+            # a text of the source with several letters has nothing to gain from rt_equal
+            if sign == "" and not left.code.starts_with("@text") and not right.code.starts_with("@text"):
+                return produce("bool", "icmp {if word == "eq": "ne" else: "eq"} i64 {call("int", "rt_equal", [left, right]).code}, 0")
             return produce("bool", "icmp {sign}{word} i64 {call("int", "rt_compare", [left, right]).code}, 0")
         produce("bool", "icmp {sign}{word} {llvm_type(left.type)} {left.code}, {right.code}")
 
