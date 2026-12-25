@@ -170,6 +170,8 @@ print("Correct! Tries: {tries}")</pre>
 <p>The extension comes with the whole language, and once a day it gets a newer version of Kurz from GitHub, if there is one that passed all tests. <strong>Kurz: Get the Newest Version</strong> in the command palette checks right away; the setting <code>kurz.updates</code> turns this off.</p>
 <p>If your program is in a Kurz folder that is already set up, as described below, the extension uses that compiler instead.</p>
 <p class="note"><strong>The extension is out of date.</strong> It comes with an older Kurz, without the newest parts such as the backend features, <code>it</code>, widths in <code>{}</code> and open parts like <code>s[2..]</code>. Run <strong>Kurz: Get the Newest Version</strong> to get the newest Kurz right away, or set it up without VS Code as described below.</p>
+<h3>In Neovim</h3>
+<p>Add the plugin <a href="https://github.com/kurz-lang/kurz.nvim">kurz-lang/kurz.nvim</a> with your plugin manager, open a <code>.kurz</code> file and type <code>:KurzRun</code>. The first time, it sets up Kurz, about 70 MB. It gives suggestions while you type, colours your code and shows mistakes at their line.</p>
 <h3>In a terminal</h3>
 <p>On Windows:</p>
 <pre class="shell">git clone https://github.com/kurz-lang/kurz.git
@@ -1366,7 +1368,7 @@ no: "2.5" is not a whole number</pre>
 <tr><td><code>docs/</code></td><td>This page and the guides for AI</td></tr>
 <tr><td><code>tests/</code></td><td>Tests, which also run the examples on this page: <code>.\kurz run tests\run.kurz</code>. <code>tests/web.sh</code> tests the web features</td></tr>
 </table></div>
-<p>Other parts of Kurz have repositories of their own: the <a href="https://github.com/kurz-lang/vscode-kurz">VS Code extension</a>, the <a href="https://github.com/kurz-lang/examples">examples</a>, the <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a> and the <a href="https://github.com/kurz-lang/raycast-kurz">Raycast search</a>.</p>
+<p>Other parts of Kurz have repositories of their own: the <a href="https://github.com/kurz-lang/vscode-kurz">VS Code extension</a>, the <a href="https://github.com/kurz-lang/kurz.nvim">Neovim plugin</a>, the <a href="https://github.com/kurz-lang/examples">examples</a>, the <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a> and the <a href="https://github.com/kurz-lang/raycast-kurz">Raycast search</a>.</p>
 
 <h3>Memory</h3>
 <p>You never free memory yourself. From time to time, the program finds the text, lists, maps and models that nothing uses any more and reuses their memory. Lists of whole numbers take 4 bytes for each item while the numbers are small enough, and 8 when one is not. Lists of true and false take 1 byte for each.</p>

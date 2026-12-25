@@ -42,7 +42,9 @@ The easiest way: install the [Kurz Language extension](https://marketplace.visua
 
 > **The extension is out of date.** It comes with an older Kurz, without the newest parts such as the backend features, `match`, `it`, widths in `{}` and open parts like `s[2..]`. It gets the newest Kurz from GitHub once a day; run **Kurz: Get the Newest Version** from the command palette to get it right away, or set Kurz up without VS Code as described below.
 
-Without VS Code:
+In Neovim, the plugin [kurz.nvim](https://github.com/kurz-lang/kurz.nvim) does the same.
+
+Without either:
 
 The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs and building program files needs (Kurz has its own linker for Windows, Linux and Macs with Apple chips). Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, the first time. Nothing is installed outside the Kurz folder.
 
@@ -87,6 +89,7 @@ We [tested](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-prog
 |---|---|
 | [kurz](https://github.com/kurz-lang/kurz) | This one: the compiler, the standard library, the tests and the documentation |
 | [vscode-kurz](https://github.com/kurz-lang/vscode-kurz) | The VS Code extension |
+| [kurz.nvim](https://github.com/kurz-lang/kurz.nvim) | The Neovim plugin |
 | [examples](https://github.com/kurz-lang/examples) | Programs to read and try |
 | [benchmarks](https://github.com/kurz-lang/benchmarks) | Comparisons of tokens, speed and memory with other languages |
 | [raycast-kurz](https://github.com/kurz-lang/raycast-kurz) | A search of the documentation from Raycast |
