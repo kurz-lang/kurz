@@ -92,7 +92,7 @@ cd kurz
 
 ## Use it with AI
 
-AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,400 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
+AI models have not learned Kurz yet. Give them [llms.txt](llms.txt), the language in one short file of about 1,500 tokens; [llms-web.txt](llms-web.txt) adds JSON, databases and the web, and [llms-full.txt](llms-full.txt) has all of it. The documentation shows how to [connect AI tools](https://theabdullahsaleem.github.io/kurz/#ai) to it.
 
 We [tested](benchmark/README.md#ten-programs-in-eight-languages) how well it goes without the guide: an AI that only had the compiler and its messages got 5 of 10 Kurz programs right the first time, against 9 or 10 in the other languages, and all of them after corrections.
 

@@ -318,7 +318,7 @@ METHOD_HINTS := {
     has = "write x in items"
     remove = "write .remove_at(position), or keep the others: items = items.where(it != x)"
     popleft = "write .remove_at(0)"
-    zip = "write items.map((i, x) => ... others[i] ...)"
+    zip = "write zip(a, b)"
     equals = "write a == b"
     keySet = "write .keys()"
     format = "put the values in the text: \"\{x:.2f}\""
@@ -1791,7 +1791,19 @@ format_parts(style) =
 # The type of a list's items or a map's values
 item_type(type) = if type[0] == "[": type[1..-2] else: type[type.find(": ") + 2..-2]
 key_type(type) = type[1..<type.find(": ")]
+# Tuples of two or three whole numbers nearly always fit in one value, which then needs no memory of its own; see rt_pair
+# in runtime.c
+is_packed(type) = is_tuple(type) and TUPLES[type].length in 2..3 and TUPLES[type].all(it in ["int", "bool"])
 is_list(type) = type.starts_with("[")
+# The keys of a map are whole numbers, texts or tuples of them
+can_be_key(type) = type in ["int", "text"] or is_tuple(type) and TUPLES[type].all(it in ["int", "text", "bool", UNKNOWN])
+# How the support code knows the keys: 0 for whole numbers, 1 for texts. For a tuple 2, the number of its values from the
+# third bit on, and from the ninth bit on two bits for each: 0, 1, or 2 for true or false.
+key_code(type) =
+    if not is_tuple(type): return if type == "text": 1 else: 0
+    code := 2 + TUPLES[type].length * 4
+    for j, part in TUPLES[type]: code += (if part == "text": 1 else: if part == "bool": 2 else: 0) << (8 + 2 * j)
+    code
 is_map(type) = type.starts_with("\{")
 is_maybe(type) = type.length > 1 and type.ends_with("?")      # Tree? is written "Tree or nothing"
 is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER])
@@ -1853,7 +1865,7 @@ join_types(a, b) =
     if is_map(a) and is_map(b):
         item = join_types(item_type(a), item_type(b))
         key := join_types(key_type(a), key_type(b))
-        return if item != "" and key in ["int", "text", UNKNOWN]: "\{{key}: {item}\}" else: ""
+        return if item != "" and (key == UNKNOWN or can_be_key(key)): "\{{key}: {item}\}" else: ""
     if a == "int" and b == "float" or a == "float" and b == "int": "float" else: ""
 
 # Only a model can be "or nothing".
@@ -1895,8 +1907,114 @@ holds(type: text, model_name: text) = type.replace("[", " ").replace("]", " ").r
 model Value:
     type: text
     code: text = ""
+    least: int = NO_LEAST                          # a whole number is always from least to most
+    most: int = NO_MOST
+    of: text = ""                                  # the variable that this is, with at most small steps added to it
+    is_up: bool = false                            # whether steps were added, such as in n + 1
+    is_down: bool = false                          # and taken away
+    top: text = ""                                 # a value that this plus "over" is never above, such as the end of a loop
+    over: int = 0
+    bottom: text = ""                              # and one that this plus "under" is never below
+    under: int = 0
 
 whole(number) = Value("int", "{number}")
+
+# What is known about the size of whole numbers. A calculation that always fits needs no check, and a place in a list
+# that is never below 0 does not have to be counted from the end. WIDE is half of the largest number, so that two numbers
+# up to it can be added without a check. NO_LEAST and NO_MOST say that nothing is known.
+WIDE :: 4611686018427387903
+NO_LEAST :: -9223372036854775807
+NO_MOST :: 9223372036854775807
+# A number that only changes by steps of at most 16 needs years to come this far from a number that is not too large
+COUNTED :: 1152921504606846976
+
+# The number that is written here, such as 5, or one that is certainly too far away
+least_of(value: Value) = if is_written(value.code): int(value.code) else: value.least
+most_of(value: Value) = if is_written(value.code): int(value.code) else: value.most
+is_written(code) = code.length < 19 and code != "" and (code[0] >= "0" and code[0] <= "9" or code.length > 1 and code[0] == "-")
+is_known(least, most) = least >= -WIDE and most <= WIDE
+
+# value, now that it is from least to most
+with_range(value: Value, least, most) =
+    if value.type == "int" and is_known(least, most):
+        value.least = least
+        value.most = most
+        if value.code.starts_with("%"): FACTS[value.code] = value
+    value
+
+# What is known about the whole numbers of the function being compiled, by register; see quicken
+FACTS: {text: Value} = {}
+
+# value, which is the counter of a loop from low to high. No loop that starts at a number of a normal size gets further
+# than COUNTED.
+as_counter(value: Value, low: Value, high: Value) =
+    is_normal := most_of(low) <= COUNTED // 2
+    value.top = high.code
+    value.bottom = low.code
+    FACTS[value.code] = value
+    with_range(value, least_of(low), if is_normal: min(most_of(high), COUNTED) else: most_of(high))
+
+# value, which is one of these two
+with_either(value: Value, a: Value, b: Value) =
+    if a.type != "int" or b.type != "int": return value
+    if a.of != "" and a.of == b.of:
+        value.of = a.of
+        value.is_up = a.is_up or b.is_up
+        value.is_down = a.is_down or b.is_down
+    with_range(value, min(least_of(a), least_of(b)), max(most_of(a), most_of(b)))
+
+# value, which is a + b or a - b. If b is small, it is still the variable that a is, a step further.
+with_step(value: Value, operator, a: Value, b: Value) =
+    if a.of != "" and is_written(b.code) and operator in ["+", "-"]:
+        if least_of(b) >= 0 and most_of(b) <= 16:
+            value.of = a.of
+            value.is_up = a.is_up or operator == "+"
+            value.is_down = a.is_down or operator == "-"
+    if operator in ["+", "-"] and is_written(b.code) and (a.top != "" or a.bottom != ""):
+        if least_of(b) >= 0 and most_of(b) < 1000000 and abs(a.over) < 1000000000 and abs(a.under) < 1000000000:
+            step := if operator == "+": least_of(b) else: -least_of(b)
+            value.top = a.top
+            value.over = a.over + step
+            value.bottom = a.bottom
+            value.under = a.under + step
+            FACTS[value.code] = value
+    value
+
+# The least and most that a + b, a - b or a * b can be, or unknown() if it may be too large
+range_after(operator, a: Value, b: Value) =
+    a_least := least_of(a)
+    a_most := most_of(a)
+    b_least := least_of(b)
+    b_most := most_of(b)
+    if not is_known(a_least, a_most) or not is_known(b_least, b_most): return unknown()
+    if operator == "+": return Value("int", "", a_least + b_least, a_most + b_most)
+    if operator == "-": return Value("int", "", a_least - b_most, a_most - b_least)
+    a_size := max(-a_least, a_most)
+    b_size := max(-b_least, b_most)
+    if a_size > 0 and b_size > WIDE // a_size: return unknown()
+    sides := [a_least * b_least, a_least * b_most, a_most * b_least, a_most * b_most]
+    Value("int", "", sides.min(), sides.max())
+
+# What the values of a variable, an input or a result have in common
+model Range:
+    least: int = NO_MOST
+    most: int = NO_LEAST
+    is_up: bool = false
+    is_down: bool = false
+
+    include(value: Value, name) =
+        if value.of == name:
+            if value.is_up: is_up = true
+            if value.is_down: is_down = true
+        else:
+            least = min(least, least_of(value))
+            most = max(most, most_of(value))
+
+    # A range that is known, or one of which nothing is known
+    settled() =
+        low := if least < -COUNTED // 2 and is_down: NO_LEAST else: if is_down: -COUNTED else: least
+        high := if most > COUNTED // 2 and is_up: NO_MOST else: if is_up: COUNTED else: most
+        if low > high or not is_known(low, high): Range(NO_LEAST, NO_MOST) else: Range(low, high)
 nothing() = Value("Nothing")
 unknown() = Value(UNKNOWN, "0")
 never() = Value(NEVER, "0")
@@ -1907,6 +2025,248 @@ model Place:
     where: text
     owner: Value
     position: Value = Value("int", "0")
+
+# Support code that changes no list and keeps nothing
+PLAIN_CALLS := ["rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right"]
+
+# What a loop does with one list, which is the same one the whole time
+model QuickList:
+    code: text                                     # where the list is
+    length: text                                   # its length before the loop
+    items: text = ""                               # where its items are, if they stay there
+    needs: {text: int} = {}                        # what the length must be above: these values plus a number
+
+# See quicken
+model QuickLoop:
+    label: text
+    lines: [text]
+    facts: {text: Value}
+    defined: {text: text} = {}                     # by register: what it is
+    stored: {text: bool} = {}                      # the variables that change
+    changed: {text: bool} = {}                     # the lists that can get other room for their items
+    changes_any: bool = false                      # the same for a list that is not known
+    changes_rows: bool = false                     # whether a list or model in a list is replaced by another
+    guards: [text] = []
+    lists: {text: QuickList} = {}
+    numbers: {text: text} = {}
+    count: int = 0
+    gains: int = 0
+
+    fresh() =
+        count += 1
+        "%q{label}.{count}"
+
+    guard(code) =
+        register := fresh()
+        guards.add("    {register} = {code}")
+        register
+
+    must(test) =
+        next := "ok{label}.{guards.length}"
+        guards.add("    br i1 {test}, label %{next}, label %{label}")
+        guards.add("{next}:")
+
+    # The name and the inputs in a line such as %t5 = call i64 @"rt_at"(ptr %t4, i64 %t3, i32 7)
+    name_in(line) = if line.has("call "): line.after("@").before("(").replace("\"", "") else: ""
+    inputs(line) = line.after("(").before(")").split(", ").map(it.after(" "))
+
+    can_be_quick() =
+        for j, line in lines:
+            if line.ends_with(":"):
+                if j > 0 and (line.starts_with("for") or line.starts_with("each") or line.starts_with("while")): return false
+            else if line.starts_with("    store "): stored[line.after(", ptr ")] = true
+            else if line.has(" = "): defined[line.before(" = ").trim()] = line.after(" = ")
+            called_name := name_in(line)
+            if called_name == "": continue
+            if called_name in ["rt_put", "rt_set"]: changes_rows = true
+            else if not (called_name in PLAIN_CALLS or called_name.starts_with("llvm.") or called_name.starts_with("rt_at") or called_name.starts_with("rt_get") or called_name.starts_with("rt_item") or called_name.starts_with("rt_put") or called_name.starts_with("rt_set") or called_name.starts_with("rt_list_add")): return false
+            if called_name in ["rt_list_add_all", "rt_get_or"]: return false
+        for line in lines:
+            called_name := name_in(line)
+            is_wide := called_name in ["rt_put_text", "rt_set_text"] or called_name.starts_with("rt_list_add")
+            if called_name in ["rt_put_int", "rt_set_int"]: is_wide = not is_small(inputs(line)[2])
+            if is_wide:
+                key := list_key(inputs(line)[0])
+                if key == "": changes_any = true
+                else: changed[key] = true
+        true
+
+    # Whether a number always fits in 32 bits, like the items of most lists of whole numbers
+    is_small(code) =
+        fact := fact_of(code)
+        least_of(fact) >= -2147483648 and most_of(fact) <= 2147483647
+
+    fact_of(code) = facts.get(code, Value("int", code))
+
+    # Says which list this is, or "" if it is not certain that it is the same one the whole time
+    list_key(code): text =
+        if code not in defined: return code
+        rest := defined[code]
+        if rest.starts_with("load ptr, ptr "):
+            place := rest.after(", ptr ")
+            return if place in stored or place in defined: "" else: "in {place}"
+        if not rest.starts_with("inttoptr i64 "): return ""
+        item := defined.get(rest.after("i64 ").before(" to "), "")
+        if changes_rows or not item.starts_with("call i64 @\"rt_at\"("): return ""
+        given := inputs(item)
+        owner := list_key(given[0])
+        place := number_key(given[1])
+        if owner == "" or place == "" or changed.length > 0 and owner in changed: "" else: "{owner}[{place}]"
+
+    number_key(code): text =
+        if code not in defined: return code
+        rest := defined[code]
+        if rest.starts_with("load i64, ptr "):
+            place := rest.after(", ptr ")
+            return if place in stored or place in defined: "" else: "in {place}"
+        if not (rest.starts_with("add nsw i64 ") or rest.starts_with("sub nsw i64 ")): return ""
+        a := number_key(rest.after("i64 ").before(","))
+        b := number_key(rest.after(", "))
+        if a == "" or b == "": "" else: "({a} {rest[..<3]} {b})"
+
+    # The same number, worked out before the loop
+    number_before(code): text =
+        if code not in defined: return code
+        key := number_key(code)
+        if key in numbers: return numbers[key]
+        rest := defined[code]
+        numbers[key] = if rest.starts_with("load"): guard(rest) else: guard("{rest[..<12]}{number_before(rest.after("i64 ").before(","))}, {number_before(rest.after(", "))}")
+        numbers[key]
+
+    # The same list, found before the loop
+    list_before(code): QuickList =
+        key := list_key(code)
+        if key in lists: return lists[key]
+        place := code
+        if code in defined:
+            rest := defined[code]
+            if rest.starts_with("load"): place = guard(rest)
+            else:
+                given := inputs(defined[rest.after("i64 ").before(" to ")])
+                owner := list_before(given[0])
+                at := number_before(given[1])
+                must(guard("icmp ult i64 {at}, {owner.length}"))
+                place = guard("inttoptr i64 {guard("call i64 @\"rt_item\"(ptr {owner.code}, i64 {at})")} to ptr")
+        list := QuickList(place, guard("call i64 @\"rt_length\"(ptr {place})"))
+        if not changes_any and key not in changed: list.items = guard("call ptr @\"rt_items\"(ptr {place})")
+        lists[key] = list
+        list
+
+    # Whether the place can be checked before the loop, and what the length must be above
+    is_bounded(code, list_code) =
+        fact := fact_of(code)
+        has_low := least_of(fact) >= 0 or fact.bottom != "" and fact.bottom not in defined
+        has_high := most_of(fact) < 4294967296 or fact.top != "" and fact.top not in defined
+        if not has_low or not has_high: return false
+        list := list_before(list_code)
+        if least_of(fact) < 0: must(guard("icmp sge i64 {fact.bottom}, {-fact.under}"))
+        from := if most_of(fact) < 4294967296: "" else: fact.top
+        over := if from == "": most_of(fact) else: fact.over
+        list.needs[from] = max(list.needs.get(from, over), over)
+        true
+
+    quick_lines(last) =
+        new: [text] = []
+        facts = facts.copy()
+        whole_lists: {text: bool} = {}             # lists of whole numbers that must have items of 32 bits
+        for line in lines:
+            called_name := name_in(line)
+            kind := if called_name.has("_int"): "int" else: if called_name.has("_decimal"): "decimal" else: if called_name.has("_bool"): "bool" else: if called_name.has("_text"): "text" else: ""
+            is_get := called_name.starts_with("rt_at") or called_name.starts_with("rt_get") or called_name.starts_with("rt_item")
+            is_put := called_name.starts_with("rt_put") or called_name.starts_with("rt_set")
+            register := line.before(" = ").trim()
+            if is_get or is_put:
+                given := inputs(line)
+                key := list_key(given[0])
+                if key != "" and (called_name.starts_with("rt_item") or is_bounded(given[1], given[0])):
+                    list := list_before(given[0])
+                    if list.items == "" or kind == "text":      # only the check is left out
+                        if called_name.starts_with("rt_item"): new.add(line)
+                        else if is_get: new.add("    {register} = call i64 @\"{for_items("rt_item", {"" = "", "int" = "int", "decimal" = "float", "bool" = "bool", "text" = "text"}[kind])}\"(ptr {list.code}, i64 {given[1]})")
+                        else: new.add("    call void @\"rt_drop{if kind == "": "" else: "_{kind}"}\"(ptr {list.code}, i64 {given[1]}, i64 {given[2]})")
+                    else:
+                        type := {"" = "i64", "int" = "i32", "decimal" = "double", "bool" = "i8"}[kind]
+                        if kind == "int": whole_lists[key] = true
+                        place := fresh()
+                        new.add("    {place} = getelementptr {type}, ptr {list.items}, i64 {given[1]}")
+                        item := if kind == "": register else: fresh()
+                        if is_get:
+                            new.add("    {item} = load {type}, ptr {place}")
+                            if kind == "int": new.add("    {register} = sext i32 {item} to i64")
+                            if kind == "decimal": new.add("    {register} = bitcast double {item} to i64")
+                            if kind == "bool": new.add("    {register} = zext i8 {item} to i64")
+                            if kind == "int": facts[register] = Value("int", register, -2147483648, 2147483647)
+                        else:
+                            if kind == "": item = given[2]
+                            if kind == "int" or kind == "bool": new.add("    {item} = trunc i64 {given[2]} to {type}")
+                            if kind == "decimal": new.add("    {item} = bitcast i64 {given[2]} to double")
+                            new.add("    store {type} {item}, ptr {place}")
+                    gains += 1
+                    continue
+            if called_name == "rt_length":
+                key := list_key(inputs(line)[0])
+                if key != "" and key not in changed and not changes_any:
+                    new.add("    {register} = add i64 {list_before(inputs(line)[0]).length}, 0")
+                    continue
+            if called_name in ["rt_add", "rt_sub", "rt_mul"]:
+                given := inputs(line)
+                operator := {rt_add = "+", rt_sub = "-", rt_mul = "*"}[called_name]
+                a := fact_of(given[0])
+                b := fact_of(given[1])
+                result := range_after(operator, a, b)
+                if result.type == "int":
+                    new.add("    {register} = {called_name.after("rt_")} nsw i64 {given[0]}, {given[1]}")
+                    if is_known(result.least, result.most): facts[register] = Value("int", register, result.least, result.most)
+                    continue
+                if last != "" and operator == "+" and is_total(given[0], register) and is_small(given[1]):
+                    # A sum of at most 2^29 numbers of 32 bits, which starts far from the largest number
+                    total := guard("load i64, ptr {defined[given[0]].after(", ptr ")}")
+                    must(guard("icmp ult i64 {guard("add i64 {total}, 2305843009213693952")}, 4611686018427387904"))
+                    must(guard("icmp ult i64 {last}, 536870912"))
+                    new.add("    {register} = add nsw i64 {given[0]}, {given[1]}")
+                    gains += 1
+                    continue
+            new.add(line)
+        if gains == 0: return []
+        for key, list in lists:
+            for from, over in list.needs:
+                must(if from == "": guard("icmp ugt i64 {list.length}, {over}") else: guard("icmp sgt i64 {list.length}, {if over == 0: from else: guard("add i64 {from}, {over}")}"))
+            if key in whole_lists: must(guard("icmp eq i64 {guard("call i64 @\"rt_kind\"(ptr {list.code})")}, 2"))
+            if list.items != "":
+                for other in changed.keys(): must(guard("icmp ne ptr {list.code}, {found(other)}"))
+        guards.add("    br label %{label}.quick")
+        new.map(quick_name(it))
+
+    # The list with this key, for the ones that change
+    found(key) =
+        if key not in lists:
+            for line in lines:
+                if name_in(line).starts_with("rt_") and line.has("(ptr ") and list_key(inputs(line)[0]) == key: ignored := list_before(inputs(line)[0])
+        lists[key].code
+
+    # Whether total + x goes back to where total came from, and nothing else goes there
+    is_total(total, sum) =
+        rest := defined.get(total, "")
+        if not rest.starts_with("load i64, ptr "): return false
+        place := rest.after(", ptr ")
+        if place in defined: return false
+        stores := lines.where(it.starts_with("    store ") and it.ends_with(", ptr {place}"))
+        stores.length == 1 and stores[0].has("i64 {sum},") and lines[0].starts_with("for")
+
+    # The line with new names for its registers and labels, as the first version has them too
+    quick_name(line) =
+        if line.ends_with(":"): return "{line[..-2]}.quick:"
+        new := ""
+        rest := line
+        while rest.has("%"):
+            start := rest.find("%")
+            end := start + 1
+            while end < rest.length and rest[end] not in " ,)": end++
+            word := rest[start..<end]
+            new += rest[..<end]
+            if word in defined or word.starts_with("%q{label}.") and not guards.any(it.starts_with("    {word} = ")) or lines.any(it == "{word[1..]}:"): new += ".quick"
+            rest = rest[end..]
+        new + rest
 
 # A loop that is being written, and where break and continue go
 model Exit:
@@ -1964,6 +2324,29 @@ find_names(nodes: [Node], names: {text: bool}) =
         else: find_names(node.parts, names)
         find_names(node.body, names)
         find_names(node.other, names)
+
+# The names that a function has from outside: not its inputs, and not the variables that it makes itself
+find_outside_names(function: Function, names: {text: bool}) =
+    own: {text: bool} = {}
+    find_assigned(function.body, own)
+    for input in function.inputs: own[input.name] = true
+    found: {text: bool} = {}
+    find_free_names(function.body, found)
+    for name in found.keys():
+        if name not in own: names[name] = true
+
+# Like find_names, without the inputs of small functions
+find_free_names(nodes: [Node], names: {text: bool}) =
+    for node in nodes:
+        if node.kind in ["name", "call"]: names[node.name] = true
+        if node.kind == "lambda":
+            inner: {text: bool} = {}
+            find_free_names(SMALL_FUNCTIONS[node.type].body, inner)
+            for name in inner.keys():
+                if not SMALL_FUNCTIONS[node.type].inputs.any(x => x.name == name): names[name] = true
+        else: find_free_names(node.parts, names)
+        find_free_names(node.body, names)
+        find_free_names(node.other, names)
 
 # The functions of a model that make a + b, a - b, a * b and a / b work
 MODEL_SIGNS := {"+" = "plus", "-" = "minus", "*" = "times", "/" = "divided"}
@@ -2160,6 +2543,7 @@ model Compiler:
     made: {text: bool} = {}                     # closures made in this pass
     read_by_functions: {text: bool} = {}
     comparers: {text: bool} = {}                # types of the items in heaps
+    samers: {text: bool} = {}                   # models that are compared with ==
     made_before: {text: bool} = {}              # and in the one before
     output: [text] = []
     texts: {text: text} = {}
@@ -2171,6 +2555,12 @@ model Compiler:
     swapped: text = ""                          # "i, part" for a loop such as for part, i in parts: which has them the wrong way round
     undecided: bool = false                     # whether m[a][1] = x was seen, where m[a] can still be a list or a map
     decides: bool = false                       # whether this pass takes such an m[a] for a map: nothing else said more
+    known_numbers: {text: Value} = {}             # the constants of the main program that are numbers, such as SIZE :: 200
+    ranges: {text: Range} = {}                  # of variables, inputs and results, as found in the pass before
+    new_ranges: {text: Range} = {}              # and in this one
+    quickens: bool = false                      # see quicken
+    is_quiet: bool = false                      # see both_ways
+    overflows: [text] = []
 
     check_types() =
         for name, item in models:
@@ -2191,7 +2581,7 @@ model Compiler:
         if is_maybe(type):
             if not (type[0..-2] in models): mistake(at, "only a model can be \"or nothing\", not {a(type[0..-2])}")
             return
-        if is_map(type) and not (key_type(type) in ["int", "text"]): mistake(at, "the keys of a map must be int or text")
+        if is_map(type) and not can_be_key(key_type(type)): mistake(at, "the keys of a map must be int, text or a tuple of them")
         if type in TUPLES:
             for part in TUPLES[type]: check_type(part, at)
         else if is_list(type) or is_map(type): check_type(item_type(type), at)
@@ -2212,15 +2602,25 @@ model Compiler:
     compile() =
         check_types()
         for name, function in functions:
-            if not function.standard: find_names(function.body, read_by_functions)
+            if not function.standard: find_outside_names(function, read_by_functions)
         for name, item in models:
             for method_name, method in item.methods:
-                if not method.standard: find_names(method.body, read_by_functions)
-        for test in tests: find_names(test.body, read_by_functions)
+                if not method.standard: find_outside_names(method, read_by_functions)
+        for test in tests: find_outside_names(test, read_by_functions)
+        for node in body.where(it.kind == "set" and it.name == "::" and it.type == "" and it.parts[0].kind == "name"):
+            value := fixed_number(node.parts[1])
+            if value.type != UNKNOWN: known_numbers[node.parts[0].name] = value
         before := ""
         after := "start"
-        while before != after or undecided and not decides:
+        # When the types are known, a few more passes find out how large the whole numbers can be. The first of them starts
+        # from nothing, and each one only uses what was true in the one before, so what it finds is true as well.
+        rounds := 0
+        while before != after or undecided and not decides or rounds < 4:
+            rounds = if before == after and not (undecided and not decides): rounds + 1 else: 0
+            ranges = if rounds > 1: new_ranges else: {}
+            new_ranges = {}
             decides = before == after
+            quickens = rounds == 4                 # only in the last pass
             undecided = false
             before = after
             done = {}
@@ -2228,6 +2628,7 @@ model Compiler:
             made_before = made
             made = {}
             comparers = {}
+            samers = {}
             plentiful = {}
             output = []
             texts = {}
@@ -2241,6 +2642,7 @@ model Compiler:
                 if instance.result == "bool": mistake(test.body[-1].line, "this result is not used; put it in check(...)")
                 emit("call void @rt_test(ptr {constant(test.name).code}, ptr @\"{instance.full_name}\")")
             write_comparers()
+            write_samers()
             if uses_models: write_defaults()
             after = state()
         assemble()
@@ -2330,6 +2732,24 @@ model Compiler:
         output.add_all(scope.lines)
         output.add("    ret ptr null\n}\n")
         scope = outer
+
+    # The number that 200, SIZE - 1 or 0.5 is, if that is known before the program runs. LLVM divides by a known number
+    # with a multiplication.
+    fixed_number(node: Node) =
+        if node.kind == "decimal" or node.kind == "number" and node.name.length < 19:
+            return Value(if node.kind == "number": "int" else: "float", node.name)
+        if node.kind == "name": return known_numbers.get(node.name, unknown())
+        if node.kind == "negative":
+            value := fixed_number(node.parts[0])
+            return if value.type == "int" and not value.code.starts_with("-"): Value("int", "-{value.code}") else: unknown()
+        if node.kind != "binary" or not (node.name in ["+", "-", "*", "//", "%"]): return unknown()
+        first := fixed_number(node.parts[0])
+        second := fixed_number(node.parts[1])
+        if first.type != "int" or second.type != "int" or first.code.length > 9 or second.code.length > 9: return unknown()
+        a := int(first.code)
+        b := int(second.code)
+        if b == 0 and node.name in ["//", "%"]: return unknown()
+        Value("int", text(if node.name == "+": a + b else: if node.name == "-": a - b else: if node.name == "*": a * b else: if node.name == "//": a // b else: a % b))
 
     declare(name, type) = "    %\"v_{name}\" = alloca {llvm_type(type)}"
 
@@ -2591,8 +3011,8 @@ model Compiler:
     map_at(place: Place, at) =
         if place.where != "map" or not is_map(place.type): return take(place, at)
         type := item_type(place.type)
-        text_keys := if key_type(place.type) == "text": 1 else: 0
-        pointers := if text_keys == 1 or type == UNKNOWN or is_pointer(type): 1 else: 0
+        text_keys := key_code(key_type(place.type))
+        pointers := if text_keys > 0 or type == UNKNOWN or is_pointer(type): 1 else: 0
         call(place.type, "rt_map_map", [place.owner, place.position, whole(text_keys), whole(pointers)])
 
     # The owner of something that is changed. In counts[a][b] += 1, counts[a] starts as an empty map.
@@ -2616,7 +3036,7 @@ model Compiler:
         position := expression(target.parts[1], UNKNOWN)
         needs_value(position, target.line)
         if owner.type == UNKNOWN:
-            decide(target.parts[0], position.type, position.type == "text")
+            decide(target.parts[0], position.type, position.type == "text" or is_tuple(position.type))
             return Place(UNKNOWN, "", owner)
         if is_list(owner.type):
             if not (position.type in ["int", UNKNOWN]):
@@ -2631,7 +3051,7 @@ model Compiler:
     # In m[a][b] = x, m[a] is a map if b is text. Otherwise it could be a list or a model that is put there further on,
     # so it is a map only if nothing says so.
     decide(owner: Node, key, is_sure) =
-        if not (owner.kind in ["index", "field"]) or not (key in ["int", "text"]): return
+        if not (owner.kind in ["index", "field"]) or not can_be_key(key): return
         if is_sure or decides: refine(owner, "\{{key}: {UNKNOWN}\}")
         else: undecided = true
 
@@ -2753,11 +3173,12 @@ model Compiler:
             looking = false
             if (is_list(place.type) or is_map(place.type)) and starts_unused(place.position.type):
                 item := item_type(place.type)
-                kind := if is_list(place.type): list_kind(item) else: 8 + (if has_text_keys(place.type): 1 else: 0) + (if has_text_keys(place.type) or is_pointer(item): 2 else: 0)
+                kind := if is_list(place.type): list_kind(item) else: 8 + (if has_text_keys(place.type): 1 else: 0) + (if has_text_keys(place.type) or is_pointer(key_type(place.type)) or is_pointer(item): 2 else: 0) + (if is_tuple(key_type(place.type)): key_code(key_type(place.type)) << 8 else: 0)
                 call(place.type, if only_look: "rt_seen" else: "rt_filled", [place.owner, whole(kind)])
             else: load(place.type, place.owner.code)
         else:
-            from_item(call_at("int", if place.where == "list": for_items("rt_get", place.type) else: "rt_map_get", [place.owner, place.position], at), place.type)
+            name := if place.where == "map": "rt_map_get" else: for_items(if least_of(place.position) >= 0: "rt_at" else: "rt_get", place.type)
+            from_item(call_at("int", name, [place.owner, place.position], at), place.type)
 
     put(target: Node, place: Place, value: Value, at) =
         if place.where == "list": refine(target.parts[0], "[{value.type}]")
@@ -2773,7 +3194,7 @@ model Compiler:
         if place.type != UNKNOWN and not accepts(place.type, value.type):
             mistake(at, "this holds {a(place.type)}, so it cannot become {a(value.type)}")
         new := convert(value, place.type, if place.where == "field": target.name else: "the new item", at)
-        if place.where == "list": call_at("Nothing", for_items("rt_set", place.type), [place.owner, place.position, to_item(new)], at)
+        if place.where == "list": call_at("Nothing", for_items(if least_of(place.position) >= 0: "rt_put" else: "rt_set", place.type), [place.owner, place.position, to_item(new)], at)
         if place.where == "map": call("Nothing", "rt_map_set", [place.owner, place.position, to_item(new)])
         if place.where == "field":
             owner := place.position
@@ -2824,8 +3245,8 @@ model Compiler:
 
     map_key(type, value: Value, at) =
         wanted := key_type(type)
-        if not (value.type in ["int", "text", UNKNOWN]):
-            mistake(at, "the key of a map must be a whole number or text, not {a(value.type)}")
+        if value.type != UNKNOWN and not can_be_key(value.type):
+            mistake(at, "the key of a map must be a whole number, text or a tuple of them, not {a(value.type)}")
         if wanted == UNKNOWN: return value
         if join_types(wanted, value.type) != wanted:
             mistake(at, "the keys of this map are {a(wanted)}, not {a(value.type)}")
@@ -2843,6 +3264,7 @@ model Compiler:
         if new == "": mistake(at, "\"{name}\" of the main program holds {a(old)}, so it cannot become {a(value.type)}")
         if new == UNKNOWN or new == NEVER: return
         main_types[name] = new
+        note(" {name}", value)
         keep(convert(value, new), "@\"g_{name}\"")
 
     store(name, given: Value, at) =
@@ -2861,9 +3283,28 @@ model Compiler:
                 if both == "": mistake(at, "\"{name}\" holds {a(kept_types[key])} in another call, so it cannot become {a(new)}")
                 kept_types[key] = both
             scope.types[name] = new
+            note(range_name(name), value)
             keep(convert(value, new), variable(name))
             not_alone(name)
         scope.defined[name] = true
+
+    range_name(name) = if name in scope.kept: "kept {scope.kept[name]}" else: "{if scope.function == "": "" else: scope.version} {name}"
+
+    # Remembers that this name can have this value
+    note(name, value: Value) =
+        if value.type in ["float", "text"] or is_list(value.type): return
+        if not (name in new_ranges):
+            # what belongs to no single call is 0 before its first value
+            new_ranges[name] = if name.starts_with(" ") or name.starts_with("kept "): Range(0, 0) else: Range()
+        new_ranges[name].include(if value.type == "int": value else: Value("int"), name)
+
+    # value, with what the pass before found out about this name
+    ranged(value: Value, name) =
+        if value.type != "int": return value
+        value.of = name
+        if not (name in ranges): return value
+        range := ranges[name].settled()
+        with_range(value, range.least, range.most)
 
     variable(name) =
         if name in scope.kept: "@\"k_{scope.kept[name]}\""
@@ -2881,8 +3322,26 @@ model Compiler:
         loop_block(node.body, way_out)
         scope.defined = before
         jump("while{n}")
+        quicken("while{n}", "")
         label("end{n}")
         test.kind == "boolean" and test.name == "true" and not way_out.is_used
+
+    # A loop without another loop in it gets a second version, for when all places in its lists are there. That is checked
+    # once before it starts, and then the second version leaves out the checks, so LLVM can do several items at once. The
+    # first version is still there for when a place could be missing.
+    # name: the label that the loop goes back to. last: the last number of a loop over a range, or "".
+    quicken(name, last) =
+        if not quickens: return
+        start := scope.lines.length - 1
+        while start > 0 and scope.lines[start] != "{name}:": start -= 1
+        if start < 1 or scope.lines.length - start > 300 or scope.lines[start - 1] != "    br label %{name}": return
+        loop := QuickLoop(name, scope.lines[start..], FACTS)
+        if not loop.can_be_quick(): return
+        quick := loop.quick_lines(last)
+        if not quick: return
+        scope.lines.remove_at(start - 1)
+        for j, code in loop.guards: scope.lines.insert(start - 1 + j, code)
+        scope.lines.add_all(quick)
 
     loop_block(body: [Node], way_out: Exit) =
         scope.exits.add(way_out)
@@ -2970,7 +3429,7 @@ model Compiler:
         last := if range.flag: high else: produce("int", "sub i64 {high.code}, 1")
         jump("for{n}")
         label("for{n}")
-        Loop(n, [load("int", counter), last, Value("text", counter)])
+        Loop(n, [as_counter(load("int", counter), low, Value("int", last.code, NO_LEAST, if range.flag or most_of(high) == NO_MOST: most_of(high) else: most_of(high) - 1)), last, Value("text", counter)])
 
     # 10..1 by -1: counts how many numbers are left, so it can never go past the largest or smallest number.
     start_steps(range: Node, at) =
@@ -2984,7 +3443,8 @@ model Compiler:
         label("start{n}")
         jump("for{n}")
         label("for{n}")
-        Loop(n, [load("int", counter), Value("text", left), Value("text", counter), inputs[2]])
+        now := with_range(load("int", counter), min(least_of(inputs[0]), least_of(inputs[1])), max(most_of(inputs[0]), most_of(inputs[1])))
+        Loop(n, [now, Value("text", left), Value("text", counter), inputs[2]])
 
     # The start, the end, the step, and whether the end is included
     range_inputs(range: Node, at) =
@@ -2992,7 +3452,7 @@ model Compiler:
         for part in range.parts:
             value := expression(part, UNKNOWN)
             if not (value.type in ["int", UNKNOWN]): mistake(at, "a range like this needs whole numbers, not {a(value.type)}")
-            inputs.add(Value("int", value.code))
+            inputs.add(Value("int", value.code, value.least, value.most))
         if inputs.length == 2: inputs.add(whole(1))
         inputs.add(whole(if range.flag: 1 else: 0))
         inputs
@@ -3014,6 +3474,7 @@ model Compiler:
         label("next{n}")
         keep(produce("int", "add i64 {now.code}, 1"), counter)
         jump("for{n}")
+        quicken("for{n}", loop.values[1].code)
         label("end{n}")
 
     # Goes through a list, a map or the characters of a text. Two names get the position and item, or the key and value.
@@ -3065,12 +3526,14 @@ model Compiler:
             key := from_item(call("int", "rt_map_key", [items, place]), key_type(items.type))
             if names == 1: return Loop(n, [key])
             return Loop(n, [key, from_item(call("int", "rt_map_value", [items, place]), item_type(items.type))])
+        place = with_range(place, 0, 4294967295)
         item := from_item(call("int", for_items("rt_item", item_type(items.type)), [items, place]), item_type(items.type))
         Loop(n, if names == 1: [item] else: [place, item])
 
     end_each(loop: Loop) =
         if loop.name == "": return
         jump("each{loop.name}")
+        quicken("each{loop.name}", "")
         label("end{loop.name}")
 
     return_value(node: Node) =
@@ -3104,6 +3567,7 @@ model Compiler:
     # In a function that gives a Response somewhere, everything else that it gives becomes one too.
     give(given: Value) =
         scope.returns[if scope.written == "": given.type else: scope.written] = true
+        note("{scope.version} >", given)
         value := if scope.result == "Response": as_response(given, line) else: given
         if scope.tries.length > 0:
             if not (scope.result in ["Nothing", NEVER]):
@@ -3221,8 +3685,30 @@ model Compiler:
             for name in scope.defined.keys():
                 if not (name in first_defined): scope.defined.remove(name)
 
+    # The name that a statement such as x = a + 1 or x += 1 gives a number, or ""
+    simple_target(nodes: [Node]) =
+        if nodes.length != 1: return ""
+        node := nodes[0]
+        if node.type != "" or node.flag or not (node.kind == "set" and node.name == "" or node.kind == "change"): return ""
+        if node.parts[0].kind != "name": return ""
+        name := node.parts[0].name
+        if name in scope.renamed or steps_of(node.parts[0]) > 0: return ""
+        if steps_of(simple_result(node)) > 3: return ""
+        name
+
+    simple_result(node: Node) = if node.kind == "set": node.parts[1] else: Node("binary", node.line, node.name, node.parts)
+
     choose(node: Node, tail) =
-        test := condition(node.parts[0], node.line, "the \"if\" test")
+        name := if tail: "" else: simple_target(node.body)
+        if name != "" and (not node.flag or simple_target(node.other) == name):
+            yes := simple_result(node.body[0])
+            no := if node.flag: simple_result(node.other[0]) else: node.body[0].parts[0]
+            if steps_of(yes) + steps_of(no) <= 4:
+                test := condition(node.parts[0], node.line, "the \"if\" test")
+                value := both_ways(test, yes, no, node.body[0].line)
+                if value.type != UNKNOWN: store(name, value, node.line)
+                return false
+        test = condition(node.parts[0], node.line, "the \"if\" test")
         before := scope.defined.copy()
         n := fresh()
         branch(test, "yes{n}", "no{n}")
@@ -3359,6 +3845,7 @@ model Compiler:
     # A function in the standard library is also given the line that calls it, for its mistakes.
     call_version(instance: Instance, values: [Value], at) =
         all := values
+        for j, value in values: note("{instance.full_name} <{j}", value)
         if instance.standard:
             all = values.copy()
             all.add(Value(" line", if scope.line_code != "": scope.line_code else: "{at}"))
@@ -3366,7 +3853,7 @@ model Compiler:
             call("Nothing", instance.full_name, all)
             leave("unreachable")
             return never()
-        result := call(instance.result, instance.full_name, all)
+        result := ranged(call(instance.result, instance.full_name, all), "{instance.full_name} >")
         # The main program calls this once. LLVM would make the function a part of it, and then the main program can go on
         # holding lists that only the function needed, which keeps them in memory.
         if instance.has_loop and scope.function == "" and not scope.exits: scope.lines[-1] += " noinline"
@@ -3627,6 +4114,8 @@ model Compiler:
     compile_function(function: Function, types: [text], instance: Instance, full_name) =
         outer := scope
         outer_line := line
+        outer_facts := FACTS
+        FACTS = {}
         scope = Scope(function.name, function.owner, instance.types, instance.result)
         scope.version = full_name
         scope.written = function.result
@@ -3645,7 +4134,9 @@ model Compiler:
             scope.defined[name] = true
             scope.types[name] = join_types(scope.types.get(name, UNKNOWN), types[j])
             # a whole-number input that later becomes a decimal is converted here
-            keep(convert(Value(types[j], "%\"p_{name}\""), scope.types[name]), "%\"v_{name}\"")
+            input := ranged(Value(types[j], "%\"p_{name}\""), "{full_name} <{j}")
+            note(range_name(name), input)
+            keep(convert(input, scope.types[name]), "%\"v_{name}\"")
             not_alone(name)
         if not block(function.body, function.result != "Nothing"):
             if not (function.result in ["", "Nothing"]): mistake(function.line, "\"{shown_name()}\" must give {a(function.result)}, but it can end without giving a value")
@@ -3673,6 +4164,7 @@ model Compiler:
         output.add_all(scope.slots)
         output.add_all(scope.lines)
         output.add("}\n")
+        FACTS = outer_facts
         scope = outer
         line = outer_line
 
@@ -3765,9 +4257,18 @@ model Compiler:
     new_tuple(type, given: [Value]) =
         types := TUPLES[type]
         values := given.map((j, x) => convert(x, types[j]))
+        if is_packed(type):
+            items := values.map(to_item(it))
+            return Value(type, call("text", if types.length == 2: "rt_pair" else: "rt_triple", items).code)
         new := new_model(type, values.length, types.any(is_pointer(it) or it == UNKNOWN))
         for j, value in values: keep(value, field_address(new, j))
         new
+
+    # The value at a place of a tuple
+    tuple_part(tuple: Value, place) =
+        types := TUPLES[tuple.type]
+        if not is_packed(tuple.type): return load(types[place], field_address(tuple, place))
+        from_item(call("int", if types.length == 2: "rt_of_pair" else: "rt_of_triple", [Value("text", tuple.code), whole(place)]), types[place])
 
     # An empty list or map in a variable gets its type from the place that it is used in.
     as_wanted(node: Node, value: Value, wanted) =
@@ -3826,7 +4327,8 @@ model Compiler:
             if not (name in scope.defined): mistake(node.line, "\"{name}\" may not have a value yet")
             type := scope.types.get(name, UNKNOWN)
             if type == UNKNOWN: return unknown()
-            value := load(type, variable(name))
+            if scope.function == "" and name in known_numbers and type == known_numbers[name].type: return known_numbers[name]
+            value := ranged(load(type, variable(name)), range_name(name))
             if not only_peek: not_alone(name)
             return value
         if name in main.locals:
@@ -3834,7 +4336,8 @@ model Compiler:
                 mistake(node.line, "\"{name}\" may not have a value yet when \"{scope.function}\" is called")
             shared[name] = true
             type = main_types.get(name, UNKNOWN)
-            return if type == UNKNOWN: unknown() else: load(type, "@\"g_{name}\"")
+            if name in known_numbers and type == known_numbers[name].type: return known_numbers[name]
+            return if type == UNKNOWN: unknown() else: ranged(load(type, "@\"g_{name}\""), " {name}")
         if name in functions: return named_value(name)
         if name in skipped:
             mistake(node.line, "\"{name}\" belongs to a main program that does not run now; give it a fixed value with :: to use it here")
@@ -3883,8 +4386,8 @@ model Compiler:
                 type = joined
                 values.add(value)
         if type == NEVER: type = UNKNOWN
-        pointers := if key == "text" or type == UNKNOWN or is_pointer(type): 1 else: 0
-        result := call("\{{key}: {type}\}", "rt_map", [whole(if key == "text": 1 else: 0), whole(pointers)])
+        pointers := if key_code(key) > 0 or type == UNKNOWN or is_pointer(type): 1 else: 0
+        result := call("\{{key}: {type}\}", "rt_map", [whole(key_code(key)), whole(pointers)])
         for j in 0..<values.length // 2:
             call("Nothing", "rt_map_set", [result, to_item(values[j * 2]), to_item(convert(values[j * 2 + 1], type))])
         result
@@ -3901,8 +4404,8 @@ model Compiler:
         peeking = false
         needs_value(owner, node.line)
         if node.name == "length":
-            if owner.type == "text": return call("int", "rt_text_length", [owner])
-            if is_list(owner.type): return call("int", "rt_length", [owner])
+            if owner.type == "text": return with_range(call("int", "rt_text_length", [owner]), 0, WIDE // 65536)
+            if is_list(owner.type): return with_range(call("int", "rt_length", [owner]), 0, 4294967295)
             if is_map(owner.type): return call("int", "rt_map_length", [owner])
         # numbers.sum and name.upper are short for numbers.sum() and name.upper()
         if node.name in (if is_list(owner.type): BARE_LIST else: if owner.type == "text": BARE_TEXT else: []):
@@ -3926,6 +4429,7 @@ model Compiler:
             fields := models[owner.type].fields
             j := int(node.parts[1].name)
             if j >= fields.length: mistake(node.line, "{a(owner.type)} has only {fields.length} {if is_tuple(owner.type): "value" else: "field"}{plural(fields.length)}")
+            if is_packed(owner.type): return tuple_part(owner, j)
             return take(field_place(owner, fields[j].name, node.line), node.line)
         if not_yet(owner.type): return unknown()
         if owner.type != "text" and owner.type != UNKNOWN and not is_list(owner.type) and not is_map(owner.type):
@@ -4061,6 +4565,11 @@ model Compiler:
 
     # How the support code should compare two items
     order(type, at) =
+        if is_tuple(type):                             # the address of a function that compares them
+            for part in TUPLES[type]:
+                if part not in ["int", "float", "text", "bool", UNKNOWN]: mistake(at, "tuples can only be compared if they hold numbers, text, true or false, not {a(part)}")
+            comparers[type] = true
+            return produce("int", "ptrtoint ptr @\"order {type}\" to i64")
         if is_pointer(type) and type != "text": mistake(at, "cannot compare {a(type)} here")
         whole(if type == "float": 1 else: if type == "text": 2 else: 0)
 
@@ -4080,6 +4589,9 @@ model Compiler:
         for type in comparers.keys():
             fields := if type in models: models[type].fields.map(.type) else: [type]
             output.add("define internal i64 @\"order {type}\"(i64 %a, i64 %b) \{")
+            if is_packed(type):
+                output.add("    %order = call i64 @rt_order_packed(i64 %a, i64 %b, i64 {TUPLES[type].length})\n    ret i64 %order\n}\n")
+                continue
             if type in models:
                 output.add("    %one = inttoptr i64 %a to ptr")
                 output.add("    %two = inttoptr i64 %b to ptr")
@@ -4156,8 +4668,8 @@ model Compiler:
         if name == "reverse": return call(owner.type, "rt_list_reverse", [owner])
         if name == "unique":
             if type == UNKNOWN: return unknown()
-            if type not in ["int", "text"]: mistake(at, "unique needs whole numbers or text, not {a(type)}; .by(.name) keeps one item for each name")
-            return call(owner.type, "rt_map_keys", [call("\{{type}: int\}", "rt_list_count", [owner, whole(if type == "text": 1 else: 0)])])
+            if not can_be_key(type): mistake(at, "unique needs whole numbers, text or tuples of them, not {a(type)}; .by(.name) keeps one item for each name")
+            return call(owner.type, "rt_map_keys", [call("\{{type}: int\}", "rt_list_count", [owner, whole(key_code(type))])])
         if name == "flat":
             if type == UNKNOWN: return unknown()
             if not is_list(type): mistake(at, "flat needs a list of lists, not {a(owner.type)}")
@@ -4209,10 +4721,10 @@ model Compiler:
             return from_item(call_at("int", "rt_list_best", [owner, keys, order(kind, at), whole(if name == "min": -1 else: 1)], at), type)
         if name == "count" and keys.type == "int": return keys
         if name == "count" and kind == "bool": return call("int", "rt_count_true", [keys])
-        if not (kind in ["int", "text", UNKNOWN]): mistake(at, "{name} needs whole numbers or text, not {a(kind)}{if name == "count": "; .length gives the number of items" else: ""}")
-        has_text := whole(if kind == "text": 1 else: 0)
+        if kind != UNKNOWN and not can_be_key(kind): mistake(at, "{name} needs whole numbers, text or tuples of them, not {a(kind)}{if name == "count": "; .length gives the number of items" else: ""}")
+        has_text := whole(key_code(kind))
         if name == "count": return call("\{{kind}: int\}", "rt_list_count", [keys, has_text])
-        if name == "by": return call("\{{kind}: {type}\}", "rt_list_by", [owner, keys, has_text, whole(if kind == "text" or is_pointer(type) or type == UNKNOWN: 1 else: 0)])
+        if name == "by": return call("\{{kind}: {type}\}", "rt_list_by", [owner, keys, has_text, whole(if key_code(kind) > 0 or is_pointer(type) or type == UNKNOWN: 1 else: 0)])
         call("\{{kind}: {owner.type}\}", "rt_list_group", [owner, keys, has_text])
 
     # min(a, b) and max(a, b)
@@ -4227,13 +4739,16 @@ model Compiler:
         type := UNKNOWN
         for value in values:
             joined := join_types(type, value.type)
-            if not (joined in ["int", "float", "text", UNKNOWN] or is_clock(joined)): mistake(at, "{node.name} cannot compare {a(type)} with {a(value.type)}")
+            if not (joined in ["int", "float", "text", UNKNOWN] or is_clock(joined) or is_tuple(joined)): mistake(at, "{node.name} cannot compare {a(type)} with {a(value.type)}")
             type = joined
         if type == UNKNOWN: return unknown()
         result := convert(values[0], type)
         for value in values[1..]:
             other := convert(value, type)
             sides := if is_clock(type): [stamp(other, at), stamp(result, at)] else: [other, result]
+            if is_tuple(type):
+                ignored := order(type, at)
+                sides = [call("int", "order {type}", sides.map(to_item(it))), whole(0)]
             test := compare(if node.name == "min": "<" else: ">", sides[0], sides[1])
             result = produce(type, "select i1 {test.code}, {llvm_type(type)} {other.code}, {llvm_type(type)} {result.code}")
         result
@@ -4269,8 +4784,17 @@ model Compiler:
         held := nothing()
         is_simple := arguments.length == 1
         if is_simple: is_simple = arguments[0].kind == "lambda" and arguments[0].flag
+        is_each := false
         if arguments.length == 1 and not is_simple:
+            # (1..5).map(random(1, 6)): a value that is worked out again for each item. It is compiled here first, to see
+            # whether it gives a function instead.
+            outer := scope.lines
+            scope.lines = []
             held = expression(arguments[0], UNKNOWN)
+            is_each = name in ["map", "count", "where", "any", "all", "sum"] and arguments[0].kind not in ["name", "field", "lambda"] and held.type not in [UNKNOWN, NEVER, "Nothing"] and not is_function(held.type)
+            if not is_each: outer.add_all(scope.lines)
+            scope.lines = outer
+        if arguments.length == 1 and not is_simple and not is_each:
             if not is_function(held.type) and held.type != UNKNOWN: mistake(at, "{name} needs a function, such as x => x * 2")
         # items.map((i, item) => ...): the position comes first, as in a loop
         number_of := if is_function(held.type): held.type[2..] else: ""
@@ -4294,6 +4818,9 @@ model Compiler:
             scope.renamed[arguments[0].name] = item
             value = expression(arguments[0].parts[0], UNKNOWN)
             scope.renamed = before
+            needs_value(value, at)
+        else if is_each:
+            value = expression(arguments[0], UNKNOWN)
             needs_value(value, at)
         else if arguments.length == 1:
             value = call_held(held, if with_position: loop.values else: [item], [], at)
@@ -4455,6 +4982,9 @@ model Compiler:
         type := join_types(left.type, right.type)
         is_equal := node.name == "==" or node.name == "!="
         with_nothing := is_equal and is_maybe(type) and (left.type == "nothing" or right.type == "nothing")
+        if is_equal and has_quick_same(type):
+            same := same_values(type, to_item(convert(left, type)), to_item(convert(right, type)), [left.code, right.code])
+            if same.type != UNKNOWN: return if node.name == "==": same else: produce("bool", "xor i1 {same.code}, true")
         if is_equal and is_pointer(type) and type != "text" and not with_nothing and can_be_same(type):
             same := as_test(call("int", "rt_same", [to_item(convert(left, type)), to_item(convert(right, type)), constant(described(type))]))
             return if node.name == "==": same else: produce("bool", "xor i1 {same.code}, true")
@@ -4467,6 +4997,46 @@ model Compiler:
         if type == "" or type == "bool" and not is_equal or is_pointer(type) and type != "text" and not with_nothing:
             mistake(node.line, "cannot compare {a(left.type)} with {a(right.type)} using {node.name}")
         compare(node.name, convert(left, type), convert(right, type))
+
+    # Whether == for this type takes only a few instructions: the cases of a model, and tuples and models with only
+    # numbers, text, true and false
+    has_quick_same(type) =
+        if type not in models: return false
+        if models[type].cases: return true
+        models[type].fields.length in 1..8 and models[type].fields.all(it.type in ["int", "float", "text", "bool"])
+
+    # codes: how the two values are written. A case without fields is a constant.
+    same_values(type, a: Value, b: Value, codes: [text]) =
+        if not models[type].cases:
+            samers[type] = true
+            return as_test(call("int", "same {type}", [a, b]))
+        if models[type].cases.any(.fields.length > 0) and not codes.any(it.starts_with("@\"case ")): return unknown()
+        sides := [a, b].map(produce("int", "load i64, ptr {produce("text", "inttoptr i64 {it.code} to ptr").code}"))
+        compare("==", sides[0], sides[1])
+
+    write_samers() =
+        for type in samers.keys():
+            output.add("define internal i64 @\"same {type}\"(i64 %a, i64 %b) \{")
+            if is_packed(type):
+                output.add("    %order = call i64 @rt_order_packed(i64 %a, i64 %b, i64 {TUPLES[type].length})\n    %same = icmp eq i64 %order, 0\n    %result = zext i1 %same to i64\n    ret i64 %result\n}\n")
+                continue
+            output.add("    %one = inttoptr i64 %a to ptr")
+            output.add("    %two = inttoptr i64 %b to ptr")
+            for j, field in models[type].fields:
+                item := if field.type == "float": "double" else: if field.type == "bool": "i8" else: "i64"
+                for side in ["one", "two"]:
+                    output.add("    %{side}{j} = getelementptr i64, ptr %{side}, i64 {j}")
+                    output.add("    %{side}item{j} = load {item}, ptr %{side}{j}")
+                if field.type == "text":
+                    for side in ["one", "two"]: output.add("    %{side}text{j} = inttoptr i64 %{side}item{j} to ptr")
+                    output.add("    %equal{j} = call i64 @rt_equal(ptr %onetext{j}, ptr %twotext{j})")
+                    output.add("    %is{j} = icmp ne i64 %equal{j}, 0")
+                else: output.add("    %is{j} = {if item == "double": "fcmp oeq" else: "icmp eq"} {item} %oneitem{j}, %twoitem{j}")
+                output.add("    br i1 %is{j}, label %next{j}, label %other")
+                output.add("next{j}:")
+            output.add("    ret i64 1")
+            output.add("other:")
+            output.add("    ret i64 0\n}\n")
 
     compare(operator, left: Value, right: Value) =
         word := {"==" = "eq", "!=" = "ne", "<" = "lt", "<=" = "le", ">" = "gt", ">=" = "ge"}[operator]
@@ -4552,15 +5122,55 @@ model Compiler:
             if operator == ">>": return call_at(type, "rt_shift_right", [left, right], at)
             return produce(type, "{{"|" = "or", "^" = "xor", "&" = "and"}[operator]} i64 {left.code}, {right.code}")
         if type == "int":
-            # n // 2, n % 8: one instruction, as these round down like // and %
-            power := if operator in ["//", "%"]: power_of_two(right.code) else: -1
-            if power >= 0:
-                return produce(type, if operator == "//": "ashr i64 {left.code}, {power}" else: "and i64 {left.code}, {(1 << power) - 1}")
+            fitting := whole_values(operator, left, right)
+            if fitting.type != UNKNOWN: return fitting
+            # 3 * n: n is checked against the largest number that this can be done with, beside the multiplication, which is
+            # then as fast as without a check
+            if operator == "*" and (is_small_number(left.code) or is_small_number(right.code)):
+                factor := if is_small_number(left.code): left.code else: right.code
+                value := if is_small_number(left.code): right.code else: left.code
+                most := 9223372036854775807 // int(factor)
+                moved := produce(type, "add i64 {value}, {most}")
+                too_large := produce("bool", "icmp ugt i64 {moved.code}, {most * 2}")
+                if is_quiet: overflows.add(too_large.code)
+                else: stop_if_too_large(too_large, at)
+                return produce(type, "mul i64 {value}, {factor}")
+            if is_quiet:
+                both := "%t{fresh()}"
+                emit("{both} = call \{i64, i1\} @llvm.{{"+" = "sadd", "-" = "ssub", "*" = "smul"}[operator]}.with.overflow.i64(i64 {left.code}, i64 {right.code})")
+                overflows.add(produce("bool", "extractvalue \{i64, i1\} {both}, 1").code)
+                return with_step(produce(type, "extractvalue \{i64, i1\} {both}, 0"), operator, left, right)
             name := {"+" = "rt_add", "-" = "rt_sub", "*" = "rt_mul", "//" = "rt_floordiv", "%" = "rt_mod"}[operator]
-            return call_at(type, name, [left, right], at)
+            return with_step(call_at(type, name, [left, right], at), operator, left, right)
         if operator == "//" or operator == "%": mistake(at, "\"{operator}\" needs whole numbers")
         if operator == "/": return call_at(type, "rt_div", [left, right], at)
         produce(type, "{{"+" = "fadd", "-" = "fsub", "*" = "fmul"}[operator]} double {left.code}, {right.code}")
+
+    # a + b and so on for whole numbers of which enough is known to leave out the checks, or else unknown()
+    whole_values(operator, a: Value, b: Value) =
+        a_least := least_of(a)
+        a_most := most_of(a)
+        b_least := least_of(b)
+        b_most := most_of(b)
+        if operator in ["+", "-", "*"]:
+            result := range_after(operator, a, b)
+            if result.type == UNKNOWN: return result
+            value := produce("int", "{{"+" = "add", "-" = "sub", "*" = "mul"}[operator]} nsw i64 {a.code}, {b.code}")
+            return with_range(with_step(value, operator, a, b), result.least, result.most)
+        # // and %, which round down
+        if b_least < 1: return unknown()
+        is_rest := operator == "%"
+        power := power_of_two(b.code)
+        value := unknown()
+        if power >= 0: value = produce("int", if is_rest: "and i64 {a.code}, {(1 << power) - 1}" else: "ashr i64 {a.code}, {power}")
+        else if a_least >= 0: value = produce("int", "{if is_rest: "urem" else: "udiv"} i64 {a.code}, {b.code}")
+        else:
+            rest := produce("int", "srem i64 {a.code}, {b.code}")
+            below := produce("int", "ashr i64 {rest.code}, 63")          # -1 if it is below 0
+            if is_rest: value = produce("int", "add i64 {rest.code}, {produce("int", "and i64 {below.code}, {b.code}").code}")
+            else: value = produce("int", "add i64 {produce("int", "sdiv i64 {a.code}, {b.code}").code}, {below.code}")
+        if is_rest: return with_range(value, 0, if a_least >= 0: min(a_most, b_most - 1) else: b_most - 1)
+        with_range(value, a_least // (if a_least < 0: b_least else: b_most), a_most // (if a_most < 0: b_most else: b_least))
 
     # A new list with the items of both
     joined_lists(first: Value, other: Value, at) =
@@ -4571,6 +5181,64 @@ model Compiler:
         call("Nothing", "rt_list_add_all", [result, convert(other, type)])
         result
 
+    # A number such as 3, written in the program
+    is_small_number(code) = code.length < 10 and code >= "2" and code < ":"
+
+    stop_if_too_large(test: Value, at) =
+        n := fresh()
+        branch(test, "large{n}", "fits{n}")
+        label("large{n}")
+        call_at("Nothing", "rt_too_large", [whole(1)], at)
+        jump("fits{n}")
+        label("fits{n}")
+
+    # How many steps of arithmetic with plain numbers this takes, or 9 if there is something else in it
+    steps_of(node: Node) =
+        if node.kind in ["number", "decimal"]: return 0
+        if node.kind == "name":
+            if is_field(node.name) or not (node.name in scope.renamed or node.name in scope.defined or node.name in main.defined): return 9
+            type := if node.name in scope.renamed: scope.renamed[node.name].type else: type_now(node.name)
+            return if type in ["int", "float", "bool"]: 0 else: 9
+        if node.kind != "binary": return 9
+        if node.name in ["//", "%"]:
+            divisor := fixed_number(node.parts[1])
+            if divisor.type != "int" or power_of_two(divisor.code) < 0: return 9
+        else if not (node.name in ["+", "-", "*"]): return 9
+        1 + steps_of(node.parts[0]) + steps_of(node.parts[1])
+
+    any_true(codes: [text]) =
+        all := "false"
+        for code in codes: all = if all == "false": code else: produce("bool", "or i1 {all}, {code}").code
+        all
+
+    # if n % 2 == 0: n // 2 else: 3 * n + 1, without a jump: both are worked out and one is chosen. The processor often
+    # guesses the way of a jump wrong, which takes longer than a few steps of arithmetic. A number that becomes too large
+    # only counts on the side that is chosen.
+    both_ways(test: Value, yes_node: Node, no_node: Node, at) =
+        is_quiet = true
+        overflows = []
+        yes := expression(yes_node, UNKNOWN)
+        yes_overflows := overflows
+        overflows = []
+        no := expression(no_node, UNKNOWN)
+        no_overflows := overflows
+        is_quiet = false
+        type := join_types(yes.type, no.type)
+        if type == UNKNOWN: return unknown()
+        if type == "": mistake(at, "this if gives {a(yes.type)} or {a(no.type)}; both must be the same type")
+        if yes_overflows or no_overflows:
+            # Almost never is one of them too large, so the processor guesses this jump right. Then it matters which.
+            # LLVM cannot look into rt_too_large, so it does not turn this into a jump on the test.
+            n := fresh()
+            branch(Value("bool", any_true(yes_overflows + no_overflows)), "which{n}", "chosen{n}")
+            label("which{n}")
+            chosen := produce("bool", "select i1 {test.code}, i1 {any_true(yes_overflows)}, i1 {any_true(no_overflows)}")
+            call_at("Nothing", "rt_too_large", [produce("int", "zext i1 {chosen.code} to i64")], at)
+            jump("chosen{n}")
+            label("chosen{n}")
+        kind := llvm_type(type)
+        with_either(produce(type, "select i1 {test.code}, {kind} {convert(yes, type).code}, {kind} {convert(no, type).code}"), yes, no)
+
     if_value(node: Node, wanted) =
         at := node.line
         given := node.body.where(it.kind == "set" and it.parts[1].kind == "part")      # the names in a case
@@ -4578,6 +5246,8 @@ model Compiler:
         if is_simple: is_simple = node.body[-1].kind == "do" and node.other[0].kind == "do"
         if not is_simple: mistake(at, "an if used as a value needs one value after if and one after else")
         test := condition(node.parts[0], at, "the \"if\" test")
+        if not given and steps_of(node.body[-1].parts[0]) + steps_of(node.other[0].parts[0]) <= 4:
+            return both_ways(test, node.body[-1].parts[0], node.other[0].parts[0], at)
         n := fresh()
         branch(test, "yes{n}", "no{n}")
         outer := scope.lines                        # both types must be known before either value can be stored
@@ -4603,7 +5273,7 @@ model Compiler:
         keep(convert(no, type), answer)
         jump("end{n}")
         label("end{n}")
-        load(type, answer)
+        with_either(load(type, answer), yes, no)
 
     # calls
 
@@ -4758,13 +5428,17 @@ model Compiler:
                 if from == "{to}?": mistake(line, "the items of this can be nothing, but every item must be {a(to)}")
                 mistake(line, "a list or map of whole numbers cannot be used as one of decimals")
             # an empty map that was made before the type of its keys was known
-            if value.type.has("\{{UNKNOWN}:"): call("Nothing", "rt_text_keys", [value, constant(type)])
+            if value.type.has("\{{UNKNOWN}:"):
+                shown := type                           # with \{#26: for the keys of a tuple; see key_code
+                for word in TUPLES.keys():
+                    if shown.has("\{{word}:"): shown = shown.replace("\{{word}:", "\{#{key_code(word)}:")
+                call("Nothing", "rt_text_keys", [value, constant(shown)])
             return Value(type, value.code)
         if is_function(type) and is_function(value.type): return Value(type, value.code)
         if is_maybe(type) and is_tuple(type[0..-2]) and is_tuple(value.type): return Value(type, convert(value, type[0..-2]).code)
         if is_tuple(type) and is_tuple(value.type):
             if is_same_type(value.type, type): return Value(type, value.code)
-            return new_tuple(type, TUPLES[value.type].map((j, x) => load(x, field_address(value, j))))
+            return new_tuple(type, TUPLES[value.type].map((j, x) => tuple_part(value, j)))
         if is_maybe(type) and (value.type == "nothing" or value.type == type[0..-2]): return Value(type, value.code)
         value
 
@@ -5296,7 +5970,7 @@ shared_constants := add_files(parser, "")
 # The standard library: Kurz files in lib/, which come with Kurz. A program gets the parts of them that it uses, and the
 # parts that those use in turn, without a use line. Nothing else is added, so the library takes no names away from the
 # program, and the program's own functions and models come first.
-LIBRARY := ["screen.kurz", "time.kurz", "math.kurz", "web.kurz", "tables.kurz", "system.kurz", "security.kurz"]
+LIBRARY := ["lists.kurz", "screen.kurz", "time.kurz", "math.kurz", "web.kurz", "tables.kurz", "system.kurz", "security.kurz"]
 # Functions of the library that the compiler calls for a program, such as when it uses shop.all_or_nothing(...)
 LIBRARY_HOOKS := {"all_or_nothing" = "kurz_together"}
 

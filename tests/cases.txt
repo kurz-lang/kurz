@@ -249,3 +249,8 @@ same_letters
 own_functions_first
 missing_forms
 repeat_kind_fields
+value_for_each
+tuple_keys
+packed_tuples
+sort_numbers
+quick_loops

@@ -196,6 +196,10 @@ int64_t rt_mul(int64_t a, int64_t b, int line) {
     return result;
 }
 
+__attribute__((noinline, cold)) void rt_too_large(int64_t is_too_large, int line) {
+    if (is_too_large) rt_fail("the number is too large", line);
+}
+
 int64_t rt_shift_left(int64_t a, int64_t b, int line) {
     if (b < 0) rt_fail("cannot shift by a number below 0", line);
     int64_t result = b > 63 ? 0 : (int64_t)((uint64_t)a << b);
@@ -1335,7 +1339,80 @@ static double as_decimal(int64_t item) {
     return x;
 }
 
+typedef int64_t Compare(int64_t a, int64_t b);
+
+/* Tuples of two or three whole numbers. When the numbers are not too large, all of them are in the value itself: the
+   first at the top, and 1 in the last bit, which no address has. Each is moved up so that it is never below 0, so that
+   comparing two such values compares the tuples, and so that few of them look like an address in the heap. */
+#define SPREAD(bits) ((int64_t)1 << ((bits) - 1))
+
+static inline bool in_bits(int64_t a, int bits) {
+    return (uint64_t)a + (uint64_t)SPREAD(bits) < (uint64_t)1 << bits;
+}
+
+static inline bool is_packed(int64_t tuple) {
+    return tuple & 1;
+}
+
+static void *boxed(int64_t a, int64_t b, int64_t c, int64_t count) {
+    int64_t *tuple = rt_new((size_t)count, false);
+    tuple[0] = a, tuple[1] = b;
+    if (count > 2) tuple[2] = c;
+    return __builtin_assume_aligned(tuple, 8);
+}
+
+void *rt_pair(int64_t a, int64_t b) {
+    if (__builtin_expect(in_bits(a, 32) && in_bits(b, 31), true)) {
+        return (void *)((uint64_t)(a + SPREAD(32)) << 32 | (uint64_t)(b + SPREAD(31)) << 1 | 1);
+    }
+    return boxed(a, b, 0, 2);
+}
+
+void *rt_triple(int64_t a, int64_t b, int64_t c) {
+    if (__builtin_expect(in_bits(a, 31) && in_bits(b, 16) && in_bits(c, 16), true)) {
+        return (void *)((uint64_t)(a + SPREAD(31)) << 33 | (uint64_t)(b + SPREAD(16)) << 17 | (uint64_t)(c + SPREAD(16)) << 1 | 1);
+    }
+    return boxed(a, b, c, 3);
+}
+
+int64_t rt_of_pair(int64_t *tuple, int64_t place) {
+    uint64_t value = (uint64_t)tuple;
+    if (__builtin_expect(is_packed((int64_t)value), true)) return place ? (int64_t)((uint32_t)value >> 1) - SPREAD(31) : (int64_t)(value >> 32) - SPREAD(32);
+    return tuple[place];
+}
+
+int64_t rt_of_triple(int64_t *tuple, int64_t place) {
+    uint64_t value = (uint64_t)tuple;
+    if (__builtin_expect(is_packed((int64_t)value), true)) {
+        return place == 0 ? (int64_t)(value >> 33) - SPREAD(31) : (int64_t)(value >> (place == 1 ? 17 : 1) & 0xFFFF) - SPREAD(16);
+    }
+    return tuple[place];
+}
+
+__attribute__((noinline)) static int64_t order_boxed(int64_t a, int64_t b, int64_t count) {
+    for (int64_t j = 0; j < count; j++) {
+        int64_t one = count == 2 ? rt_of_pair((int64_t *)a, j) : rt_of_triple((int64_t *)a, j);
+        int64_t two = count == 2 ? rt_of_pair((int64_t *)b, j) : rt_of_triple((int64_t *)b, j);
+        if (one != two) return one < two ? -1 : 1;
+    }
+    return 0;
+}
+
+int64_t rt_order_packed(int64_t a, int64_t b, int64_t count) {
+    if (__builtin_expect(a & b & 1, true)) return ((uint64_t)a > (uint64_t)b) - ((uint64_t)a < (uint64_t)b);
+    return order_boxed(a, b, count);
+}
+
+/* The values of a tuple, which are in room if they were packed */
+static int64_t *unpack(int64_t tuple, int64_t count, int64_t *room) {
+    if (!is_packed(tuple)) return (int64_t *)tuple;
+    for (int64_t j = 0; j < count; j++) room[j] = count == 2 ? rt_of_pair((int64_t *)tuple, j) : rt_of_triple((int64_t *)tuple, j);
+    return room;
+}
+
+/* For tuples, the kind is the address of the function that compares them. */
 static int compare_items(int64_t a, int64_t b, int64_t kind) {
+    if (kind > TEXT_ITEMS) return (int)((Compare *)kind)(a, b);
     if (kind == TEXT_ITEMS) return compare_texts((Text)a, (Text)b);
     if (kind == DECIMAL_ITEMS) return (as_decimal(a) > as_decimal(b)) - (as_decimal(a) < as_decimal(b));
     return (a > b) - (a < b);
@@ -1537,6 +1614,84 @@ void rt_set_text(List *list, int64_t i, int64_t item, int line) {
     put_at(list, i, item);
 }
 
+/* For loops that checked their lists before they started; see quicken in kurz.kurz */
+void *rt_items(List *list) {
+    return list->items;
+}
+
+int64_t rt_kind(List *list) {
+    return (int64_t)list->kind;
+}
+
+void rt_drop(List *list, int64_t i, int64_t item) {
+    addresses(list)[i] = item;
+}
+
+void rt_drop_decimal(List *list, int64_t i, int64_t item) {
+    ((double *)list->items)[i] = as_decimal(item);
+}
+
+void rt_drop_bool(List *list, int64_t i, int64_t item) {
+    ((unsigned char *)list->items)[i] = (unsigned char)item;
+}
+
+void rt_drop_int(List *list, int64_t i, int64_t item) {
+    if (__builtin_expect(list->kind == NUMBERS && item == (int)item, true)) ((int *)list->items)[i] = (int)item;
+    else if (list->kind == WIDE_NUMBERS) addresses(list)[i] = item;
+    else put_other(list, i, item);
+}
+
+void rt_drop_text(List *list, int64_t i, int64_t item) {
+    if (!fits(list->kind, item)) widen(list, item);
+    put_at(list, i, item);
+}
+
+/* The same for a place that is never below 0 */
+static inline int64_t inside(List *list, int64_t i, int line) {
+    if ((uint64_t)i >= list->length) no_item(i, rt_length(list), line);
+    return i;
+}
+
+int64_t rt_at(List *list, int64_t i, int line) {
+    return rt_item(list, inside(list, i, line));
+}
+
+int64_t rt_at_decimal(List *list, int64_t i, int line) {
+    return rt_item_decimal(list, inside(list, i, line));
+}
+
+int64_t rt_at_int(List *list, int64_t i, int line) {
+    return rt_item_int(list, inside(list, i, line));
+}
+
+int64_t rt_at_bool(List *list, int64_t i, int line) {
+    return rt_item_bool(list, inside(list, i, line));
+}
+
+int64_t rt_at_text(List *list, int64_t i, int line) {
+    return rt_item_text(list, inside(list, i, line));
+}
+
+void rt_put(List *list, int64_t i, int64_t item, int line) {
+    addresses(list)[inside(list, i, line)] = item;
+}
+
+void rt_put_decimal(List *list, int64_t i, int64_t item, int line) {
+    ((double *)list->items)[inside(list, i, line)] = as_decimal(item);
+}
+
+void rt_put_int(List *list, int64_t i, int64_t item, int line) {
+    rt_set_int(list, inside(list, i, line), item, line);
+}
+
+void rt_put_bool(List *list, int64_t i, int64_t item, int line) {
+    ((unsigned char *)list->items)[inside(list, i, line)] = (unsigned char)item;
+}
+
+void rt_put_text(List *list, int64_t i, int64_t item, int line) {
+    rt_set_text(list, inside(list, i, line), item, line);
+}
+
 void rt_list_add(List *list, int64_t item) {
     if (list->length == list->capacity) grow(list);
     addresses(list)[list->length++] = item;
@@ -1654,7 +1809,7 @@ int64_t rt_list_find(List *list, int64_t item, int64_t kind) {
 
 /* A sorted copy of the list, in the order of the keys. Equal items keep their order. With BACKWARDS added to the
    kind, the largest comes first. */
-enum { BACKWARDS = 4 };
+#define BACKWARDS ((int64_t)1 << 62)
 
 typedef struct Sorted {
     int64_t key, item;
@@ -1738,12 +1893,45 @@ static void turn_around(List *list) {
     }
 }
 
+static bool in_order(Sorted *items, int64_t length, int64_t kind, int sign) {
+    for (int64_t i = 1; i < length; i++)
+        if (sign * compare_items(items[i - 1].key, items[i].key, kind) > 0) return false;
+    return true;
+}
+
+/* Whole-number keys: into 256 groups by the last byte, then by the one before it, and so on, which keeps equal ones in
+   their order. b has room for as many items; the answer is in one of the two. NULL if the keys are too far apart. */
+static Sorted *sort_by_bytes(Sorted *a, Sorted *b, int64_t length, int sign) {
+    int64_t least = a[0].key, most = a[0].key;
+    for (int64_t i = 1; i < length; i++) {
+        if (a[i].key < least) least = a[i].key;
+        if (a[i].key > most) most = a[i].key;
+    }
+    uint64_t range = (uint64_t)most - (uint64_t)least;
+    if (range >> 32) return NULL;
+    for (int shift = 0; shift < 32 && range >> shift; shift += 8) {
+        uint32_t places[256] = {0}, next = 0;
+#define PART(item) ((uint8_t)((sign > 0 ? (uint64_t)(item).key - (uint64_t)least : (uint64_t)most - (uint64_t)(item).key) >> shift))
+        for (int64_t i = 0; i < length; i++) places[PART(a[i])]++;
+        for (int i = 0; i < 256; i++) {
+            uint32_t count = places[i];
+            places[i] = next;
+            next += count;
+        }
+        for (int64_t i = 0; i < length; i++) b[places[PART(a[i])]++] = a[i];
+#undef PART
+        Sorted *swap = a;
+        a = b, b = swap;
+    }
+    return a;
+}
+
 /* keys can be the list itself, which needs less memory. */
 List *rt_list_sort(List *list, List *keys, int64_t kind) {
     int64_t length = rt_length(list);
     bool backwards = kind & BACKWARDS;
     int sign = backwards ? -1 : 1;
-    kind &= ~(int64_t)BACKWARDS;
+    kind &= ~BACKWARDS;
     List *result = rt_list_slice(list, 0, length);
     if (length < 2) return result;
     if (list == keys && (list->kind > NUMBERS || (list->kind == NUMBERS && length > 256))) {
@@ -1756,6 +1944,7 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
         int64_t *items = addresses(result), *room = room_for(length, sizeof *room);
         int64_t *sorted = kind == TEXT_ITEMS ? merge_items(items, room, length, TEXT_ITEMS, sign)
                         : kind == DECIMAL_ITEMS ? merge_items(items, room, length, DECIMAL_ITEMS, sign)
+                        : kind > TEXT_ITEMS ? merge_items(items, room, length, kind, sign)
                                                 : merge_items(items, room, length, WHOLE_ITEMS, sign);
         if (sorted != items) memcpy(items, sorted, (size_t)length * sizeof *items);
         free(room);
@@ -1763,8 +1952,12 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
     }
     Sorted *room = room_for(length, 2 * sizeof *room); /* the lists still refer to everything that is in it */
     for (int64_t i = 0; i < length; i++) room[i] = (Sorted){item_at(keys, i), item_at(list, i)};
-    Sorted *sorted = kind == TEXT_ITEMS ? merge_sort(room, room + length, length, TEXT_ITEMS, sign)
+    Sorted *sorted = NULL;
+    if (in_order(room, length, kind, sign)) sorted = room;
+    else if (kind == WHOLE_ITEMS && length > 200) sorted = sort_by_bytes(room, room + length, length, sign);
+    if (!sorted) sorted = kind == TEXT_ITEMS ? merge_sort(room, room + length, length, TEXT_ITEMS, sign)
                    : kind == DECIMAL_ITEMS ? merge_sort(room, room + length, length, DECIMAL_ITEMS, sign)
+                   : kind > TEXT_ITEMS ? merge_sort(room, room + length, length, kind, sign)
                                            : merge_sort(room, room + length, length, WHOLE_ITEMS, sign);
     for (int64_t i = 0; i < length; i++) put_at(result, i, sorted[i].item);
     free(room);
@@ -1773,8 +1966,6 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
 
 /* A list as a heap: each item comes before the two at twice its position + 1 and + 2, so the first is the smallest.
    compare is written by the compiler, for the type of the items. */
-typedef int64_t Compare(int64_t a, int64_t b);
-
 void rt_heap_push(List *list, int64_t item, int64_t kind, Compare *compare) {
     add_other(list, item, (Count)kind);
     int64_t i = rt_length(list) - 1;
@@ -1789,10 +1980,14 @@ void rt_heap_push(List *list, int64_t item, int64_t kind, Compare *compare) {
 /* Moves the smaller item of each pair up until the end is reached, and then the last item from there to its place. It
    nearly always belongs near the end, so this needs half as many comparisons as looking for its place on the way. */
 static inline void close_gap(List *list, int64_t last, Compare *compare) {
-    int64_t length = rt_length(list), i = 0;
-    for (int64_t next; (next = 2 * i + 1) < length; i = next) {
-        if (next + 1 < length && compare(item_at(list, next + 1), item_at(list, next)) < 0) next++;
+    int64_t length = rt_length(list), i = 0, next;
+    for (; (next = 2 * i + 1) + 1 < length; i = next) { /* no branch on which is smaller, as that cannot be guessed */
+        next += compare(item_at(list, next + 1), item_at(list, next)) < 0;
         put_at(list, i, item_at(list, next));
+    }
+    if (next < length) {
+        put_at(list, i, item_at(list, next));
+        i = next;
     }
     for (; i > 0; i = (i - 1) / 2) {
         int64_t above = item_at(list, (i - 1) / 2);
@@ -2664,7 +2859,8 @@ typedef struct Map {
     Entry *entries;
     uint32_t *hashes; /* one for each entry, 0 after it is removed. A map with more than 8 entries has its places after them. */
     uint32_t length, used, capacity;
-    bool text_keys, pointers;
+    uint32_t text_keys; /* 1 for texts, 0 for whole numbers, and otherwise for tuples; see key_code in kurz.kurz */
+    bool pointers;
 } Map;
 
 /* Where the entries are: an entry number + 1, or 0. There are twice as many places as entries can be there. The bits
@@ -2691,7 +2887,7 @@ static const List empty_lists[] = {{.kind = 0}, {.kind = 1}, {.kind = 2}, {.kind
 static const Map empty_maps[] = {{0}, {.text_keys = true}, {.pointers = true}, {.text_keys = true, .pointers = true}};
 
 __attribute__((noinline)) static void *fill_field(void **field, int64_t kind) {
-    return *field = kind < 8 ? (void *)rt_list(0, kind) : (void *)rt_map(kind & 1, kind >> 1 & 1);
+    return *field = kind < 8 ? (void *)rt_list(0, kind) : (void *)rt_map(kind >> 8 ? kind >> 8 : kind & 1, kind >> 1 & 1);
 }
 
 void *rt_filled(void **field, int64_t kind) {
@@ -2707,8 +2903,57 @@ static void *empty_for(Text type) {
     return *type == '[' ? (void *)&empty_lists[REFERENCES] : (void *)&empty_maps[type[1] == 't'];
 }
 
+static inline int64_t tuple_length(uint32_t kind) {
+    return kind >> 2 & 63;
+}
+
+/* What the value at place j of a tuple is: 0 a whole number, 1 a text, 2 true or false */
+static inline uint32_t tuple_kind(uint32_t kind, int64_t j) {
+    return kind >> (8 + 2 * j) & 3;
+}
+
+__attribute__((noinline)) static uint32_t hash_tuple(uint32_t kind, int64_t *tuple) {
+    uint64_t hash = 14695981039346656037u;
+    for (int64_t j = 0; j < tuple_length(kind); j++) {
+        uint32_t what = tuple_kind(kind, j);
+        if (what == 1) for (Text c = (Text)tuple[j]; *c; c++) hash = (hash ^ (unsigned char)*c) * 1099511628211u;
+        else hash ^= what == 2 ? *(uint8_t *)&tuple[j] : (uint64_t)tuple[j];
+        hash *= 0x9E3779B97F4A7C15u;
+        hash ^= hash >> 32;
+    }
+    return (uint32_t)hash | 1;
+}
+
+__attribute__((noinline)) static bool same_tuple(uint32_t kind, int64_t *a, int64_t *b) {
+    for (int64_t j = 0; j < tuple_length(kind); j++) {
+        uint32_t what = tuple_kind(kind, j);
+        if (what == 1 ? compare_texts((Text)a[j], (Text)b[j]) != 0 : what == 2 ? *(uint8_t *)&a[j] != *(uint8_t *)&b[j] : a[j] != b[j]) return false;
+    }
+    return true;
+}
+
+/* A key as it is written in Kurz */
+static Text key_text(Map *map, int64_t key) {
+    if (!map->text_keys) return rt_int_text(key);
+    if (map->text_keys == 1) return (Text)key;
+    int64_t room[3], *tuple = unpack(key, tuple_length(map->text_keys), room);
+    Text result = "(";
+    for (int64_t j = 0; j < tuple_length(map->text_keys); j++) {
+        uint32_t what = tuple_kind(map->text_keys, j);
+        if (j) result = rt_join(result, ", ");
+        if (what == 1) result = rt_join(rt_join(rt_join(result, "\""), (Text)tuple[j]), "\"");
+        else result = rt_join(result, what == 2 ? (*(uint8_t *)&tuple[j] ? "true" : "false") : rt_int_text(tuple[j]));
+    }
+    return rt_join(result, ")");
+}
+
 static inline uint32_t hash_key(Map *map, int64_t key) {
     uint64_t hash = 14695981039346656037u;
+    if (map->text_keys > 1) {
+        if (!is_packed(key)) return hash_tuple(map->text_keys, (int64_t *)key);
+        hash = (uint64_t)key * 0x9E3779B97F4A7C15u;
+        return (uint32_t)((hash ^ hash >> 32) * 0x9E3779B97F4A7C15u >> 32) | 1;
+    }
     if (map->text_keys) {
         Text letter = (Text)key; /* letters near each other are near each other in memory, and never in the same place */
         if (*letter > 0 && !letter[1]) return (uint32_t)*letter << 1 | 1;
@@ -2721,7 +2966,9 @@ static inline uint32_t hash_key(Map *map, int64_t key) {
 }
 
 static inline bool is_key(Map *map, int64_t i, int64_t key) {
-    return map->entries[i].key == key || (map->text_keys && compare_texts((Text)map->entries[i].key, (Text)key) == 0);
+    if (map->entries[i].key == key) return true;
+    if (map->text_keys > 1) return !is_packed(map->entries[i].key) && !is_packed(key) && same_tuple(map->text_keys, (int64_t *)map->entries[i].key, (int64_t *)key);
+    return map->text_keys && compare_texts((Text)map->entries[i].key, (Text)key) == 0;
 }
 
 /* Where the search for a key starts, and how far each next step goes. Whole numbers start at the number itself, so that
@@ -2837,7 +3084,10 @@ void rt_text_keys(void *value, Text type) {
         }
     } else if (*type == '{') {
         Map *map = value;
-        if (!strncmp(type, "{text:", 6) && !map->length) map->text_keys = 1;
+        if (!map->length && (type[1] == '#' || !strncmp(type, "{text:", 6))) {
+            map->text_keys = type[1] == '#' ? (uint32_t)strtoul(type + 2, NULL, 10) : 1;
+            map->pointers = true;
+        }
         Text inner = strstr(type, ": ") + 2;
         if (*inner != '[' && *inner != '{') return;
         for (int64_t i = 0; i < map->used; i++) {
@@ -2858,7 +3108,7 @@ int64_t rt_map_find(Map *map, int64_t key) {
 int64_t rt_map_get(Map *map, int64_t key, int line) {
     int64_t found = rt_map_find(map, key);
     if (found < 0) {
-        Text shown = map->text_keys ? rt_join(rt_join("\"", (Text)key), "\"") : rt_int_text(key);
+        Text shown = map->text_keys == 1 ? rt_join(rt_join("\"", (Text)key), "\"") : key_text(map, key);
         rt_fail(rt_join(rt_join("there is no key ", shown), " in this map; .get(key, other) gives another value when it is missing"), line);
     }
     return map->entries[found].value;
@@ -3060,6 +3310,12 @@ static void show_model(List *parts, int64_t item, Text type) {
         return;
     }
     model_stack[model_depth++] = item;
+    int64_t room[3];
+    if (is_packed(item)) {
+        int64_t tabs = 0;
+        for (Text c = at; *c && *c != '\n'; c++) tabs += *c == '\t'; /* one before each type and one between fields */
+        slots = unpack(item, (tabs + 1) / 2, room);
+    }
     rt_list_add(parts, (int64_t)"(");
     for (int64_t j = 0; *at && *at != '\n'; j++) {
         Text name_end = strchr(at, '\t'), field_type = name_end + 1, type_end = field_type;
@@ -3174,7 +3430,7 @@ static Fields *fields_of(Text type, int64_t number) {
 
 static bool same_model(int64_t a, int64_t b, Text type, Pair earlier) {
     Fields fields = *fields_of(type, -1); /* a copy, as another model can take its place */
-    int64_t *first = (int64_t *)a, *second = (int64_t *)b;
+    int64_t rooms[2][3], *first = unpack(a, fields.count, rooms[0]), *second = unpack(b, fields.count, rooms[1]);
     if (fields.count == -2) {
         if (*first != *second) return false;
         fields = *fields_of(type, *first);
@@ -4914,7 +5170,7 @@ static void put_json(Buffer *out, int64_t item, Text type, int depth, int line) 
         bool first = true;
         for (int64_t i = -1; (i = rt_map_next(map, i + 1)) >= 0; first = false) {
             put(out, first ? "{" : ",", 1);
-            put_json_text(out, map->text_keys ? (Text)map->entries[i].key : rt_int_text(map->entries[i].key));
+            put_json_text(out, key_text(map, map->entries[i].key));
             put(out, ":", 1);
             put_json(out, map->entries[i].value, after_type(type + 1) + 2, depth + 1, line);
         }

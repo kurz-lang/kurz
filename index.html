@@ -482,7 +482,7 @@ print(jobs.heap_pop(), jobs.heap_pop())</pre>
 <p>Lists, maps and models are shared, not copied, when you store them in another variable or give them to a function. Use <code>.copy()</code> for a separate list or map.</p>
 
 <h2 id="maps">Maps</h2>
-<p>A map finds a value by its key. Keys are text or whole numbers, and stay in the order they were added.</p>
+<p>A map finds a value by its key. Keys are text, whole numbers or <a href="#records">tuples</a> of them, and stay in the order they were added.</p>
 <pre class="run">ages := {"Ana" = 30, "Bo" = 25}
 ages.Cy = 41
 ages.Bo++
@@ -750,18 +750,22 @@ print(Point(3, 4) in [Point(1, 2), Point(3, 4)])</pre>
 <pre class="out">true false true
 true</pre>
 <h3 id="records">Tuples and records</h3>
-<p>For two or three values that belong together, write them in brackets: a tuple. A function can give several values back this way. Tuples compare by their first value, then by the next, and cannot be changed.</p>
+<p>For two or three values that belong together, write them in brackets: a tuple. A function can give several values back this way. Tuples compare by their first value, then by the next, and cannot be changed. They can be the keys of a map: <code>cells[(row, column)] = 5</code>, <code>if (row, column) in cells:</code>.</p>
 <pre class="run">bounds(numbers) = (numbers.min(), numbers.max())
 
 low, high := bounds([4, 9, 2])
 print(low, high)
 pairs := [(3, "Bo"), (1, "Ana")]
 for (count, name) in pairs.sort(): print(name, count)
-print(pairs[0][1])</pre>
+print(pairs[0][1])
+for (name, age) in zip(["Ana", "Bo"], [30, 25]): print(name, age)</pre>
 <pre class="out">2 9
 Ana 1
 Bo 3
-Bo</pre>
+Bo
+Ana 30
+Bo 25</pre>
+<p><code>zip(a, b)</code> puts the items of two lists in pairs, up to the end of the shorter one.</p>
 <p>When the values should have names, use a record, which needs no model: write each field's name and value in brackets. Kurz works out the types of the fields. Records with the same field names have the same type, so they can share a list.</p>
 <pre class="run">queue := [(distance = 4, node = "B"), (distance = 1, node = "C")]
 queue.add((distance = 3, node = "D"))
@@ -1323,7 +1327,7 @@ no: "2.5" is not a whole number</pre>
 </ul>
 
 <h2 id="ai">Use Kurz with AI</h2>
-<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,400 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so it can correct itself: in <a href="#fresh">our test</a>, an AI without the guide, with only these messages, got 5 of 10 programs right the first time, and all of them after corrections.</p>
+<p>AI models have not learned Kurz yet, so show them how it works first. <a href="llms.txt"><code>llms.txt</code></a> is the language in one short file, about 1,500 tokens. Paste it into any AI chat, then ask for a program. For JSON, databases and the web, add <a href="llms-web.txt"><code>llms-web.txt</code></a>, about 550 more. <a href="llms-full.txt"><code>llms-full.txt</code></a> has all of it, such as C code, packages and every date and file function. When the AI writes something that Kurz does not have, such as <code>len(items)</code>, the compiler says what to write instead, so it can correct itself: in <a href="#fresh">our test</a>, an AI without the guide, with only these messages, got 5 of 10 programs right the first time, and all of them after corrections.</p>
 <h3>Let AI tools look things up</h3>
 <p>Tools that support MCP, such as Claude and Cursor, can search the guide themselves. Set up the Kurz folder as described in <a href="#start">Get started</a>, then add this to the tool's MCP settings, with your own Kurz folder in all three places:</p>
 <pre class="shell">{
@@ -2076,7 +2080,7 @@ fn main() {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,400 tokens, and they make <a href="#fair">more mistakes</a> and write more in total in Kurz.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,500 tokens, and they make <a href="#fair">more mistakes</a> and write more in total in Kurz.</li>
 <li>C is still faster in most programs, and C, Rust and Nim need less memory. Python and Nim programs can be shorter. C and Rust can also do several things at once.</li>
 </ul>
 

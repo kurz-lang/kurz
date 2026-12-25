@@ -1,0 +1,5 @@
+# Lists, part of the standard library: a program gets the functions it uses, without a use line. What lists can do by
+# themselves, such as .map and .sort, is built into the compiler.
+
+# The items of two lists in pairs, up to the end of the shorter one: for (name, age) in zip(names, ages): ...
+zip(a, b) = (0..<min(a.length, b.length)).map((a[it], b[it]))

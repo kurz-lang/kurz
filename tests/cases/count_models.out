@@ -1,3 +1,3 @@
-count_models.kurz, line 3: count needs whole numbers or text, not a A; .length gives the number of items
+count_models.kurz, line 3: count needs whole numbers, text or tuples of them, not a A; .length gives the number of items
     print([A(1)].count())
 exit 1

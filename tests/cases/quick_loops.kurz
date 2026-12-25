@@ -1,0 +1,116 @@
+# Loops over lists leave out checks when they can. They must still do the same as with the checks.
+LARGE :: 9223372036854775807
+
+smooth(items) =
+    result := items.copy()
+    for i in 1..<items.length - 1: result[i] = items[i - 1] + items[i] + items[i + 1]
+    result
+
+print(smooth([1, 2, 3, 4]), smooth([5]), smooth([1.5, 2.0, 3.5]), smooth([4000000000, 1, 2]))
+
+# The same list twice, and one that gets items too large for 32 bits on the way
+shift(from, to) =
+    for i in 0..<from.length - 1: to[i + 1] = from[i] * 100000
+    to
+
+same := [1, 2, 3, 4]
+print(shift(same, same))
+print(shift([7, 8, 9], [0, 0, 0, 5]))
+
+# Lists that grow in the loop
+grow(items, count) =
+    for i in 0..<count: items.add(items[i] + items[i + 1])
+    items
+
+print(grow([1, 1], 10), grow([2000000000, 2000000000], 3))
+copy_to(from, to) =
+    for x in from: to.add(x * 3000000000)
+    for i, x in from: to[i] += x
+    to
+
+print(copy_to([1, 2], []), copy_to([], [4]), copy_to([1], [1]))
+
+# Places that are missing: the items before it are changed first
+fill(items, last) =
+    for i in 0..last: items[i] = i
+    items
+
+short := [9, 9, 9]
+try: print(fill(short, 5)) catch problem: print(problem)
+print(short, fill([9, 9, 9], 2))
+from_end(items, low) =
+    total := 0
+    for i in low..2: total += items[i]
+    total
+
+print(from_end([1, 2, 3, 40], -1), from_end([1, 2, 3], 1), from_end([1, 2, 3], 5))
+
+# Sums that are too large, and ones that nearly are
+add_up(start, items) =
+    total := start
+    for i in 0..<items.length: total += items[i]
+    total
+
+print(add_up(LARGE - 6, [1, 2, 3]), add_up(0, [LARGE, -5]), add_up(-LARGE, [-1 + 1, 5]))
+try: print(add_up(LARGE - 5, [1, 2, 3])) catch problem: print(problem)
+try: print([LARGE, 1].sum()) catch problem: print(problem)
+print((1..5).sum(it * it), [2147483647, 2147483647].sum(), [LARGE - 1, 1].sum())
+
+# Rows of a grid
+grid := (0..<4).map(row => (0..<5).map(row * 10 + it))
+turned(grid) =
+    result := (0..<grid[0].length).map([0] * grid.length)
+    for row in 0..<grid.length:
+        for column in 0..<grid[0].length: result[column][row] = grid[row][column]
+    result
+
+print(turned(grid)[1], turned(turned(grid)) == grid)
+ragged := [[1, 2, 3], [4], []]
+try: print(turned(ragged)) catch problem: print(problem)
+rows_change(grid) =
+    for i in 1..<grid.length:
+        grid[i] = grid[i - 1]
+        grid[i][0] += 1
+    grid
+
+print(rows_change([[1], [2], [3]]))
+flags := [true] * 12
+for i in 2..<12:
+    if flags[i]:
+        for j in i * i..<12 by i: flags[j] = false
+print((2..<12).where(flags[it]))
+words := "b,a,c".split(",")
+for i in 0..<2: words[i] = words[i + 1] + words[i]
+print(words, words.map(.length))
+
+# Both ways of an if without a jump: only the chosen one can be too large
+pick(n) = if n > 0: n - 1 else: n * 2 + LARGE
+print(pick(LARGE), pick(-1), pick(1))
+try: print(pick(0 + 0), (if pick(3) > 1: 1 else: LARGE + pick(3))) catch problem: print(problem)
+steps := 0
+for n in [3, 8, LARGE]:
+    if n % 2 == 0: steps += n // 2 else: steps -= 1
+print(steps)
+n := -7
+print(n % 5, n // 5, -n % 5, n % 8, n // 8, (n - 1) % 4, -10 // 3, -9 // 3, 9 % 3)
+count := 0
+i := 0
+while i < 10:
+    i += 3
+    if i % 2 == 1: count += 1
+print(i, count)
+# Lists of every kind that grow while items in them are replaced
+decimals := [1.5, 2.5]
+answers := [true, false]
+lines := [[1], [2]]
+for i in 0..<2:
+    decimals.add(decimals[i] * 2)
+    decimals[i] = 0.5
+    answers.add(answers[i])
+    answers[i] = not answers[i]
+    lines.add(lines[i])
+    lines[i] = lines[1]
+    words.add(words[i])
+    words[i] = "é"
+print(decimals, answers, lines, words)
+print(short[7])

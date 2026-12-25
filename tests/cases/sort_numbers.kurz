@@ -1,0 +1,16 @@
+seed := 42
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+for (size, spread) in [(5, 3), (199, 50), (201, 50), (5000, 7), (5000, 300), (5000, 100000)]:
+    items := (0..<size).map((next(spread) - spread // 2, it))
+    if spread == 100000: items = items.map((it[0] * 100003, it[1]))
+    up := items.sort(it[0])
+    down := items.sort(-it[0])
+    back := items.sort(it[0]).reverse()
+    ok := (1..<size).all((up[it - 1][0], up[it - 1][1]) < (up[it][0], up[it][1]))
+    ok2 := (1..<size).all((-down[it - 1][0], down[it - 1][1]) < (-down[it][0], down[it][1]))
+    print(size, spread, ok, ok2, items.sort() == up, back[0][0] == down[0][0])
+far := [9223372036854775807, -9223372036854775806, 0, 5, -5]
+all := (0..<300).map(far[it % 5])
+print(all.sort(it)[..<2], all.sort(-it)[..<2], all.sort(it)[60], all.top(1))
