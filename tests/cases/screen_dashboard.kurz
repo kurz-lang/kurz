@@ -1,0 +1,23 @@
+# Big text, gauges, bars in colors of their own and a theme for the whole screen
+test_screen(60, 22)
+use_theme(Theme(accent = "#ff8800", text_look = "white on #101020", chosen = "bold black on accent"))
+a, b, c, d := screen().rows("3 5 7 *", gap = 1)
+print(a.big_text("12:45 kurz", "accent"), b.big_text("-7%", "good", "center", size = 2))
+x, y, z := c.columns("* * *", gap = 2)
+x.gauge(0.42)
+y.gauge(1.5, "6.2 GB\nof 8", "bad")
+z.gauge(0.25, ring = true)
+d.bars({Python = 5, Kurz = 9.5}, across = true, gap = 0, looks = {Kurz = "#ff8800"})
+print(screen_text())
+
+# in areas that are too small, or that have no room at all
+test_screen(12, 4)
+tiny := screen()
+tiny.part(0, 0, 3, 1).gauge(0.5)
+tiny.part(4, 0, 0, 0).gauge(0.5)
+print(tiny.part(0, 1, 12, 3).big_text("12:45:07"), tiny.big_text(""))
+tiny.write_at(0, 0, "x", "title muted accent good bad field chosen")
+tiny.write_at(1, 0, "y", "black on accent")
+print(screen_text())
+try: tiny.write("x", "acent")
+catch problem: print(problem.before(";"))

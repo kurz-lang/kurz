@@ -147,6 +147,8 @@ SYSTEM := {
     "kurz_screen_width" = Standard([], "int", "rt_screen_width"),
     "kurz_screen_height" = Standard([], "int", "rt_screen_height"),
     "kurz_screen_columns" = Standard(["text"], "int", "rt_screen_columns"),
+    "kurz_screen_theme" = Standard(["text", "text"], "Nothing", "rt_screen_theme", true),
+    "kurz_send_ended" = Standard(["int"], "bool", "rt_send_ended"),
     "kurz_screen_fill" = Standard(["int", "int", "int", "int", "text"], "Nothing", "rt_screen_fill", true),
     "kurz_screen_write" = Standard(["int", "int", "int", "text", "text"], "int", "rt_screen_write", true),
     "kurz_screen_dot" = Standard(["int", "int", "text"], "Nothing", "rt_screen_dot", true),
@@ -1228,7 +1230,7 @@ model Parser:
         else if not at_kind("end") and not at_kind("dedent") and tokens[i - 1].kind != "dedent":
             # print "hi": a name on its own, then a value
             alone := i >= 1 and tokens[i - 1].kind == "name" and (i == 1 or tokens[i - 2].kind in ["newline", "indent", "dedent"] or tokens[i - 2].is_symbol(":"))
-            hint := if alone: "; to call {tokens[i - 1].value}, write {tokens[i - 1].value}(...)" else: ""
+            hint := if alone: "; to call {tokens[i - 1].value}, write {tokens[i - 1].value}(...)" elif now().is_symbol(".."): "; for a list of these numbers, write (1..7).map(it)" else: ""
             mistake(now().line, "did not expect {describe()} here{hint}")
 
     statement() =
@@ -4061,6 +4063,8 @@ model Compiler:
             return nothing()
         if name == "kurz_open": return call_at("Nothing", "rt_open", check_inputs_of("serve", values, ["int", "text"], at), at)
         if name == "kurz_send": return call_at("Response", "rt_send", check_inputs_of("send", values, ["text", "text", "text", "\{text: text}"], at), at)
+        if name == "kurz_send_start": return call_at("int", "rt_send_start", check_inputs_of("start_send", values, ["text", "text", "text", "\{text: text}"], at), at)
+        if name == "kurz_send_answer": return call_at("Response", "rt_send_answer", values, at)
         if name == "kurz_next":
             if values[0].type != "[text]": mistake(at, ROUTES)
             return call("Request", "rt_next_request", values)

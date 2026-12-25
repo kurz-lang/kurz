@@ -56,6 +56,7 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
 }
 
 static void (*end_screen)(void); /* gives the terminal back, in a program that has a screen */
+static void (*end_sending)(void); /* stops requests that nobody waited for */
 static Text test_name; /* the test that is running, or NULL */
 RARE static void test_failed(Text message, int line);
 
@@ -148,6 +149,7 @@ RARE void rt_fail(Text message, int line) {
         longjmp(trying->place, 1);
     }
     if (test_name) test_failed(message, line);
+    if (end_sending) end_sending();
     if (end_screen) end_screen();
     fflush(stdout);
     char place[300];
@@ -173,6 +175,7 @@ void rt_start(void) {
 }
 
 void rt_end(void) {
+    if (end_sending) end_sending();
     if (end_screen) end_screen();
     fflush(stdout);
 }
@@ -3641,6 +3644,7 @@ void rt_print_dec(double x) {
 
 void rt_exit(int64_t code) {
     if (test_name) test_failed("the program ended with exit", 0);
+    if (end_sending) end_sending();
     if (end_screen) end_screen();
     fflush(stdout);
     _Exit((int)code);
@@ -3648,6 +3652,7 @@ void rt_exit(int64_t code) {
 
 void rt_exit_message(Text message) {
     if (test_name) test_failed(message, 0);
+    if (end_sending) end_sending();
     if (end_screen) end_screen();
     fflush(stdout);
     fputs(message, stderr);
@@ -4031,9 +4036,17 @@ List *rt_arguments(void) {
     return list;
 }
 
-/* Runs another program, waits for it and gives back its exit code, or -1 if it cannot start.
-   The input and output can be files; the output file also gets the error messages. */
-static int64_t run_program(List *command, Text input, Text output) {
+typedef struct Program {
+#ifdef _WIN32
+    HANDLE process;
+#else
+    pid_t process;
+#endif
+} Program;
+
+/* Starts another program, and gives whether that worked. The input and output can be files; the output file also gets
+   the error messages. */
+static bool start_program(List *command, Text input, Text output, Program *program) {
     fflush(stdout);
 #ifdef _WIN32
     Text line = "";
@@ -4057,13 +4070,10 @@ static int64_t run_program(List *command, Text input, Text output) {
         CloseHandle(start.hStdInput);
         CloseHandle(start.hStdOutput);
     }
-    if (!started) return -1;
-    DWORD code = 1;
-    WaitForSingleObject(process.hProcess, INFINITE);
-    GetExitCodeProcess(process.hProcess, &code);
-    CloseHandle(process.hProcess);
+    if (!started) return false;
     CloseHandle(process.hThread);
-    return code;
+    program->process = process.hProcess;
+    return true;
 #else
     char **values = rt_alloc((size_t)(command->length + 1) * sizeof *values, true);
     for (int64_t i = 0; i < command->length; i++) values[i] = (char *)item_at(command, i);
@@ -4074,10 +4084,34 @@ static int64_t run_program(List *command, Text input, Text output) {
         execvp(values[0], values);
         _exit(127);
     }
-    int status;
-    if (child < 0 || waitpid(child, &status, 0) < 0 || !WIFEXITED(status)) return -1;
-    return WEXITSTATUS(status) == 127 ? -1 : WEXITSTATUS(status);
+    program->process = child;
+    return child > 0;
 #endif
+}
+
+/* Whether a program has ended, and then its exit code, or -1 if it could not run. waits: until it has */
+static bool has_ended(Program *program, bool waits, int64_t *code) {
+#ifdef _WIN32
+    if (WaitForSingleObject(program->process, waits ? INFINITE : 0) == WAIT_TIMEOUT) return false;
+    DWORD result = 1;
+    GetExitCodeProcess(program->process, &result);
+    CloseHandle(program->process);
+    *code = result;
+#else
+    int status;
+    pid_t ended = waitpid(program->process, &status, waits ? 0 : WNOHANG);
+    if (!ended) return false;
+    *code = ended < 0 || !WIFEXITED(status) || WEXITSTATUS(status) == 127 ? -1 : WEXITSTATUS(status);
+#endif
+    return true;
+}
+
+/* Runs another program, waits for it and gives back its exit code, or -1 if it cannot start */
+static int64_t run_program(List *command, Text input, Text output) {
+    Program program;
+    int64_t code = -1;
+    if (start_program(command, input, output, &program)) has_ended(&program, true, &code);
+    return code;
 }
 
 int64_t rt_run_program(List *command) {
@@ -4396,6 +4430,8 @@ static void screen_measure(int *width, int *height) {
     if (*height < 1) *height = 24;
 }
 
+void rt_screen_fill(int64_t x, int64_t y, int64_t width, int64_t height, Text look, int line);
+
 /* Starts a new, empty picture, and opens the screen if it is not open yet */
 void rt_screen_start(int line) {
     if (!screen.is_open) {
@@ -4427,7 +4463,7 @@ void rt_screen_start(int line) {
     int width, height;
     screen_measure(&width, &height);
     screen_resize(width, height);
-    memset(screen.now, 0, (size_t)screen.width * (size_t)screen.height * sizeof(Square));
+    rt_screen_fill(0, 0, screen.width, screen.height, "", line);
     screen.has_cursor = false;
 }
 
@@ -4469,6 +4505,14 @@ typedef struct Style {
     uint32_t color, behind, looks;
 } Style;
 
+/* The looks of a Theme, which can be used by their names. text_look is what the whole screen starts with. */
+static struct {
+    Text name;
+    Style style;
+} theme[] = {{"accent", {.color = 7}}, {"muted", {.color = 9}}, {"good", {.color = 3}}, {"bad", {.color = 2}},
+             {"title", {.looks = 1 << 0}}, {"field", {.looks = 1 << 3}}, {"chosen", {.looks = 1 << 6}}, {"text_look", {0}}};
+enum { THEME = sizeof theme / sizeof *theme, TEXT_LOOK = THEME - 1 };
+
 static Style read_style(Text text, int line) {
     static const char *const colors[] = {"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"};
     static const char *const looks[] = {"bold", "dim", "italic", "underlined", "blinking", "", "inverted", "", "crossed"};
@@ -4505,21 +4549,42 @@ static Style read_style(Text text, int line) {
                     style.looks |= 1u << i;
                     known = true;
                 }
+            for (int i = 0; i < THEME && !color && !known; i++)
+                if (strlen(theme[i].name) == length && !memcmp(theme[i].name, text, length)) {
+                    Style named = theme[i].style;
+                    known = true;
+                    if (is_behind) { /* "white on accent" */
+                        style.behind = named.color;
+                        is_behind = false;
+                        continue;
+                    }
+                    if (named.color) style.color = named.color;
+                    if (named.behind) style.behind = named.behind;
+                    style.looks |= named.looks;
+                }
         }
 #undef IS
         if (color) {
             if (is_behind) style.behind = color;
             else style.color = color;
             is_behind = is_light = false;
-        } else if (!known) rt_fail(rt_join(rt_join("\"", copy_part(text, length)), "\" is not a color or a look; there are black red green yellow blue magenta cyan white gray orange purple pink brown, \"light red\", \"#ff8800\", \"white on blue\", bold dim italic underlined inverted crossed blinking"), line);
+        } else if (!known) rt_fail(rt_join(rt_join("\"", copy_part(text, length)), "\" is not a color or a look; there are black red green yellow blue magenta cyan white gray orange purple pink brown, \"light red\", \"#ff8800\", \"white on blue\", bold dim italic underlined inverted crossed blinking, and title muted accent good bad field chosen from the theme"), line);
         text += length;
     }
     return style;
 }
 
-/* Fills a part of the screen with spaces */
-void rt_screen_fill(int64_t x, int64_t y, int64_t width, int64_t height, Text look, int line) {
+void rt_screen_theme(Text name, Text look, int line) {
     Style style = read_style(look, line);
+    for (int i = 0; i < THEME; i++) if (!strcmp(theme[i].name, name)) theme[i].style = style;
+}
+
+/* Fills a part of the screen with spaces, in the colors of the theme where the look has none */
+void rt_screen_fill(int64_t x, int64_t y, int64_t width, int64_t height, Text look, int line) {
+    Style style = read_style(look, line), base = theme[TEXT_LOOK].style;
+    if (!style.color) style.color = base.color;
+    if (!style.behind) style.behind = base.behind;
+    style.looks |= base.looks;
     for (int64_t row = y < 0 ? 0 : y; row < y + height && row < screen.height; row++)
         for (int64_t column = x < 0 ? 0 : x; column < x + width && column < screen.width; column++) {
             Square *cell = &screen.now[row * screen.width + column];
@@ -4924,6 +4989,7 @@ Text rt_screen_key(double seconds, int line) {
     screen_show();
     Text key = wait_for_key(seconds < 0 ? -1 : seconds_now() + seconds);
     if (!strcmp(key, "ctrl+c")) {
+        if (end_sending) end_sending();
         leave_screen();
         _Exit(130);
     }
@@ -6482,9 +6548,58 @@ static Text read_file(Text path) {
     return strlen(text) == length ? text : NULL;
 }
 
-/* Sends a request with the program curl, which comes with Windows and macOS. Headers and text go through files,
-   so that other users of the computer cannot see them in its list of programs. */
-Response *rt_send(Text method, Text url, Text text, Map *headers, int line) {
+/* A request that curl is working on. The texts are not Kurz's own, because nothing in the program refers to them. */
+typedef struct Sending {
+    Program program;
+    char *folder, *url;
+    int64_t code;
+    bool has_ended;
+} Sending;
+
+static Sending *sendings;
+static int64_t sending_count;
+
+static char *keep_text(Text text) {
+    size_t size = strlen(text) + 1;
+    char *copy = malloc(size);
+    if (!copy) out_of_memory();
+    return memcpy(copy, text, size);
+}
+
+/* Takes away the files that were exchanged with curl */
+static void clean_up(Sending *sending) {
+    static const char *const names[] = {"/sent", "/headers", "/answer", "/answer_headers", "/log"};
+    for (int i = 0; i < 5; i++) rt_delete_file(rt_join(sending->folder, names[i]));
+#ifdef _WIN32
+    RemoveDirectoryW(wide(sending->folder));
+#else
+    rmdir(sending->folder);
+#endif
+    free(sending->folder);
+    free(sending->url);
+    sending->folder = sending->url = NULL;
+}
+
+/* When the program ends, requests that nobody waited for are stopped */
+static void stop_sending(void) {
+    for (int64_t i = 0; i < sending_count; i++) {
+        Sending *sending = &sendings[i];
+        if (!sending->folder) continue;
+        if (!sending->has_ended) {
+#ifdef _WIN32
+            TerminateProcess(sending->program.process, 1);
+#else
+            kill(sending->program.process, SIGTERM);
+#endif
+            has_ended(&sending->program, true, &sending->code);
+        }
+        clean_up(sending);
+    }
+}
+
+/* Starts a request with the program curl, which comes with Windows and macOS, and gives its number. Headers and text go
+   through files, so that other users of the computer cannot see them in its list of programs. */
+int64_t rt_send_start(Text method, Text url, Text text, Map *headers, int line) {
     if ((strncmp(url, "https://", 8) && strncmp(url, "http://", 7)) || strpbrk(url, " \"\\\t\r\n")) {
         rt_fail(rt_join(rt_join("\"", url), "\" is not a web address; it must start with https:// or http://"), line);
     }
@@ -6528,15 +6643,31 @@ Response *rt_send(Text method, Text url, Text text, Map *headers, int line) {
         rt_list_add(command, (int64_t)"--data-binary");
         rt_list_add(command, (int64_t)rt_join("@", sent));
     }
-    int64_t code = is_ready ? run_program(command, "", log) : 1;
-    Text body = read_file(answer), received = read_file(answer_headers), message = read_file(log);
-    Text files[] = {sent, header_file, answer, answer_headers, log};
-    for (int i = 0; i < 5; i++) rt_delete_file(files[i]);
-#ifdef _WIN32
-    RemoveDirectoryW(wide(folder));
-#else
-    rmdir(folder);
-#endif
+    Sending sending = {.folder = keep_text(folder), .url = keep_text(url), .code = is_ready ? -1 : 1};
+    sending.has_ended = !is_ready || !start_program(command, "", log, &sending.program);
+    if (!sending_count) end_sending = stop_sending;
+    if (sending_count % 16 == 0) {
+        sendings = realloc(sendings, (size_t)(sending_count + 16) * sizeof *sendings);
+        if (!sendings) out_of_memory();
+    }
+    sendings[sending_count] = sending;
+    return sending_count++;
+}
+
+int64_t rt_send_ended(int64_t number) {
+    Sending *sending = &sendings[number];
+    if (!sending->has_ended) sending->has_ended = has_ended(&sending->program, false, &sending->code);
+    return sending->has_ended;
+}
+
+/* The answer to a request, which is waited for. It can be asked for once. */
+Response *rt_send_answer(int64_t number, int line) {
+    Sending *sending = &sendings[number];
+    if (!sending->has_ended) sending->has_ended = has_ended(&sending->program, true, &sending->code);
+    int64_t code = sending->code;
+    Text url = rt_copy(sending->url), folder = sending->folder;
+    Text body = read_file(rt_join(folder, "/answer")), received = read_file(rt_join(folder, "/answer_headers")), message = read_file(rt_join(folder, "/log"));
+    clean_up(sending);
     if (code == -1 || code == 127) rt_fail("the web needs the program curl, which is not on this computer", line);
     if (code) {
         Text reason = message ? strstr(message, ") ") : NULL;
@@ -6562,6 +6693,10 @@ Response *rt_send(Text method, Text url, Text text, Map *headers, int line) {
         at += strspn(at, "\r\n");
     }
     return result;
+}
+
+Response *rt_send(Text method, Text url, Text text, Map *headers, int line) {
+    return rt_send_answer(rt_send_start(method, url, text, headers, line), line);
 }
 
 /* A server. One loop looks after all the connections, and requests are answered one at a time, so two of them can

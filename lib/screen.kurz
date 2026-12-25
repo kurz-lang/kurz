@@ -88,8 +88,8 @@ ask_yes(question: text, yes = "Yes", no = "No", start = true) =
         top, bottom := inside.rows("* 1")
         top.write(question, align = "center")
         left, right := bottom.columns("* *", 2)
-        left.write(" {yes} ", if is_yes: "inverted" else: "", "right")
-        right.write(" {no} ", if is_yes: "" else: "inverted")
+        left.write(" {yes} ", if is_yes: "chosen" else: "", "right")
+        right.write(" {no} ", if is_yes: "" else: "chosen")
         key := kurz_screen_popup_key()
         answer := key
         if key == "click" and left.is_clicked(): answer = "y"
@@ -140,7 +140,7 @@ ask_form(title: text, fields: {text: text}): {text: text} =
         inside := kurz_screen_popup(max(56, wide + 30), names.length * 2 - 1, title, "tab: next   enter: ok   escape: cancel")
         left, right := inside.columns("{wide} *", 1)
         for i, name in names:
-            left.write_at(0, i * 2, name, if i == now: "bold" else: "gray")
+            left.write_at(0, i * 2, name, if i == now: "bold" else: "muted")
             if i != now and i * 2 < right.height: Area(right.x, right.y + i * 2, right.width, 1).show_field(typed[i], is_active = false)
         if now * 2 < right.height: Area(right.x, right.y + now * 2, right.width, 1).show_field(typed[now])
         key := kurz_screen_popup_key()
@@ -280,11 +280,18 @@ model TreeView:
             return chosen != old
         true
 
-# Looks with a meaning, for a whole program: theme := Theme(accent = "green"), then top.write("Shop", theme.title)
+# Looks with a meaning, for a whole program: use_theme(Theme(accent = "#ff8800", text_look = "white on #101020")). Their
+# names are looks too, everywhere: area.write("Saved", "good") or area.box("Shop", "bold accent"). What Kurz draws by
+# itself uses them, and text_look is what the whole screen starts with.
+use_theme(theme: Theme) =
+    # accent first, so that the others can be made from it, such as chosen = "black on accent"
+    looks := {accent = theme.accent, muted = theme.muted, good = theme.good, bad = theme.bad, title = theme.title, field = theme.field, chosen = theme.chosen, text_look = theme.text_look}
+    for name, look in looks: kurz_screen_theme(name, look)
+
 model Theme:
     title: text = "bold"
     text_look: text = ""
-    muted: text = "gray"
+    muted: text = "muted"
     accent: text = "cyan"
     good: text = "green"
     bad: text = "red"
@@ -304,7 +311,7 @@ model Theme:
 # ui.next() shows the picture and waits for a key or the mouse. ui.key is that key, or "" once one of them has used it.
 # A control of your own is a function that gets ui and an area, and draws others on parts of it.
 model Controls:
-    theme: Theme = Theme()
+    theme: Theme = Theme("title", "", "muted", "accent", "good", "bad", "field", "chosen")     # what use_theme set
     focus: int = 0                                 # the number of the active one, in the order they are drawn
     key: text = ""
     areas: [Area] = []                             # of those that were drawn in this picture
@@ -616,7 +623,7 @@ model Area:
 
     # A list, with the chosen item marked. It scrolls by itself, so that the chosen one can always be seen. An item can
     # have several lines. Gives the number of the first item shown.
-    list(items, chosen = -1, look = "", chosen_look = "inverted", mark = "") =
+    list(items, chosen = -1, look = "", chosen_look = "chosen", mark = "") =
         first := kurz_screen_first(items, chosen, height)
         space := " " * kurz_screen_columns(mark)
         line := 0
@@ -631,7 +638,7 @@ model Area:
 
     # A list with a box to tick in front of each item. ticked says for each item whether it is ticked:
     # ticked[chosen] = not ticked[chosen] changes one.
-    checklist(items, ticked: [bool], chosen = -1, look = "", chosen_look = "inverted") =
+    checklist(items, ticked: [bool], chosen = -1, look = "", chosen_look = "chosen") =
         first := kurz_screen_first_line(items.length, chosen, height)
         for line in 0..<min(height, items.length - first):
             i := first + line
@@ -640,20 +647,20 @@ model Area:
         first
 
     # What the keys do, for the last line: key_help({q = "quit", "up/down" = "choose"})
-    key_help(keys: {text: text}, look = "gray", key_look = "bold") =
+    key_help(keys: {text: text}, look = "muted", key_look = "title") =
         at := 0
         for key, meaning in keys:
             at = self.write_at(at, 0, key, key_look)
             at = self.write_at(at, 0, " {meaning}   ", look)
 
     # A sign that turns while the program works: count step up for each picture, such as after read_key(0.1)
-    spinner(step: int, label = "", look = "cyan") =
+    spinner(step: int, label = "", look = "accent") =
         at := self.write_at(0, 0, "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[step % 10], look)
         self.write_at(at + 1, 0, label)
 
     # A table: rows is a list of lists. titles goes above it and footer below. widths is as for columns("10 * 20%");
     # without it, the columns are as wide as what is in them. chosen marks a row, chosen_column a column.
-    table(rows, titles: [text] = [], widths = "", chosen = -1, look = "", chosen_look = "inverted", title_look = "bold", footer: [text] = [], gap = 2, chosen_column = -1) =
+    table(rows, titles: [text] = [], widths = "", chosen = -1, look = "", chosen_look = "chosen", title_look = "title", footer: [text] = [], gap = 2, chosen_column = -1) =
         sizes := widths
         if not sizes:
             count := max(titles.length, footer.length)
@@ -678,14 +685,14 @@ model Area:
         first
 
     # Names next to each other, with the chosen one marked
-    tabs(names: [text], chosen = 0, look = "", chosen_look = "inverted", between = "│") =
+    tabs(names: [text], chosen = 0, look = "", chosen_look = "chosen", between = "│") =
         at := 0
         for i, name in names:
             if i > 0: at = self.write_at(at, 0, between, look)
             at = self.write_at(at, 0, " {name} ", if i == chosen: chosen_look else: look)
 
     # How far something is: part goes from 0 to 1. Without a label it shows the percentage.
-    progress(part: float, label = "", look = "green") =
+    progress(part: float, label = "", look = "good") =
         done := max(0.0, min(1.0, part)) * width
         full := kurz_screen_floor(done)
         self.part(x, y, full, height).clear("{look} inverted")
@@ -695,16 +702,58 @@ model Area:
         self.write_at(kurz_screen_start_of(shown, width, "center"), height // 2, shown)
 
     # The same in one thin line, with the label in front
-    thin_progress(part: float, label = "", look = "green") =
+    thin_progress(part: float, label = "", look = "good") =
         shown := if label: label else: "{max(0.0, min(1.0, part)) * 100:.0f}%"
         at := self.write_at(0, 0, "{shown} ")
         full := at + kurz_screen_round(max(0.0, min(1.0, part)) * (width - at))
         self.write_at(at, 0, "━" * (full - at), look)
-        self.write_at(full, 0, "─" * (width - full), "gray")
+        self.write_at(full, 0, "─" * (width - full), "muted")
+
+    # The same as an arc, like the meter of a car, or as a whole ring. The label is in the middle, and can have several
+    # lines. The bigger the area, the bigger the gauge.
+    gauge(part: float, label = "", look = "accent", ring = false) =
+        if width < 1 or height < 1: return
+        done := max(0.0, min(1.0, part))
+        across, down := width * 2 - 1.0, height * 4 - 1.0        # in dots, which are as wide as they are high
+        round_part, start := if ring: 1.0 else: 0.75, if ring: -0.25 else: 0.375
+        depth := if ring: 2.0 else: 1.70711                      # how high it is, in times its radius
+        radius := min(across / 2, down / depth)
+        middle := (down - radius * depth) / 2 + radius
+        dots := self.drawing(across, down)
+        for (from, to, color) in [(done, 1.0, "muted"), (0.0, done, look)]:
+            if to > from:
+                steps := kurz_screen_ceil((to - from) * round_part * 2 * PI * radius * 1.5)
+                for i in 0..steps:
+                    turn := 2 * PI * (start + round_part * (from + (to - from) * i / max(1, steps)))
+                    a, b := cos(turn), sin(turn)
+                    for inside in 0..<max(2, kurz_screen_round(radius / 5)):
+                        dots.dot(across / 2 + (radius - inside) * a, middle + (radius - inside) * b, color)
+        lines := (if label: label else: "{done * 100:.0f}%").lines()
+        for i, line in lines:
+            shown := kurz_screen_cut(line, width)
+            self.write_at(kurz_screen_start_of(shown, width, "center"), kurz_screen_floor(middle / 4) - lines.length // 2 + i, shown)
+
+    # Text in big blocks, for a clock or a total: letters, digits and . , : ; - + / % ! ? ' = $ ( ) and #. A letter is 3
+    # columns wide and 3 lines high; size = 2 makes it twice as wide and 5 lines high. Gives the number of lines.
+    big_text(content: text, look = "", align = "left", size = 1) =
+        letters := content.upper().characters().map(kurz_screen_big_letter(it))
+        lines := (5 * size + 1) // 2
+        at := kurz_screen_start_of(" " * (letters.sum(it[0] + 1) * size - size), width, align)
+        for (wide, shape) in letters:
+            for line in 0..<lines:
+                shown := ""
+                for column in 0..<wide * size:
+                    top := kurz_screen_big_dot(shape, wide, column // size, line * 2 // size)
+                    bottom := kurz_screen_big_dot(shape, wide, column // size, (line * 2 + 1) // size)
+                    shown += if top and bottom: "█" elif top: "▀" elif bottom: "▄" else: " "
+                self.write_at(at, line, shown, look)
+            at += (wide + 1) * size
+        lines
 
     # Bars for a map from names to numbers: bars({Mon = 4, Tue = 7}). across = true lays them down. top is the number
-    # that fills the area; without it, the largest one.
-    bars(values, look = "cyan", across = false, gap = 1, top = 0.0) =
+    # that fills the area; without it, the largest one. looks gives some of the bars a color of their own:
+    # bars(hours, looks = {Kurz = "#ff8800"}).
+    bars(values, look = "accent", across = false, gap = 1, top = 0.0, looks: {text: text} = {}) =
         most := if top > 0.0: top else: max(kurz_screen_most(values.values().map(float(it))), 0.000001)
         if across:
             wide := min(width // 2, values.keys().map(kurz_screen_columns(it)).max())
@@ -713,14 +762,14 @@ model Area:
                 number := " {kurz_screen_number(float(values[name]))}"
                 self.write_at(0, line, kurz_screen_cut(name, wide))
                 room := max(0, width - wide - 1 - kurz_screen_columns(number))
-                end := self.write_at(wide + 1, line, kurz_screen_bar(values[name] / most * room), look)
+                end := self.write_at(wide + 1, line, kurz_screen_bar(values[name] / most * room), looks.get(name, look))
                 self.write_at(end, line, number)
         else:
             wide := max(1, (width + gap) // max(1, values.length) - gap)
             for i, name in values.keys():
                 bar := self.part(x + i * (wide + gap), y, wide, height)
                 if bar.x + wide <= x + width:
-                    kurz_screen_column(bar, values[name] / most, look, 2)
+                    kurz_screen_column(bar, values[name] / most, looks.get(name, look), 2)
                     number := kurz_screen_number(float(values[name]))
                     high := kurz_screen_ceil(values[name] / most * max(0, height - 2))
                     bar.write_at(kurz_screen_start_of(number, wide, "center"), max(0, height - 2 - high), kurz_screen_cut(number, wide))
@@ -728,7 +777,7 @@ model Area:
                     bar.write_at(kurz_screen_start_of(label, wide, "center"), height - 1, label)
 
     # Several bars for each name: bar_groups({"2025" = {tea = 4, cake = 2}, "2026" = {tea = 6, cake = 5}})
-    bar_groups(groups, looks = ["cyan", "yellow", "green", "magenta", "red", "blue"], gap = 2, top = 0.0) =
+    bar_groups(groups, looks = ["accent", "yellow", "green", "magenta", "red", "blue"], gap = 2, top = 0.0) =
         numbers := []
         for name, group in groups: numbers.add_all(group.values().map(float(it)))
         most := if top > 0.0: top else: max(kurz_screen_most(numbers), 0.000001)
@@ -753,7 +802,7 @@ model Area:
         kurz_screen_names(self, kinds, looks)
 
     # A bar of one column for each number, for how something goes over time. If there is not enough room, the last ones.
-    small_bars(values, look = "cyan", top = 0.0) =
+    small_bars(values, look = "accent", top = 0.0) =
         shown := values.map(float(it))
         if shown.length > width: shown = shown[shown.length - width..]
         most := if top > 0.0: top else: max(kurz_screen_most(shown), 0.000001)
@@ -761,13 +810,13 @@ model Area:
 
     # Lines through points: chart({warm = [(0, 3), (1, 5)], cold = [(0, 1), (1, 2)]}). dots = true shows only the
     # points. across and up are the first and last number of each side, such as [0, 100]; without them, all points fit.
-    chart(lines, looks = ["cyan", "yellow", "green", "magenta", "red", "blue"], dots = false, across: [float] = [], up: [float] = []) =
+    chart(lines, looks = ["accent", "yellow", "green", "magenta", "red", "blue"], dots = false, across: [float] = [], up: [float] = []) =
         xs, ys := [], []
         for name, points in lines:
             for (a, b) in points:
                 xs.add(float(a))
                 ys.add(float(b))
-        if not xs: return self.write("no points", "gray")
+        if not xs: return self.write("no points", "muted")
         left, right := if across: across[0] else: xs.min(), if across: across[1] else: xs.max()
         low, high := if up: up[0] else: ys.min(), if up: up[1] else: ys.max()
         if right <= left: right = left + 1
@@ -775,13 +824,13 @@ model Area:
         names := [kurz_screen_number(high), kurz_screen_number(low)]
         wide := names.map(it.length).max()
         plot := self.part(x + wide + 1, y, max(1, width - wide - 1), max(1, height - 2))
-        self.write_at(wide - names[0].length, 0, names[0], "gray")
-        self.write_at(wide - names[1].length, plot.height - 1, names[1], "gray")
-        for line in 0..<plot.height: self.write_at(wide, line, "│", "gray")
-        self.write_at(wide, plot.height, "└" + "─" * plot.width, "gray")
+        self.write_at(wide - names[0].length, 0, names[0], "muted")
+        self.write_at(wide - names[1].length, plot.height - 1, names[1], "muted")
+        for line in 0..<plot.height: self.write_at(wide, line, "│", "muted")
+        self.write_at(wide, plot.height, "└" + "─" * plot.width, "muted")
         end := kurz_screen_number(right)
-        self.write_at(wide + 1, plot.height + 1, kurz_screen_number(left), "gray")
-        self.write_at(width - end.length, plot.height + 1, end, "gray")
+        self.write_at(wide + 1, plot.height + 1, kurz_screen_number(left), "muted")
+        self.write_at(width - end.length, plot.height + 1, end, "muted")
         drawing := plot.drawing(1.0, 1.0)
         place(a, b) = ((a - left) / (right - left), 1 - (b - low) / (high - low))
         i := 0
@@ -801,7 +850,7 @@ model Area:
     drawing(wide: float, high: float) = Drawing(self, wide, high)
 
     # Where a long text or list is: at of total
-    scroll_bar(at: int, total: int, look = "gray", across = false) =
+    scroll_bar(at: int, total: int, look = "muted", across = false) =
         room := if across: width else: height
         size := max(1, min(room, room * room // max(1, total)))
         start := if total > 1: (room - size) * max(0, min(at, total - 1)) // (total - 1) else: 0
@@ -811,10 +860,10 @@ model Area:
             else: self.write_at(width - 1, i, if is_part: "█" else: "│", look)
 
     # The month of a day, such as today(), which is marked. days are the other days of the month to mark.
-    calendar(day: Time, days: [int] = [], look = "", day_look = "inverted", days_look = "bold yellow") =
+    calendar(day: Time, days: [int] = [], look = "", day_look = "chosen", days_look = "bold yellow") =
         name := "{day.month_name()} {day.year}"
-        self.write_at(kurz_screen_start_of(name, min(width, 20), "center"), 0, name, "bold")
-        self.write_at(0, 1, "Mo Tu We Th Fr Sa Su", "gray")
+        self.write_at(kurz_screen_start_of(name, min(width, 20), "center"), 0, name, "title")
+        self.write_at(0, 1, "Mo Tu We Th Fr Sa Su", "muted")
         first := (kurz_time_days(day.year, day.month, 1) + 3) % 7
         for number in 1..kurz_time_month_days(day.year, day.month):
             place := first + number - 1
@@ -826,11 +875,11 @@ model Area:
         shown := if secret: "•" * content.length else: content
         while kurz_screen_columns(shown) >= width and shown: shown = shown[1..]
         end := self.write_at(0, 0, shown, look)
-        if not content: self.write_at(0, 0, kurz_screen_cut(hint, width), "gray")
+        if not content: self.write_at(0, 0, kurz_screen_cut(hint, width), "muted")
         self.cursor_at(end, 0)
 
     # A TextField, with its cursor. A long text moves along, so that the cursor can always be seen.
-    show_field(field: TextField, look = "underlined", secret = false, hint = "", is_active = true) =
+    show_field(field: TextField, look = "field", secret = false, hint = "", is_active = true) =
         shown := if secret: "•" * field.content.length else: field.content
         letters := shown.characters()
         at := max(0, min(field.at, letters.length))
@@ -840,7 +889,7 @@ model Area:
             used += kurz_screen_columns(letters[start])
         self.part(x, y, width, 1).clear(look)
         self.write_at(0, 0, shown[start..], look)
-        if not shown: self.write_at(0, 0, kurz_screen_cut(hint, width), "gray")
+        if not shown: self.write_at(0, 0, kurz_screen_cut(hint, width), "muted")
         if is_active: self.cursor_at(used, 0)
 
     # Shows the cursor of the terminal here
@@ -855,7 +904,7 @@ model Area:
         now := kurz_screen_box_line(lines, box.at)
         box.top = max(now - height + 1, min(box.top, now))
         self.clear(look)
-        if not letters: self.write_at(0, 0, kurz_screen_cut(hint, width), "gray")
+        if not letters: self.write_at(0, 0, kurz_screen_cut(hint, width), "muted")
         for line in 0..<min(height, lines.length - box.top):
             (first, last) := lines[box.top + line]
             self.write_at(0, line, letters[first..<last].join(""), look)
@@ -865,7 +914,7 @@ model Area:
             self.cursor_at(letters[start..<max(start, min(box.at, letters.length))].sum(kurz_screen_columns(it)), now - box.top)
 
     # A TreeView, with ▸ before what can be opened and ▾ before what is open. Gives the number of the first line shown.
-    show_tree(tree: TreeView, look = "", chosen_look = "inverted") =
+    show_tree(tree: TreeView, look = "", chosen_look = "chosen") =
         lines := tree.lines()
         first := kurz_screen_first_line(lines.length, tree.chosen, height)
         for line in 0..<min(height, lines.length - first):
@@ -1103,6 +1152,27 @@ kurz_screen_most(values: [float]) = if values: values.max() else: 1.0
 
 # A number for the side of a chart, as short as it can be
 kurz_screen_number(x: float) = if abs(x - round(x)) < 0.000001: "{round(x)}" else: "{x:.2f}"
+
+# How wide a letter of .big_text is, and its five lines: a digit is a line of three dots, with 4 for the left one, 2 for
+# the middle one and 1 for the right one
+kurz_screen_big_letter(letter: text): (int, text) =
+    narrow := {"." = "00001", ":" = "01010", "," = "00011", ";" = "01011", "!" = "11101", "'" = "11000"}
+    if letter in narrow: return 1, narrow[letter]
+    shapes := {
+        "0" = "75557", "1" = "26227", "2" = "71747", "3" = "71717", "4" = "55711", "5" = "74717", "6" = "74757", "7" = "71111",
+        "8" = "75757", "9" = "75717", "A" = "75755", "B" = "65656", "C" = "74447", "D" = "65556", "E" = "74647", "F" = "74644",
+        "G" = "74557", "H" = "55755", "I" = "72227", "J" = "11157", "K" = "55655", "L" = "44447", "M" = "57755", "N" = "65555",
+        "O" = "75557", "P" = "75744", "Q" = "75573", "R" = "75765", "S" = "74717", "T" = "72222", "U" = "55557", "V" = "55552",
+        "W" = "55775", "X" = "55255", "Y" = "55222", "Z" = "71247", " " = "00000", "-" = "00700", "+" = "02720", "/" = "11244",
+        "%" = "51245", "?" = "71202", "=" = "07070", "$" = "37673", "(" = "12221", ")" = "42224", "#" = "57575"
+    }
+    return 3, shapes.get(letter, shapes["?"])
+
+kurz_screen_big_dot(shape: text, wide: int, column: int, line: int): bool =
+    if line > 4: return false
+    dots := int(shape[line])
+    for i in 1..<wide - column: dots = dots // 2
+    dots % 2 == 1
 
 # A bar that is this many columns long
 kurz_screen_bar(size: float) =

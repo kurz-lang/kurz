@@ -91,3 +91,23 @@ fetch(url, headers: {text: text} = {}) = send("GET", url, "", headers)
 send(method, url, body, headers: {text: text} = {}) =
     answer: Response = kurz_send(method, url, body, headers)
     answer
+
+# The same without waiting, so that a program can go on meanwhile, such as with a spinner:
+#
+#     loading := start_fetch("https://example.com")
+#     while not loading.is_done(): ...
+#     print(loading.answer().text)
+start_fetch(url, headers: {text: text} = {}) = start_send("GET", url, "", headers)
+start_send(method, url, body, headers: {text: text} = {}) = Loading(kurz_send_start(method, url, body, headers))
+
+model Loading:
+    number: int
+    kept: [Response] = []
+
+    # Whether answer() can be called without waiting
+    is_done(): bool = kept.length > 0 or kurz_send_ended(number)
+
+    # The Response, as fetch and send give it. If the server could not be reached, this is where the program fails.
+    answer(): Response =
+        if not kept: kept.add(kurz_send_answer(number))
+        kept[0]

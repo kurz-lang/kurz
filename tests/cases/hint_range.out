@@ -1,0 +1,3 @@
+hint_range.kurz, line 1: did not expect ".." here; for a list of these numbers, write (1..7).map(it)
+    days := 1..7
+exit 1

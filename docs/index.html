@@ -1003,7 +1003,9 @@ up/down: choose   enter: stop</pre>
 <tr><td><code>.table(rows, titles, widths, chosen)</code></td><td>Columns with titles, and a chosen row</td></tr>
 <tr><td><code>.tabs(names, chosen)</code> <code>.input(text, hint = "")</code></td><td>A row of tabs, and a text field (<code>secret = true</code> hides the letters)</td></tr>
 <tr><td><code>.progress(0.4)</code> <code>.thin_progress(0.4)</code></td><td>How much is done, from 0 to 1</td></tr>
-<tr><td><code>.bars({Ana = 3, Bo = 5})</code> <code>.bar_groups(map)</code> <code>.small_bars(list)</code></td><td>Bars with names (<code>across = true</code> for flat ones), several for each name, and a tiny one for each number</td></tr>
+<tr><td><code>.bars({Ana = 3, Bo = 5})</code> <code>.bar_groups(map)</code> <code>.small_bars(list)</code></td><td>Bars with names (<code>across = true</code> for flat ones, <code>looks = {Bo = "#ff8800"}</code> for a color of its own), several for each name, and a tiny one for each number</td></tr>
+<tr><td><code>.gauge(0.4)</code> <code>.gauge(0.4, "CPU\n40%", ring = true)</code></td><td>How much, as an arc or a whole ring that fills the area, with the percentage or a label in the middle</td></tr>
+<tr><td><code>.big_text("12:45", look, align, size = 1)</code></td><td>Text in big blocks, 3 lines high, or 5 with <code>size = 2</code></td></tr>
 <tr><td><code>.chart({price = points})</code></td><td>Lines through points <code>(x, y)</code>, with both axes; <code>dots = true</code> for only the points</td></tr>
 <tr><td><code>.drawing(100, 50)</code></td><td>A canvas with <code>.dot</code> <code>.line</code> <code>.box</code> <code>.circle</code> <code>.points</code> and <code>.write</code></td></tr>
 <tr><td><code>.calendar(today())</code> <code>.scroll_bar(at, total)</code></td><td>A month, and a scroll bar at the right edge</td></tr>
@@ -1056,7 +1058,20 @@ large ▾
 <tr><td><code>ui.scroll(area, view, 40)</code></td><td>As <code>area.scroll</code>, and keeps the active control in view. One in each picture</td></tr>
 <tr><td><code>ui.go_to(0)</code> <code>ui.is_active(area)</code> <code>ui.use_key()</code></td><td>Makes a control active, by its number in the order they are drawn. The other two are for controls of your own that use keys</td></tr>
 </table></div>
-<p>A bigger control is a function that gets <code>ui</code> and an area, and draws others on parts of it. For colors with a meaning, make a <code>Theme(accent = "green", chosen = "black on green")</code>: <code>Controls(theme)</code> uses it, and so can you, as in <code>area.write("Saved", theme.good)</code>. It has <code>title</code>, <code>text_look</code>, <code>muted</code>, <code>accent</code>, <code>good</code>, <code>bad</code>, <code>field</code> and <code>chosen</code>.</p>
+<p>A bigger control is a function that gets <code>ui</code> and an area, and draws others on parts of it. </p>
+<h3 id="themes">Themes</h3>
+<p>One line at the start gives the whole program its colors:</p>
+<pre>use_theme(Theme(accent = "#ff8800", text_look = "white on #14141f", chosen = "black on accent"))</pre>
+<p>The names in a theme are looks, which work everywhere: <code>area.write("Saved", "good")</code> or <code>area.box("Shop", "bold accent")</code>. They are <code>accent</code>, <code>muted</code>, <code>good</code>, <code>bad</code>, <code>title</code>, <code>field</code> and <code>chosen</code>. Lists, charts, questions and controls use them by themselves, and <code>text_look</code> is what the whole screen starts with. Without <code>use_theme</code>, the accent is cyan and the screen has the colors of the terminal.</p>
+<h3 id="moving">Things that move while something loads</h3>
+<p><code>read_key(0.1)</code> waits a tenth of a second at most, so the picture can change without a key. <code>start_fetch</code> asks a server and does not wait for the answer:</p>
+<pre>loading, step := start_fetch("https://api.github.com/repos/python/cpython/languages"), 0
+while not loading.is_done():
+    screen().spinner(step, "loading")
+    ignored := read_key(0.1)
+    step++
+print(loading.answer().text)</pre>
+<p><a href="https://github.com/kurz-lang/examples/blob/main/repo_dashboard.kurz"><code>repo_dashboard.kurz</code></a> does this with a clock, bars and a gauge.</p>
 <p>To test a program, give <code>test_screen</code> the keys, and look at one part with <code>area.shown()</code>. Mouse clicks cannot be tested this way yet. <a href="https://github.com/kurz-lang/examples/blob/main/address_book.kurz"><code>address_book.kurz</code></a> uses most of this.</p>
 <p>A look is a few words: <code>"bold red"</code>, <code>"white on blue"</code>, <code>"light green"</code>, <code>"underlined"</code>, <code>"inverted"</code> or <code>"#ff8800"</code>. The terminal gets its old text back when the program ends, also after an error or Ctrl+C. <a href="https://github.com/kurz-lang/examples/blob/main/tasks.kurz"><code>tasks.kurz</code></a> is a whole program, and all of it is written in Kurz in <code>lib/screen.kurz</code>.</p>
 
@@ -1262,7 +1277,7 @@ if answer.status == 200:
 else: print("the server answered {answer.status}")
 
 send("POST", "https://example.com/notes", to_json({"note" = "hello"}))</pre>
-<p>Both give back a <code>Response</code> with <code>status</code>, <code>text</code> and <code>headers</code>. The headers you send are optional. If the server cannot be reached, that is an error, which <a href="#errors"><code>try</code></a> can catch. Kurz uses the program <code>curl</code> for this, which comes with Windows and macOS.</p>
+<p>Both give back a <code>Response</code> with <code>status</code>, <code>text</code> and <code>headers</code>. The headers you send are optional. <code>start_fetch</code> and <code>start_send</code> take the same and do not wait, so <a href="#moving">other things can go on</a>: ask <code>loading.is_done()</code>, and take the response with <code>loading.answer()</code>, which waits if it has to. If the server cannot be reached, that is an error, which <a href="#errors"><code>try</code></a> can catch. Kurz uses the program <code>curl</code> for this, which comes with Windows and macOS.</p>
 
 <h2 id="c">Using C code</h2>
 <p>Name a C file after <code>use</code>, then list the functions you need with their types. The file is compiled for you.</p>
