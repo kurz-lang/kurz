@@ -1,5 +1,5 @@
 # Lists go to C as the address of their items, and C can change them
-use "c_lists/lists.c":
+use "c_files/lists.c":
     link linux "-lm"
     link "-DUNUSED=1"
     total(numbers: [int], count: int): int
