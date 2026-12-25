@@ -1,0 +1,25 @@
+ 1  h > / _                     4729    5024
+ 2  [ptk] > [bdg] / V _ V       6297    6729
+ 3  s > z / V _ V               2445    2484
+ 4  [aeiou] > / V _             2239    2291
+ 5  k > ch / _ [ei]             1069    1073
+ 6  n > m / _ [pb]               355     355
+ 7  l > r / _ C V               1914    1949
+ 8  [ei] > [ie] / _ C #         2409    2409
+ 9  p > f / # _                 1968    1968
+10  u > o / _ [rl]              2360    2438
+11  [aeo] > / V C _ #           7770    7770
+12  [bdg] > [ptk] / _ #         4147    4147
+different words: 13438 -> 11144
+letters: 135521 -> 121509
+nosa -> noz
+pilge -> firge
+rerel -> reril
+tapi -> tabi
+parbumo -> farbum
+words with several origins: 1149
+lol: 9 origins, lohal lohol lola lole
+sol: 9 origins, sohal sohel sola sole
+dak: 8 origins, daga dage dago dagohi
+fek: 8 origins, pega pegaha pego pehega
+for: 8 origins, pora pore porha pura

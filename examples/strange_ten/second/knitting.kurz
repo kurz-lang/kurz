@@ -1,0 +1,157 @@
+BALL :: 200000
+SHAWL_ROWS :: 800
+END :: ""
+
+model Kind(uses, makes, yarn)
+
+model Action:
+    Stitch(name)
+    Sequence(parts)
+    Times(action, count)
+    UpTo(action, rest)
+
+KINDS :: {
+    k = Kind(1, 1, 9),
+    p = Kind(1, 1, 10),
+    yo = Kind(0, 1, 14),
+    k2tog = Kind(2, 1, 12),
+    ssk = Kind(2, 1, 12),
+    kfb = Kind(1, 2, 17),
+    cdd = Kind(3, 1, 15),
+}
+
+SAMPLE :: """
+k * 12
+[k, p] * 6
+[k, p] to 0
+k * 3, kfb to 3, k * 3
+k, [k2tog, yo] to 1, k
+k * 2, [p, [yo, k2tog] * 2, p] to 2, p * 2
+k * 2, [p, [yo, k2tog] * 2] to 1, p
+[ssk, k * 2, k2tog] * 3
+k * 9
+k * 13
+k * 4, yo to 2, k * 8
+k, [cdd, yo * 2] * 3, k * 2
+[k, p * 2, k
+k, purl, p
+k * 2 p
+[k, p] to, k
+k * 2, , p
+k * 2, [yo, cdd, yo] to 1, k
+k] * 2
+[[k, yo] * 2, [p, [kfb] * 2] * 2, k * 2] * 1, k
+"""
+
+SHAWL :: """
+k * 2, yo, k to 2, yo, k * 2
+k * 2, p to 2, k * 2
+k * 2, yo, k, [k, yo, cdd, yo] to 2, yo, k * 2
+k * 2, p to 2, k * 2
+"""
+
+tokens := []
+position := 0
+
+parse_number() =
+    token := tokens[position]
+    if not token.matches("\d+"): fail("number expected")
+    position += 1
+    int(token)
+
+parse_base() =
+    token := tokens[position]
+    if token in KINDS:
+        position += 1
+        return Stitch(token)
+    if token.matches("[a-z][a-z0-9]*"): fail("unknown stitch {token}")
+    if token != "[": fail("stitch expected")
+    position += 1
+    sequence := parse_sequence()
+    if tokens[position] != "]": fail("] expected")
+    position += 1
+    sequence
+
+parse_item() =
+    base := parse_base()
+    if tokens[position] == "*":
+        position += 1
+        return Times(base, parse_number())
+    if tokens[position] == "to":
+        position += 1
+        return UpTo(base, parse_number())
+    base
+
+parse_sequence() =
+    parts := [parse_item()]
+    while tokens[position] == ",":
+        position += 1
+        parts.add(parse_item())
+    Sequence(parts)
+
+parse_row(line) =
+    tokens = line.find_all("[a-z][a-z0-9]*|\d+|\S") + [END]
+    position = 0
+    row := parse_sequence()
+    if tokens[position] != END: fail("unexpected {tokens[position]}")
+    row
+
+left := 0
+done := []
+
+perform(action) =
+    match action:
+        Stitch(name):
+            uses := KINDS[name].uses
+            if uses > left: fail("too few stitches")
+            left -= uses
+            done.add(name)
+        Sequence(parts):
+            for part in parts: perform(part)
+        Times(repeated, count):
+            for turn in 1..count: perform(repeated)
+        UpTo(repeated, rest):
+            while left > rest:
+                before := left
+                perform(repeated)
+                if left == before: fail("endless")
+
+knit(row, stitches) =
+    left = stitches
+    done = []
+    perform(row)
+    if left > 0: fail("{left} left over")
+    done
+
+count_made(names) = names.sum(KINDS[it].makes)
+
+stitches := 12
+for line in SAMPLE.trim().lines():
+    try:
+        stitches = count_made(knit(parse_row(line), stitches))
+        print("{line} -> {stitches}")
+    catch problem:
+        print("{line} -> {problem}")
+
+shawl := SHAWL.trim().lines().map(parse_row(it))
+stitches = 7
+ball := 1
+yarn_left := BALL
+waste := 0
+counts := {}
+for row in 1..SHAWL_ROWS:
+    names := knit(shawl[(row - 1) % shawl.length], stitches)
+    for i, name in names:
+        yarn := KINDS[name].yarn
+        if yarn > yarn_left:
+            waste += yarn_left
+            yarn_left = BALL
+            ball += 1
+            print("ball {ball} from row {row}, stitch {i + 1}")
+        yarn_left -= yarn
+        counts[name] += 1
+    stitches = count_made(names)
+
+print("stitches at the end: {stitches}")
+print(KINDS.keys().where(it in counts).map("{it}={counts[it]}").join(" "))
+print("waste {waste} left {yarn_left}")

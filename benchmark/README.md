@@ -159,6 +159,43 @@ Tokens, times and memory of each program, averaged over the three agents:
 
 All 90 programs were right in the end. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in [sealed_ten](sealed_ten/README.md).
 
+### Ten strange tasks
+
+After more work on speed and memory, nine new agents wrote ten programs on stranger subjects, such as bell ringing, knitting patterns, dice that beat each other in a ring, and the pedigree of a herd. The tasks were again made by another agent and sealed until this version of Kurz was finished.
+
+|  | Kurz 1 | Kurz 2 | Kurz 3 | Python 1 | Python 2 | Python 3 | Rust 1 | Rust 2 | Rust 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| Tokens of the ten programs | 8124 | 8042 | 7899 | 9186 | 9120 | 9132 | 14,864 | 15,165 | 14,618 |
+| Right on the first check | 8 of 10 | 9 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| Everything the agent wrote, in tokens | 21,521 | 20,938 | 22,032 | 17,991 | 18,858 | 17,860 | 28,269 | 33,358 | 32,656 |
+| Time of the ten programs | 0.96 s | 0.77 s | 0.80 s | 9.34 s | 6.51 s | 6.53 s | 0.51 s | 0.58 s | 0.55 s |
+| Memory, the middle one | 8 MB | 8 MB | 8 MB | 16 MB | 17 MB | 20 MB | 6 MB | 6 MB | 6 MB |
+
+**The Kurz programs are 12% shorter than the Python ones** and 46% shorter than the Rust ones. That is less than the 21% of the test before. Without `main` functions in Python the difference is 10%. Kurz is shorter in eight programs and slightly longer in two, sound shifts and bell ringing.
+
+**Kurz takes 1.3 times as long as Rust,** averaged over the ten programs, and 1.2 times the memory. It is faster in swapping flats, about as fast in three others, and 2.9 times as slow in bell ringing, where the Kurz programs keep each row of bells as a text. Against Python it is 12 times as fast and takes 38% of the memory.
+
+**The work on speed did not help these programs.** The same Kurz programs, built with the version of the test before, take the same time (four of the 30 are left out, because they use a form that is new). The memory is 18% lower. The programs that the work was measured on did become faster, so that gain did not carry over to new programs.
+
+**The Kurz agents wrote 18% more in total** than the Python agents. Three of their 30 programs had a mistake at first, and the compiler found all three: twice a name that was used again for another kind of value, and once a range kept in a variable.
+
+Tokens, times and memory of each program, averaged over the three agents:
+
+| Program | Tokens Kurz | Tokens Python | ms Kurz | ms Rust | ms Python | MB Kurz | MB Rust |
+|---|---|---|---|---|---|---|---|
+| Odd dice | 490 | 501 | 25 | 22 | 530 | 5 | 5 |
+| Sound shifts | 867 | 813 | 117 | 118 | 818 | 11 | 11 |
+| Watershed | 875 | 1061 | 51 | 36 | 988 | 8 | 7 |
+| Ballot count | 827 | 899 | 46 | 45 | 793 | 10 | 7 |
+| Bell ringing | 548 | 539 | 383 | 133 | 1133 | 6 | 5 |
+| Light through a lens | 783 | 836 | 25 | 18 | 419 | 5 | 5 |
+| Knitting | 1226 | 1487 | 36 | 21 | 478 | 5 | 5 |
+| Noisy line | 624 | 884 | 68 | 47 | 861 | 7 | 5 |
+| Swapping flats | 810 | 970 | 40 | 63 | 629 | 9 | 8 |
+| Pedigree | 972 | 1156 | 44 | 40 | 537 | 21 | 18 |
+
+All 90 programs were right in the end. The Rust compiler was missing when the Rust agents first wanted to check, so they read their programs again and two of them changed a few lines before the first real check; this also makes the total of what they wrote larger. All agents are the same AI, and so is the one that wrote the tasks. Each time is the fastest of nine runs (two for Python), with starting included. The programs, the tasks and every check are in [strange_ten](strange_ten/README.md).
+
 ## Limits
 
 - In the comparison of eight languages, one AI wrote all the programs, and it had also worked on Kurz itself.

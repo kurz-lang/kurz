@@ -1,0 +1,100 @@
+WORDS :: 24000
+VOWELS :: "aeiou"
+RULES :: """
+h > / _
+[ptk] > [bdg] / V _ V
+s > z / V _ V
+[aeiou] > / V _
+k > ch / _ [ei]
+n > m / _ [pb]
+l > r / _ C V
+[ei] > [ie] / _ C #
+p > f / # _
+u > o / _ [rl]
+[aeo] > / V C _ #
+[bdg] > [ptk] / _ #
+"""
+
+model Rule(text, old, new, left, right)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+pick(letters) = letters[next(letters.length)]
+
+make_word() =
+    word := ""
+    syllables := 2 + next(2)
+    for i in 1..syllables:
+        word += pick("ptkbdgsmnlrh")
+        word += pick(VOWELS)
+        if next(4) == 0: word += pick("nslr")
+    word
+
+read_rule(line) =
+    change := line.before("/")
+    context := line.after("/")
+    old := change.before(">").trim()
+    new := change.after(">").trim()
+    Rule(line, old, new, context.before("_").split(), context.after("_").split())
+
+fits(part, sound) =
+    match part:
+        "#": sound == "#"
+        "V": VOWELS.has(sound)
+        "C": sound != "#" and not VOWELS.has(sound)
+        else: part.has(sound)
+
+all_fit(parts, sounds, start) =
+    if start < 0 or start + parts.length > sounds.length: return false
+    for i, part in parts:
+        if not fits(part, sounds[start + i]): return false
+    true
+
+replacement(rule, sound) =
+    if rule.new.starts_with("["): rule.new[rule.old.replace("[", "").find(sound) + 1]
+    else: rule.new
+
+apply(rule, word) =
+    sounds := "#" + word + "#"
+    result := ""
+    changes := 0
+    for i in 1..word.length:
+        sound := sounds[i]
+        if fits(rule.old, sound) and all_fit(rule.left, sounds, i - rule.left.length) and all_fit(rule.right, sounds, i + 1):
+            result += replacement(rule, sound)
+            changes += 1
+        else:
+            result += sound
+    return result, changes
+
+old_words := (1..WORDS).map(make_word())
+words := old_words.copy()
+
+for i, line in RULES.trim().lines():
+    rule := read_rule(line)
+    changed_words := 0
+    changed_letters := 0
+    for j, word in words:
+        new_word, changes := apply(rule, word)
+        if changes > 0:
+            words[j] = new_word
+            changed_words += 1
+            changed_letters += changes
+    print("{i + 1:>2}  {rule.text:<24}{changed_words:>8}{changed_letters:>8}")
+
+new_forms := {}
+for (old, new) in zip(old_words, words): new_forms[old] = new
+origins := {}
+for old, new in new_forms: origins[new].add(old)
+
+print("different words: {new_forms.keys().length} -> {origins.keys().length}")
+print("letters: {old_words.sum(it.length)} -> {words.sum(it.length)}")
+for i in 0..<5: print("{old_words[i]} -> {words[i]}")
+print("words with several origins: {origins.values().count(it.length > 1)}")
+for word in origins.keys().sort(-origins[it].length, it)[..<5]:
+    examples := origins[word].sort()[..<4].join(" ")
+    print("{word}: {origins[word].length} origins, {examples}")

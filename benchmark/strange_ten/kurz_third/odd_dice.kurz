@@ -1,0 +1,50 @@
+FACES :: 6
+TOTAL :: 30
+
+dice := []
+
+collect(faces, lowest, rest) =
+    if faces.length == FACES:
+        if rest == 0: dice.add(faces)
+        return
+    for face in lowest..9:
+        if face <= rest: collect(faces + [face], face, rest - face)
+
+margin(a, b) = a.sum(face => b.count(it < face) - b.count(it > face))
+
+name(die) = dice[die].join("")
+
+collect([], 1, TOTAL)
+margins := dice.map(a => dice.map(b => margin(a, b)))
+numbers := (0..<dice.length).map(it)
+wins := margins.map(row => row.count(it > 0))
+losses := margins.map(row => row.count(it < 0))
+
+drawn := 0
+for a in numbers:
+    for b in a + 1..<dice.length:
+        if margins[a][b] == 0: drawn += 1
+
+rings := 0
+best_margin := 0
+best_ring := []
+for a in numbers:
+    for b in a + 1..<dice.length:
+        if margins[a][b] <= 0: continue
+        for c in a + 1..<dice.length:
+            if margins[b][c] <= 0 or margins[c][a] <= 0: continue
+            rings += 1
+            smallest := min(margins[a][b], margins[b][c], margins[c][a])
+            if smallest > best_margin:
+                best_margin = smallest
+                best_ring = [a, b, c]
+
+winner := numbers.max(wins[it])
+loser := numbers.max(losses[it])
+print("dice: {dice.length}")
+print("drawn pairs: {drawn}")
+print("most wins: {name(winner)} {wins[winner]}")
+print("most losses: {name(loser)} {losses[loser]}")
+print("rings: {rings}")
+print("best ring:", best_ring.map(name(it)).join(" "), "margin", best_margin)
+print("dice that never lose: {losses.count(it == 0)}")

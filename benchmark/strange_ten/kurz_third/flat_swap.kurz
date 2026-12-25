@@ -1,0 +1,86 @@
+TENANTS :: 700
+
+model Flat(size, floor, rent, district)
+
+model Wish(size, floor, district)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_flat() =
+    size := 20 + next(100)
+    floor := next(10)
+    rent := 5 * size + next(300)
+    Flat(size, floor, rent, next(6))
+
+make_wish() =
+    size := 20 + next(100)
+    floor := next(10)
+    Wish(size, floor, next(6))
+
+badness(flat, wish) =
+    penalty := if flat.district != wish.district: 60 else: 0
+    3 * abs(flat.size - wish.size) + 10 * abs(flat.floor - wish.floor) + flat.rent // 4 + penalty
+
+tenants := (0..<TENANTS).map(it)
+flats := tenants.map(make_flat())
+wishes := tenants.map(make_wish())
+
+rank_flats(wish) =
+    scores := flats.map(badness(it, wish))
+    tenants.sort(scores[it], it)
+
+lists := wishes.map(rank_flats(it))
+choices := [0] * TENANTS
+gone := [false] * TENANTS
+target(tenant) = lists[tenant][choices[tenant]]
+
+ring_from(member) =
+    ring := [member]
+    tenant := target(member)
+    while tenant != member:
+        ring.add(tenant)
+        tenant = target(tenant)
+    ring
+
+find_rings(present) =
+    rings := []
+    visited_from := [-1] * TENANTS
+    for start in present:
+        tenant := start
+        while visited_from[tenant] == -1:
+            visited_from[tenant] = start
+            tenant = target(tenant)
+        if visited_from[tenant] == start: rings.add(ring_from(ring_from(tenant).min()))
+    rings
+
+rings := []
+crowds := []
+present := tenants
+while present.length > 0:
+    crowds.add(present.length)
+    for tenant in present:
+        while gone[target(tenant)]: choices[tenant] += 1
+    for ring in find_rings(present):
+        rings.add(ring)
+        for tenant in ring: gone[tenant] = true
+    present = present.where(not gone[it])
+
+old_places := tenants.map(lists[it].find(it) + 1)
+new_places := choices.map(it + 1)
+longest := rings.sort(-it.length, it[0])[0]
+
+print("rounds: {crowds.length}")
+print("still there before rounds 1 to 8:", crowds[..<8].join(" "))
+print("rings: {rings.length} tenants who stay: {rings.count(it.length == 1)}")
+print("longest ring ({longest.length}):", longest.join(" "))
+print("first wish: {new_places.count(it == 1)}")
+print("one of the first ten: {new_places.count(it <= 10)}")
+print("average place on the list: {old_places.average():.3f} -> {new_places.average():.3f}")
+for tenant in tenants.sort(new_places[it] - old_places[it], it)[..<5]:
+    print("tenant {tenant}: place {old_places[tenant]} -> {new_places[tenant]}, flat {target(tenant)}")
+lengths := rings.map(.length)
+print("ring lengths:", lengths.unique().sort().map(length => "{length}:{lengths.count(it == length)}").join(" "))

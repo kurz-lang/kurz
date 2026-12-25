@@ -1,0 +1,85 @@
+NAMES :: "Adler Brook Cedar Dunes Ember Frost Grove Heath Islet Junco Knoll Larch".split()
+CANDIDATES :: 12
+BALLOTS :: 30000
+SEATS :: 5
+VOTE :: 10000
+QUOTA :: BALLOTS // (SEATS + 1) + 1
+NOBODY :: -1
+
+model Comparison(candidate, wins, smallest, firsts)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_ballot() =
+    ballot := []
+    for turn in 1..1 + next(6):
+        a := next(CANDIDATES)
+        b := next(CANDIDATES)
+        choice := min(a, b)
+        if ballot and next(2) == 0: choice = (ballot[-1] + 4) % CANDIDATES
+        if choice not in ballot: ballot.add(choice)
+    ballot
+
+ballots := (1..BALLOTS).map(make_ballot())
+values := [VOTE] * BALLOTS
+running := (0..<CANDIDATES).map(it)
+elected := []
+
+favourite(ballot) =
+    for candidate in ballot:
+        if candidate in running: return candidate
+    NOBODY
+
+count_round(number) =
+    totals := [0] * CANDIDATES
+    lost := 0
+    favourites := ballots.map(favourite(it))
+    for i, candidate in favourites:
+        if candidate == NOBODY: lost += values[i]
+        else: totals[candidate] += values[i]
+
+    chosen := running.max(totals[it])
+    result := "elected"
+    if totals[chosen] >= QUOTA * VOTE:
+        elected.add(chosen)
+        surplus := totals[chosen] - QUOTA * VOTE
+        for i, candidate in favourites:
+            if candidate == chosen: values[i] = values[i] * surplus // totals[chosen]
+    else:
+        chosen = running.min(totals[it])
+        result = "out"
+    running = running.where(it != chosen)
+    print("round {number}: {NAMES[chosen]} {result} with {totals[chosen] / VOTE:.4f}, lost {lost / VOTE:.4f}")
+
+print("quota {QUOTA}")
+round_number := 0
+while elected.length < SEATS:
+    round_number += 1
+    if running.length == SEATS - elected.length:
+        for candidate in running: print("round {round_number}: {NAMES[candidate]} elected without a count")
+        elected.add_all(running)
+    else:
+        count_round(round_number)
+print("elected:", elected.map(NAMES[it]).join(" "))
+
+preferred := (1..CANDIDATES).map([0] * CANDIDATES)
+for ballot in ballots:
+    placed := [false] * CANDIDATES
+    for candidate in ballot:
+        placed[candidate] = true
+        for rival in 0..<CANDIDATES:
+            if not placed[rival]: preferred[candidate][rival] += 1
+
+compare(candidate) =
+    rivals := (0..<CANDIDATES).where(it != candidate)
+    differences := rivals.map(preferred[candidate][it] - preferred[it][candidate])
+    firsts := ballots.count(it[0] == candidate)
+    Comparison(candidate, differences.count(it > 0), differences.min(), firsts)
+
+comparisons := (0..<CANDIDATES).map(compare(it))
+for c in comparisons.sort(-it.wins, it.candidate):
+    print("{NAMES[c.candidate]:<8}{c.wins:>4}{c.smallest:>8}{c.firsts:>8}")

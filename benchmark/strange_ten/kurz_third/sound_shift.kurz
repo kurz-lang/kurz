@@ -1,0 +1,107 @@
+WORDS :: 24000
+VOWELS :: "aeiou"
+RULES :: "
+h > / _
+[ptk] > [bdg] / V _ V
+s > z / V _ V
+[aeiou] > / V _
+k > ch / _ [ei]
+n > m / _ [pb]
+l > r / _ C V
+[ei] > [ie] / _ C #
+p > f / # _
+u > o / _ [rl]
+[aeo] > / V C _ #
+[bdg] > [ptk] / _ #
+"
+
+model Rule(source, old, new, left, right)
+
+model Merger(word, origins)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+make_word() =
+    word := ""
+    for syllable in 1..2 + next(2):
+        word += "ptkbdgsmnlrh"[next(12)]
+        word += VOWELS[next(5)]
+        if next(4) == 0: word += "nslr"[next(4)]
+    word
+
+parse_rule(source) =
+    change := source.before("/")
+    context := source.after("/")
+    old := change.before(">").trim()
+    new := change.after(">").trim()
+    Rule(source, old, new, context.before("_").split(), context.after("_").split())
+
+letters_of(group) = group.replace("[", "").replace("]", "")
+
+part_fits(part, word, position) =
+    if position < 0 or position >= word.length:
+        return part == "#" and (position == -1 or position == word.length)
+    letter := word[position]
+    match part:
+        "#": false
+        "V": VOWELS.has(letter)
+        "C": not VOWELS.has(letter)
+        else: part.has(letter)
+
+rule_fits(rule, word, position) =
+    if not rule.old.has(word[position]): return false
+    for i, part in rule.left:
+        if not part_fits(part, word, position - rule.left.length + i): return false
+    for i, part in rule.right:
+        if not part_fits(part, word, position + 1 + i): return false
+    true
+
+replacement(rule, letter) =
+    if not rule.new.starts_with("["): return rule.new
+    letters_of(rule.new)[letters_of(rule.old).find(letter)]
+
+apply(rule, word) =
+    result := ""
+    places := 0
+    for i, letter in word.characters():
+        if rule_fits(rule, word, i):
+            result += replacement(rule, letter)
+            places += 1
+        else:
+            result += letter
+    return result, places
+
+old_words := (1..WORDS).map(make_word())
+new_words := old_words.copy()
+
+for number, source in RULES.trim().lines():
+    rule := parse_rule(source)
+    changed := 0
+    letters := 0
+    for i, word in new_words:
+        result, places := apply(rule, word)
+        if places > 0:
+            new_words[i] = result
+            changed += 1
+            letters += places
+    print("{number + 1:>2}  {source:<24}{changed:>8}{letters:>8}")
+
+print("different words: {old_words.unique().length} -> {new_words.unique().length}")
+print("letters: {old_words.sum(.length)} -> {new_words.sum(.length)}")
+for i in 0..<5: print("{old_words[i]} -> {new_words[i]}")
+
+origins := {}
+for (old, new) in zip(old_words, new_words): origins[new].add(old)
+
+mergers := []
+for word, sources in origins:
+    different := sources.unique()
+    if different.length > 1: mergers.add(Merger(word, different.sort()))
+
+print("words with several origins: {mergers.length}")
+for merger in mergers.sort(-it.origins.length, it.word)[..<5]:
+    print("{merger.word}: {merger.origins.length} origins,", merger.origins[..<min(4, merger.origins.length)].join(" "))

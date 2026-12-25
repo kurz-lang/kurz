@@ -1,0 +1,22 @@
+animals: 1284
+years  1- 4    77   103    1.849%   25.000%
+years  5- 8    91    89    3.533%   29.297%
+years  9-12    85    95    3.784%   27.734%
+years 13-16    86    94    4.253%   26.959%
+years 17-20    88    92    4.753%   16.969%
+years 21-24    84    96    4.961%   17.404%
+years 25-28    85    95    6.124%   28.669%
+F360 from M161 and F205: 29.297%
+M1282 from M1124 and F1095: 28.669%
+M512 from M393 and F342: 27.734%
+F680 from M510 and F637: 26.959%
+M1 born 0: 22 calves, 1066 descendants
+M7 born 0: 14 calves, 1015 descendants
+M3 born 0: 13 calves, 939 descendants
+M5 born 0: 12 calves, 946 descendants
+M1 gave 12.685% of the last year
+M7 gave 8.928% of the last year
+F8 gave 8.339% of the last year
+M5 gave 7.084% of the last year
+F24 gave 6.524% of the last year
+fathers: M1240 M1084 M882 M781 M599 M416 M210 M121 M17

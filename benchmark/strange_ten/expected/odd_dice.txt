@@ -1,0 +1,7 @@
+dice: 151
+drawn pairs: 2516
+most wins: 115788 84
+most losses: 223599 84
+rings: 66068
+best ring: 114888 333777 222699 margin 6
+dice that never lose: 0

@@ -1,0 +1,66 @@
+PACKETS :: 1500
+PATIENCE :: 20
+
+model Run(ticks, sent, again, double, most_waiting)
+
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+put_on_line(line, packet, tick, loss) =
+    if next(100) >= loss: line[tick + 4 + next(4)].add(packet)
+
+choose_packet(last_sent, confirmed, lowest_open, next_new, window, tick) =
+    for packet in lowest_open..<next_new:
+        if not confirmed[packet] and tick - last_sent[packet] >= PATIENCE: return packet
+    if next_new < min(PACKETS, lowest_open + window): next_new else: -1
+
+simulate(window, loss) =
+    run := Run(0, 0, 0, 0, 0)
+    packets_on_line := {}
+    confirmations_on_line := {}
+    received := [false] * PACKETS
+    received_count := 0
+    passed_on := 0
+    confirmed := [false] * PACKETS
+    last_sent := [0] * PACKETS
+    lowest_open := 0
+    next_new := 0
+    tick := 0
+    while true:
+        for packet in packets_on_line.get(tick, []):
+            if received[packet]:
+                run.double += 1
+            else:
+                received[packet] = true
+                received_count += 1
+                while passed_on < PACKETS and received[passed_on]: passed_on += 1
+                run.most_waiting = max(run.most_waiting, received_count - passed_on)
+            put_on_line(confirmations_on_line, packet, tick, loss)
+
+        for packet in confirmations_on_line.get(tick, []): confirmed[packet] = true
+        while lowest_open < PACKETS and confirmed[lowest_open]: lowest_open += 1
+        if lowest_open == PACKETS: break
+
+        packet := choose_packet(last_sent, confirmed, lowest_open, next_new, window, tick)
+        if packet >= 0:
+            run.sent += 1
+            if packet == next_new: next_new += 1
+            else: run.again += 1
+            last_sent[packet] = tick
+            put_on_line(packets_on_line, packet, tick, loss)
+        tick += 1
+    run.ticks = tick
+    run
+
+print("window  loss   ticks    sent   again  double    most   speed")
+total := 0
+for window in [1, 4, 12, 30]:
+    for loss in [0, 5, 15, 30, 50]:
+        run := simulate(window, loss)
+        total += run.ticks
+        speed := PACKETS / run.ticks
+        print("{window:>6}{loss:>6}{run.ticks:>8}{run.sent:>8}{run.again:>8}{run.double:>8}{run.most_waiting:>8}{speed:>8.3f}")
+print("ticks altogether: {total}")

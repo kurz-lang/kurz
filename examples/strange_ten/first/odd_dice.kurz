@@ -1,0 +1,56 @@
+FACES :: 6
+HIGHEST_FACE :: 9
+FACE_SUM :: 30
+
+dice := []
+
+add_dice(faces, left) =
+    if faces.length == FACES:
+        if left == 0: dice.add(faces)
+        return
+    lowest := if faces: faces[-1] else: 1
+    for face in lowest..HIGHEST_FACE:
+        if face <= left: add_dice(faces + [face], left - face)
+
+margin(first, second) =
+    result := 0
+    for a in first:
+        for b in second:
+            if a > b: result += 1
+            elif a < b: result -= 1
+    result
+
+name(die) = dice[die].join("")
+
+add_dice([], FACE_SUM)
+margins := dice.map(first => dice.map(second => margin(first, second)))
+wins := margins.map(row => row.count(it > 0))
+losses := margins.map(row => row.count(it < 0))
+draws := margins.map(row => row.count(it == 0) - 1)
+places := (0..<dice.length).map(it)
+
+print("dice: {dice.length}")
+print("drawn pairs: {draws.sum() // 2}")
+strongest := places.max(wins[it])
+print("most wins: {name(strongest)} {wins[strongest]}")
+weakest := places.max(losses[it])
+print("most losses: {name(weakest)} {losses[weakest]}")
+
+rings := 0
+best_ring := [0, 0, 0]
+best_margin := 0
+for first in places:
+    for second in first + 1..<dice.length:
+        if margins[first][second] <= 0: continue
+        for third in first + 1..<dice.length:
+            if margins[second][third] <= 0 or margins[third][first] <= 0: continue
+            rings += 1
+            smallest := min(margins[first][second], margins[second][third], margins[third][first])
+            if smallest > best_margin:
+                best_margin = smallest
+                best_ring = [first, second, third]
+
+ring_names := best_ring.map(name(it)).join(" ")
+print("rings: {rings}")
+print("best ring: {ring_names} margin {best_margin}")
+print("dice that never lose: {losses.count(it == 0)}")
