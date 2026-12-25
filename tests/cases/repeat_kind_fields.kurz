@@ -1,0 +1,5 @@
+# A kind that holds something would be the same one each time
+model Shape:
+    Box(size: int)
+    Flat
+print([Flat, Box(1)] * 2)

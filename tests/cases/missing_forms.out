@@ -1,0 +1,7 @@
+b b true Node(name = "a", left = Node(name = "b", left = nothing, right = nothing), right = Node(name = "c", left = nothing, right = Node(name = "b", left = nothing, right = nothing)))
+milk true Box(inside = nothing) tea
+none tea
+milk
+none
+[Unknown, Good, Unknown] 2 4
+true true 1

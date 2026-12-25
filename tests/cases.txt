@@ -246,3 +246,6 @@ growing_text
 match_brackets
 match_function
 same_letters
+own_functions_first
+missing_forms
+repeat_kind_fields

@@ -1,0 +1,24 @@
+# Inside a model, its own functions come before those of the program with the same name
+model Tool(name: text):
+    half(times: int) = "{name} x{times}"
+    twice() = "{half(1)}, {self.half(2)}"
+    area() = area(self)
+    size(by = 1) = by * 10
+    sizes() = [size(), size(2), size(2, 3)]
+half(n: int) = n + 1
+area(tool: Tool) = tool.name.length
+size(a: int, b: int) = a * b
+
+saw := Tool("saw")
+print(saw.twice(), half(4), saw.area(), saw.sizes())
+
+model Counter(count = 0):
+    add() = count += 1
+    add_two() =
+        add()
+        add()
+add() = print("the program's")
+counter := Counter()
+counter.add_two()
+add()
+print(counter.count)

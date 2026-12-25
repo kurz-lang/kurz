@@ -1,0 +1,32 @@
+# next: Item = nothing means next: Item or nothing, in a field, an input and a variable
+model Node(name: text, left: Node = nothing, right: Node = nothing)
+model Item:
+    name: text
+    next: Item = nothing
+model Shape:
+    Box(inside: Item = nothing)
+    Flat
+
+root := Node("a", Node("b"))
+root.right = Node("c", right = root.left)
+print(root.left.name, root.right.right.name, root.left.left == nothing, root)
+item := Item("tea", Item("milk"))
+print(item.next.name, item.next.next == nothing, Box(), Box(item).inside.name)
+
+name_of(item: Item = nothing) = if item: item.name else: "none"
+print(name_of(), name_of(item))
+last: Item = nothing
+for each in [item, item.next]: last = each
+print(last.name)
+last = nothing
+print(name_of(last))
+
+# Kinds that hold nothing can be repeated
+model State: 
+    Unknown, Working, Good
+states := [Unknown] * 3
+states[1] = Good
+print(states, states.count(it == Unknown), ([Good, Working] * 2).length)
+grid := [Flat] * 2
+grid[0] = Box(item)
+print(grid[0] is Box, grid[1] is Flat, [Flat].length)

@@ -916,7 +916,9 @@ model Parser:
                 if not is_open_field: expect(":", "before the field's type")
                 type := if is_open_field: UNKNOWN else: read_type()
                 default: [Node] = []
-                if accept("="): default.add(expression())
+                if accept("="):
+                    default.add(expression())
+                    type = with_nothing(type, default[0])
                 else if is_maybe(type): default.add(Node("name", at_line, "nothing"))
                 for field_name in names: new.fields.add(Field(field_name, type, default, is_open_field))
             end_statement()
@@ -1051,12 +1053,17 @@ model Parser:
             if inputs.any(x => x.name == name): mistake(line, "two inputs are called \"{name}\"")
             type := if accept(":"): read_type() else: ""
             default: [Node] = []
-            if accept("="): default.add(expression())
+            if accept("="):
+                default.add(expression())
+                type = with_nothing(type, default[0])
             else if inputs.any(x => x.default.length > 0): mistake(line, "\"{name}\" needs a value too, because the inputs before it have one")
             inputs.add(Input(name, type, default))
             more = accept(",")
         expect(")", "after the inputs")
         inputs
+
+    # next: Item = nothing can only mean next: Item or nothing
+    with_nothing(type, value: Node) = if type != "" and value.kind == "name" and value.name == "nothing" and could_be_nothing(type): "{type}?" else: type
 
     open_block() =
         if at_kind("newline"): i += 1
@@ -1258,7 +1265,8 @@ model Parser:
             type = read_type()
             sign := if accept(":"): "::" else: ":="
             if sign == ":=" and not accept(":="): expect("=", "after the type")
-            return Node("set", line, sign, [checked_target(place), expression()], [], [], false, type)
+            value := expression()
+            return Node("set", line, sign, [checked_target(place), value], [], [], false, with_nothing(type, value))
         if starts_many(): return set_many(line)
         if starts_match():
             joins = true
@@ -3317,6 +3325,9 @@ model Compiler:
         for j, argument in ordered: filled(argument, instance, inputs[j].name)
         call_version(instance, values, at)
 
+    # Whether a function can be called with this many inputs
+    takes(function: Function, given) = given <= function.inputs.length and given >= function.inputs.count(it.default.length == 0)
+
     # Whether a value can go where this type is needed. One that can be nothing is checked while the program runs.
     accepts(type, given) = given == "{type}?" or join_types(type, given) == type
 
@@ -3786,7 +3797,8 @@ model Compiler:
             change_value(node)
             before
         else if kind == "map": map_value(node, wanted)
-        else if kind == "binary": binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line)
+        else if kind == "binary":
+            binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line, node.parts[0].kind == "list" and node.parts[0].parts.all(it.kind == "name" and is_bare(it.name)))
         else if kind == "compare": compare_value(node)
         else if kind == "case": case_value(node)
         else if kind == "part": part_value(node)
@@ -4495,9 +4507,13 @@ model Compiler:
             return compare(">=", find_item(items, to_item(convert(value, kind)), kind, at), whole(0))
         mistake(at, "cannot look for {a(value.type)} in {a(type)}")
 
-    binary(operator, first: Value, second: Node, at) = binary_values(operator, first, expression(second, UNKNOWN), at)
+    # A case without fields. Nothing in it can change, so a list can hold the same one many times.
+    is_bare(name) = name in CASES and not CASES[name].fields
 
-    binary_values(operator, first: Value, other: Value, at) =
+    # only_bare: the first value is a list with nothing but such cases, as in [Empty] * 9
+    binary(operator, first: Value, second: Node, at, only_bare = false) = binary_values(operator, first, expression(second, UNKNOWN), at, only_bare)
+
+    binary_values(operator, first: Value, other: Value, at, only_bare = false) =
         # a + b for a model that has a function called plus is a.plus(b)
         if first.type == UNKNOWN and operator in MODEL_SIGNS:
             if models.values().any(MODEL_SIGNS[operator] in it.methods): return unknown()
@@ -4519,7 +4535,8 @@ model Compiler:
         if operator == "+" and (is_list(first.type) or is_list(other.type)): return joined_lists(first, other, at)
         if operator == "*" and is_list(first.type) and other.type in ["int", UNKNOWN]:
             kind := item_type(first.type)
-            if not (kind in ["int", "float", "bool", "text", UNKNOWN]):
+            is_simple := kind in models and models[kind].cases.length > 0 and models[kind].cases.all(not it.fields)
+            if not (only_bare or is_simple or kind in ["int", "float", "bool", "text", UNKNOWN]):
                 mistake(at, "{a(first.type)} cannot be repeated with *, because each repeat would hold the very same items; write (0..<n).map(i => ...)")
             return call(first.type, "rt_list_repeat", [first, Value("int", other.code)])
         if operator == "*" and first.type == "text" and other.type in ["int", UNKNOWN]: return call("text", "rt_repeat", [first, Value("int", other.code)])
@@ -4600,10 +4617,13 @@ model Compiler:
         if name == "round" and node.parts.length == 2 and name in functions and functions[name].standard:
             return call("float", "rt_round_to", check_inputs_of(name, node.parts.map(expression(it, UNKNOWN)), ["float", "int"], at))
         if name == "check": return check_value(node, at)
-        if name in functions: return call_function(functions[name], [], node.parts, at)
+        # Inside a model its own functions come first, as its fields do. With a number of inputs that only another function
+        # takes, it is that one: area() = area(self)
         if scope.owner != "":
             methods := models[scope.owner].methods
-            if name in methods: return call_function(methods[name], [name_value(Node("name", at, "self"))], node.parts, at)
+            if name in methods and (name not in functions or takes(methods[name], node.parts.length) or not takes(functions[name], node.parts.length)):
+                return call_function(methods[name], [name_value(Node("name", at, "self"))], node.parts, at)
+        if name in functions: return call_function(functions[name], [], node.parts, at)
         if name in models: return new_item(models[name], node.parts, at)
         if name in CASES: return new_item(CASES[name], node.parts, at)
         if name in outside: return call_outside(name, node.parts, at)
