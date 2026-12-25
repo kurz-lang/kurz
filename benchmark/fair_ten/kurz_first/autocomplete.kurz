@@ -1,0 +1,53 @@
+WORDS :: 100000
+SEARCHES :: 3000
+
+model Node(children: {text: Node}, count = 0)
+model Match(word, count)
+
+syllables := "ka lo mi ne ru ta shi po ve da gu ri so be fa no li tu ma ze".split()
+seed := 42
+
+next(limit) =
+    seed = (seed * 3877 + 29573) % 139968
+    seed * limit // 139968
+
+random_word() =
+    size := 2 + next(3)
+    (1..size).map(i => syllables[next(20)]).join("")
+
+add_word(root: Node, word: text) =
+    node := root
+    for letter in word.characters():
+        if not (letter in node.children): node.children[letter] = Node({})
+        node = node.children[letter]
+    node.count += 1
+
+collect(node: Node, word: text, matches: [Match]) =
+    if node.count > 0: matches.add(Match(word, node.count))
+    for letter, child in node.children: collect(child, word + letter, matches)
+
+search(root: Node, prefix: text): [Match] =
+    matches: [Match] = []
+    node := root
+    for letter in prefix.characters():
+        if not (letter in node.children): return matches
+        node = node.children[letter]
+    collect(node, prefix, matches)
+    matches.sort(-it.count, it.word)
+
+trie := Node({})
+for i in 1..WORDS: add_word(trie, random_word())
+
+match_total := 0
+best_total := 0
+for i in 1..SEARCHES:
+    prefix := random_word()[..<4]
+    matches := search(trie, prefix)
+    best := matches[..<min(3, matches.length)]
+    match_total += matches.length
+    best_total += best.map(.count).sum()
+    if i <= 5:
+        shown := best.map("{it.word} {it.count}").join(", ")
+        print("{prefix}: {shown}")
+print("matches {match_total}")
+print("best {best_total}")

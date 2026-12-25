@@ -1374,7 +1374,7 @@ no: "2.5" is not a whole number</pre>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 December 2026, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer on 24 and 25 December 2026, and you can repeat it with the programs in the <a href="https://github.com/TheAbdullahSaleem/kurz/tree/main/benchmark"><code>benchmark</code></a> folder.</p>
 <h3 id="fresh">Ten programs in eight languages</h3>
 <p>An AI wrote the same ten programs in each language, in its usual style and with only what comes with it. It did not get the Kurz guide or any documentation, only the compiler and its messages. So the Kurz programs do not use its newest forms, such as tuples and models without types. Nim and Go are the languages closest to Kurz.</p>
 <div class="scroll"><table>
@@ -1422,6 +1422,35 @@ no: "2.5" is not a whole number</pre>
 </table></div>
 <p>Five Kurz programs did not work at first: three used the name <code>random</code>, which Kurz already has, one had the names of a loop the wrong way round, and one was far too slow. That one added to a long text with <code>+=</code>, which copied the whole text each time. Since then Kurz writes behind the text where it can, and 120,000 letters take 0.03 seconds instead of 5; the program is measured as it was, with a list and <code>join</code>. The C program used a function that Windows does not have. Python is not counted, because its programs were written first.</p>
 <p>Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. The other languages were also measured earlier the same day, and their fastest run counts from both times. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs are in <code>benchmark/fresh_ten</code>.</p>
+<h3 id="fair">Kurz and Python with the guide</h3>
+<p>Four new AI agents each wrote the same ten programs from a description: two in Kurz and two in Python. The Kurz agents got the short guide, <a href="llms.txt"><code>llms.txt</code></a>. All were asked for normal, clean code, and were not told that the length would be compared.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
+<tr><td>Tokens of the ten programs</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
+<tr><td>Right on the first check</td><td>8 of 10</td><td>9 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Right in the end</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td></tr>
+<tr><td>Everything the agent wrote, in tokens</td><td>17,596</td><td>15,276</td><td>12,148</td><td>11,876</td></tr>
+<tr><td>Time of the ten programs</td><td>1.81 s</td><td>1.40 s</td><td>32.57 s</td><td>37.07 s</td></tr>
+<tr><td>Memory, the middle one</td><td>12 MB</td><td>12 MB</td><td>27 MB</td><td>26 MB</td></tr>
+</table></div>
+<p><strong>The Kurz programs are 18% shorter on average.</strong> Even the longer Kurz set is 15% shorter than the shorter Python set. All Python programs put their code in a <code>main</code> function, which is usual there; without it, that difference is still 12%. Python is shorter in look and say.</p>
+<p><strong>But the Kurz agents wrote more in total,</strong> 37% more on average. This counts everything: thinking, programs, corrections and the final report. They also had to read the guide, about 1,390 tokens, and made mistakes: four checks failed for the first agent and one for the second, while Python had none. Every one of these mistakes stopped with a message, and none gave a wrong answer. So Kurz saves tokens when code is read again or kept in a conversation, but not yet when an AI writes a small program once.</p>
+<p>Tokens of each program:</p>
+<div class="scroll"><table>
+<tr><th>Program</th><th>Kurz, first agent</th><th>Kurz, second agent</th><th>Python, first agent</th><th>Python, second agent</th></tr>
+<tr><td>Collatz numbers</td><td>124</td><td>83</td><td>136</td><td>141</td></tr>
+<tr><td>Look and say</td><td>119</td><td>110</td><td>98</td><td>98</td></tr>
+<tr><td>Mandelbrot set</td><td>188</td><td>184</td><td>207</td><td>207</td></tr>
+<tr><td>Heat in a plate</td><td>199</td><td>220</td><td>257</td><td>237</td></tr>
+<tr><td>Huffman coding</td><td>407</td><td>461</td><td>519</td><td>446</td></tr>
+<tr><td>JSON reader</td><td>1022</td><td>1052</td><td>1330</td><td>1248</td></tr>
+<tr><td>Cheapest road</td><td>403</td><td>388</td><td>494</td><td>473</td></tr>
+<tr><td>Autocomplete</td><td>444</td><td>432</td><td>541</td><td>510</td></tr>
+<tr><td>Spreadsheet</td><td>1029</td><td>914</td><td>1205</td><td>1191</td></tr>
+<tr><td>Airport simulation</td><td>960</td><td>911</td><td>1261</td><td>1236</td></tr>
+<tr class="us"><td>Together</td><td>4895</td><td>4755</td><td>6048</td><td>5787</td></tr>
+</table></div>
+<p>Two agents for each language are few, and all four are the same AI. The one who described the tasks had also worked on Kurz. The programs, the tasks and every check are in <code>benchmark/fair_ten</code>.</p>
 <h3>See the code</h3>
 <p>The whole sudoku solver, side by side, without comments.</p>
 <div class="versus">
@@ -2019,7 +2048,7 @@ fn main() {
 <h3>Where the others are better</h3>
 <ul>
 <li>They have many years of libraries, tools, answers and tested code behind them. Kurz is new and has only what is on this page.</li>
-<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,390 tokens, and they make <a href="#fresh">more mistakes</a> in Kurz.</li>
+<li>AI models already know them. For Kurz, they need to read the <a href="#ai">guide</a> first, which is about 1,390 tokens, and they make <a href="#fair">more mistakes</a> and write more in total in Kurz.</li>
 <li>C is still faster in most programs, and C, Rust and Nim need less memory. Python and Nim programs can be shorter. C and Rust can also do several things at once.</li>
 </ul>
 

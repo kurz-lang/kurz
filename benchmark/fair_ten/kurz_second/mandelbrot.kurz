@@ -1,0 +1,22 @@
+WIDTH :: 600
+HEIGHT :: 400
+MAX_STEPS :: 200
+
+escape_time(cx, cy) =
+    x := 0.0
+    y := 0.0
+    for i in 0..<MAX_STEPS:
+        if x * x + y * y > 4: return i
+        next_x := x * x - y * y + cx
+        y = 2 * x * y + cy
+        x = next_x
+    MAX_STEPS
+
+inside := 0
+total := 0
+for row in 0..<HEIGHT:
+    for col in 0..<WIDTH:
+        time := escape_time(col * 3 / WIDTH - 2, row * 2 / HEIGHT - 1)
+        if time == MAX_STEPS: inside += 1
+        total += time
+print("inside {inside}, total {total}")

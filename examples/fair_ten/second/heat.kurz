@@ -1,0 +1,21 @@
+SIZE :: 200
+STEPS :: 500
+
+spread(plate) =
+    result := [plate[0]]
+    for r in 1..<SIZE - 1:
+        above := plate[r - 1]
+        row := plate[r]
+        below := plate[r + 1]
+        new_row := row.copy()
+        for c in 1..<SIZE - 1:
+            new_row[c] = (above[c] + below[c] + row[c - 1] + row[c + 1]) / 4
+        result.add(new_row)
+    result.add(plate[-1])
+    result
+
+plate := (0..<SIZE).map(r => [if r == 0: 100.0 else: 0.0] * SIZE)
+for _ in 1..STEPS: plate = spread(plate)
+
+print("total {plate.map(.sum()).sum():.3f}")
+for r in [1, 10, 50, 100]: print("row {r}: {plate[r][100]:.4f}")

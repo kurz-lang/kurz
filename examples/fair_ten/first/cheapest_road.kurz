@@ -1,0 +1,49 @@
+SIZE :: 700
+CELLS :: SIZE * SIZE
+UNREACHED :: 1000000000
+
+seed := 42
+
+draw_cost() =
+    seed = (seed * 3877 + 29573) % 139968
+    1 + seed % 9
+
+neighbours(cell) =
+    column := cell % SIZE
+    found: [int] = []
+    if cell >= SIZE: found.add(cell - SIZE)
+    if cell < CELLS - SIZE: found.add(cell + SIZE)
+    if column > 0: found.add(cell - 1)
+    if column < SIZE - 1: found.add(cell + 1)
+    found
+
+costs := (0..<CELLS).map(cell => draw_cost())
+distances := [UNREACHED] * CELLS
+previous := [-1] * CELLS
+distances[0] = costs[0]
+queue := [(costs[0], 0)]
+settled := 0
+
+while queue:
+    distance, cell := queue.heap_pop()
+    if distance > distances[cell]: continue
+    settled += 1
+    if cell == CELLS - 1: break
+    for neighbour in neighbours(cell):
+        new_distance := distance + costs[neighbour]
+        if new_distance < distances[neighbour]:
+            distances[neighbour] = new_distance
+            previous[neighbour] = cell
+            queue.heap_push((new_distance, neighbour))
+
+way := [CELLS - 1]
+while way[-1] != 0: way.add(previous[way[-1]])
+
+turns := 0
+for i in 2..<way.length:
+    if way[i] - way[i - 1] != way[i - 1] - way[i - 2]: turns += 1
+
+print("cost {distances[-1]}")
+print("cells {way.length}")
+print("turns {turns}")
+print("settled {settled}")

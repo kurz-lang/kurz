@@ -1,0 +1,7 @@
+size 3498133
+values 295155
+depth 4
+total 640888389
+letters 391420
+{"id": 10, "name": "the \"10\"", "score": 221, "tags": [], "active": false, "boss": {"id": 5, "since": 2014}}
+same yes

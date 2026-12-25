@@ -1,8 +1,8 @@
 # Benchmarks
 
-How Kurz compares with other languages in tokens, speed and memory. Every program runs, and gives the same answers in each language. Everything was measured on 24 December 2026.
+How Kurz compares with other languages in tokens, speed and memory. Every program runs, and gives the same answers in each language. Everything was measured on 24 and 25 December 2026.
 
-The programs are in [fresh_ten](fresh_ten/README.md), which also says how to run them again. The other folders have programs from earlier studies, whose results are no longer shown.
+The programs are in [fresh_ten](fresh_ten/README.md) and [fair_ten](fair_ten/README.md), which also say how to run them again. The other folders have programs from earlier studies, whose results are no longer shown.
 
 ## Ten programs in eight languages
 
@@ -59,9 +59,42 @@ Five Kurz programs did not work at first: three used the name `random`, which Ku
 
 Each time is the fastest of five runs (two for Python and Lua), including the time to start; the languages took turns. The other languages were also measured earlier the same day, and their fastest run counts from both times. Lua is the standard one, not LuaJIT. Kurz, Nim, Go and Rust check positions in lists, and Kurz and Nim also stop when a number gets too large, as built here; C does neither. Mojo is missing, because it has no version for Windows. The programs and the way to run them again are in [fresh_ten](fresh_ten/README.md).
 
+## Kurz and Python with the guide
+
+Four new AI agents each wrote the same ten programs from a description: two in Kurz and two in Python. The Kurz agents got the short guide, [llms.txt](../llms.txt). All were asked for normal, clean code, and were not told that the length would be compared.
+
+|  | Kurz, first agent | Kurz, second agent | Python, first agent | Python, second agent |
+|---|---|---|---|---|
+| Tokens of the ten programs | 4895 | 4755 | 6048 | 5787 |
+| Right on the first check | 8 of 10 | 9 of 10 | 10 of 10 | 10 of 10 |
+| Right in the end | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| Everything the agent wrote, in tokens | 17,596 | 15,276 | 12,148 | 11,876 |
+| Time of the ten programs | 1.81 s | 1.40 s | 32.57 s | 37.07 s |
+| Memory, the middle one | 12 MB | 12 MB | 27 MB | 26 MB |
+
+**The Kurz programs are 18% shorter on average.** Even the longer Kurz set is 15% shorter than the shorter Python set. All Python programs put their code in a `main` function, which is usual there; without it, that difference is still 12%. Python is shorter in look and say.
+
+**But the Kurz agents wrote more in total,** 37% more on average. This counts everything: thinking, programs, corrections and the final report. They also had to read the guide, about 1,390 tokens, and made mistakes: four checks failed for the first agent and one for the second, while Python had none. Every one of these mistakes stopped with a message, and none gave a wrong answer. So Kurz saves tokens when code is read again or kept in a conversation, but not yet when an AI writes a small program once.
+
+| Tokens | Kurz, first agent | Kurz, second agent | Python, first agent | Python, second agent |
+|---|---|---|---|---|
+| Collatz numbers | 124 | 83 | 136 | 141 |
+| Look and say | 119 | 110 | 98 | 98 |
+| Mandelbrot set | 188 | 184 | 207 | 207 |
+| Heat in a plate | 199 | 220 | 257 | 237 |
+| Huffman coding | 407 | 461 | 519 | 446 |
+| JSON reader | 1022 | 1052 | 1330 | 1248 |
+| Cheapest road | 403 | 388 | 494 | 473 |
+| Autocomplete | 444 | 432 | 541 | 510 |
+| Spreadsheet | 1029 | 914 | 1205 | 1191 |
+| Airport simulation | 960 | 911 | 1261 | 1236 |
+| **Together** | 4895 | 4755 | 6048 | 5787 |
+
+Two agents for each language are few, and all four are the same AI. The one who described the tasks had also worked on Kurz. The programs, the tasks and every check are in [fair_ten](fair_ten/README.md).
+
 ## Limits
 
-- One AI wrote all the programs in every language, and it had also worked on Kurz itself.
+- In the comparison of eight languages, one AI wrote all the programs, and it had also worked on Kurz itself.
 - The programs run for a short time, so starting is a part of each time.
 - The web, databases and dates, which are built into Kurz, are not in these programs.
 - Everything was measured on one Windows computer with two cores.

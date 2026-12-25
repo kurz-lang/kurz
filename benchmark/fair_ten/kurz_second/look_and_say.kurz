@@ -1,0 +1,14 @@
+describe(digits) =
+    result := ""
+    pos := 0
+    while pos < digits.length:
+        start := pos
+        while pos < digits.length and digits[pos] == digits[start]: pos += 1
+        result += "{pos - start}{digits[start]}"
+    result
+
+digits := "1"
+for _ in 1..49: digits = describe(digits)
+
+print("length {digits.length}")
+for digit in ["1", "2", "3"]: print(digit, digits.characters().count(it == digit))
