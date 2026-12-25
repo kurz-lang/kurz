@@ -1,0 +1,56 @@
+# Heaps of every kind of item, compared with a sorted list, also when numbers grow too large for a small place midway
+
+seed := 7
+
+next(limit: int) =
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    seed // 65536 % limit
+
+compare_all(name: text, items) =
+    waiting := []
+    for item in items: waiting.heap_push(item)
+    out := []
+    while waiting: out.add(waiting.heap_pop())
+    print(name, out.length, out == items.sort())
+
+compare_all("small", (1..500).map(next(100) - 50))
+compare_all("large", (1..500).map((next(1000) - 500) * 9000000000))
+compare_all("grows", (1..500).map(if it % 50 == 0: 9000000000 * (it - 250) else: next(1000) - 500))
+compare_all("decimals", (1..500).map(next(1000) / 7 - 60))
+compare_all("texts", (1..500).map("n{next(300)}"))
+compare_all("pairs", (1..500).map((next(20) - 10, it)))
+compare_all("large pairs", (1..500).map(((next(20) - 10) * 5000000000, -it)))
+compare_all("growing pairs", (1..500).map((if it == 400: 5000000000 else: next(20), it)))
+compare_all("triples", (1..500).map((next(5), next(5) - 2, it)))
+compare_all("decimal pairs", (1..500).map((next(50) / 4, it)))
+compare_all("text pairs", (1..500).map((next(9), "x{next(30)}")))
+compare_all("same", (1..500).map(4))
+compare_all("one", [3])
+
+# pushed and popped in turns, against a list that is searched each time
+turns() =
+    waiting: [(int, int)] = []
+    others: [(int, int)] = []
+    good := true
+    for i in 1..2000:
+        if next(5) < 3 or not others:
+            item := (next(40) - 20, if i > 1500: i * 4000000000 else: i)
+            waiting.heap_push(item)
+            others.add(item)
+        else:
+            others = others.sort()
+            least := others.pop(0)
+            if waiting.heap_pop() != least: good = false
+    good and waiting.length == others.length
+
+print("turns", turns())
+
+# squares and cubes need no call
+print(power(3, 2), power(3, 3), power(-1.5, 2), power(-1.5, 3), power(2, 0.5), power(2, -1), power(0, 0))
+
+# lengths around the 8 and 16 bytes that are read at once
+print((0..18).map(("a" * it).length))
+print((0..18).map(("a" * it + "ü").length))
+print((0..18).map(("ü" + "a" * it).length))
+empty: [int] = []
+print(empty.heap_pop())

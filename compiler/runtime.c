@@ -239,7 +239,8 @@ double rt_div(double a, double b, int line) {
    addresses, so nothing has to be done for the free cells in advance. */
 #define UNIT 65536
 #define SMALL 8256
-#define FIRST_COLLECTION (2 * 1024 * 1024)
+#define FIRST_COLLECTION (256 * 1024) /* little enough to stay in the processor's cache */
+#define MOST_EXTRA (2 * 1024 * 1024)
 
 typedef struct Block {
     struct Block *next;   /* the next one of this size with free cells */
@@ -480,7 +481,8 @@ static void sweep(void) {
     }
     while (top && !table[top - 1]) top--;
     allocated = 0;
-    next_collection = live / 2 + FIRST_COLLECTION; /* a large program can use half as much again before the next one */
+    /* A small program can use as much again before the next one, and a large program half as much again. */
+    next_collection = live / 2 + (live < FIRST_COLLECTION ? FIRST_COLLECTION : live < MOST_EXTRA ? live : MOST_EXTRA);
 }
 
 __attribute__((noinline)) static void collect_from(char *stack_top) {
@@ -655,7 +657,12 @@ __attribute__((noinline)) static void *next_cell(Run *run, size_t size, bool poi
    can overlap the one before it. The size of a cell is at least 16. */
 static inline void clear_cell(char *cell, size_t size) {
     if (size > 64) {
-        memset(cell, 0, size);
+        if (size > 256) {
+            memset(cell, 0, size);
+            return;
+        }
+        for (size_t i = 0; i < size - 32; i += 32) memset(cell + i, 0, 32);
+        memset(cell + size - 32, 0, 32);
         return;
     }
     memset(cell, 0, 16);
@@ -667,8 +674,13 @@ static inline void clear_cell(char *cell, size_t size) {
 }
 
 static inline void copy_short(char *to, const char *from, size_t size) {
-    if (size > 32) memcpy(to, from, size);
-    else if (size >= 16) {
+    if (size > 128) memcpy(to, from, size);
+    else if (size > 32) { /* the last 32 are read first: writing the others may already change them if they overlap */
+        char end[32];
+        memcpy(end, from + size - 32, 32);
+        for (size_t i = 0; i < size - 32; i += 32) memcpy(to + i, from + i, 32);
+        memcpy(to + size - 32, end, 32);
+    } else if (size >= 16) {
         char start[16], end[16];
         memcpy(start, from, 16), memcpy(end, from + size - 16, 16);
         memcpy(to, start, 16), memcpy(to + size - 16, end, 16);
@@ -752,7 +764,7 @@ __attribute__((noinline)) static void *enlarge(void *object, size_t used, size_t
         }
     }
     void *result = rt_alloc(size, pointers);
-    if (used) memcpy(result, object, used);
+    if (used) copy_short(result, object, used);
     return result;
 }
 
@@ -976,6 +988,43 @@ Text rt_repeat(Text text, int64_t times) {
     return result;
 }
 
+/* The first 8 bytes of a text, and how many of them come before its end mark. That needs no branch that depends on the
+   length, which is hard to guess for texts of a few letters. Memory is only there or not there in pages of 4096 bytes
+   or more, so reading behind the end is safe inside a page. */
+typedef struct Beginning {
+    uint64_t bytes, length;
+} Beginning;
+
+static inline Beginning start_of(Text text) {
+    Beginning start = {0, 8};
+    if (__builtin_expect(((uintptr_t)text & 4095) > 4088, false)) {
+        for (start.length = 0; start.length < 8 && text[start.length]; start.length++)
+            start.bytes |= (uint64_t)(unsigned char)text[start.length] << start.length * 8;
+        return start;
+    }
+    __asm__("" : "+r"(text)); /* keeps the compiler from reasoning about a text it knows, which can be shorter */
+    memcpy(&start.bytes, text, 8);
+    uint64_t ends = (start.bytes - 0x0101010101010101u) & ~start.bytes & 0x8080808080808080u;
+    if (ends) start.length = (uint64_t)__builtin_ctzll(ends) / 8;
+    return start;
+}
+
+/* Only the bytes before the end mark; the others are 0 */
+static inline uint64_t bytes_of(Beginning start) {
+    return start.length == 8 ? start.bytes : start.bytes & (((uint64_t)1 << start.length * 8) - 1);
+}
+
+/* Whether two texts are the same, without a branch for each letter */
+static inline bool same_texts(Text a, Text b) {
+    if (a == b) return true;
+    while (true) {
+        Beginning one = start_of(a), two = start_of(b);
+        if (one.length != two.length || bytes_of(one) != bytes_of(two)) return false;
+        if (one.length < 8) return true;
+        a += 8, b += 8;
+    }
+}
+
 /* Short texts are compared here, which is faster than calling strcmp. */
 __attribute__((noinline)) static int compare_rest(Text a, Text b) {
     for (int i = 0; i < 16; i++) {
@@ -997,6 +1046,15 @@ static inline int compare_texts(Text a, Text b) {
 
 int64_t rt_compare(Text a, Text b) {
     return compare_texts(a, b);
+}
+
+/* Whether a text is this one from the source, which has size bytes with its end mark. The compiler of the program knows
+   size, so for a short one only a few comparisons are left. No byte after the first difference is read. */
+int64_t rt_is(Text a, Text b, int64_t size) {
+    if (size > 9) return same_texts(a, b);
+    for (int64_t i = 0; i < size; i++)
+        if (a[i] != b[i]) return 0;
+    return 1;
 }
 
 static inline bool is_single(Text text) {
@@ -1040,9 +1098,11 @@ static inline Known about(Text text) {
 int64_t rt_text_length(Text text) {
     Known *place = &known[(uintptr_t)text / 16 % 16];
     if (place->text == text) return place->length;
-    for (int64_t i = 0; i < 16; i++) {
-        if (!text[i]) return i;
-        if ((unsigned char)text[i] > 127) break;
+    Beginning start = start_of(text);
+    if (__builtin_expect(!(bytes_of(start) & 0x8080808080808080u), true)) {
+        if (start.length < 8) return (int64_t)start.length;
+        Beginning next = start_of(text + 8);
+        if (next.length < 8 && !(bytes_of(next) & 0x8080808080808080u)) return 8 + (int64_t)next.length;
     }
     return count_letters(text).length;
 }
@@ -1059,10 +1119,12 @@ RARE static void no_item(int64_t i, int64_t length, int line) {
     rt_fail(message, line);
 }
 
+/* A place that counts from the end is rare, unless it is written as -1. So it has a branch of its own: otherwise reading
+   the item would always wait until the place is worked out. */
 static inline int64_t position(int64_t i, int64_t length, int line) {
-    int64_t place = i < 0 ? i + length : i;
-    if ((uint64_t)place >= (uint64_t)length) no_item(i, length, line);
-    return place;
+    if (__builtin_expect((uint64_t)i < (uint64_t)length, true)) return i;
+    if (i >= 0 || i + length < 0) no_item(i, length, line);
+    return i + length;
 }
 
 /* Ranges count from the end when negative, and stop at the ends. */
@@ -1488,7 +1550,7 @@ static void move_items(List *list, int64_t capacity, Count kind) {
     if (kind == list->kind) {
         size_t used = (size_t)length * width_of(kind);
         list->items = alone ? enlarge(old, used, size, kind == REFERENCES) : rt_alloc(size, kind == REFERENCES);
-        if (!alone && used) memcpy(list->items, old, used);
+        if (!alone && used) copy_short(list->items, old, used);
     } else {
         List from = *list;
         list->items = rt_alloc(size, kind == REFERENCES);
@@ -1794,7 +1856,7 @@ List *rt_list_slice(List *list, int64_t from, int64_t to) {
     int64_t length = to > from ? to - from : 0;
     List *result = rt_list(length, (int64_t)list->kind);
     size_t width = width_of(list->kind);
-    if (length) memcpy(result->items, (char *)list->items + (size_t)from * width, (size_t)length * width);
+    if (length) copy_short(result->items, (char *)list->items + (size_t)from * width, (size_t)length * width);
     result->length = (Count)length;
     return result;
 }
@@ -1926,6 +1988,20 @@ static Sorted *sort_by_bytes(Sorted *a, Sorted *b, int64_t length, int sign) {
     return a;
 }
 
+/* Sorting a few items is common, for example the cards of a hand. Putting each one in its place among those before it
+   needs no memory from the system, which would take longer than sorting them. */
+#define FEW_SORTED 16
+static inline __attribute__((always_inline)) void sort_few(List *result, List *keys, int64_t length, int64_t kind, int sign) {
+    Sorted room[FEW_SORTED];
+    for (int64_t i = 0; i < length; i++) {
+        Sorted now = {item_at(keys, i), item_at(result, i)};
+        int64_t j = i;
+        for (; j > 0 && sign * compare_items(room[j - 1].key, now.key, kind) > 0; j--) room[j] = room[j - 1];
+        room[j] = now;
+    }
+    for (int64_t i = 0; i < length; i++) put_at(result, i, room[i].item);
+}
+
 /* keys can be the list itself, which needs less memory. */
 List *rt_list_sort(List *list, List *keys, int64_t kind) {
     int64_t length = rt_length(list);
@@ -1934,6 +2010,11 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
     kind &= ~BACKWARDS;
     List *result = rt_list_slice(list, 0, length);
     if (length < 2) return result;
+    if (length <= FEW_SORTED) {
+        if (kind == WHOLE_ITEMS) sort_few(result, keys, length, WHOLE_ITEMS, sign);
+        else sort_few(result, keys, length, kind, sign);
+        return result;
+    }
     if (list == keys && (list->kind > NUMBERS || (list->kind == NUMBERS && length > 256))) {
         if (list->kind == NUMBERS) sort_numbers(result->items, length);
         else sort_bytes(result->items, length);
@@ -1965,13 +2046,18 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
 }
 
 /* A list as a heap: each item comes before the two at twice its position + 1 and + 2, so the first is the smallest.
-   compare is written by the compiler, for the type of the items. */
-void rt_heap_push(List *list, int64_t item, int64_t kind, Compare *compare) {
-    add_other(list, item, (Count)kind);
-    int64_t i = rt_length(list) - 1;
+   compare is written by the compiler, for the type of the items. For the usual items no call is needed: way is 1 for
+   whole numbers, and 2 or 3 for tuples of that many of them. */
+static inline __attribute__((always_inline)) bool is_before(int64_t a, int64_t b, Compare *compare, int way) {
+    if (way == 1) return a < b;
+    if (way) return __builtin_expect(a & b & 1, true) ? (uint64_t)a < (uint64_t)b : order_boxed(a, b, way) < 0;
+    return compare(a, b) < 0;
+}
+
+static inline __attribute__((always_inline)) void move_up(List *list, int64_t i, int64_t item, Compare *compare, int way) {
     for (; i > 0; i = (i - 1) / 2) {
         int64_t above = item_at(list, (i - 1) / 2);
-        if (compare(item, above) >= 0) break;
+        if (!is_before(item, above, compare, way)) break;
         put_at(list, i, above);
     }
     put_at(list, i, item);
@@ -1979,33 +2065,41 @@ void rt_heap_push(List *list, int64_t item, int64_t kind, Compare *compare) {
 
 /* Moves the smaller item of each pair up until the end is reached, and then the last item from there to its place. It
    nearly always belongs near the end, so this needs half as many comparisons as looking for its place on the way. */
-static inline void close_gap(List *list, int64_t last, Compare *compare) {
+static inline __attribute__((always_inline)) void close_gap(List *list, int64_t last, Compare *compare, int way) {
     int64_t length = rt_length(list), i = 0, next;
     for (; (next = 2 * i + 1) + 1 < length; i = next) { /* no branch on which is smaller, as that cannot be guessed */
-        next += compare(item_at(list, next + 1), item_at(list, next)) < 0;
+        next += is_before(item_at(list, next + 1), item_at(list, next), compare, way);
         put_at(list, i, item_at(list, next));
     }
     if (next < length) {
         put_at(list, i, item_at(list, next));
         i = next;
     }
-    for (; i > 0; i = (i - 1) / 2) {
-        int64_t above = item_at(list, (i - 1) / 2);
-        if (compare(last, above) >= 0) break;
-        put_at(list, i, above);
-    }
-    put_at(list, i, last);
+    move_up(list, i, last, compare, way);
 }
 
-int64_t rt_heap_pop(List *list, Compare *compare, int line) {
+/* The kind is tested here, so that each copy of the code only deals with one. */
+#define FOR_EACH_WAY(list, DO) \
+    if (way == 1 && (list)->kind == NUMBERS) DO(1); \
+    else if (way == 2 && (list)->kind == REFERENCES) DO(2); \
+    else if (way == 3 && (list)->kind == REFERENCES) DO(3); \
+    else if ((list)->kind == REFERENCES) DO(0); \
+    else DO(0)
+
+void rt_heap_push(List *list, int64_t item, int64_t kind, Compare *compare, int64_t way) {
+    add_other(list, item, (Count)kind);
+    int64_t i = rt_length(list) - 1;
+#define PUSH(known) move_up(list, i, item, compare, known)
+    FOR_EACH_WAY(list, PUSH);
+}
+
+int64_t rt_heap_pop(List *list, Compare *compare, int64_t way, int line) {
     if (!list->length) rt_fail("this list is empty, so it has no smallest item", line);
     int64_t first = item_at(list, 0), last = item_at(list, rt_length(list) - 1);
     list->length--;
     if (list->kind == REFERENCES) slots(list)[list->length] = 0; /* nothing may keep it in use */
-    if (list->length) {
-        if (list->kind == REFERENCES) close_gap(list, last, compare);
-        else close_gap(list, last, compare);
-    }
+#define POP(known) close_gap(list, last, compare, known)
+    if (list->length) FOR_EACH_WAY(list, POP);
     return first;
 }
 
@@ -2029,27 +2123,6 @@ List *rt_list_reverse(List *list) {
     for (int64_t i = 0; i < length; i++) put_at(result, i, item_at(list, length - 1 - i));
     result->length = (Count)length;
     return result;
-}
-
-/* The first 8 bytes of a text, and how many of them come before its end mark. That needs no branch that depends on the
-   length, which is hard to guess for texts of a few letters. Memory is only there or not there in pages of 4096 bytes
-   or more, so reading behind the end is safe inside a page. */
-typedef struct Beginning {
-    uint64_t bytes, length;
-} Beginning;
-
-static inline Beginning start_of(Text text) {
-    Beginning start = {0, 8};
-    if (__builtin_expect(((uintptr_t)text & 4095) > 4088, false)) {
-        for (start.length = 0; start.length < 8 && text[start.length]; start.length++)
-            start.bytes |= (uint64_t)(unsigned char)text[start.length] << start.length * 8;
-        return start;
-    }
-    __asm__("" : "+r"(text)); /* keeps the compiler from reasoning about a text it knows, which can be shorter */
-    memcpy(&start.bytes, text, 8);
-    uint64_t ends = (start.bytes - 0x0101010101010101u) & ~start.bytes & 0x8080808080808080u;
-    if (ends) start.length = (uint64_t)__builtin_ctzll(ends) / 8;
-    return start;
 }
 
 /* Most texts are short. For those, looking at each letter here is faster than calling strlen and memcpy. */
@@ -2089,6 +2162,13 @@ __attribute__((noinline)) Text rt_list_join(List *list, Text between) {
     }
     *end = '\0';
     return result;
+}
+
+/* words.join(" ").length, without making the text */
+int64_t rt_join_length(List *list, Text between) {
+    int64_t count = rt_length(list), length = count > 1 ? rt_text_length(between) * (count - 1) : 0;
+    for (int64_t i = 0; i < count; i++) length += rt_text_length((Text)item_at(list, i));
+    return length;
 }
 
 List *rt_list_top(List *list, int64_t kind, int64_t count) {
@@ -2927,7 +3007,7 @@ __attribute__((noinline)) static uint32_t hash_tuple(uint32_t kind, int64_t *tup
 __attribute__((noinline)) static bool same_tuple(uint32_t kind, int64_t *a, int64_t *b) {
     for (int64_t j = 0; j < tuple_length(kind); j++) {
         uint32_t what = tuple_kind(kind, j);
-        if (what == 1 ? compare_texts((Text)a[j], (Text)b[j]) != 0 : what == 2 ? *(uint8_t *)&a[j] != *(uint8_t *)&b[j] : a[j] != b[j]) return false;
+        if (what == 1 ? !same_texts((Text)a[j], (Text)b[j]) : what == 2 ? *(uint8_t *)&a[j] != *(uint8_t *)&b[j] : a[j] != b[j]) return false;
     }
     return true;
 }
@@ -3100,17 +3180,20 @@ void rt_map_set(Map *map, int64_t key, int64_t value) {
     *rt_map_place(map, key) = value;
 }
 
-int64_t rt_map_find(Map *map, int64_t key) {
+/* This stays a call: LLVM knows that it only reads, so "if key in map: map[key]" searches once. */
+__attribute__((noinline)) int64_t rt_map_find(Map *map, int64_t key) {
     uint32_t place;
     return find_entry(map, key, hash_key(map, key), &place);
 }
 
+RARE static void no_key(Map *map, int64_t key, int line) {
+    Text shown = map->text_keys == 1 ? rt_join(rt_join("\"", (Text)key), "\"") : key_text(map, key);
+    rt_fail(rt_join(rt_join("there is no key ", shown), " in this map; .get(key, other) gives another value when it is missing"), line);
+}
+
 int64_t rt_map_get(Map *map, int64_t key, int line) {
     int64_t found = rt_map_find(map, key);
-    if (found < 0) {
-        Text shown = map->text_keys == 1 ? rt_join(rt_join("\"", (Text)key), "\"") : key_text(map, key);
-        rt_fail(rt_join(rt_join("there is no key ", shown), " in this map; .get(key, other) gives another value when it is missing"), line);
-    }
+    if (found < 0) no_key(map, key, line);
     return map->entries[found].value;
 }
 
@@ -4096,7 +4179,12 @@ double rt_log(double x, int line) {
     return log(x);
 }
 
-double rt_power(double x, double y) { return pow(x, y); }
+/* pow takes many times as long as a multiplication, and squares and cubes are what most programs need. */
+double rt_power(double x, double y) {
+    if (y == 2) return x * x;
+    if (y == 3) return x * x * x;
+    return pow(x, y);
+}
 double rt_exp(double x) { return exp(x); }
 double rt_sin(double x) { return sin(x); }
 double rt_cos(double x) { return cos(x); }

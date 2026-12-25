@@ -1,0 +1,15 @@
+19 13 1 0
+3 2 6 3
+2 7 4
+2 3 [5, 6, 2, 8]
+one
+twelve
+twelve
+one
+there is no item 4; there are 4
+there is no item -5; there are 4
+["empty", "first", "first", "other", "other", "long", "other", "long", "other", "letter", "other"]
+1 0 5 7 {one = 1, two = 5, ten = 7}
+true true false
+error on line 34: there is no key "six" in this map; .get(key, other) gives another value when it is missing
+exit 1

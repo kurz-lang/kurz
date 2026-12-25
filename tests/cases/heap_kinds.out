@@ -1,0 +1,20 @@
+small 500 true
+large 500 true
+grows 500 true
+decimals 500 true
+texts 500 true
+pairs 500 true
+large pairs 500 true
+growing pairs 500 true
+triples 500 true
+decimal pairs 500 true
+text pairs 500 true
+same 500 true
+one 1 true
+turns true
+9.0 27.0 2.25 -3.375 1.4142135623730951 0.5 1.0
+[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+error on line 56: this list is empty, so it has no smallest item
+exit 1

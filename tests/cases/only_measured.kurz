@@ -1,0 +1,34 @@
+# What is only measured or compared is worked out without making it first, and gives the same
+words := ["one", "fünf", "", "twelve"]
+print(words.join(", ").length, words.join("").length, ["ü"].join("--").length, words[..<0].join("abc").length)
+print(words.where(it).length, words.where(it.has("n")).length, (1..20).where(it % 3 == 0).length, "a-b-c".where(it != "-").length)
+print(words.where((i, word) => i > 0 and word.length > 3).length, [1, 2, 3].join("; ").length, words.where(words.where(it).length > 2).length)
+long := words.where(it.length > 3)
+print(long.length, words.where(join_up(it)).length, words.map([it, "x"].join("+").length))
+join_up(word) = [word, word].join("/").length > 4
+
+place(items, i) = items[i]
+for i in [0, 3, -1, -4]: print(place(words, i))
+for i in [4, -5]: try: print(place(words, i)) catch problem: print(problem)
+
+kind(word) =
+    match word:
+        "": "empty"
+        "o", "one": "first"
+        "seven", "seventeen of them": "long"
+        "ü": "letter"
+        else: "other"
+
+print(["", "o", "one", "ones", "on", "seven", "sevens", "seventeen of them", "seventeen of", "ü", "u"].map(kind(it)))
+ages := {one = 1, two = 2}
+look(key) = if key in ages: ages[key] else: 0
+change(key) =
+    if key in ages:
+        ages.remove(key)
+        ages[key] += 5
+        return ages[key]
+    ages[key] = 7
+    ages[key]
+print(look("one"), look("six"), change("two"), change("ten"), ages)
+print("two" != "tw", "x{ages.length}" == "x3", "x{ages.length}" == "x33")
+print(ages["six"])

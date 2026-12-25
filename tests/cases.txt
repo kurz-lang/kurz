@@ -255,3 +255,5 @@ packed_tuples
 sort_numbers
 quick_loops
 quoted_text
+only_measured
+heap_kinds
