@@ -1,7 +1,7 @@
 # Kurz
 
 [![Tests](https://github.com/kurz-lang/kurz/actions/workflows/test.yml/badge.svg)](https://github.com/kurz-lang/kurz/actions/workflows/test.yml)
-[![VS Code extension](https://img.shields.io/visual-studio-marketplace/v/Mewton1.kurz-lang?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang)
+[![VS Code extension](https://img.shields.io/github/v/tag/kurz-lang/vscode-kurz?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=Mewton1.kurz-lang)
 
 Kurz is a small, readable programming language that is a little shorter than Python and runs as fast native code.
 
