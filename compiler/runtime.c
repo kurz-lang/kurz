@@ -304,9 +304,15 @@ typedef struct Known {
     Text text;
     int64_t length;
     bool plain; /* each letter is one byte */
+    int64_t *places; /* otherwise: where every 64th letter starts, once a letter far from the start is asked for */
 } Known;
 
 static Known known[16];
+
+/* Which of them belongs to a text. Large texts start at multiples of 64, and others at multiples of 8. */
+static inline Known *known_for(Text text) {
+    return &known[((uintptr_t)text >> 4 ^ (uintptr_t)text >> 6) & 15];
+}
 
 RARE static void out_of_memory(void) {
     if (end_screen) end_screen();
@@ -839,7 +845,7 @@ __attribute__((noinline)) static void extend_far(Text *variable, Text text, Text
 
 /* A text that changes where it is may not keep what is known about it. */
 static inline void forget(Text text) {
-    Known *place = &known[(uintptr_t)text / 16 % 16];
+    Known *place = known_for(text);
     if (place->text == text) place->text = NULL;
 }
 
@@ -883,6 +889,114 @@ static size_t write_int(char *buffer, int64_t x) {
     return length;
 }
 
+/* Decimals are written with whole numbers of 128 bits, which is exact, and many times faster than the C library. */
+static const uint64_t tens[20] = {1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000u, 10000000u, 100000000u, 1000000000u,
+    10000000000u, 100000000000u, 1000000000000u, 10000000000000u, 100000000000000u, 1000000000000000u, 10000000000000000u,
+    100000000000000000u, 1000000000000000000u, 10000000000000000000u};
+
+/* x is parts * 2^power, without its sign. false for infinity and nan */
+static bool take_apart(double x, uint64_t *parts, int *power) {
+    uint64_t bits;
+    memcpy(&bits, &x, 8);
+    int exponent = (int)(bits >> 52 & 2047);
+    *parts = (bits & (((uint64_t)1 << 52) - 1)) | (uint64_t)(exponent > 0) << 52;
+    *power = (exponent ? exponent : 1) - 1075;
+    return exponent != 2047;
+}
+
+/* How many units of 0.1, 0.01 ... x has (without its sign), rounded to the nearest, and to an even one in the middle.
+   false if there are too many for this. */
+static bool count_units(double x, int64_t places, uint64_t *units) {
+    uint64_t parts;
+    int power;
+    if (places < 0 || places > 19 || !take_apart(x, &parts, &power) || power > 10) return false;
+    unsigned __int128 all = (unsigned __int128)parts * tens[places];
+    if (power >= 0) {
+        all <<= power;
+    } else if (power <= -128) {
+        all = 0;
+    } else {
+        unsigned __int128 rest = all & (((unsigned __int128)1 << -power) - 1), half = (unsigned __int128)1 << (-power - 1);
+        all >>= -power;
+        all += rest > half || (rest == half && (all & 1));
+    }
+    *units = (uint64_t)all;
+    return all >> 64 == 0;
+}
+
+static size_t write_digits(char *buffer, uint64_t number, int64_t least) {
+    char digits[20];
+    int64_t count = 0;
+    for (; number || count < least; number /= 10) digits[count++] = (char)('0' + number % 10);
+    for (int64_t i = 0; i < count; i++) buffer[i] = digits[count - 1 - i];
+    return (size_t)count;
+}
+
+/* x with this many decimals, without an end mark. Gives back its length, or 0 if it has to be done another way. */
+static size_t write_fixed(char *buffer, double x, int64_t places) {
+    uint64_t units;
+    if (!count_units(x, places, &units)) return 0;
+    char *end = buffer;
+    if (__builtin_signbit(x)) *end++ = '-';
+    end += write_digits(end, units / tens[places], 1);
+    if (places) *end++ = '.';
+    end += write_digits(end, units % tens[places], places);
+    return (size_t)(end - buffer);
+}
+
+/* The fewest of 15, 16 or 17 digits that read back as x, which is from 0.0001 up to 10^15 */
+static bool write_shortest(char *buffer, double x) {
+    uint64_t parts, first;
+    int power, more = 16; /* x * 10^more has 17 digits */
+    double positive = x < 0 ? -x : x;
+    if (!(positive >= 1e-4 && positive < 1e15)) return false;
+    take_apart(x, &parts, &power);
+    for (double least = 1; positive >= least * 10; least *= 10) more--;
+    for (double most = 1; positive < most; most /= 10) more++;
+    unsigned __int128 scale, all;
+    while (true) {
+        scale = more > 19 ? (unsigned __int128)tens[19] * tens[more - 19] : tens[more];
+        all = parts * scale;
+        first = (uint64_t)(all >> -power);
+        if (first >= tens[17]) more--;
+        else if (first < tens[16]) more++;
+        else break;
+    }
+    unsigned __int128 rest = all & (((unsigned __int128)1 << -power) - 1);
+    for (int digits = 15; digits <= 17; digits++) {
+        uint64_t left_out = tens[17 - digits], number = first / left_out, over = first % left_out;
+        bool up = left_out > 1 ? over > left_out / 2 || (over == left_out / 2 && (rest || (number & 1)))
+                               : rest > (unsigned __int128)1 << (-power - 1) || (rest == (unsigned __int128)1 << (-power - 1) && (number & 1));
+        number += up;
+        uint64_t closest = number * left_out;
+        unsigned __int128 distance = closest > first ? ((unsigned __int128)(closest - first) << -power) - rest : ((unsigned __int128)(first - closest) << -power) + rest;
+        /* the numbers halfway to the next double, or a quarter below a power of two, still read back as x */
+        unsigned __int128 twice = distance * (parts == (uint64_t)1 << 52 && closest <= first ? 4 : 2);
+        if (twice > scale || (twice == scale && (parts & 1))) continue;
+        int64_t before = 17 - more; /* digits before the point */
+        if (number == tens[digits]) number /= 10, before++;
+        int64_t count = digits;
+        while (number % 10 == 0) number /= 10, count--;
+        char *end = buffer, text[20];
+        if (x < 0) *end++ = '-';
+        write_digits(text, number, 1);
+        if (before <= 0) {
+            *end++ = '0', *end++ = '.';
+            for (; before < 0; before++) *end++ = '0';
+            for (int64_t i = 0; i < count; i++) *end++ = text[i];
+        } else {
+            for (int64_t i = 0; i < before || i < count; i++) {
+                if (i == before) *end++ = '.';
+                *end++ = i < count ? text[i] : '0';
+            }
+            if (count <= before) *end++ = '.', *end++ = '0';
+        }
+        *end = '\0';
+        return true;
+    }
+    return false;
+}
+
 /* The shortest form that reads back as the same number. A number with a few decimals, such as 12.5 or 0.075, is that
    many whole tenths, hundredths ... exactly when dividing them gives the number back. */
 static void write_dec(char *buffer, size_t size, double x) {
@@ -900,6 +1014,7 @@ static void write_dec(char *buffer, size_t size, double x) {
         *end = '\0';
         return;
     }
+    if (write_shortest(buffer, x)) return;
     for (int digits = 15; digits <= 17; digits++) {
         write_text(buffer, size, "%.*g", digits, x);
         if (strtod(buffer, NULL) == x) break;
@@ -934,7 +1049,19 @@ Text rt_dec_text(double x) {
     return rt_copy(buffer);
 }
 
+/* format: %.2f, or %+.2f for a + in front of numbers that have no - */
 Text rt_format(Text format, double x) {
+    bool plus = format[1] == '+';
+    Text digits = format + 2 + plus;
+    int64_t places = digits[0] - '0';
+    if (digits[1] != 'f') places = places * 10 + digits[1] - '0';
+    char buffer[48];
+    size_t length = write_fixed(buffer + 1, x, places);
+    if (length) {
+        plus &= buffer[1] != '-';
+        buffer[0] = '+';
+        return copy_part(buffer + !plus, length + plus);
+    }
     int size = write_text(NULL, 0, format, x) + 1;
     char *result = rt_alloc(size, false);
     write_text(result, size, format, x);
@@ -1085,23 +1212,48 @@ static Text skip(Text text, int64_t characters) {
     return text;
 }
 
-__attribute__((noinline)) static Known count_letters(Text text) {
+/* How many letters start in these bytes */
+static int64_t letters_in(Text text, size_t size) {
     int64_t length = 0;
-    Text end = text;
-    for (; *end; end++) length += !continues(*end);
-    Known result = {text, length, length == end - text};
-    if (length > 16) known[(uintptr_t)text / 16 % 16] = result;
+    for (size_t i = 0; i < size; i++) length += !continues(text[i]);
+    return length;
+}
+
+__attribute__((noinline)) static Known count_letters(Text text) {
+    size_t size = strlen(text);
+    int64_t length = letters_in(text, size);
+    Known result = {text, length, length == (int64_t)size, NULL};
+    if (length > 16) *known_for(text) = result;
     return result;
 }
 
 static inline Known about(Text text) {
-    Known *place = &known[(uintptr_t)text / 16 % 16];
+    Known *place = known_for(text);
     return place->text == text ? *place : count_letters(text);
+}
+
+#define APART 64 /* letters */
+
+/* Where letter i starts, in a text that about() knows and that has letters of several bytes. Going there from the start
+   each time would take very long for a program that goes through a long text by position. */
+static Text letter_place(Text text, int64_t i) {
+    if (i < 2 * APART) return skip(text, i);
+    Known *all = known_for(text);
+    if (!all->places) {
+        int64_t length = all->length, *places = rt_alloc((size_t)(length / APART + 1) * sizeof *places, false);
+        Text at = text;
+        for (int64_t j = 0; j <= length / APART; j++) {
+            places[j] = at - text;
+            at = skip(at, APART);
+        }
+        *all = (Known){text, length, false, places}; /* again, as new memory can mean a collection */
+    }
+    return skip(text + all->places[i / APART], i % APART);
 }
 
 /* A short text is not kept in known. Its length is the place of its end mark, unless a letter takes more bytes. */
 int64_t rt_text_length(Text text) {
-    Known *place = &known[(uintptr_t)text / 16 % 16];
+    Known *place = known_for(text);
     if (place->text == text) return place->length;
     Beginning start = start_of(text);
     if (__builtin_expect(!(bytes_of(start) & 0x8080808080808080u), true)) {
@@ -1146,12 +1298,12 @@ __attribute__((noinline)) static Text other_letter(Text text, int64_t i, int lin
     }
     Known all = about(text);
     i = position(i, all.length, line);
-    return letter_at(all.plain ? text + i : skip(text, i));
+    return letter_at(all.plain ? text + i : letter_place(text, i));
 }
 
 /* Small enough to become part of the code that uses it, for what is nearly always the case */
 Text rt_text_get(Text text, int64_t i, int line) {
-    Known *all = &known[(uintptr_t)text / 16 % 16];
+    Known *all = known_for(text);
     if (__builtin_expect(all->text == text && all->plain && (uint64_t)i < (uint64_t)all->length, true)) return rt_single[(unsigned char)text[i]];
     return other_letter(text, i, line);
 }
@@ -1162,12 +1314,23 @@ Text rt_text_slice(Text text, int64_t from, int64_t to) {
     to = limit(to, all.length);
     if (to <= from) return "";
     if (all.plain) return to - from == 1 ? rt_single[(int)text[from]] : copy_part(text + from, (size_t)(to - from));
-    Text start = skip(text, from);
-    return copy_part(start, skip(start, to - from) - start);
+    Text start = letter_place(text, from), end = to - from < APART ? skip(start, to - from) : letter_place(text, to);
+    return copy_part(start, (size_t)(end - start));
 }
 
 static inline char *find_text(Text text, Text part) {
     return part[0] && !part[1] ? strchr(text, part[0]) : strstr(text, part);
+}
+
+/* The next place of a part of size bytes, in a text that may have it many times. A single letter, such as a comma, is often
+   only a few letters away, and then looking at those takes less time than calling strchr. */
+static inline Text next_part(Text text, Text part, size_t size) {
+    if (size > 1) return strstr(text, part);
+    for (size_t i = 0; i < 8; i++, text++) {
+        if (*text == *part) return text;
+        if (!*text) return NULL;
+    }
+    return strchr(text, *part);
 }
 
 int64_t rt_text_has(Text text, Text part) {
@@ -1221,27 +1384,24 @@ int64_t rt_find(Text text, Text part) {
     Text found = strstr(text, part);
     if (!found) return -1;
     if (about(text).plain) return found - text;
-    int64_t i = 0;
-    for (; text < found; text++) i += !continues(*text);
-    return i;
+    return letters_in(text, (size_t)(found - text));
 }
 
 /* The first place from start onwards */
 int64_t rt_find_from(Text text, Text part, int64_t start) {
     Known all = about(text);
     start = limit(start, all.length);
-    Text from = all.plain ? text + start : skip(text, start), found = strstr(from, part);
+    Text from = all.plain ? text + start : letter_place(text, start), found = strstr(from, part);
     if (!found) return -1;
     if (all.plain) return found - text;
-    for (; from < found; from++) start += !continues(*from);
-    return start;
+    return start + letters_in(from, (size_t)(found - from));
 }
 
 int64_t rt_text_count(Text text, Text part, int line) {
     size_t length = strlen(part);
     if (!length) rt_fail("count needs some text to look for", line);
     int64_t count = 0;
-    while ((text = strstr(text, part))) count++, text += length;
+    while ((text = next_part(text, part, length))) count++, text += length;
     return count;
 }
 
@@ -1250,6 +1410,10 @@ Text rt_text_reverse(Text text) {
     size_t length = strlen(text);
     char *result = rt_alloc(length + 1, false), *end = result + length;
     *end = '\0';
+    if (letters_in(text, length) == (int64_t)length) {
+        for (size_t i = 0; i < length; i++) result[i] = text[length - 1 - i];
+        return result;
+    }
     while (*text) {
         Text next = skip(text, 1);
         end -= next - text;
@@ -1283,10 +1447,10 @@ Text rt_char(int64_t code, int line) {
 Text rt_replace(Text text, Text old, Text new) {
     size_t old_length = strlen(old), new_length = strlen(new), count = 0;
     if (!old_length) return text;
-    for (Text found = text; (found = find_text(found, old)); found += old_length) count++;
+    for (Text found = text; (found = next_part(found, old, old_length)); found += old_length) count++;
     if (!count) return text;
     char *result = rt_alloc(strlen(text) + count * new_length - count * old_length + 1, false), *end = result;
-    for (Text found; (found = find_text(text, old)); text = found + old_length) {
+    for (Text found; (found = next_part(text, old, old_length)); text = found + old_length) {
         memcpy(end, text, found - text);
         end += found - text;
         memcpy(end, new, new_length);
@@ -1348,12 +1512,14 @@ static size_t change_letter(char *c, bool capital) {
 }
 
 static Text change_case(Text text, char first, char last, int change) {
-    char *result = (char *)rt_copy(text);
-    char all = 0;
-    for (char *c = result; *c; c++) {
-        all |= *c;
-        if (*c >= first && *c <= last) *c += change;
+    size_t length = strlen(text);
+    char *result = rt_alloc(length + 1, false), all = 0;
+    for (size_t i = 0; i < length; i++) {
+        char c = text[i];
+        all |= c;
+        result[i] = (char)(c >= first && c <= last ? c + change : c);
     }
+    result[length] = '\0';
     if (all & 0x80) {
         for (char *c = result; *c; c++) c += change_letter(c, change < 0);
     }
@@ -2069,6 +2235,67 @@ static inline __attribute__((always_inline)) void sort_few(List *result, List *k
     for (int64_t i = 0; i < length; i++) put_at(result, i, room[i].item);
 }
 
+/* Sorting texts. Often all of them start the same, such as "customer 1" and "customer 2". The 8 bytes after that decide
+   nearly every comparison, so they are kept beside each other here, as a number whose order is that of the texts. */
+typedef struct Word {
+    uint64_t start;
+    int64_t place; /* in the list */
+} Word;
+
+static inline uint64_t number_of(Text text) {
+    return __builtin_bswap64(bytes_of(start_of(text)));
+}
+
+/* The order of two texts whose next 8 bytes are a.start and b.start. A 0 in them is the end of both. */
+static inline bool comes_after(Word a, Word b, List *keys, size_t common, int sign) {
+    if (__builtin_expect(a.start != b.start, true)) return sign > 0 ? a.start > b.start : a.start < b.start;
+    if (!(a.start & 255)) return false;
+    return sign * compare_texts((Text)item_at(keys, a.place) + common + 8, (Text)item_at(keys, b.place) + common + 8) > 0;
+}
+
+static __attribute__((noinline)) void sort_texts(List *result, List *list, List *keys, int64_t length, int sign) {
+    Text first = (Text)item_at(keys, 0);
+    size_t common = strlen(first);
+    bool sorted = true;
+    for (int64_t i = 1; i < length; i++) {
+        Text text = (Text)item_at(keys, i);
+        size_t same = 0;
+        while (same < common && text[same] == first[same]) same++;
+        common = same;
+        if (sorted && sign * compare_texts((Text)item_at(keys, i - 1), text) > 0) sorted = false;
+        if (!sorted && !common) break;
+    }
+    if (sorted) return; /* result is a copy of the list */
+    Word *room = room_for(length, 2 * sizeof *room), *a = room, *b = room + length;
+    for (int64_t i = 0; i < length; i++) a[i] = (Word){number_of((Text)item_at(keys, i) + common), i};
+    for (int64_t start = 0; start < length; start += 8) {
+        int64_t end = start + 8 < length ? start + 8 : length;
+        for (int64_t i = start + 1; i < end; i++) {
+            Word now = a[i];
+            int64_t j = i;
+            for (; j > start && comes_after(a[j - 1], now, keys, common, sign); j--) a[j] = a[j - 1];
+            a[j] = now;
+        }
+    }
+    for (int64_t width = 8; width < length; width *= 2) {
+        for (int64_t start = 0; start < length; start += 2 * width) {
+            int64_t middle = start + width < length ? start + width : length, end = middle + width < length ? middle + width : length;
+            int64_t i = start, j = middle, to = start;
+            while (i < middle && j < end) { /* no branch on which comes first, as that cannot be guessed */
+                bool second = comes_after(a[i], a[j], keys, common, sign);
+                b[to++] = second ? a[j] : a[i];
+                j += second, i += !second;
+            }
+            while (i < middle) b[to++] = a[i++];
+            while (j < end) b[to++] = a[j++];
+        }
+        Word *swap = a;
+        a = b, b = swap;
+    }
+    for (int64_t i = 0; i < length; i++) put_at(result, i, item_at(list, a[i].place));
+    free(room);
+}
+
 /* keys can be the list itself, which needs less memory. */
 List *rt_list_sort(List *list, List *keys, int64_t kind) {
     int64_t length = rt_length(list);
@@ -2088,10 +2315,13 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
         if (backwards) turn_around(result);
         return result;
     }
+    if (kind == TEXT_ITEMS) {
+        sort_texts(result, list, keys, length, sign);
+        return result;
+    }
     if (list == keys && list->kind != NUMBERS) {
         int64_t *items = addresses(result), *room = room_for(length, sizeof *room);
-        int64_t *sorted = kind == TEXT_ITEMS ? merge_items(items, room, length, TEXT_ITEMS, sign)
-                        : kind == DECIMAL_ITEMS ? merge_items(items, room, length, DECIMAL_ITEMS, sign)
+        int64_t *sorted = kind == DECIMAL_ITEMS ? merge_items(items, room, length, DECIMAL_ITEMS, sign)
                         : kind > TEXT_ITEMS ? merge_items(items, room, length, kind, sign)
                                                 : merge_items(items, room, length, WHOLE_ITEMS, sign);
         if (sorted != items) memcpy(items, sorted, (size_t)length * sizeof *items);
@@ -2103,8 +2333,7 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
     Sorted *sorted = NULL;
     if (in_order(room, length, kind, sign)) sorted = room;
     else if (kind == WHOLE_ITEMS && length > 200) sorted = sort_by_bytes(room, room + length, length, sign);
-    if (!sorted) sorted = kind == TEXT_ITEMS ? merge_sort(room, room + length, length, TEXT_ITEMS, sign)
-                   : kind == DECIMAL_ITEMS ? merge_sort(room, room + length, length, DECIMAL_ITEMS, sign)
+    if (!sorted) sorted = kind == DECIMAL_ITEMS ? merge_sort(room, room + length, length, DECIMAL_ITEMS, sign)
                    : kind > TEXT_ITEMS ? merge_sort(room, room + length, length, kind, sign)
                                            : merge_sort(room, room + length, length, WHOLE_ITEMS, sign);
     for (int64_t i = 0; i < length; i++) put_at(result, i, sorted[i].item);
@@ -3649,6 +3878,13 @@ static bool same(int64_t a, int64_t b, Text type, Pair earlier) {
     if (*type == '[') {
         List *first = (List *)a, *second = (List *)b;
         if (first->length != second->length) return false;
+        if (type[1] == 't') {
+            for (int64_t i = 0; i < first->length; i++)
+                if (!rt_equal((Text)item_at(first, i), (Text)item_at(second, i))) return false;
+            return true;
+        }
+        if ((type[1] == 'i' || type[1] == 'b') && first->kind == second->kind)
+            return !first->length || !memcmp(first->items, second->items, (size_t)first->length * width_of(first->kind));
         for (int64_t i = 0; i < first->length; i++)
             if (!same(item_at(first, i), item_at(second, i), type + 1, earlier)) return false;
         return true;
@@ -4415,6 +4651,8 @@ double rt_round_to(double x, int64_t places) {
         double unit = pow(10, (double)-places);
         return round(x / unit) * unit;
     }
+    uint64_t units;
+    if (count_units(x, places, &units) && units < (uint64_t)1 << 53) return __builtin_copysign((double)units / (double)tens[places], x);
     char digits[400];
     write_text(digits, sizeof digits, "%.*f", (int)places, x);
     return strtod(digits, NULL);

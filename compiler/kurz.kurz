@@ -5019,8 +5019,9 @@ model Compiler:
         if node.name == "": return if value.type in ["int", "float"]: value else: value_text(value, node.line)
         parts := format_parts(node.name)
         is_number := value.type in ["int", "float"]
-        shown := value_text(value, node.line)
-        if parts[2] != "":
+        shown := value
+        if parts[2] == "": shown = value_text(value, node.line)
+        else:
             number(value, node.line, "a number format")
             shown = call("text", "rt_format", [constant("%{parts[2]}"), convert(value, "float")])
         if parts[1] == "": return shown

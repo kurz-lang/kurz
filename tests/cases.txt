@@ -267,3 +267,4 @@ package_function
 package_name
 number_forms
 capitals
+long_texts
