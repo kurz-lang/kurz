@@ -83,6 +83,25 @@ if PART == PARTS:
     run_program([COMPILER, "build", "cache/same_name.kurz"])
     expect("a folder with the name of the program", "{file_exists("cache/same_name/keep.txt")} {file_exists("cache/same_name")}", "true false")
 
+# A C file is translated again when a header changes, and a large one goes to the program as finished machine code
+if PART == min(2, PARTS):
+    make_folder("cache/c headers")
+    write("cache/c headers/own.h", "#include \"deep.h\"\n")
+    write("cache/c headers/headers.c", "#include <stdint.h>\n#include \"own.h\"\nint64_t answer(void) \{ return ANSWER; }\n{(1..1900).map("int64_t extra{it}(int64_t x) \{ return x * {it} + answer() % (x + {it}); }").join("\n")}\n")
+    write("cache/c headers/main.kurz", "use \"headers.c\":\n    answer(): int\n    extra7(x: int): int\nprint(answer(), extra7(1))\n")
+    for number in [10, 200]:
+        write("cache/c headers/deep.h", "#define ANSWER {number}\n")
+        expect("a header with {number}", shown_by([COMPILER, "run", "cache/c headers/main.kurz"], ""), "{number} {7 + number % 8}\n")
+    run_program([COMPILER, "build", "cache/c headers/main.kurz"])
+    expect("a large C file (built)", shown_by([if COMPILER == "./kurz.exe": "cache/c headers/main.exe" else: "cache/c headers/main"], ""), "200 7\n")
+
+# kurz format: messy.kurz becomes tidy.kurz, and the files of Kurz itself are in that layout
+if PART == 1:
+    write("{EXAMPLE}/messy.kurz", read("tests/format/messy.kurz"))
+    expect("kurz format", shown_by([COMPILER, "format", "{EXAMPLE}/messy.kurz"], ""), "formatted {EXAMPLE}/messy.kurz\n")
+    expect("the layout of kurz format", read("{EXAMPLE}/messy.kurz").replace("\r\n", "\n"), read("tests/format/tidy.kurz").replace("\r\n", "\n"))
+    expect("kurz format again", shown_by([COMPILER, "format", "{EXAMPLE}/messy.kurz", "compiler/kurz.kurz", "lib"], ""), "already in the right layout: {2 + list_files("lib").length} files\n")
+
 # 4. The compiler can compile itself, and the result gives the same code
 if PART == PARTS:
     run_with_files([COMPILER, "llvm", "compiler/kurz.kurz"], "", OUTPUT)

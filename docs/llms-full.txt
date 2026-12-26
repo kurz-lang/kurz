@@ -2,7 +2,7 @@
 
 > The whole Kurz language. A small compiled language that looks like Python but is not: use only what is here. The short version is llms.txt, with llms-web.txt for JSON, databases and the web.
 
-`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`. Docs: https://kurz-lang.github.io/kurz/
+`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`, `kurz format f.kurz`. Docs: https://kurz-lang.github.io/kurz/
 
 ## Example
 
@@ -48,7 +48,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 - Lists: `.length .add .add_all .insert(i, x) .pop() .pop(i)` (take an item out and give it) `.remove_last() .remove_at(i)` (the same) `.first() .last() .find .join(", ")`; `items += others`; new lists: `a + b`, `[0] * 8` (numbers, text, bool, and kinds without fields: `[Empty] * 8`), `.sort() .reverse() .copy()`. `.map(f) .where(f) .any(f) .all(f)`, with the position too: `.map((i, x) => i * x)`; `.sum .sort .min .max .average`, with or without a function (`.min(f)` and `.max(f)` give the item). `.sort(-.age, .name)` (by several things), `.top(3)` (largest first), `.count()` (a map of how often each is there), `.count(.city)`, `.count(x => x > 5)` (how many pass), `.group(.city)` (a map of lists), `.by(.id)` (a map from each id to its item), `.unique() .flat()` (one list from a list of lists) `.chunks(3)`. `.heap_push(x)` and `.heap_pop()` (the smallest first) keep a list as a priority queue
 - Maps: `{name = "Ana", "full name" = "Ana K", (who) = "Bo"}`: a word is the key, `(who)` uses a value; `{1 = "one"}`. `ages.Ana` (stops if missing), `ages.Ana = 30`; `ages[name]`, `ages["full name"]`. `counts[word] += 1` starts at 0, `groups[key].add(x)` with an empty list, `sales[shop][item] += 1` with an empty map. `"Ana" in ages`. A set is a map to bool: `seen := {}`, `seen.add(word)`. `.get(key, other) .remove .keys() .values() .length .copy() .map(f)` (of the values) `.sort()` (by key) `.top(3)`. Keys are all text, all int or all tuples of them, in the order added.
 - `print(a, b) print(*items)` (with spaces between them) `ask("Name? ") ask_number("Age? ") random(1, 6)` (both included, not for keys) `min max arguments() warn(text)` (to the error output) `environment("API_KEY", "other")` (a setting from outside, or other) `wait(0.5)` (seconds). `check(test, "message")` and `fail("message")` stop with an error, `fail(404, "message")` also answers a web request. `exit("message")`, `exit(0)`
-- Files: `read(path)`, `read(path, "[]")` (that text if there is no file) `write(path, text) append(path, text) read_csv(path)` (a list of maps of text) `read_bytes write_bytes` (numbers 0 to 255) `file_exists delete_file move_file(from, to) make_folder run_program(["git", "status"])`
+- Files: `read(path)`, `read(path, "[]")` (that text if there is no file) `write(path, text) append(path, text) read_csv(path)` (a list of maps of text) `read_bytes write_bytes` (numbers 0 to 255) `file_exists delete_file move_file(from, to) make_folder list_files(folder) run_program(["git", "status"])`
 
 ## Errors
 
@@ -154,6 +154,13 @@ serve(8000, {
 ## Passwords and keys
 
 `hash_password(text)` gives text that is safe to keep (PBKDF2, as in Django; it takes most of a second on purpose), `check_password(given, saved)` tells whether they match. `secret()` gives 43 random letters for session keys. `sha256(text)`, `hmac(key, text)`.
+
+## Packages from the makers of Kurz (`kurz install window`, then `use window`)
+
+- window: `w := open_window("Title", 200, 150, scale = 3)`, `while w.next():` draws one picture for each round: `w.clear("#14141f") w.box(x, y, width, height, "orange") w.circle(x, y, radius, color) w.line(x1, y1, x2, y2, color) w.write(x, y, text, color, size = 1) w.draw(pixels, width, x, y, size = 1)` (4 numbers for each pixel). `w.is_held("left") w.was_pressed("click") w.mouse_x() w.seconds()` (since the last picture).
+- sound: `music := play_sound("a.mp3", loop = true, volume = 0.5)`, `play_tone(440, 0.2, wave = "square")`, both give a `Sound` with `.stop() .is_playing() .set_volume(0.5)`; `play_samples(samples, 44100)`, `seconds_waiting()`, `wait_for_sounds()`.
+- images: `open_image(path) new_image(width, height, color)`; `.resized(80) .cut(x, y, w, h) .turned() .mirrored() .gray()` give new ones; `.dot .box .line .circle .draw(other, x, y) .color(x, y) .save("a.png") .width .height .pixels`.
+- statistics: `median percentile(list, 95) deviation correlation trend`.
 
 ## C code
 

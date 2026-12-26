@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a small game in Kurz</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#17181a,#ececee);--soft:light-dark(#5a5d63,#a5a8ae);
+--panel:light-dark(#f1f2f4,#222427);--line:light-dark(#d8dade,#34373b);--accent:light-dark(#c43c00,#ff7a3d);--string:light-dark(#0b6b50,#7fd1b2);
+--mono:"Geist Mono",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Segoe UI",system-ui,sans-serif}
+a{color:var(--acce  nt);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wide{max-width:1180px;width:calc(100% - 2*max(5vw,20px));margin:auto}
+#top{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+#top>div{display:flex;align-items:center;gap:20px;height:60px}
+#top a{color:var(--ink);text-decoration:none;font-size:15px}
+#top a:hover{color:var(--accent)}
+#top .name{font-weight:600;font-size:19px;margin-right:auto}
+#top button{font:inherit;font-size:15px;color:var(--soft);background:none;border:1px solid var(--line);border-radius:8px;height:38px;padding:0 10px 0 14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+#top button:hover{color:var(--ink);background:var(--panel)}
+#open{width:280px}#menu{display:none!important}
+kbd{font:13px var(--mono);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+header{padding:64px 0;border-bottom:1px solid var(--line)}
+header .wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:48px;align-items:center}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.08;margin:0 0 16px;font-weight:600;text-wrap:balance}
+h2{font-size:28px;line-height:1.2;margin:72px 0 12px;font-weight:600}
+main>h2:first-child{margin-top:48px}
+h3{font-size:19px;margin:32px 0 8px;font-weight:600}
+h2 a,h3 a{color:inherit;text-decoration:none}
+h2 a:hover,h3 a:hover{color:var(--accent)}
+p,ul,ol{max-width:68ch}li{margin:4px 0}
+header p{font-size:18px;margin:0 0 16px}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.go a{padding:9px 18px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.go a:hover{background:var(--panel)}
+.go a:first-child{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#17181a)}
+.go a:first-child:hover{filter:brightness(1.1)}
+.page{padding-bottom:80px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+nav{position:sticky;top:61px;align-self:start;max-height:calc(100vh - 61px);overflow-y:auto;padding:40px 0 24px;margin-left:-12px}
+nav b{display:block;font-size:14px;font-weight:600;padding:0 12px;margin:20px 0 4px}
+nav b:first-child{margin-top:0}
+nav a{display:block;padding:4px 12px;border-radius:6px;color:var(--soft);text-decoration:none;font-size:15px}
+nav a:hover{color:var(--ink)}
+nav a[aria-current]{background:var(--panel);color:var(--ink)}
+code,pre{font-family:var(--mono);font-size:14.5px}
+code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:16px 0;overflow-x:auto;line-height:1.55;tab-size:4}
+.card{position:relative;border:1px solid var(--line);border-radius:10px;margin:16px 0;overflow:hidden}
+.card pre{border:0;border-radius:0;margin:0}
+header .card{margin:0}
+pre.out,pre.msg{background:var(--panel);color:var(--soft)}
+.card pre+pre{border-top:1px solid var(--line);padding:10px 18px 14px}
+pre.out::before,pre.msg::before{content:"Output";display:block;font:13px/1.8 Geist,"Segoe UI",system-ui,sans-serif}
+pre.msg::before{content:"Error message"}
+.copy{position:absolute;top:8px;right:8px;font:inherit;font-size:13px;color:var(--soft);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer;opacity:0}
+.card:hover .copy,.copy:focus-visible{opacity:1}
+.copy:hover{color:var(--ink)}
+@media(hover:none){.copy{opacity:1}}
+.k{color:var(--accent)}.s{color:var(--string)}.c{color:var(--soft)}
+.scroll{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-weight:600;font-size:14px;background:var(--panel)}td code{overflow-wrap:normal}
+tr:hover td:not([rowspan]){background:color-mix(in srgb,var(--panel) 45%,transparent)}
+figure{margin:16px 0}figcaption{font-weight:600;font-size:14px;margin-bottom:8px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:24px 40px}
+.bars{display:grid;grid-template-columns:86px 1fr 44px;gap:6px 12px;align-items:center;font-size:14px;max-width:68ch}
+.bars.one{grid-template-columns:200px 1fr 44px}
+.bars i{display:block;height:16px;min-width:2px;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--soft) 55%,var(--bg))}
+.bars .us,.bars.one i{background:var(--accent)}
+.bars span:nth-child(3n){font-variant-numeric:tabular-nums}
+tr.us td{font-weight:600}
+.versus{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 20px;margin:16px 0}
+.versus b,.versus select{display:block;font:600 15px/24px Geist,"Segoe UI",system-ui,sans-serif;height:38px;padding:6px 0}
+.versus select{padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.versus .card{margin:8px 0}.versus pre{height:460px;overflow:auto;font-size:13px}
+.note{background:var(--panel);padding:14px 18px;border-radius:10px;max-width:none}
+dialog{width:min(620px,calc(100% - 32px));max-width:none;margin:12vh auto auto;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog::backdrop{background:#0008}
+dialog input{font:inherit;font-size:18px;width:100%;padding:14px 18px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;outline:0!important}
+#found{max-height:min(430px,60vh);overflow-y:auto;padding:6px}
+#found div{padding:8px 12px;border-radius:6px;cursor:pointer}
+#found [aria-selected=true]{background:var(--panel)}
+#found b{font:600 14.5px var(--mono);overflow-wrap:anywhere}
+#found small{float:right;color:var(--soft);font-size:13px;margin-left:12px}
+#found span{display:block;color:var(--soft);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#found p{margin:0;padding:12px;color:var(--soft)}
+.here{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+tr.here{outline-offset:-2px}
+@media(max-width:820px){
+.page{display:block}#menu{display:flex!important}#open{width:auto;gap:12px}#open kbd,#top .repo{display:none}#top>div{gap:10px}header{padding:40px 0}
+nav{display:none;position:fixed;inset:61px 0 0;max-height:none;z-index:1;margin:0;padding:20px max(5vw,20px) 40px;background:var(--bg)}
+nav.open{display:block}nav a{padding:8px 12px}th,td{padding:10px 14px}
+}
+details { margin: 1em 0; }
+summary { cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="top"><div class="wide">
+<a class="name" href="index.html">Kurz</a>
+<a href="index.html">Documentation</a>
+<a href="https://github.com/kurz-lang/kurz">GitHub</a>
+</div></div>
+<main class="wide" style="max-width:820px;padding:48px 0 80px">
+<h1>Build a small game</h1>
+<p>In about 15 minutes, you make a game in a real window: stars fall, and you catch them in a basket. You need Kurz, as in <a href="index.html#start">Get started</a>, and nothing else.</p>
+<p><img src="game.png" alt="The finished game: yellow stars fall over a dark sky, with an orange basket below and the points at the top" width="600" style="max-width:100%;height:auto;border-radius:10px"></p>
+
+<h2>1. A window</h2>
+<p>Make a folder for the game, open a terminal in it, and get the package for windows:</p>
+<pre>kurz install window</pre>
+<p>On Linux, windows also need <code>sudo apt install libx11-dev</code>. Then write this in <code>game.kurz</code>, and start it with <code>kurz run game.kurz</code>:</p>
+<pre>use window
+
+window := open_window("Catch the stars", 200, 150, scale = 4)
+while window.next():
+    window.clear("#0b1020")
+    window.write(4, 4, "Hello")</pre>
+<p>The first start translates the C code of the package, which can take a minute. After that it is quick.</p>
+<p>A game is a loop. Each round draws one picture, and <code>window.next()</code> shows it and waits for the time of the next one, 60 in a second. When you close the window, it gives false, so the loop ends. With <code>scale = 4</code>, each pixel is 4 wide and high, for the look of old games.</p>
+
+<h2>2. Something to move</h2>
+<p>The basket is a box, and <code>basket</code> is how far it is from the left:</p>
+<pre>use window
+
+window := open_window("Catch the stars", 200, 150, scale = 4)
+basket := 90.0
+while window.next():
+    time := window.seconds()
+    if window.is_held("left"): basket = max(0.0, basket - 140 * time)
+    if window.is_held("right"): basket = min(176.0, basket + 140 * time)
+
+    window.clear("#0b1020")
+    window.box(basket, 140, 24, 6, "orange")</pre>
+<p><code>is_held</code> says whether a key is down. <code>window.seconds()</code> is how long the last picture took, so the basket moves 140 pixels in a second on every computer. <code>max</code> and <code>min</code> keep it inside the window.</p>
+
+<h2>3. Falling stars</h2>
+<p>A model says what a star has: a place and a speed. The stars are in a list, and every 1.2 seconds there is a new one:</p>
+<pre>use window
+
+model Star(x: float, y: float, speed: float)
+
+window := open_window("Catch the stars", 200, 150, scale = 4)
+basket := 90.0
+stars: [Star] := []
+until_next := 0.0
+while window.next():
+    time := window.seconds()
+    if window.is_held("left"): basket = max(0.0, basket - 140 * time)
+    if window.is_held("right"): basket = min(176.0, basket + 140 * time)
+    until_next -= time
+    if until_next &lt; 0:
+        stars.add(Star(random(4, 195), 0, 40))
+        until_next = 1.2
+    for star in stars: star.y += star.speed * time
+
+    window.clear("#0b1020")
+    for star in stars: window.circle(star.x, star.y, 3, "yellow")
+    window.box(basket, 140, 24, 6, "orange")</pre>
+
+<h2>4. Points and lives</h2>
+<p>Now the program sorts the stars: those that are caught give a point, and those that are missed cost a life. The rest stay in the list. New stars fall faster the more points you have, and after the last life, Enter starts again. This is the whole game:</p>
+<pre>use window
+
+model Star(x: float, y: float, speed: float)
+
+window := open_window("Catch the stars", 200, 150, scale = 4)
+basket := 90.0
+stars: [Star] := []
+points, lives := 0, 3
+until_next := 0.0
+
+while window.next() and not window.is_held("escape"):
+    time := window.seconds()
+    if lives &gt; 0:
+        if window.is_held("left"): basket = max(0.0, basket - 140 * time)
+        if window.is_held("right"): basket = min(176.0, basket + 140 * time)
+        until_next -= time
+        if until_next &lt; 0:
+            stars.add(Star(random(4, 195), 0, 40 + points * 3))
+            until_next = 1.2
+        for star in stars: star.y += star.speed * time
+        caught := stars.where(it.y &gt; 136 and it.x &gt; basket - 3 and it.x &lt; basket + 27)
+        missed := stars.where(it.y &gt; 150)
+        points += caught.length
+        lives -= missed.length
+        stars = stars.where(it not in caught and it not in missed)
+    elif window.was_pressed("enter"): stars, points, lives = [], 0, 3
+
+    window.clear("#0b1020")
+    for star in stars: window.circle(star.x, star.y, 3, "yellow")
+    window.box(basket, 140, 24, 6, "orange")
+    window.write(4, 4, "points {points}   lives {lives}")
+    if lives &lt;= 0: window.write(24, 60, "Press enter to play", "orange")</pre>
+<p><code>stars.where(...)</code> gives the stars for which this is true, and <code>it</code> is each star.</p>
+
+<h2>5. Give it to someone</h2>
+<pre>kurz build game.kurz</pre>
+<p>This makes one program file, <code>game.exe</code> on Windows, that runs without Kurz.</p>
+
+<h2>What next?</h2>
+<ul>
+<li><strong>Sound:</strong> <code>kurz install sound</code>, then <code>use sound</code>, and when a star is caught: <code>if caught: ignored := play_tone(880, 0.08)</code>.</li>
+<li><strong>Pictures:</strong> <code>kurz install images</code>, then <code>star := open_image("star.png")</code> before the loop, and <code>window.draw(star.pixels, star.width, x, y)</code> in it.</li>
+<li><strong>Ideas:</strong> a star in another color that gives a life, a basket that shrinks, or the best result in a file with <code>write</code> and <code>read</code>.</li>
+<li>Everything that a window can do is in the <a href="https://github.com/kurz-lang/kurz-window">list of the package</a>, and everything in Kurz is in the <a href="index.html">documentation</a>.</li>
+</ul>
+</main>
+</body>
+</html>

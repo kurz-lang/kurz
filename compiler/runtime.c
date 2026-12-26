@@ -23,6 +23,7 @@
 #include <shellapi.h>
 #else
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -3903,6 +3904,41 @@ int64_t rt_make_folder(Text path) {
 #endif
 }
 
+static int compare_names(const void *a, const void *b) {
+    return strcmp(*(const Text *)a, *(const Text *)b);
+}
+
+static void add_name(List *names, Text name, bool is_folder) {
+    if (!strcmp(name, ".") || !strcmp(name, "..")) return;
+    append(names, (int64_t)(is_folder ? rt_join(name, "/") : rt_copy(name)));
+}
+
+/* The names in a folder in the order of the alphabet. Those of folders end with a slash. */
+List *rt_list_files(Text path, int line) {
+    List *names = rt_list(8, REFERENCES);
+#ifdef _WIN32
+    WIN32_FIND_DATAW found;
+    HANDLE search = FindFirstFileW(wide(rt_join(*path ? path : ".", "/*")), &found);
+    if (search == INVALID_HANDLE_VALUE) rt_fail(rt_join("cannot find the folder ", path), line);
+    do {
+        char name[MAX_PATH * 3 + 1];
+        if (WideCharToMultiByte(CP_UTF8, 0, found.cFileName, -1, name, sizeof name, NULL, NULL)) add_name(names, name, found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+    } while (FindNextFileW(search, &found));
+    FindClose(search);
+#else
+    DIR *folder = opendir(*path ? path : ".");
+    if (!folder) rt_fail(rt_join("cannot find the folder ", path), line);
+    for (struct dirent *entry; (entry = readdir(folder));) {
+        struct stat details;
+        bool is_folder = !fstatat(dirfd(folder), entry->d_name, &details, 0) && S_ISDIR(details.st_mode);
+        add_name(names, entry->d_name, is_folder);
+    }
+    closedir(folder);
+#endif
+    qsort(names->items, (size_t)names->length, sizeof(Text), compare_names);
+    return names;
+}
+
 static int argument_count;
 static char **argument_values;
 
@@ -4009,9 +4045,47 @@ typedef struct Launch {
     int result;
 } Launch;
 
+#ifdef __APPLE__
+/* On a Mac, only the first thread may show windows. The program is in another one, so the first one waits for work from
+   C files, which find it through KURZ_FIRST_THREAD: the number of the process, and where this is in memory. */
+static struct {
+    void (*work)(void *);                /* the C file sets work and input under lock, signals changed, and waits until work is NULL */
+    void *input;
+    pthread_mutex_t lock;
+    pthread_cond_t changed;
+    bool has_ended;
+} first_thread = {.lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
+
+static void offer_first_thread(void) {
+    char place[64];
+    write_text(place, sizeof place, "%d:%p", (int)getpid(), (void *)&first_thread);
+    setenv("KURZ_FIRST_THREAD", place, 1);
+}
+
+static void work_until_end(void) {
+    pthread_mutex_lock(&first_thread.lock);
+    while (!first_thread.has_ended) {
+        if (first_thread.work) {
+            pthread_mutex_unlock(&first_thread.lock);
+            first_thread.work(first_thread.input);
+            pthread_mutex_lock(&first_thread.lock);
+            first_thread.work = NULL;
+            pthread_cond_broadcast(&first_thread.changed);
+        } else pthread_cond_wait(&first_thread.changed, &first_thread.lock);
+    }
+    pthread_mutex_unlock(&first_thread.lock);
+}
+#endif
+
 static void *launch(void *data) {
     Launch *launch = data;
     launch->result = launch->start(launch->count, launch->values);
+#ifdef __APPLE__
+    pthread_mutex_lock(&first_thread.lock);
+    first_thread.has_ended = true;
+    pthread_cond_broadcast(&first_thread.changed);
+    pthread_mutex_unlock(&first_thread.lock);
+#endif
     return NULL;
 }
 #endif
@@ -4041,7 +4115,13 @@ int rt_main(int count, char **values, Start *start) {
     pthread_t thread;
     pthread_attr_init(&settings);
     pthread_attr_setstacksize(&settings, 255 * 1024 * 1024);
+#ifdef __APPLE__
+    offer_first_thread();
+#endif
     if (pthread_create(&thread, &settings, launch, &program)) return start(program.count, program.values);
+#ifdef __APPLE__
+    work_until_end();
+#endif
     pthread_join(thread, NULL);
     return program.result;
 #endif

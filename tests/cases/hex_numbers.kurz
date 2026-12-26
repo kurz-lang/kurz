@@ -4,3 +4,7 @@ if opcode >> 12 == 0xD: print("draw", opcode >> 8 & 0xF, opcode & 0xF)
 match opcode & 0xF000:
     0xD000: print("a match")
 print([10, 20][0x1])
+memory := (0..15).map(it * 3)
+place := 0x1F2
+print(memory[place & 0xF], memory[place >> 5], memory[place & 0xC..], memory[1..<place >> 6])
+print(list_files("tests/format"))

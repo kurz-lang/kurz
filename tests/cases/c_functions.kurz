@@ -1,0 +1,9 @@
+# C files can use printf and its relatives, assembly, and variables for each thread
+use "c_files/functions.c":
+    shown(number: int, part: float): text
+    say(words: text)
+    count_calls(): int
+
+print(shown(42, 2.5))
+say("hello")
+print(count_calls() + count_calls())

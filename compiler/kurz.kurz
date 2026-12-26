@@ -6,6 +6,8 @@ use "llvm.c":
     machine_name(): text                               # x64 or arm64
     llvm_start(library: text): int            # 1 if it worked
     llvm_add(code: text): text                    # gives back the problem, if any
+    llvm_add_library(code: text, folder: text): text    # for kurz run: a large C file. Gives back the problem, if any
+    file_stamp(path: text): text                  # when a file was changed and its size
     llvm_reachable(support: text, used: text): text    # only the support code that used can reach
     llvm_split(support: text, folder: text): text    # the small half of the support code; the rest is kept as machine code
     llvm_run(arguments: [text], count: int): int    # gives back the exit code
@@ -27,6 +29,7 @@ HELP := "The Kurz compiler.
     kurz build game.kurz linux-x64
                              create a program for another system: windows-x64, linux-x64, linux-arm64,
                              mac-arm64 (Apple chips) or mac-x64 (Intel)
+    kurz format game.kurz    give a file, or every file in a folder, the usual layout
     kurz llvm game.kurz      show the generated LLVM code
 
     kurz install money       get a package, and note it in packages.txt; also owner/name for one on GitHub
@@ -79,6 +82,7 @@ FUNCTIONS := {
     "delete_file" = Standard(["text"], "bool", "rt_delete_file"),
     "move_file" = Standard(["text", "text"], "bool", "rt_move_file"),
     "make_folder" = Standard(["text"], "bool", "rt_make_folder"),
+    "list_files" = Standard(["text"], "[text]", "rt_list_files", true),
     "arguments" = Standard([], "[text]", "rt_arguments"),
     "run_program" = Standard(["[text]"], "int", "rt_run_program"),
     "run_with_files" = Standard(["[text]", "text", "text"], "int", "rt_run_with_files"),
@@ -370,7 +374,6 @@ did_you_mean(name, choices: [text]) =
             best = choice
     if best == "": "" else: "; did you mean \"{best}\"?"
 
-
 # ---------------------------------------------------------------- words (lexer)
 
 # kind: number, decimal, text, name, symbol (keywords too), newline, indent, dedent, end
@@ -553,7 +556,6 @@ tokenize(text, first_line, inside) =
         for j in 1..<indents.length: tokens.add(Token("dedent", "", line))
     tokens.add(Token("end", "", line))
     tokens
-
 
 # ---------------------------------------------------------------- structure (parser)
 
@@ -1375,7 +1377,7 @@ model Parser:
     # What goes in brackets after a list or text: an item, or a part, which can leave out where it starts or ends:
     # text[2..] is from position 2 to the end, text[..<3] the first three
     position(line) =
-        low := if at_any(["..", "..<"]): Node("number", line, "0") else: sum()
+        low := if at_any(["..", "..<"]): Node("number", line, "0") else: bits(0)    # memory[place & 0xFFF]
         if at_any(["++", "--"]):                   # tokens[i++]: the item at i, and i moves on
             if low.kind != "name": mistake(line, "between [ and ], {now().value} needs a plain name before it")
             low = Node("change", line, advance().value[0], [checked_target(low), Node("number", line, "1")])
@@ -1387,7 +1389,7 @@ model Parser:
 
     range(low: Node) =
         token := advance()
-        high := sum()
+        high := bits(0)
         node := Node("range", token.line, "", [low, high], [], [], token.value == "..")
         if at_kind("name") and now().value == "by":
             advance()
@@ -1859,7 +1861,6 @@ format_parts(style) =
         width += rest[0]
         rest = rest[1..]
     [align, width, rest]
-
 
 # ---------------------------------------------------------------- types and LLVM code
 
@@ -5605,7 +5606,6 @@ model Compiler:
         if not (value.type in ["bool", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
         value
 
-
 # ---------------------------------------------------------------- from code to a running program
 
 # The position after the last / or \
@@ -5651,17 +5651,30 @@ SUPPORT_TARGETS := ["windows-x64", "linux-x64", "linux-arm64", "mac-arm64", "mac
 support_file(target, part) = "{home()}/compiler/support/{if target == "": "{system_name()}-{machine_name()}" else: target}-{part}.ll"
 support_header(path) = "; translated from runtime.c {fingerprint(read(path))}"
 
-# A C file as LLVM code. It is translated once, then kept until the file changes. target: "" for this computer
+# The copy of a C file in the cache ends with the headers that it includes, each with its time and size.
+HEADERS_MARK :: "\n// headers:\n"
+
+is_same_header(line) =
+    place := line.find(" ")
+    file_stamp(line[place + 1..]) == line[0..<place]
+
+# The files in what Clang writes about a C file: "name.o: file.c \", then more files, with "\ " for a space in a name
+headers_in(rule) =
+    files := rule.replace("\r", "").replace("\\\n", " ").replace("\\ ", "\t").replace("\n", " ").split(" ")
+    files.where(it.ends_with(".h") or it.ends_with(".c") or it.ends_with(".inc")).map(.replace("\t", " "))
+
+# A C file as LLVM code. It is translated once, then kept until the file or a header of it changes. target: "" for this computer
 # part: "runtime" or "extras" (the same, with JSON, tables and the web) for the support code, "" for other files
-c_code(path, part, target, settings: [text] = []) =
+c_code(path, part, target, settings: [text] = [], start = "") =
     is_support := part != ""
     make_folder("{home()}/cache")
     folder := if target == "": "{home()}/cache" else: "{home()}/cache/{target}"
     make_folder(folder)
-    name := if is_support: "{part}.c" else: path[after_folder(path)..]
+    name := if is_support: "{part}.c" else: "{start}{path[after_folder(path)..]}"
     current := "{read(path)}{if settings: "\n// {settings.join(" ")}" else: ""}"
     if file_exists("{folder}/{name}") and file_exists("{folder}/{name}.ll"):
-        if read("{folder}/{name}") == current: return read("{folder}/{name}.ll")
+        kept := read("{folder}/{name}").split(HEADERS_MARK)
+        if kept[0] == current and (kept.length == 1 or kept[1].lines().where(it != "").all(is_same_header(it))): return read("{folder}/{name}.ll")
     if is_support and file_exists(support_file(target, part)):
         shipped := read(support_file(target, part))
         if shipped.starts_with("{support_header(path)}\n"): return shipped
@@ -5670,7 +5683,12 @@ c_code(path, part, target, settings: [text] = []) =
     options.add_all(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-fomit-frame-pointer", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
     if part == "extras": options.add("-DEXTRAS")
     options.add_all(settings)
+    if not is_support: options.add_all(["-MMD", "-MF", "{new}.d"])
     clang(options)
+    if not is_support:
+        headers := headers_in(read("{new}.d")).where(it != path)
+        delete_file("{new}.d")
+        if headers: current += "{HEADERS_MARK}{headers.map("{file_stamp(it)} {it}").join("\n")}"
     lines: [text] = []
     for line in read("{new}.ll").lines():
         if line.starts_with("; ModuleID") or line.starts_with("source_filename"): continue
@@ -6035,6 +6053,159 @@ if inputs.length > 0 and inputs[0] in PACKAGE_COMMANDS:
     else: search(words)
     exit(0)
 
+# kurz format gives every program the same layout: 4 spaces for each block, one space around signs and after commas, no
+# spaces at the end of a line, and at most one empty line. Lines are never joined or split, and texts and comments stay.
+
+# A piece of a line, and whether there was a space before it
+model Piece:
+    kind: text                                     # word, value, text, sign or comment
+    value: text
+    spaced: bool
+    column: int
+
+# One line, or several when brackets or a long text go on
+model SourceLine:
+    width: int
+    pieces: [Piece] = []
+    in_brackets: bool = false                      # goes on from the line before
+    indent: int = 0
+
+source_lines(source: text): [SourceLine] =
+    chars := source.characters()
+    lines: [SourceLine] = []
+    i, depth, column := 0, 0, 0
+    while i < chars.length:
+        start := i
+        while char_at(chars, i) == " ": i++
+        current := SourceLine(i - start, [], depth > 0)
+        line_start := start
+        is_spaced := false
+        while i < chars.length and chars[i] != "\n":
+            c := chars[i]
+            from := i
+            if c == " ":
+                i++
+                is_spaced = true
+                continue
+            kind := "sign"
+            if c == "#":
+                kind = "comment"
+                while i < chars.length and chars[i] != "\n": i++
+            elif c == "\"":
+                kind = "text"
+                i = if starts_long_text(chars, i): after_long_text(chars, i, 1) else: after_text(chars, i, 1)
+            elif is_letter(c) or is_digit(c):
+                kind = if is_digit(c): "value" else: "word"
+                while is_letter(char_at(chars, i)) or is_digit(char_at(chars, i)) or (kind == "value" and char_at(chars, i) == "." and is_digit(char_at(chars, i + 1))): i++
+                if chars[from..<i].join("") in KEYWORDS: kind = "keyword"
+            else:
+                symbol := symbol_at(chars, i)
+                i += max(symbol.length, 1)
+                if c in ["(", "[", "\{"]: depth++
+                elif c in [")", "]", "}"]: depth--
+            current.pieces.add(Piece(kind, chars[from..<i].join(""), is_spaced, from - line_start))
+            is_spaced = false
+        i++
+        lines.add(current)
+    lines
+
+# Whether a sign belongs to what comes after it, such as the minus of -1 or the star of print(*items)
+is_first_sign(before: [Piece]) =
+    if not before: return true
+    last := before.last()
+    last.kind == "keyword" or last.kind == "sign" and last.value not in [")", "]", "}", "++", "--"]
+
+# Whether there is a space between the last piece and this one
+needs_space(before: [Piece], piece: Piece): bool =
+    last := before.last()
+    a, b := last.value, piece.value
+    if piece.kind == "sign":
+        if b in [",", ";", ")", "]", "}", ":", "..", "..<"]: return a in [",", ";"] and b not in [",", ";", ")", "]", "}"] or last.kind == "keyword" and b in ["..", "..<"]
+        if b == ".": return last.kind == "keyword" or last.kind == "sign" and piece.spaced and a not in ["(", "[", "\{", "."]
+        if b in ["++", "--"] and not is_first_sign(before): return false
+    if last.kind == "sign":
+        if a in ["(", "[", "\{", ".", "..", "..<"]: return false
+        if a == "-" and before.length > 1 and before[-2].value in ["by", "match"]: return piece.spaced    # 10..0 by -1
+        if a in ["-", "*", "+", "++", "--"] and is_first_sign(before[0..<before.length - 1]): return false
+        if a in [")", "]", "}"] and b in ["(", "[", "\{"]: return piece.spaced
+        return true
+    if last.kind == "keyword" and a not in ["fail", "use"]: return true
+    if b in ["(", "[", "\{"] and piece.kind == "sign": return piece.spaced
+    true
+
+formatted(source: text): text =
+    lines := source_lines(source)
+    widths := [0]
+    shift := 0
+    for line in lines:
+        if not line.pieces: continue
+        if line.in_brackets:
+            line.indent = max(line.width + shift, 0)
+            continue
+        if line.pieces[0].kind == "comment": continue
+        while line.width < widths[-1]: widths.remove_last()
+        if line.width > widths[-1]: widths.add(line.width)
+        line.indent = (widths.length - 1) * 4
+        shift = line.indent - line.width
+    # a comment goes with the code after it, unless it lines up with the code before it
+    for j, line in lines:
+        if not line.pieces or line.in_brackets or line.pieces[0].kind != "comment": continue
+        is_code(x: SourceLine) = x.pieces.length > 0 and not x.in_brackets and x.pieces[0].kind != "comment"
+        after := j + 1
+        while after < lines.length and not is_code(lines[after]): after++
+        ahead := j - 1
+        while ahead >= 0 and not is_code(lines[ahead]): ahead--
+        if after == lines.length and line.width == 0: continue
+        goes_with := if after < lines.length and (lines[after].width == line.width or ahead < 0 or lines[ahead].width != line.width): after else: ahead
+        line.indent = if goes_with < 0: 0 else: lines[goes_with].indent
+    result: [text] := []
+    for line in lines:
+        if not line.pieces:
+            if result and result[-1] != "": result.add("")
+            continue
+        parts := [" ".repeat(line.indent)]
+        size := line.indent
+        for j, piece in line.pieces:
+            space := if j == 0: 0 elif piece.kind == "comment": max(1, piece.column - line.width + line.indent - size) elif needs_space(line.pieces[0..<j], piece): 1 else: 0
+            parts.add("{" ".repeat(space)}{if piece.kind == "comment": piece.value.trim() else: piece.value}")
+            size += space + piece.value.length
+        result.add(parts.join(""))
+    while result and result[-1] == "": result.remove_last()
+    "{result.join("\n")}\n"
+
+# The files to format: a file, or every .kurz file in a folder, without packages
+format_files(place): [text] =
+    if place.ends_with(".kurz"): return [place]
+    if has_folder(place) == 0: exit("cannot find {place}")
+    files: [text] = []
+    for name in list_files(place):
+        full := "{place}{if place.ends_with("/"): "" else: "/"}{name}"
+        if name.ends_with(".kurz"): files.add(full)
+        elif name.ends_with("/") and name not in ["packages/", "cache/"] and not name.starts_with("."): files.add_all(format_files(full))
+    files
+
+format_all(places: [text]) =
+    changed := 0
+    files := places.map(format_files(it)).flat()
+    for file in files:
+        old := read(file)
+        plain := old.replace("\r\n", "\n")
+        FILES = [SourceFile(file[after_folder(file)..], 0)]
+        LINES = plain.split("\n")
+        meaning(source: text) = tokenize(source, 1, false).map("{it.kind} {it.value}")
+        before := meaning(plain)
+        new := formatted(plain)
+        if meaning(new) != before: exit("{file} was not changed, because its layout is too unusual. Please report this: https://github.com/kurz-lang/kurz/issues")
+        if new != plain:
+            write(file, if "\r\n" in old: new.replace("\n", "\r\n") else: new)
+            print("formatted {file}")
+            changed++
+    if changed == 0: print("already in the right layout: {files.length} file{plural(files.length)}")
+
+if inputs.length > 1 and inputs[0] == "format":
+    format_all(inputs[1..])
+    exit(0)
+
 if inputs.length < 2: exit(HELP)
 command := inputs[0]
 if not (command in ["run", "test", "build", "llvm"]): exit(HELP)
@@ -6384,7 +6555,6 @@ if "serve" in parser.functions:
         for method_name, method in item.methods: add_sent_inputs(method.body)
     for key in SMALL_FUNCTIONS.keys(): add_sent_inputs(SMALL_FUNCTIONS[key].body)
 
-
 # Checks that new names are made with := or :: and others are not, and that constants do not change.
 # known holds the names that have a value so far: "variable" or "constant".
 # With KURZ_SHOW_NEW set, the names that need := are listed instead, to turn old programs into new ones.
@@ -6553,7 +6723,16 @@ if llvm_start("{home()}/tools/llvm/{llvm_library}") == 0: exit("cannot load LLVM
 # Only the support code that the program can reach goes to LLVM, so that it does not improve and translate the rest
 # each time: a program with JSON, tables or the web is ready several times sooner.
 own_code := "{code}{if command == "build": MAIN else: ""}"
-library_code := parser.libraries.map(x => c_code("{folder}{x.path}", "", "", settings_for(x, system_name()).where(is_for_c(it))))
+# LLVM cannot give each thread its own variables in a program that runs from memory. There all threads share them.
+one_for_all_threads(library: Library, code: text, settings: [text]) =
+    if command == "build" or not code.has("thread_local"): code
+    else: c_code("{folder}{library.path}", "", "", settings + ["-D_Thread_local=", "-D__thread="], "run-")
+library_code: [text] := []
+for library in parser.libraries:
+    for_c := settings_for(library, system_name()).where(is_for_c(it))
+    library_code.add(one_for_all_threads(library, c_code("{folder}{library.path}", "", "", for_c), for_c))
+# A large C file, such as a whole sound library, is not improved again together with the program, which would take long.
+is_large_file(code: text) = code.length > 500000
 link_settings: [text] := []
 for library in parser.libraries:
     settings := settings_for(library, system_name()).where(not is_for_c(it))
@@ -6564,8 +6743,15 @@ support_code := c_code(runtime, support_part, "")
 if command != "build":
     small := llvm_split(support_code, "{home()}/cache")
     if small != "": support_code = small
-add_code("{llvm_reachable(support_code, "{own_code}\n{library_code.join("\n")}")}\n{own_code}")
-for other in library_code: add_code(other)
+add_code("{llvm_reachable(support_code, "{own_code}\n{library_code.where(not is_large_file(it)).join("\n")}")}\n{own_code}")
+for j, other in library_code:
+    if not is_large_file(other): add_code(other)
+    elif command == "build":                      # Clang makes it, and leaves out what the program does not use
+        link_settings.add_all(["{folder}{parser.libraries[j].path}", "-std=gnu17", "-O2", "-fno-sanitize=undefined", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections"])
+        link_settings.add_all(settings_for(parser.libraries[j], system_name()).where(is_for_c(it)))
+    else:
+        problem := llvm_add_library(other, "{home()}/cache")
+        if problem != "": exit("LLVM cannot use {parser.libraries[j].path}: {problem}")
 
 if command != "build": exit(llvm_run(inputs[2..], inputs.length - 2))
 

@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <unistd.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -41,6 +44,7 @@ typedef void *Ref; /* something that belongs to LLVM */
 #define LLVM_FUNCTIONS(F) \
     F(void, InitializeNativeTarget, (void)) \
     F(void, InitializeNativeAsmPrinter, (void)) \
+    F(void, InitializeNativeAsmParser, (void)) /* for C files with assembly in them */ \
     F(Ref, GetGlobalContext, (void)) \
     F(Ref, ParseAssembly, (Ref, Text, Text *)) \
     F(int, LinkModules, (Ref, Ref, Text *)) \
@@ -153,6 +157,7 @@ int64_t llvm_start(Text path) {
     LLVM_FUNCTIONS(LOAD)
     InitializeNativeTarget();
     InitializeNativeAsmPrinter();
+    InitializeNativeAsmParser();
     return 1;
 }
 
@@ -179,6 +184,17 @@ bool load_library(Text path) {
 }
 
 #ifdef _WIN32
+/* Functions that C files can use although no library of Windows has them: Clang adds them to a program file, so
+   kurz run gives its own. They write to the same output as the others. */
+#define OWN(name) {#name, (void *)name}
+static const struct {
+    Text name;
+    void *address;
+} added_functions[] = {
+    OWN(printf), OWN(fprintf), OWN(sprintf), OWN(snprintf), OWN(vprintf), OWN(vfprintf), OWN(vsprintf), OWN(vsnprintf),
+    OWN(scanf), OWN(sscanf), OWN(fscanf), OWN(strcasecmp), OWN(strncasecmp), OWN(clock_gettime), OWN(gettimeofday), OWN(usleep),
+};
+
 /* Takes every system function from the same library, so that they all share one output. */
 static void add_system_functions(Text code) {
     Text libraries[] = {"ucrtbase.dll", "kernel32.dll", "shell32.dll", "ws2_32.dll"};
@@ -204,6 +220,7 @@ static void add_system_functions(Text code) {
             }
         }
     }
+    for (size_t i = 0; i < sizeof added_functions / sizeof added_functions[0]; i++) AddSymbol(added_functions[i].name, added_functions[i].address);
     AddSymbol("___chkstk_ms", find(GetModuleHandleA("ntdll.dll"), "__chkstk"));
 }
 #endif
@@ -510,7 +527,7 @@ static char *read_file(Text path, size_t *size) {
     return bytes;
 }
 
-static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end);
+static Ref make_machine(Ref code, Text relocations, Text code_model, Text triple_end, bool improve);
 
 #ifdef _WIN32
 #define JIT_TRIPLE_END "-elf" /* LLVM runs code straight from memory on Windows in the ELF format */
@@ -622,11 +639,15 @@ static void save_file(Text path, const char *bytes, size_t size) {
 
 /* The settings for machine code that is kept in a file and put in place when it is loaded: on Intel and AMD
    processors, plain addresses of 64 bits, which LLVM can always fill in, wherever the code ends up. */
-static Ref kept_machine(Ref code) {
+static Ref machine_for_memory(Ref code, bool improve) {
     Text triple;
     GetTarget(code, &triple);
     bool is_x64 = strncmp(triple, "x86_64", 6) == 0;
-    return optimise(code, is_x64 ? "static" : "pic", is_x64 ? "large" : "jitdefault", JIT_TRIPLE_END);
+    return make_machine(code, is_x64 ? "static" : "pic", is_x64 ? "large" : "jitdefault", JIT_TRIPLE_END, improve);
+}
+
+static Ref kept_machine(Ref code) {
+    return machine_for_memory(code, true);
 }
 
 /* Turns the rest into machine code and keeps it at path, in folder. */
@@ -728,7 +749,7 @@ Text llvm_add(Text code) {
 }
 
 /* Lets LLVM improve the whole program, or the rest of the support code. */
-static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end) {
+static Ref make_machine(Ref code, Text relocations, Text code_model, Text triple_end, bool improve) {
     Text triple, layout, problem;
     char full[256];
     GetTarget(code, &triple);
@@ -745,9 +766,14 @@ static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end
     }
     CopyStringRepOfTargetData(CreateTargetMachineData(machine), &layout);
     SetDataLayout(code, layout);
+    if (!improve) return machine;
     Ref builder = CreatePassBuilder(machine, CreatePipelineTuningOptions());
     RunNewModulePassManager(buildPerModuleDefaultPipeline(builder, 2), code, builder);
     return machine;
+}
+
+static Ref optimise(Ref code, Text relocations, Text code_model, Text triple_end) {
+    return make_machine(code, relocations, code_model, triple_end, true);
 }
 
 #define PROGRAM_VERSION 1
@@ -822,6 +848,60 @@ static Ref engine_of_kept_code(void) {
     return engine;
 }
 
+/* A large C file goes to the program as finished machine code, which is made once: LLVM would need a minute to improve
+   it again each time the program changes. Gives back the problem, or "". */
+static char *library_codes[64];
+static size_t library_sizes[64], library_count;
+
+Text llvm_add_library(Text code, Text folder) {
+    if (library_count == 64) return "there are too many C files";
+    char path[4200], ours[64];
+    write_text(ours, sizeof ours, "library-%d-", PROGRAM_VERSION);
+    write_text(path, sizeof path, "%s/%s%016llx.o", folder, ours, (unsigned long long)name_hash(code, strlen(code)));
+    size_t size;
+    char *machine_code = read_file(path, &size);
+    if (!machine_code) {
+        Text problem = "";
+        Ref library = ParseAssembly(GetGlobalContext(), code, &problem);
+        if (!library) return problem;
+        Ref memory = TargetMachineEmitToMemory(machine_for_memory(library, false), library, 1, &problem);
+        if (!memory) return problem;
+        size = GetBufferSize(memory);
+        machine_code = malloc(size);
+        memcpy(machine_code, GetBufferStart(memory), size);
+        save_file(path, machine_code, size);
+        clean_cache(folder, "library", ours, KEEP_HEAVY);
+    }
+#ifdef _WIN32
+    add_system_functions(code);
+#endif
+    library_codes[library_count] = machine_code;
+    library_sizes[library_count++] = size;
+    return "";
+}
+
+/* When a file was changed and how long it is, to see whether it is still the same */
+Text file_stamp(Text path) {
+    static char stamp[64];
+#ifdef _WIN32
+    wchar_t wide[4096];
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 4096);
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (!GetFileAttributesExW(wide, GetFileExInfoStandard, &data)) return "";
+    write_text(stamp, sizeof stamp, "%lx%08lx-%lu", data.ftLastWriteTime.dwHighDateTime, data.ftLastWriteTime.dwLowDateTime, data.nFileSizeLow);
+#else
+    struct stat info;
+    if (stat(path, &info)) return "";
+#ifdef __APPLE__
+    long parts = info.st_mtimespec.tv_nsec;
+#else
+    long parts = info.st_mtim.tv_nsec;
+#endif
+    write_text(stamp, sizeof stamp, "%lld.%09ld-%lld", (long long)info.st_mtime, parts, (long long)info.st_size);
+#endif
+    return stamp;
+}
+
 /* Runs the program straight from memory. Gives back its exit code. */
 int64_t llvm_run(Text *arguments, int64_t count) {
     Ref engine = cache_folder ? engine_of_kept_code() : NULL;
@@ -841,6 +921,7 @@ int64_t llvm_run(Text *arguments, int64_t count) {
         engine = make_engine(module, optimise(module, "pic", "jitdefault", JIT_TRIPLE_END));
         if (heavy_code) MCJITAddObjectFile(engine, CreateObjectFile(heavy_code, heavy_size));
     }
+    for (size_t i = 0; i < library_count; i++) MCJITAddObjectFile(engine, CreateObjectFile(library_codes[i], library_sizes[i]));
     FinalizeObject(engine);
     int (*start)(int, Text *) = (int (*)(int, Text *))GetFunctionAddress(engine, "kurz_main");
     return start((int)count, arguments);

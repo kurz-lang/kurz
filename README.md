@@ -70,6 +70,7 @@ cd kurz
 | `kurz run game.kurz` | Runs the program right away |
 | `kurz build game.kurz` | Creates a program file that runs without Kurz |
 | `kurz test game.kurz` | Runs the tests in the file |
+| `kurz format game.kurz` | Gives the file the usual layout |
 | `kurz install money` | Gets a [package](https://kurz-lang.github.io/kurz/#packages), which a program uses with `use money` |
 
 ## Examples

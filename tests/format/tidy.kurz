@@ -1,0 +1,25 @@
+use "words.kurz"
+
+# spaces and signs
+model Item(name: text, price: float = 0)
+
+add(a, b) = a + b * -1
+total := add(1, -2) - 3 # a comment
+xs := [1, 2, 3][0..-1]
+for i in 10..0 by -2:
+    # goes with the line after it
+    if i > 5 and not (i == 8):
+        total += i; print(i)
+    else:
+        print("text  {i+1}   stays", *xs)
+m := {a = 1, "b c" = 2}
+print(m["b c"], xs[1..].map(it * 2).sum(), 0xFF & 3, fail_on(i))
+long := add(1,
+            2)
+words := """
+   as   it   is
+"""
+i++
+if total < 0: fail("no")
+
+# the end
