@@ -73,6 +73,19 @@ cd kurz
 | `kurz format game.kurz` | Gives the file the usual layout |
 | `kurz install money` | Gets a [package](https://kurz-lang.github.io/kurz/#packages), which a program uses with `use money` |
 
+## Packages
+
+Games, sound and pictures are packages: get one with `kurz install window`, then write `use window`. `kurz search music` finds the ones that fit a word.
+
+| Package | What it does |
+|---|---|
+| [window](https://github.com/kurz-lang/kurz-window) | A window for games, drawings and emulators, with the keyboard and the mouse |
+| [sound](https://github.com/kurz-lang/kurz-sound) | Music and sound files, tones, and sound that the program makes itself |
+| [images](https://github.com/kurz-lang/kurz-images) | Opens, changes, draws and saves pictures |
+| [statistics](https://github.com/kurz-lang/kurz-statistics) | Median, percentiles, correlation and trends |
+
+[Build a small game](https://kurz-lang.github.io/kurz/game.html) uses the first one, step by step.
+
 ## Examples
 
 The [examples](https://github.com/kurz-lang/examples) go from a guessing game to an online store: programs that fill the terminal, web apps with accounts and databases, and small everyday tools.
@@ -90,6 +103,7 @@ We [tested](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-prog
 | [kurz](https://github.com/kurz-lang/kurz) | This one: the compiler, the standard library, the tests and the documentation |
 | **Libraries** | |
 | [libraries](https://github.com/kurz-lang/libraries) | The list of libraries that `kurz install` knows, and how to add yours |
+| [kurz-window](https://github.com/kurz-lang/kurz-window), [kurz-sound](https://github.com/kurz-lang/kurz-sound), [kurz-images](https://github.com/kurz-lang/kurz-images) | The packages for games, sound and pictures |
 | [kurz-statistics](https://github.com/kurz-lang/kurz-statistics) | A library for statistics, and a template for your own |
 | **Editors and tools** | |
 | [vscode-kurz](https://github.com/kurz-lang/vscode-kurz) | The VS Code extension |

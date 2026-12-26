@@ -146,7 +146,6 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#standard">Standard library</a>
 <a href="#builtins">Functions</a>
 <a href="#files">Files and programs</a>
-<a href="#packages">Packages</a>
 <a href="#time">Dates and times</a>
 <a href="#math">Maths</a>
 <a href="#screen">The terminal</a>
@@ -154,6 +153,11 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#tables">Tables</a>
 <a href="#web">The web</a>
 <a href="#c">Using C code</a>
+<b>Packages</b>
+<a href="#packages">Using packages</a>
+<a href="#window">window (games)</a>
+<a href="#sound">sound</a>
+<a href="#images">images</a>
 <b>Reference</b>
 <a href="#errors">Errors</a>
 <a href="#keywords">Keywords</a>
@@ -879,7 +883,15 @@ ana := Account("Ana")
 ana.deposit(20)</pre>
 
 <h2 id="packages">Packages</h2>
-<p>A package is a library that you add. Four come from the makers of Kurz: <a href="https://github.com/kurz-lang/kurz-window">window</a> (games and drawings), <a href="https://github.com/kurz-lang/kurz-sound">sound</a>, <a href="https://github.com/kurz-lang/kurz-images">images</a> and <a href="https://github.com/kurz-lang/kurz-statistics">statistics</a>. Get one with <code>kurz install</code>, then use it with one line:</p>
+<p>A package is a library that you add. These come from the makers of Kurz:</p>
+<div class="scroll"><table>
+<tr><th>Package</th><th>What it is for</th></tr>
+<tr><td><a href="#window"><code>window</code></a></td><td>Games, drawings and emulators: a window, with the keyboard and the mouse</td></tr>
+<tr><td><a href="#sound"><code>sound</code></a></td><td>Music and sound files, tones, and sound that the program makes itself</td></tr>
+<tr><td><a href="#images"><code>images</code></a></td><td>Opening, changing, drawing and saving pictures</td></tr>
+<tr><td><a href="https://github.com/kurz-lang/kurz-statistics"><code>statistics</code></a></td><td>Median, percentiles, correlation and trends</td></tr>
+</table></div>
+<p><code>kurz search music</code> searches the whole list by a word. Get a package with <code>kurz install</code>, then use it with one line:</p>
 <pre class="shell">kurz install money            # a package from the list
 kurz install ana/money        # or straight from GitHub
 kurz install ana/money@v1.2   # a tag, branch or commit</pre>
@@ -901,6 +913,30 @@ print(convert(20, "EUR", "USD"))</pre>
 <li>Packages are downloaded with <a href="https://git-scm.com">git</a>.</li>
 <li>The <a href="#standard">standard library</a>, such as dates, JSON, tables and the web, needs no <code>use</code> line. <code>kurz install json</code> says so.</li>
 </ul>
+<h3 id="window">window: games and drawings</h3>
+<pre class="plan">use window
+
+window := open_window("Hello", 200, 150, scale = 3)
+x := 100.0
+while window.next():
+    if window.is_held("left"): x -= 100 * window.seconds()
+    if window.is_held("right"): x += 100 * window.seconds()
+    window.clear("#14141f")
+    window.circle(x, 75, 10, "orange")</pre>
+<p><a href="game.html">Build a small game</a> explains it step by step. <a href="https://github.com/kurz-lang/kurz-window">All its functions</a></p>
+<h3 id="sound">sound: music and tones</h3>
+<pre class="plan">use sound
+
+music := play_sound("theme.mp3", loop = true, volume = 0.5)
+beep := play_tone(440, 0.2)</pre>
+<p>It plays wav, mp3 and flac files while the program goes on. <a href="https://github.com/kurz-lang/kurz-sound">All its functions</a></p>
+<h3 id="images">images: pictures</h3>
+<pre class="plan">use images
+
+photo := open_image("photo.jpg").resized(800)
+photo.box(0, 0, photo.width, 40, "#00000080")
+photo.save("small.png")</pre>
+<p>It opens png, jpg, bmp and gif files. <a href="https://github.com/kurz-lang/kurz-images">All its functions</a></p>
 <h3>Making a package</h3>
 <p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.kurz</code>. The repository can also be called <code>kurz-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.kurz"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
 <p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to the <a href="https://github.com/kurz-lang/libraries">list of libraries</a> with a pull request. The quickest start is to copy <a href="https://github.com/kurz-lang/kurz-statistics">kurz-statistics</a>, a small library with tests, with <strong>Use this template</strong>.</p>
