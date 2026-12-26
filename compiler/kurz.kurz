@@ -5658,10 +5658,23 @@ is_same_header(line) =
     place := line.find(" ")
     file_stamp(line[place + 1..]) == line[0..<place]
 
-# The files in what Clang writes about a C file: "name.o: file.c \", then more files, with "\ " for a space in a name
-headers_in(rule) =
-    files := rule.replace("\r", "").replace("\\\n", " ").replace("\\ ", "\t").replace("\n", " ").split(" ")
-    files.where(it.ends_with(".h") or it.ends_with(".c") or it.ends_with(".inc")).map(.replace("\t", " "))
+# The headers that a C file includes, also through other headers, from its own folder and those after -I. One that is only
+# included in some cases counts too, and those of the system do not.
+headers_of(path: text, settings: [text]) =
+    found := [path]
+    for file in found:
+        for line in read(file).lines():
+            words := line.trim()
+            if not words.starts_with("#") or not words.has("include"): continue
+            name := words.replace("<", "\"").replace(">", "\"").after("\"").before("\"")
+            folders := [file[0..<after_folder(file)]]
+            folders.add_all(settings.where(.starts_with("-I")).map("{it[2..]}/"))
+            for folder in folders:
+                place := "{folder}{name}"
+                if name != "" and file_exists(place) and place not in found:
+                    found.add(place)
+                    break
+    found[1..]
 
 # A C file as LLVM code. It is translated once, then kept until the file or a header of it changes. target: "" for this computer
 # part: "runtime" or "extras" (the same, with JSON, tables and the web) for the support code, "" for other files
@@ -5683,11 +5696,9 @@ c_code(path, part, target, settings: [text] = [], start = "") =
     options.add_all(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-fomit-frame-pointer", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
     if part == "extras": options.add("-DEXTRAS")
     options.add_all(settings)
-    if not is_support: options.add_all(["-MMD", "-MF", "{new}.d"])
     clang(options)
     if not is_support:
-        headers := headers_in(read("{new}.d")).where(it != path)
-        delete_file("{new}.d")
+        headers := headers_of(path, settings)
         if headers: current += "{HEADERS_MARK}{headers.map("{file_stamp(it)} {it}").join("\n")}"
     lines: [text] = []
     for line in read("{new}.ll").lines():
