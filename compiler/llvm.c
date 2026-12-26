@@ -230,7 +230,7 @@ typedef struct Part {
     Text start, end, name;
     size_t name_length, lines;
     char kind;
-    bool needed, small;
+    bool needed, small, outside; /* outside: a variable of the C library */
 } Part;
 
 typedef struct Parts {
@@ -294,6 +294,8 @@ static Parts parts_of(Text support) {
                 part->kind = is_global ? 'g' : 'f';
                 /* LLVM's own lists, such as @llvm.used, always stay */
                 part->needed = part->name_length > 5 && strncmp(part->name, "llvm.", 5) == 0;
+                Text equals = is_global ? strstr(at, " = ") : NULL;
+                part->outside = equals && equals < end && strncmp(equals + 3, "external ", 9) == 0;
             }
         }
         line = last;
@@ -389,9 +391,10 @@ static void out_text(Out *out, Text text) {
 }
 
 /* Whether both halves use this function or global, so that it needs one name for both. Names that do not start with
-   rt_ get kurz.rt. in front, so that they cannot meet a name in the program's own C files. */
+   rt_ get kurz.rt. in front, so that they cannot meet a name in the program's own C files. Those of the C library, such as
+   stdout on Linux, keep their name. */
 static bool is_shared(Part *part) {
-    return part && (part->kind == 'g' || (part->kind == 'f' && !part->small));
+    return part && !part->outside && (part->kind == 'g' || (part->kind == 'f' && !part->small));
 }
 
 /* Copies code, with the new names of shared functions and globals. Text in quotes stays as it is. */
@@ -714,7 +717,7 @@ Text llvm_split(Text support, Text folder) {
     bool worked = heavy_code || make_heavy_code(&parts, path, folder);
     for (size_t p = 0; worked && p < parts.count; p++) {
         Part *part = &parts.items[p];
-        if (part->kind == 'g') worked = add_global_declaration(&small, &parts, part);
+        if (part->kind == 'g' && !part->outside) worked = add_global_declaration(&small, &parts, part);
         else if (part->kind == 'f' && !part->small) worked = add_declaration(&small, &parts, part);
         else copy_code(&small, &parts, part->start, part->end);
     }
