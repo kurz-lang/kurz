@@ -894,6 +894,22 @@ static const uint64_t tens[20] = {1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000
     10000000000u, 100000000000u, 1000000000000u, 10000000000000u, 100000000000000u, 1000000000000000u, 10000000000000000u,
     100000000000000000u, 1000000000000000000u, 10000000000000000000u};
 
+/* Shifts of 128 bits by 0 to 127, in halves. With << and >>, Clang can call a function of its own for them, which is
+   not in the C library, so that programs would need Clang on Linux. */
+static inline unsigned __int128 shift_up(unsigned __int128 x, int bits) {
+    uint64_t low = (uint64_t)x, high = (uint64_t)(x >> 64);
+    if (bits >= 64) high = low << (bits - 64), low = 0;
+    else if (bits) high = high << bits | low >> (64 - bits), low <<= bits;
+    return (unsigned __int128)high << 64 | low;
+}
+
+static inline unsigned __int128 shift_down(unsigned __int128 x, int bits) {
+    uint64_t low = (uint64_t)x, high = (uint64_t)(x >> 64);
+    if (bits >= 64) low = high >> (bits - 64), high = 0;
+    else if (bits) low = low >> bits | high << (64 - bits), high >>= bits;
+    return (unsigned __int128)high << 64 | low;
+}
+
 /* x is parts * 2^power, without its sign. false for infinity and nan */
 static bool take_apart(double x, uint64_t *parts, int *power) {
     uint64_t bits;
@@ -912,12 +928,12 @@ static bool count_units(double x, int64_t places, uint64_t *units) {
     if (places < 0 || places > 19 || !take_apart(x, &parts, &power) || power > 10) return false;
     unsigned __int128 all = (unsigned __int128)parts * tens[places];
     if (power >= 0) {
-        all <<= power;
+        all = shift_up(all, power);
     } else if (power <= -128) {
         all = 0;
     } else {
-        unsigned __int128 rest = all & (((unsigned __int128)1 << -power) - 1), half = (unsigned __int128)1 << (-power - 1);
-        all >>= -power;
+        unsigned __int128 rest = all & (shift_up(1, -power) - 1), half = shift_up(1, -power - 1);
+        all = shift_down(all, -power);
         all += rest > half || (rest == half && (all & 1));
     }
     *units = (uint64_t)all;
@@ -957,21 +973,21 @@ static bool write_shortest(char *buffer, double x) {
     while (true) {
         scale = more > 19 ? (unsigned __int128)tens[19] * tens[more - 19] : tens[more];
         all = parts * scale;
-        first = (uint64_t)(all >> -power);
+        first = (uint64_t)shift_down(all, -power);
         if (first >= tens[17]) more--;
         else if (first < tens[16]) more++;
         else break;
     }
-    unsigned __int128 rest = all & (((unsigned __int128)1 << -power) - 1);
+    unsigned __int128 rest = all & (shift_up(1, -power) - 1);
     for (int digits = 15; digits <= 17; digits++) {
         uint64_t left_out = tens[17 - digits], number = first / left_out, over = first % left_out;
         bool up = left_out > 1 ? over > left_out / 2 || (over == left_out / 2 && (rest || (number & 1)))
-                               : rest > (unsigned __int128)1 << (-power - 1) || (rest == (unsigned __int128)1 << (-power - 1) && (number & 1));
+                               : rest > shift_up(1, -power - 1) || (rest == shift_up(1, -power - 1) && (number & 1));
         number += up;
         uint64_t closest = number * left_out;
-        unsigned __int128 distance = closest > first ? ((unsigned __int128)(closest - first) << -power) - rest : ((unsigned __int128)(first - closest) << -power) + rest;
+        unsigned __int128 distance = closest > first ? shift_up(closest - first, -power) - rest : shift_up(first - closest, -power) + rest;
         /* the numbers halfway to the next double, or a quarter below a power of two, still read back as x */
-        unsigned __int128 twice = distance * (parts == (uint64_t)1 << 52 && closest <= first ? 4 : 2);
+        unsigned __int128 twice = shift_up(distance, parts == (uint64_t)1 << 52 && closest <= first ? 2 : 1);
         if (twice > scale || (twice == scale && (parts & 1))) continue;
         int64_t before = 17 - more; /* digits before the point */
         if (number == tens[digits]) number /= 10, before++;
