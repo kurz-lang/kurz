@@ -487,6 +487,7 @@ static void add_shared(Out *out, Parts *parts, Part *part) {
         out_text(out, "define dso_local ");
         start += 7;
         if (strncmp(start, "internal ", 9) == 0) start += 9;
+        if (strncmp(start, "dso_local ", 10) == 0) start += 10;
     } else {
         Text equals = strstr(start, " = ");
         copy_code(out, parts, start, equals + 3);
@@ -494,6 +495,7 @@ static void add_shared(Out *out, Parts *parts, Part *part) {
         start = equals + 3;
         if (strncmp(start, "internal ", 9) == 0) start += 9;
         if (strncmp(start, "private ", 8) == 0) start += 8;
+        if (strncmp(start, "dso_local ", 10) == 0) start += 10; /* it can be there already */
     }
     copy_code(out, parts, start, part->end);
 }
@@ -652,6 +654,7 @@ static Ref kept_machine(Ref code) {
 
 /* Turns the rest into machine code and keeps it at path, in folder. */
 static bool make_heavy_code(Parts *parts, Text path, Text folder) {
+    if (isatty(2)) fputs("Kurz is getting ready, which takes some seconds the first time...\n", stderr);
     Out code = {0};
     for (size_t p = 0; p < parts->count; p++) {
         Part *part = &parts->items[p];

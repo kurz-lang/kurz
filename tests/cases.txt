@@ -263,3 +263,7 @@ c_lists
 hex_numbers
 held_keys
 c_functions
+package_function
+package_name
+number_forms
+capitals

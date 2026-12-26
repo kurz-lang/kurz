@@ -1,0 +1,1 @@
+window := open_window("a", 1, 1)

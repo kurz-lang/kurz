@@ -75,6 +75,14 @@ for block in read("docs/index.html").replace("\r\n", "\n").split("<pre class=\""
         kind = this_kind
 print("{examples} examples from the documentation tested")
 
+# kurz run keeps most of the support code as machine code. If that fails, programs still work, but take much longer to start.
+if PART == PARTS:
+    kept_code() = list_files("cache").where(it.starts_with("heavy-") and it.ends_with(".o"))
+    for name in kept_code(): delete_file("cache/{name}")
+    write("cache/kept_code.kurz", "print([3, {random(4, 1000000)}, 1].sort()[0])\n")
+    expect("a program while the support code is made", shown_by([COMPILER, "run", "cache/kept_code.kurz"], ""), "1\n")
+    expect("the support code is kept as machine code", "{kept_code().length > 0}", "true")
+
 # 3. Building a program leaves a folder with the same name alone
 if PART == PARTS:
     make_folder("cache/same_name")

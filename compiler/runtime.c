@@ -48,7 +48,8 @@ static int write_text(char *buffer, size_t size, Text format, ...) {
     va_list values;
     va_start(values, format);
 #ifdef _WIN32
-    int length = __stdio_common_vsprintf(2 /* behave like standard C */, buffer, size, format, NULL, values);
+    /* 2: behave like standard C; 32: and round like it, so that 1.25 with one decimal is 1.2 on every system */
+    int length = __stdio_common_vsprintf(2 | 32, buffer, size, format, NULL, values);
 #else
     int length = vsnprintf(buffer, size, format, values);
 #endif
@@ -1306,10 +1307,55 @@ Text rt_trim(Text text) {
     return copy_part(text, length);
 }
 
+/* Letters after z: Latin ones with accents, Greek, Cyrillic and Armenian. These take two bytes, as a capital and as
+   a small letter. Gives back the letter itself if it has no other form. */
+static unsigned other_case(unsigned c, bool capital) {
+    static const struct { uint16_t first, last, distance; } steps[] = { /* of the small letters */
+        {0xE0, 0xF6, 32}, {0xF8, 0xFE, 32}, {0x3AD, 0x3AF, 37}, {0x3B1, 0x3C1, 32}, {0x3C3, 0x3CB, 32}, {0x3CC, 0x3CC, 64},
+        {0x3CD, 0x3CE, 63}, {0x3AC, 0x3AC, 38}, {0x430, 0x44F, 32}, {0x450, 0x45F, 80}, {0x561, 0x586, 48}};
+    static const struct { uint16_t first, last; } pairs[] = { /* capital, small, capital, small ... */
+        {0x100, 0x12F}, {0x132, 0x137}, {0x139, 0x148}, {0x14A, 0x177}, {0x179, 0x17E}, {0x1A0, 0x1A5}, {0x1AF, 0x1B0}, {0x1CD, 0x1DC}, {0x1DE, 0x1EF},
+        {0x1F8, 0x21F}, {0x222, 0x233}, {0x370, 0x373}, {0x3D8, 0x3EF}, {0x460, 0x481}, {0x48A, 0x4BF}, {0x4C1, 0x4CE},
+        {0x4D0, 0x52F}};
+    if (c == 0xFF && capital) return 0x178;
+    if (c == 0x178 && !capital) return 0xFF;
+    if (c == 0x3C2 && capital) return 0x3A3; /* the s at the end of a Greek word */
+    for (size_t i = 0; i < sizeof steps / sizeof *steps; i++) {
+        unsigned small = capital ? c : c + steps[i].distance;
+        if (small >= steps[i].first && small <= steps[i].last) return capital ? c - steps[i].distance : small;
+    }
+    for (size_t i = 0; i < sizeof pairs / sizeof *pairs; i++) {
+        if (c < pairs[i].first || c > pairs[i].last) continue;
+        bool is_small = (c - pairs[i].first) % 2;
+        return is_small == capital ? (capital ? c - 1 : c + 1) : c;
+    }
+    return c;
+}
+
+/* Changes the letter of several bytes that starts here. Gives back how many bytes after the first belong to it. */
+static size_t change_letter(char *c, bool capital) {
+    unsigned char x = (unsigned char)c[0], y = (unsigned char)c[1];
+    if (x == 0xE1 && y >= 0xB8 && y <= 0xBB && c[2]) { /* mostly Vietnamese: capital, small, capital, small ... */
+        unsigned letter = (y & 63u) << 6 | ((unsigned char)c[2] & 63u);
+        if (letter < 0xE96 || letter >= 0xEA0) c[2] = (char)(capital ? c[2] & ~1 : c[2] | 1);
+        return 2;
+    }
+    if ((x & 0xE0) != 0xC0 || (y & 0xC0) != 0x80) return 0;
+    unsigned from = ((unsigned char)c[0] & 31u) << 6 | ((unsigned char)c[1] & 63u), to = other_case(from, capital);
+    c[0] = (char)(0xC0 | to >> 6);
+    c[1] = (char)(0x80 | (to & 63));
+    return 1;
+}
+
 static Text change_case(Text text, char first, char last, int change) {
     char *result = (char *)rt_copy(text);
+    char all = 0;
     for (char *c = result; *c; c++) {
+        all |= *c;
         if (*c >= first && *c <= last) *c += change;
+    }
+    if (all & 0x80) {
+        for (char *c = result; *c; c++) c += change_letter(c, change < 0);
     }
     return result;
 }
@@ -1322,8 +1368,7 @@ Text rt_upper(Text text) {
     return change_case(text, 'a', 'z', 'A' - 'a');
 }
 
-/* Each word with a capital first letter: "hello wORLD" gives "Hello World", and "don't" gives "Don't". Only the
-   letters a to z change, as in upper and lower. */
+/* Each word with a capital first letter: "hello wORLD" gives "Hello World", and "don't" gives "Don't". */
 Text rt_title(Text text) {
     char *result = (char *)rt_copy(text);
     bool in_word = false;
@@ -1332,6 +1377,7 @@ Text rt_title(Text text) {
         bool letter = (x >= 'a' && x <= 'z') || (x >= 'A' && x <= 'Z');
         if (letter && in_word && x <= 'Z') *c = (char)(x + 'a' - 'A');
         if (letter && !in_word && x >= 'a') *c = (char)(x - 'a' + 'A');
+        c += change_letter(c, !in_word);
         in_word = letter || x >= 0x80 || (x >= '0' && x <= '9') || x == '\'';
     }
     return result;

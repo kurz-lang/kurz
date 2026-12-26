@@ -311,7 +311,7 @@ Zoë Jones true</pre>
 <tr><td><code>.matches("\w+")</code></td><td>Whether the whole text fits a pattern</td></tr>
 <tr><td><code>.replace_all("(\w+) (\w+)", "$2 $1")</code></td><td>A copy with every match of a pattern replaced; <code>$1</code> is the first group</td></tr>
 <tr><td><code>.trim()</code></td><td>A copy without spaces at the ends</td></tr>
-<tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters (A to Z only)</td></tr>
+<tr><td><code>.lower()</code> <code>.upper()</code></td><td>A copy in small or capital letters, also for é, ж and λ</td></tr>
 <tr><td><code>.title()</code></td><td>A copy with each word starting with a capital: <code>"ana khan".title()</code> is <code>Ana Khan</code></td></tr>
 <tr><td><code>.split(",")</code> <code>.lines()</code> <code>.characters()</code></td><td>A list of pieces of text. <code>.split()</code> splits at any spaces and line ends</td></tr>
 <tr><td><code>.any(...)</code> <code>.all(...)</code> <code>.where(...)</code> <code>.map(...)</code> <code>.count(...)</code></td><td>Work on the characters, as on a list: <code>word.any(it in "aeiou")</code>. <code>.count("an")</code> counts how often a part is there</td></tr>

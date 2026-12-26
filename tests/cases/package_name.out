@@ -1,0 +1,3 @@
+package_name.kurz, line 1: there is no package called "pygame" here; the package for this is called window, get it with: kurz install window
+    use pygame
+exit 1

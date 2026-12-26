@@ -8,7 +8,7 @@ sqrt(x) = kurz_sqrt(float(x))
 power(x, y) = kurz_power(float(x), float(y))
 
 # The size of a number without its sign: abs(-3) is 3, abs(-2.5) is 2.5
-abs(x) = if x < 0: -x else: x
+abs(x) = if x <= 0: 0 - x else: x
 
 # The nearest whole number, with halves away from zero: round(2.5) is 3, round(-2.5) is -3
 round(x) = kurz_round(float(x))

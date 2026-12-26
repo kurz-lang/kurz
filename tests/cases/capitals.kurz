@@ -1,0 +1,4 @@
+# Capital and small letters of other alphabets
+print("élan jürgen ŁÓDŹ".upper(), "ÉCOLE Ñandú ŁÓDŹ".lower(), "élan VITAL école".title())
+print("жизнь ё".upper(), "ЖИЗНЬ Ё".lower(), "λόγος".upper(), "ΛΌΓΟ".lower())
+print("việt nam ơ".upper(), "VIỆT NAM Ư".lower(), "日本 🙂 straße".upper(), "×÷".upper() == "×÷")

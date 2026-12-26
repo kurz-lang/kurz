@@ -288,6 +288,22 @@ FUNCTION_HINTS := {
     Number = "write float(x) or int(x)"
     alert = "write print(...)"
 }
+# The functions that programs with the packages from the makers of Kurz start with, for those who leave out the use line
+PACKAGE_FUNCTIONS := {
+    open_window = "window", open_image = "images", new_image = "images", play_sound = "sound", play_tone = "sound", play_samples = "sound",
+    median = "statistics", percentile = "statistics", variance = "statistics", deviation = "statistics", correlation = "statistics"
+}
+
+# What people from other languages call these packages
+PACKAGE_NAMES := {
+    pygame = "window", raylib = "window", sdl = "window", sdl2 = "window", tkinter = "window", turtle = "window", graphics = "window",
+    windows = "window", pillow = "images", pil = "images", PIL = "images", image = "images", sounds = "sound", audio = "sound",
+    music = "sound", stats = "statistics"
+}
+
+# "; the package for this is ..." for such a name, or ""
+package_hint(name) = if name in PACKAGE_NAMES: "; the package for this is called {PACKAGE_NAMES[name]}, get it with: kurz install {PACKAGE_NAMES[name]}" else: ""
+
 METHOD_HINTS := {
     append = "write .add(x)"
     heappush = "write .heap_push(x)"
@@ -1849,7 +1865,8 @@ number_format(text) =
         if parts[2].replace(decimals, "") not in ["", "+"]: return ""
     if parts[1].length > 3 or (parts[1] == "" and decimals == ""): return ""
     value := " {text[0..<text.length - style.length - 1]}"
-    if parts[0] == "" and decimals == "" and [" if ", " else", " try", " catch"].any(value.has(it)): return ""
+    is_whole := value.ends_with(")") or value.ends_with("]")      # as in {(if ok: 1 else: 2):05}
+    if parts[0] == "" and decimals == "" and not is_whole and [" if ", " else", " try", " catch"].any(value.has(it)): return ""
     style
 
 # "<", "12", ".2f" for "<12.2f"
@@ -5432,7 +5449,7 @@ model Compiler:
         known.add_all(FUNCTIONS.keys())
         known.add_all(["print", "check", "exit", "int", "float", "text"])
         known.add_all(models.keys())
-        mistake(at, "there is no function called \"{name}\"{hint_or_guess(FUNCTION_HINTS, name, known)}")
+        mistake(at, "there is no function called \"{name}\"{if name in PACKAGE_FUNCTIONS: "; it is in the package {PACKAGE_FUNCTIONS[name]}: get that with kurz install {PACKAGE_FUNCTIONS[name]}, then write use {PACKAGE_FUNCTIONS[name]} at the top" else: hint_or_guess(FUNCTION_HINTS, name, known)}")
 
     call_variable(node: Node) =
         held := name_value(node)
@@ -5995,6 +6012,7 @@ install(words: [text]) =
         if source == "":
             found := listed_packages().where(x => x[0] == name)
             if not found and part.name != "": exit(built_in(name, part))
+            if not found and name in PACKAGE_NAMES: exit("There is no package called \"{name}\" in the list{package_hint(name)}")
             if not found: exit("There is no package called \"{name}\" in the list. To get one from GitHub, write: kurz install owner/{name}")
             source = found[0][1]
         else if is_near(source) and folder != "":
@@ -6278,7 +6296,7 @@ add_files(parser: Parser, folder) =
         if is_package and name == "":
             project := project_folder(base)                    # the project of the program, not of a package
             known := read_packages(project).where(x => x.name == other.path)
-            if not known: mistake(other.line, "there is no package called \"{other.path}\" here; get it with: kurz install {other.path}")
+            if not known: mistake(other.line, "there is no package called \"{other.path}\" here{if other.path in PACKAGE_NAMES: package_hint(other.path) else: "; get it with: kurz install {other.path}"}")
             warn("getting the package {other.path}...")
             exact := download(project, other.path, known[0].source, known[0].version)
             name = package_file(base, folder, other.path)

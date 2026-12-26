@@ -1,0 +1,5 @@
+# The same digits on every system, also for numbers in the middle between two
+print("{1.25:.1f} {0.125:.2f} {2.5:.0f} {3.5:.0f} {1.35:.1f} {-1.25:.1f}", round(1.25, 1), round(2.5))
+ok := true
+print("{(if ok: 7 else: 5):04}|{(if ok: 1.5 else: 2.5):.2f}|{[1, 2][0]:03}|{if ok: 1 else:5}")
+print(abs(-0.0), abs(0.0), abs(-2.5), abs(2.5), abs(-3), abs(0), abs(7))
