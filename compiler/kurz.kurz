@@ -6191,7 +6191,11 @@ download(folder, name, source, version) =
 # the last commit that changed the folder, so that a change to another package in the repository is not a new version.
 download_folder(packages, name, source, address, folder, version) =
     new := "{packages}/.new-{name}"
-    output := git(["clone", "-q", "--no-checkout", "--filter=blob:none", address, new], "get {name} from {source}")
+    command := ["clone", "-q", "--no-checkout"]
+    # Not for a repository on this computer: if that one lacks a part of its history, git starts itself again without end
+    if address.has("://") and not address.starts_with("file:"): command.add("--filter=blob:none")
+    command.add_all([address, new])
+    output := git(command, "get {name} from {source}")
     output = git(["-C", new, "config", "core.sparseCheckout", "true"], "get {name} from {source}")
     make_folder("{new}/.git/info")
     write("{new}/.git/info/sparse-checkout", "/{folder}/\n")

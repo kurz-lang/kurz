@@ -212,6 +212,10 @@ if PART == PARTS:
     expect("a folder that is not there", kurz_in_one("install ../many//money"), "../many//money is not a Kurz package called money: it has no file money/money.kurz")
     expect("a folder outside the repository", kurz_in_one("install ../many//../greet"), "\"../greet\" cannot be the folder of a package in ../many")
     expect("the packages stay after a mistake", shown_by([COMPILER, "run", "{one}/one.kurz"], ""), greeting)
+    # A repository without its whole history, as GitHub's checkout makes: git once started itself again without end here
+    run_with_files(["git", "clone", "-q", "--no-local", "--depth", "1", "{root}/many", "{root}/short"], "", OUTPUT)
+    expect("a repository without its history", git_in("{root}/short", ["rev-parse", "--is-shallow-repository"]), "true")
+    expect("a package from it", kurz_in_one("install ../short//greet"), "installed greet {newest[0..6]} from ../short//greet")
     expect("kurz install of a built-in part", shown_by([COMPILER, "install", "json"], "").split(":")[0], "\"json\" is built into Kurz, with no install or use line")
     print("Packages work")
 
