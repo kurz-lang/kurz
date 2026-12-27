@@ -1,0 +1,26 @@
+Item(id = 1, name = "tea", price = 2.25, tags = ["a", ""], next = nothing)
+Item(id = -12, name = "tea", price = 1.5, tags = [], next = nothing)
+Item(id = 2, name = "b", price = 1.5, tags = [], next = nothing)
+Item(id = 3, name = "line
+next "q" é 😀 é", price = 1.5, tags = [], next = nothing)
+Item(id = 4, name = "escaped name", price = 1.5, tags = [], next = Item(id = 5, name = "inner", price = -0.1, tags = [], next = nothing))
+Item(id = 999999999999999999, name = "", price = 0.12345678901234568, tags = [], next = nothing)
+Item(id = -9223372036854775808, name = "x", price = 0.001, tags = [], next = nothing)
+Item(id = 0, name = "names", price = 123456789012345.0, tags = [], next = nothing)
+[0.1, 0.2, 0.3, 1.1, 100.000001, -0.0, 0.0, 7.0, 12345678901234.5, 3.141592653589793, 100000.0, 1e-15]
+[0, 0, 7, 1234567890123456, 12345678901234567, 9223372036854775807]
+{"a\tb":[true,false],"":[]}
+"id" needs a whole number (line 1 of the JSON)
+the JSON is not correct at: 0 (line 1 of the JSON)
+"id" is too large (line 1 of the JSON)
+"name" is missing (line 1 of the JSON)
+the JSON ends too early (line 1 of the JSON)
+the JSON is not correct at: 
+ (line 1 of the JSON)
+the JSON is not correct at: " (line 1 of the JSON)
+"name" needs text (line 1 of the JSON)
+the JSON is not correct at: , (line 1 of the JSON)
+the JSON is not correct at: x (line 1 of the JSON)
+the JSON is not correct at: } (line 1 of the JSON)
+the JSON ends too early (line 1 of the JSON)
+the JSON is not correct at: 5 (line 1 of the JSON)

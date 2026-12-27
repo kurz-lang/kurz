@@ -3845,6 +3845,21 @@ int64_t rt_map_remove(Map *map, int64_t key) {
 
 Map *rt_map_copy(Map *map) {
     Map *result = rt_map(map->text_keys, map->pointers);
+    if (map->length && map->used == map->length && map->capacity / 4 <= map->length) {
+        /* Nothing was removed since the entries were last put in order, so all of it stays where it is */
+        size_t capacity = map->capacity, size = capacity * (capacity <= FEW ? 1 : 3) * sizeof(uint32_t);
+        Entry *entries = rt_alloc(capacity * sizeof(Entry), map->pointers);
+        memcpy(entries, map->entries, map->used * sizeof(Entry));
+        uint32_t *hashes = rt_alloc(size, false);
+        memcpy(hashes, map->hashes, capacity <= FEW ? map->used * sizeof(uint32_t) : size);
+        result->entries = entries;
+        result->hashes = hashes;
+        result->length = map->length;
+        result->used = map->used;
+        result->capacity = map->capacity;
+        result->left = map->left;
+        return result;
+    }
     for (int64_t i = 0; i < map->used; i++) {
         if (map->hashes[i]) rt_map_set(result, map->entries[i].key, map->entries[i].value);
     }
@@ -6138,7 +6153,8 @@ void rt_models(Text description, Text (*defaults)(int64_t, int64_t, int64_t *)) 
 }
 
 /* Whether a type is this word. Types can have more after them, such as the ] in [int]. */
-static bool is_type(Text type, Text word) {
+static inline bool is_type(Text type, Text word) {
+    if (*type != *word) return false;
     size_t length = strlen(word);
     return strncmp(type, word, length) == 0 && strchr("]}:?", type[length]);
 }
@@ -6156,12 +6172,14 @@ typedef struct Buffer {
     size_t length, size;
 } Buffer;
 
-static void put(Buffer *buffer, Text data, size_t length) {
-    if (buffer->length + length + 1 > buffer->size) {
-        buffer->size = (buffer->length + length + 1) * 2;
-        buffer->data = realloc(buffer->data, buffer->size);
-        if (!buffer->data) out_of_memory();
-    }
+__attribute__((noinline)) static void more_room(Buffer *buffer, size_t length) {
+    buffer->size = (buffer->length + length + 1) * 2;
+    buffer->data = realloc(buffer->data, buffer->size);
+    if (!buffer->data) out_of_memory();
+}
+
+static inline void put(Buffer *buffer, Text data, size_t length) {
+    if (__builtin_expect(buffer->length + length + 1 > buffer->size, false)) more_room(buffer, length);
     memcpy(buffer->data + buffer->length, data, length);
     buffer->length += length;
     buffer->data[buffer->length] = '\0';
@@ -6314,6 +6332,12 @@ static uint32_t json_code(Reader *from) {
 static Text json_text(Reader *from) {
     if (!json_accept(from, '"')) json_broken(from);
     Text end = from->at;
+    while (*end != '"' && *end != '\\' && (unsigned char)*end >= ' ') end++;
+    if (*end == '"') { /* nearly every text: nothing in it is written in another way */
+        Text plain = copy_part(from->at, (size_t)(end - from->at));
+        from->at = end + 1;
+        return plain;
+    }
     while (*end && *end != '"') end += *end == '\\' && end[1] ? 2 : 1;
     char *result = rt_alloc(end - from->at + 1, false), *to = result;
     while (*from->at != '"') {
@@ -6356,17 +6380,23 @@ static Text json_text(Reader *from) {
     return result;
 }
 
+static size_t json_digits(Reader *from) {
+    size_t digits = 0;
+    while (from->at[digits] >= '0' && from->at[digits] <= '9') digits++;
+    return digits;
+}
+
 /* Moves past a number. Gives back whether it is a whole one. */
 static bool json_number(Reader *from) {
     bool is_whole = true;
     if (*from->at == '-') from->at++;
-    size_t digits = strspn(from->at, "0123456789");
+    size_t digits = json_digits(from);
     if (!digits || (digits > 1 && *from->at == '0')) json_broken(from);
     from->at += digits;
     if (*from->at == '.') {
         is_whole = false;
         from->at++;
-        digits = strspn(from->at, "0123456789");
+        digits = json_digits(from);
         if (!digits) json_broken(from);
         from->at += digits;
     }
@@ -6374,11 +6404,28 @@ static bool json_number(Reader *from) {
         is_whole = false;
         from->at++;
         if (*from->at == '+' || *from->at == '-') from->at++;
-        digits = strspn(from->at, "0123456789");
+        digits = json_digits(from);
         if (!digits) json_broken(from);
         from->at += digits;
     }
     return is_whole;
+}
+
+/* The digits of a short number, without its point. false if there are too many of them, or an e. */
+static bool json_short(Text start, Text end, int64_t *digits, int *after_point) {
+    if (end - start > 16) return false;
+    bool is_after = false;
+    *digits = 0, *after_point = 0;
+    for (Text c = start + (*start == '-'); c < end; c++) {
+        if (*c == '.') {
+            is_after = true;
+            continue;
+        }
+        if (*c < '0' || *c > '9') return false;
+        *digits = *digits * 10 + (*c - '0');
+        *after_point += is_after;
+    }
+    return true;
 }
 
 static void json_enter(Reader *from) {
@@ -6431,19 +6478,29 @@ static int64_t json_value(Reader *from, Text type);
 static int64_t json_model(Reader *from, Shape *shape) {
     if (!json_accept(from, '{')) json_problem(from, rt_join("needs a ", shape->name));
     int64_t *result = rt_alloc((size_t)(shape->count ? shape->count : 1) * 8, true);
-    bool *known = rt_alloc((size_t)shape->count + 1, false);
+    bool few[64], *known = shape->count < 64 ? few : rt_alloc((size_t)shape->count + 1, false);
     memset(known, 0, (size_t)shape->count + 1);
     Text outer = from->name;
     json_enter(from);
+    int64_t next = 0;
     if (json_accept(from, '}')) {
         from->depth--;
     } else {
         do {
             json_next(from);
-            Text name = json_text(from);
+            Text name = next < shape->count ? shape->fields[next].name : "";
+            size_t length = strlen(name);
+            int64_t i = next;
+            /* The fields mostly come in their own order, and then their names are not copied. */
+            if (length && *from->at == '"' && !strncmp(from->at + 1, name, length) && from->at[length + 1] == '"') {
+                from->at += length + 2;
+            } else {
+                name = json_text(from);
+                i = 0;
+                while (i < shape->count && strcmp(shape->fields[i].name, name)) i++;
+            }
+            next = i + 1;
             if (!json_accept(from, ':')) json_broken(from);
-            int64_t i = 0;
-            while (i < shape->count && strcmp(shape->fields[i].name, name)) i++;
             if (i == shape->count) {
                 json_skip(from);
             } else if (!json_word(from, "null")) {
@@ -6519,13 +6576,20 @@ static int64_t json_value(Reader *from, Text type) {
         if (c != '-' && (c < '0' || c > '9')) json_problem(from, is_int ? "needs a whole number" : "needs a number");
         Text start = from->at;
         bool is_whole = json_number(from);
+        int64_t digits;
+        int after_point;
+        bool is_short = json_short(start, from->at, &digits, &after_point);
+        if (is_int && is_whole && is_short) return c == '-' ? -digits : digits;
         errno = 0;
         if (is_int) {
             int64_t number = strtoll(start, NULL, 10);
             if (!is_whole || errno) json_problem(from, is_whole ? "is too large" : "needs a whole number");
             return number;
         }
-        double number = strtod(start, NULL);
+        /* Up to 15 digits and the power of ten are both exact, so dividing them gives the nearest decimal, as strtod does */
+        double number;
+        if (is_short && digits < 1000000000000000) number = (c == '-' ? -(double)digits : (double)digits) / (double)tens[after_point];
+        else number = strtod(start, NULL);
         int64_t item;
         memcpy(&item, &number, 8);
         return item;

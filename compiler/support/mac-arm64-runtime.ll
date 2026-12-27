@@ -1,4 +1,4 @@
-; translated from runtime.c 564939273
+; translated from runtime.c 948610555
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx13.0.0-unknown"
 
@@ -25022,44 +25022,105 @@ define internal ptr @rt_map_copy(ptr noundef readonly captures(none) %0) local_u
   store i32 %3, ptr %7, align 4, !tbaa !326
   %8 = getelementptr inbounds nuw i8, ptr %6, i64 32
   store i8 %5, ptr %8, align 8, !tbaa !330
-  %9 = getelementptr inbounds nuw i8, ptr %0, i64 20
-  %10 = load i32, ptr %9, align 4, !tbaa !333
-  %11 = icmp eq i32 %10, 0
-  br i1 %11, label %14, label %12
+  %9 = getelementptr inbounds nuw i8, ptr %0, i64 16
+  %10 = load i32, ptr %9, align 8, !tbaa !331
+  %11 = icmp ne i32 %10, 0
+  %12 = getelementptr inbounds nuw i8, ptr %0, i64 20
+  %13 = load i32, ptr %12, align 4, !tbaa !333
+  %14 = icmp eq i32 %13, %10
+  %15 = select i1 %11, i1 %14, i1 false
+  br i1 %15, label %16, label %52
 
-12:                                               ; preds = %1
-  %13 = getelementptr inbounds nuw i8, ptr %0, i64 8
-  br label %15
+16:                                               ; preds = %1
+  %17 = getelementptr inbounds nuw i8, ptr %0, i64 24
+  %18 = load i32, ptr %17, align 8, !tbaa !332
+  %19 = lshr i32 %18, 2
+  %20 = icmp ugt i32 %19, %10
+  br i1 %20, label %54, label %21
 
-14:                                               ; preds = %30, %1
+21:                                               ; preds = %16
+  %22 = zext i32 %18 to i64
+  %23 = icmp ult i32 %18, 9
+  %24 = select i1 %23, i64 1, i64 3
+  %25 = shl nuw nsw i64 %22, 2
+  %26 = mul nuw nsw i64 %25, %24
+  %27 = shl nuw nsw i64 %22, 4
+  %28 = load i8, ptr %4, align 8, !tbaa !330, !range !48, !noundef !77
+  %29 = trunc nuw i8 %28 to i1
+  %30 = tail call fastcc ptr @rt_alloc(i64 noundef %27, i1 noundef zeroext %29)
+  %31 = load ptr, ptr %0, align 8, !tbaa !335
+  %32 = load i32, ptr %12, align 4, !tbaa !333
+  %33 = zext i32 %32 to i64
+  %34 = shl nuw nsw i64 %33, 4
+  tail call void @llvm.memcpy.p0.p0.i64(ptr noundef align 1 %30, ptr noundef align 1 %31, i64 noundef %34, i1 noundef false) #50
+  %35 = tail call fastcc ptr @rt_alloc(i64 noundef %26, i1 noundef zeroext false)
+  %36 = getelementptr inbounds nuw i8, ptr %0, i64 8
+  %37 = load ptr, ptr %36, align 8, !tbaa !334
+  br i1 %23, label %38, label %42
+
+38:                                               ; preds = %21
+  %39 = load i32, ptr %12, align 4, !tbaa !333
+  %40 = zext i32 %39 to i64
+  %41 = shl nuw nsw i64 %40, 2
+  br label %42
+
+42:                                               ; preds = %21, %38
+  %43 = phi i64 [ %41, %38 ], [ %26, %21 ]
+  tail call void @llvm.memcpy.p0.p0.i64(ptr noundef align 1 %35, ptr noundef align 1 %37, i64 noundef %43, i1 noundef false) #50
+  store ptr %30, ptr %6, align 8, !tbaa !335
+  %44 = getelementptr inbounds nuw i8, ptr %6, i64 8
+  store ptr %35, ptr %44, align 8, !tbaa !334
+  %45 = getelementptr inbounds nuw i8, ptr %6, i64 16
+  %46 = load <2 x i32>, ptr %9, align 8, !tbaa !5
+  store <2 x i32> %46, ptr %45, align 8, !tbaa !5
+  %47 = load i32, ptr %17, align 8, !tbaa !332
+  %48 = getelementptr inbounds nuw i8, ptr %6, i64 24
+  store i32 %47, ptr %48, align 8, !tbaa !332
+  %49 = getelementptr inbounds nuw i8, ptr %0, i64 36
+  %50 = load i32, ptr %49, align 4, !tbaa !340
+  %51 = getelementptr inbounds nuw i8, ptr %6, i64 36
+  store i32 %50, ptr %51, align 4, !tbaa !340
+  br label %78
+
+52:                                               ; preds = %1
+  %53 = icmp eq i32 %13, 0
+  br i1 %53, label %78, label %54
+
+54:                                               ; preds = %16, %52
+  %55 = phi i32 [ %13, %52 ], [ %10, %16 ]
+  %56 = getelementptr inbounds nuw i8, ptr %0, i64 20
+  %57 = getelementptr inbounds nuw i8, ptr %0, i64 8
+  br label %58
+
+58:                                               ; preds = %54, %73
+  %59 = phi i32 [ %55, %54 ], [ %74, %73 ]
+  %60 = phi i64 [ 0, %54 ], [ %75, %73 ]
+  %61 = load ptr, ptr %57, align 8, !tbaa !334
+  %62 = getelementptr inbounds nuw i32, ptr %61, i64 %60
+  %63 = load i32, ptr %62, align 4, !tbaa !5
+  %64 = icmp eq i32 %63, 0
+  br i1 %64, label %73, label %65
+
+65:                                               ; preds = %58
+  %66 = load ptr, ptr %0, align 8, !tbaa !335
+  %67 = getelementptr inbounds nuw %struct.Entry, ptr %66, i64 %60
+  %68 = load i64, ptr %67, align 8, !tbaa !336
+  %69 = getelementptr inbounds nuw i8, ptr %67, i64 8
+  %70 = load i64, ptr %69, align 8, !tbaa !343
+  %71 = tail call ptr @rt_map_place(ptr noundef %6, i64 noundef %68)
+  store i64 %70, ptr %71, align 8, !tbaa !23
+  %72 = load i32, ptr %56, align 4, !tbaa !333
+  br label %73
+
+73:                                               ; preds = %58, %65
+  %74 = phi i32 [ %59, %58 ], [ %72, %65 ]
+  %75 = add nuw nsw i64 %60, 1
+  %76 = zext i32 %74 to i64
+  %77 = icmp samesign ult i64 %75, %76
+  br i1 %77, label %58, label %78, !llvm.loop !349
+
+78:                                               ; preds = %73, %52, %42
   ret ptr %6
-
-15:                                               ; preds = %12, %30
-  %16 = phi i32 [ %10, %12 ], [ %31, %30 ]
-  %17 = phi i64 [ 0, %12 ], [ %32, %30 ]
-  %18 = load ptr, ptr %13, align 8, !tbaa !334
-  %19 = getelementptr inbounds nuw i32, ptr %18, i64 %17
-  %20 = load i32, ptr %19, align 4, !tbaa !5
-  %21 = icmp eq i32 %20, 0
-  br i1 %21, label %30, label %22
-
-22:                                               ; preds = %15
-  %23 = load ptr, ptr %0, align 8, !tbaa !335
-  %24 = getelementptr inbounds nuw %struct.Entry, ptr %23, i64 %17
-  %25 = load i64, ptr %24, align 8, !tbaa !336
-  %26 = getelementptr inbounds nuw i8, ptr %24, i64 8
-  %27 = load i64, ptr %26, align 8, !tbaa !343
-  %28 = tail call ptr @rt_map_place(ptr noundef %6, i64 noundef %25)
-  store i64 %27, ptr %28, align 8, !tbaa !23
-  %29 = load i32, ptr %9, align 4, !tbaa !333
-  br label %30
-
-30:                                               ; preds = %15, %22
-  %31 = phi i32 [ %16, %15 ], [ %29, %22 ]
-  %32 = add nuw nsw i64 %17, 1
-  %33 = zext i32 %31 to i64
-  %34 = icmp samesign ult i64 %32, %33
-  br i1 %34, label %15, label %14, !llvm.loop !349
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: read) uwtable

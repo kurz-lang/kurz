@@ -1,0 +1,29 @@
+# JSON in every form that is allowed, and some that are not
+model Item:
+    id: int
+    name: text
+    price: float = 1.5
+    tags: [text] = []
+    next: Item or nothing = nothing
+
+read_one(s) = from_json(s, Item)
+for s in [
+    "\{\"id\":1,\"name\":\"tea\",\"price\":2.25,\"tags\":[\"a\",\"\"],\"next\":null}",
+    "\{ \"name\" : \"tea\" , \"id\" : -12 }",
+    "\{\"id\":1,\"id\":2,\"name\":\"a\",\"name\":\"b\"}",
+    "\{\"other\":\{\"id\":[1,2.5e3,\"x\"]},\"id\":3,\"name\":\"line\\nnext \\\"q\\\" \\u00e9 \\ud83d\\ude00 é\"}",
+    "\{\"id\":4,\"\\u006eame\":\"escaped name\",\"next\":\{\"id\":5,\"name\":\"inner\",\"price\":-0.1}}",
+    "\{\"id\":999999999999999999,\"name\":\"\",\"price\":0.1234567890123456789}",
+    "\{\"id\":-9223372036854775808,\"name\":\"x\",\"price\":1e-3}",
+    "\{\"id\":0,\"name\":\"names\",\"names\":1,\"price\":123456789012345}"
+]: print(read_one(s))
+print(from_json("[0.1, 0.2, 0.3, 1.10, 100.000001, -0.0, 0, 7, 12345678901234.5, 3.141592653589793, 1E5, 0.000000000000001]", [float]))
+print(from_json("[0, -0, 7, 1234567890123456, 12345678901234567, 9223372036854775807]", [int]))
+print(to_json(from_json("\{\"a\\tb\":[true,false],\"\":[]}", {text: [bool]})))
+for s in [
+    "\{\"id\":1.5,\"name\":\"x\"}", "\{\"id\":01,\"name\":\"x\"}", "\{\"id\":9223372036854775808,\"name\":\"x\"}", "\{\"id\":1}",
+    "\{\"id\":1,\"name\":\"x}", "\{\"id\":1,\"name\":\"x\ny\"}", "\{\"id\":1 \"name\":\"x\"}", "\{\"id\":1,\"name\":5}", "\{\"id\":-,\"name\":\"x\"}",
+    "\{\"id\":1,\"name\":\"\\x\"}", "\{\"id\":1,\"name\":\"x\",\"price\":1.}", "\{\"id\"", "\{\"id\":1,\"name\":\"x\"} 5"
+]:
+    try: print(read_one(s))
+    catch problem: print(problem)

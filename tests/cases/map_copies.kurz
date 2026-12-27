@@ -1,0 +1,26 @@
+# Copies of maps of many sizes, with keys removed before and after
+total := 0
+for size in [0, 1, 4, 7, 8, 9, 16, 17, 33, 100, 1000]:
+    for gone in 0..3:
+        m := {}
+        for i in 0..<size: m["k{i}"] = [i]
+        for i in 0..<size: if gone > 0 and i % (gone + 1) == 0: m.remove("k{i}")
+        c := m.copy()
+        d := c.copy()
+        c["new"] = [-1]
+        for i in 0..<size: if i % 5 == 1: c.remove("k{i}")
+        d["k1"] = [7]
+        for i in 0..<size * 2: d["d{i}"] = [i]
+        for i in 0..<size: if "k{i}" in d: total += d["k{i}"][0]
+        print(size, gone, m.length, c.length, d.length, "new" in m, "k1" in c, m.keys().length, c.keys()[..<3], d.keys()[-2..])
+print(total)
+numbers := {}
+for i in 0..<20: numbers[i * 1000] = i
+other := numbers.copy()
+for i in 0..<20: other[i * 1000] += 1
+print(numbers.values().sum(), other.values().sum(), numbers == numbers.copy(), numbers == other)
+pairs := {}
+for i in 0..<12: pairs[(i, i + 1)] = "p{i}"
+again := pairs.copy()
+pairs.remove((3, 4))
+print(again[(3, 4)], (3, 4) in pairs, again.length, pairs.length)
