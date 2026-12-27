@@ -1,0 +1,71 @@
+# A text in a model grows where it is, and still behaves like any other text
+model Page:
+    html = ""
+    title: text = ""
+    add(x: text) = html += x
+    row(n: int) = html += "<{n}>{title};"
+    size() = html.length
+    nested() =
+        html += "[inside]"
+        "x"
+    both() = html += self.nested()
+    fails() =
+        html += "lost?"
+        if html != "": fail("no")
+        "never"
+    tries() =
+        try: html += self.fails()
+        catch: html += "!"
+
+a := Page()
+b := Page("", "é")
+for i in 1..3:
+    a.add("a{i}")
+    b.row(i)
+copy := a.html
+a.add("later")
+print(a.html, copy, b.html, a.size(), b.size())
+
+# the text from before the call counts, as in html = html + f()
+a.html = "start"
+a.both()
+print(a.html)
+a.html += a.nested() + b.nested()
+print(a.html, b.html)
+a.tries()
+a.add("z")
+print(a.html)
+
+# two pages with the same text, and one that gets the text of the other
+b.html = a.html
+a.add("1")
+b.add("2")
+a.add("3")
+print(a.html, b.html)
+a.html += a.html
+a.html += a.html + "."
+print(a.html.length, a.html.ends_with("3."))
+
+# many of them, with collections in between
+pages := (1..50).map(Page("", "t{it}"))
+for i in 1..2000: for p in pages: p.row(i)
+print(pages.map(.html.length).sum(), pages[7].html[..<20], pages[7].html.ends_with("<2000>t8;"))
+long := Page()
+for i in 1..300000: long.add("ab")
+print(long.size(), long.html[..3])
+
+# cutting a long text again and again, with letters of one byte and of more
+for word in ["ab,", "é日,"]:
+    rest := word.repeat(3000)
+    parts := 0
+    while rest != "":
+        at := rest.find(",")
+        parts += rest[..<at].length
+        rest = rest[at + 1..]
+    print(parts)
+    rest = word.repeat(1000)
+    ends := 0
+    while rest.length > 0:
+        if rest[-1] == "," and rest[0] == word[0]: ends += 1
+        rest = rest[..-2]
+    print(ends)

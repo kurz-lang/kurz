@@ -2129,6 +2129,7 @@ model Place:
     where: text
     owner: Value
     position: Value = Value("int", "0")
+    name: text = ""                                # of a field
 
 # Support code that changes no list and keeps nothing
 PLAIN_CALLS := ["rt_next_piece", "rt_grow_text", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
@@ -2696,6 +2697,7 @@ model Compiler:
     uses_models: bool = false                   # whether the support code must know the fields of the models
     fixed: {text: bool} = {}                    # variables with a written type, by version of the function and name
     grown: {text: bool} = {}                    # main variables with a text that grows while functions can see it
+    grown_fields: {text: bool} = {}             # the same for fields of models, such as "Page.html"
     last_called: [Instance] = []                # the version of the function that was called last
     kept_types: {text: text} = {}               # variables made with keep, by function and name
     swapped: text = ""                          # "i, part" for a loop such as for part, i in parts: which has them the wrong way round
@@ -2740,7 +2742,7 @@ model Compiler:
         parts := ["{main_types} {shared.keys()} {done.keys()}"]
         for key, item in instances: parts.add("{key} {item.types} {item.result}")
         for key, closure in closures: parts.add("{key} {closure.types}")
-        parts.add("{made.keys()} {GROUPS} {kept_types} {grown.keys()}")
+        parts.add("{made.keys()} {GROUPS} {kept_types} {grown.keys()} {grown_fields.keys()}")
         for name, shape in models:
             if name.starts_with("__") or shape.fields.any(.open): parts.add("{name} {shape.fields.map(.type)}")
         parts.join("\n")
@@ -2818,6 +2820,7 @@ model Compiler:
                 if name in grown:
                     code.add("@\"g_{name} length\" = internal global i64 -1")
                     code.add("@\"g_{name} room\" = internal global i64 0")
+        for name in grown_fields.keys(): code.add("@\"w_{name}\" = internal global [5 x i64] zeroinitializer")
         for key, type in kept_types:
             if type != UNKNOWN and type != NEVER:
                 code.add("@\"k_{key}\" = internal global {llvm_type(type)} {zero(type)}")
@@ -3186,7 +3189,9 @@ model Compiler:
         peeking = false
         value
 
-    can_peek(node: Node, later: [Node]) = node.kind == "name" and not (is_shared(node.name) and later.any(has_call(it)))
+    can_peek(node: Node, later: [Node]) =
+        if node.kind == "field" or node.kind == "name" and (is_shared(node.name) or is_field(node.name)): not later.any(has_call(it))
+        else: node.kind == "name"
 
     # The same, and the value is not changed or kept either
     glance(node: Node, later: [Node] = []) =
@@ -3209,7 +3214,31 @@ model Compiler:
         if node.name == "+" and is_list(place.type):
             ignored := extend(list_at(place, node.line), target, node.parts[1], "\"+=\"", node.line)
         else if place.where == "map" and node.name in ["+", "-"]: add_to_key(node, place)
+        else if node.name == "+" and place.type == "text" and growing_field(place) != "": grow_field(target, place, node)
         else: put(target, place, binary(node.name, take(place, node.line), node.parts[1], node.line), node.line)
+
+    # The field that a place is, such as "Page.html", if its text can grow where it is
+    growing_field(place: Place) =
+        type := place.position.type
+        if place.where != "field" or place.type != "text" or type not in models or type.starts_with("__"): return ""
+        item := models[type]
+        if item.cases or item.case_of != "" or RULES in item.methods: "" else: "{type}.{place.name}"
+
+    # page.html += x. As in grow, but many models have this field, so what is known is about the one that grew last: the
+    # support code checks which one that is. Whoever reads the field of any of them, and could keep it, ends that.
+    grow_field(target: Node, place: Place, node: Node) =
+        name := growing_field(place)
+        grown_fields[name] = true
+        state := Value("text", "@\"w_{name}\"")
+        is_held := has_call(node.parts[1])
+        before := load("text", place.owner.code)
+        length := if is_held: call("int", "rt_hold_field", [place.owner, state]) else: unknown()
+        pieces := added_parts(node.parts[1])
+        if pieces.length == 1 and pieces[0].type != "text":
+            put(target, place, binary_values("+", before, pieces[0], node.line), node.line)
+            return
+        if is_held: call("Nothing", "rt_release_field", [place.owner, before, state, length])
+        for x in pieces: call("Nothing", "rt_grow_field", [place.owner, if x.type == "int": call("text", "rt_int_text", [x]) else: x, state])
 
     # counts[word] += 1. A key that is not in the map yet starts from 0.
     add_to_key(node: Node, place: Place) =
@@ -3317,7 +3346,7 @@ model Compiler:
             if owner.type in models: known.add_all(models[owner.type].methods.keys().where(x => not x.has(" ")))
             mistake(at, "{a(owner.type)} has nothing called \"{name}\"{hint_or_guess(METHOD_HINTS, name, known)}")
         address := produce("text", "getelementptr i64, ptr {owner.code}, i64 {place}")
-        Place(models[owner.type].fields[place].type, "field", address, owner)
+        Place(models[owner.type].fields[place].type, "field", address, owner, name)
 
     # A field that only some cases have, as in shape.radius. If the shape is another case, the program stops.
     case_place(owner: Value, name, at) =
@@ -3401,6 +3430,11 @@ model Compiler:
         if node.kind == "method" and node.name == "get" and node.body.length == 2 and node.body[1].kind == "list" and not node.body[1].parts: node.body[1].flag = true
 
     take(place: Place, at) =
+        only_peek := peeking
+        peeking = false
+        if not only_peek and place.where == "field" and grown_fields:
+            name := growing_field(place)
+            if name in grown_fields: emit("store i64 -1, ptr @\"w_{name}\"")
         if place.where == "": unknown()
         else if place.where == "field":
             only_look := looking
@@ -4631,7 +4665,10 @@ model Compiler:
         only_peek := peeking
         peeking = false
         if name in scope.renamed: return scope.renamed[name]
-        if is_field(name): return take(find_place(node), node.line)
+        if is_field(name):
+            place := find_place(node)
+            peeking = only_peek
+            return take(place, node.line)
         if name in scope.locals:
             if not (name in scope.defined): mistake(node.line, "\"{name}\" may not have a value yet")
             type := scope.types.get(name, UNKNOWN)
@@ -4708,11 +4745,13 @@ model Compiler:
 
     field_value(node: Node, starts = false) =
         only_look := looking
+        only_peek := peeking
         looking = false
+        peeking = false
         if node.name == "length":
             of := node.parts[0]
             looking = of.kind in ["field", "name"]
-            peeking = of.kind == "name"
+            peeking = of.kind in ["field", "name"]
             only_length = of.kind == "method" and of.name in ["where", "join"]
         owner := if starts: changed_owner(node.parts[0]) else: expression(node.parts[0], UNKNOWN)
         looking = false
@@ -4734,6 +4773,7 @@ model Compiler:
             return if starts: map_at(place, node.line) else: take(place, node.line)
         place := field_place(owner, node.name, node.line)
         looking = only_look
+        peeking = only_peek
         take(place, node.line)
 
     index_value(node: Node, starts = false) =

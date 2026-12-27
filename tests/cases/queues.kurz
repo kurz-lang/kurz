@@ -1,0 +1,48 @@
+# Taking items from the front of a long list, mixed with everything else that changes a list
+model Job(id: int, name: text)
+numbers := (0..<40).map(it)
+first := 0
+for i in 1..30: first += numbers.remove_at(0)
+print(first, numbers, numbers.length)
+numbers.insert(0, -1)
+numbers.add_all([7, 8])
+numbers[0] = 5000000000
+print(numbers.pop(0), numbers.pop(0), numbers.remove_last(), numbers)
+
+# every kind of item, each as a queue that gets longer and shorter
+check_queue(make, size) =
+    queue := [make(0)]
+    seen := ""
+    made := 1
+    for i in 1..size * 3:
+        item := queue.pop(0)
+        if i % (size // 4) == 0: seen += "{item} "
+        if i < size: for j in 1..2:
+            queue.add(make(made))
+            made += 1
+        else if i % 3 != 0 or queue.length < 2:
+            queue.add(make(made))
+            made += 1
+    "{seen}| {queue.length} {queue[0]} {queue[-1]}"
+print(check_queue(x => x, 400))
+print(check_queue(x => x * 3000000000, 400))
+print(check_queue(x => x + 0.5, 400))
+print(check_queue(x => "t{x}", 400))
+print(check_queue(x => "abc"[x % 3], 400))
+print(check_queue(x => x % 2 == 0, 400))
+print(check_queue(x => (x, x + 1), 400))
+print(check_queue(x => Job(x, "job {x}"), 40000))
+
+# until nothing is left, and then again
+words := (1..100).map("w{it}")
+while words.length > 0: words.pop(0)
+print(words, words.length)
+for i in 1..50: words.add("n{i}")
+for i in 1..30: words.pop(0)
+while words.length > 0: words.remove_last()
+words.add("last")
+print(words, words.sort(), words.copy())
+big := (0..<200000).map(it)
+sum := 0
+while big.length > 0: sum = (sum * 3 + big.pop(0)) % 1000003
+print(sum)

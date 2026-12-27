@@ -310,14 +310,28 @@ typedef struct Known {
     Text text;
     int64_t length;
     bool plain; /* each letter is one byte */
+    int32_t worth; /* see remember */
     int64_t *places; /* otherwise: where every 64th letter starts, once a letter far from the start is asked for */
 } Known;
 
 static Known known[16];
+static size_t collections; /* how many there were */
 
 /* Which of them belongs to a text. Large texts start at multiples of 64, and others at multiples of 8. */
 static inline Known *known_for(Text text) {
     return &known[((uintptr_t)text >> 4 ^ (uintptr_t)text >> 6) & 15];
+}
+
+/* Keeps what is known about a text. Another one can have the same place, and counting a long one again takes long. So the
+   old one only goes when the new one is about as long, or when texts of that length together were turned away. */
+static inline void remember(Known now) {
+    Known *place = known_for(now.text);
+    if (now.plain && place->text && now.length < place->worth / 2) { /* letter_place needs the others to be there */
+        place->worth -= (int32_t)now.length;
+        return;
+    }
+    now.worth = now.length > INT32_MAX ? INT32_MAX : (int32_t)now.length;
+    *place = now;
 }
 
 RARE static void out_of_memory(void) {
@@ -503,6 +517,7 @@ static void sweep(void) {
 }
 
 __attribute__((noinline)) static void collect_from(char *stack_top) {
+    collections++;
     memset(marks, 0, top * MARK_WORDS * sizeof *marks);
     for (size_t i = 0; i < root_count; i++) mark((uintptr_t)*roots[i]);
     mark_range(stack_top, stack_base);
@@ -939,6 +954,40 @@ void rt_release(Text *variable, Text before, int64_t *length, int64_t known) {
     }
 }
 
+/* The same for a field of a model, which many models have: this is about the one that grew last. A collection ends it,
+   because after that something else can be at these addresses. */
+typedef struct Growing {
+    int64_t length, room;
+    Text *place;
+    Text text;
+    size_t collections;
+} Growing;
+
+static bool still_grows(Text *place, Growing *state) {
+    return state->place == place && state->text == *place && state->collections == collections;
+}
+
+void rt_grow_field(Text *place, Text more, Growing *state) {
+    if (!still_grows(place, state)) state->length = -1;
+    rt_grow_text(place, *place, more, &state->length, &state->room);
+    state->place = place, state->text = *place, state->collections = collections;
+}
+
+int64_t rt_hold_field(Text *place, Growing *state) {
+    return still_grows(place, state) ? rt_hold(&state->length) : -1;
+}
+
+/* A collection in between moves nothing, and both the model and its text are still in use here. */
+void rt_release_field(Text *place, Text before, Growing *state, int64_t known) {
+    if (*place != before) {
+        *place = before;
+        state->length = -1;
+    } else if (known >= 0 && state->length == -2 && state->place == place && state->text == before) {
+        state->length = known;
+        state->collections = collections;
+    }
+}
+
 /* The result may not be changed: a single letter is the one that all share. */
 static Text copy_part(Text text, size_t length) {
     if (length == 1 && (unsigned char)*text < 128) return rt_single[(unsigned char)*text];
@@ -1352,12 +1401,12 @@ __attribute__((noinline)) static Known count_letters(Text text) {
     for (; before < 16; before += 8) { /* most texts are short, and have only letters of one byte */
         Beginning start = start_of(text + before);
         if (bytes_of(start) & 0x8080808080808080u) break;
-        if (start.length < 8) return (Known){text, (int64_t)(before + start.length), true, NULL};
+        if (start.length < 8) return (Known){text, (int64_t)(before + start.length), true, 0, NULL};
     }
     size_t size = strlen(text);
     int64_t length = letters_in(text, size);
-    Known result = {text, length, length == (int64_t)size, NULL};
-    if (length > 16) *known_for(text) = result;
+    Known result = {text, length, length == (int64_t)size, 0, NULL};
+    if (length > 16) remember(result);
     return result;
 }
 
@@ -1367,6 +1416,7 @@ static inline Known about(Text text) {
 }
 
 #define APART 64 /* letters */
+enum { MANY = 256 }; /* letters, from where it pays to remember how many there are */
 
 /* Where letter i starts, in a text that about() knows and that has letters of several bytes. Going there from the start
    each time would take very long for a program that goes through a long text by position. */
@@ -1380,7 +1430,7 @@ static Text letter_place(Text text, int64_t i) {
             places[j] = at - text;
             at = skip(at, APART);
         }
-        *all = (Known){text, length, false, places}; /* again, as new memory can mean a collection */
+        *all = (Known){text, length, false, length > INT32_MAX ? INT32_MAX : (int32_t)length, places}; /* again, as new memory can mean a collection */
     }
     return skip(text + all->places[i / APART], i % APART);
 }
@@ -1460,14 +1510,25 @@ Text rt_text_get(Text text, int64_t i, int line) {
     return other_letter(text, i, line);
 }
 
+/* A copy whose letters need no counting, so that s = s[1..], again and again, does not count all of them each time */
+__attribute__((noinline)) static Text long_part(Text start, size_t size, int64_t letters) {
+    Text part = copy_part(start, size);
+    remember((Known){part, letters, (int64_t)size == letters, 0, NULL});
+    return part;
+}
+
 Text rt_text_slice(Text text, int64_t from, int64_t to) {
     Known all = about(text);
     from = limit(from, all.length);
     to = limit(to, all.length);
     if (to <= from) return "";
-    if (all.plain) return to - from == 1 ? rt_single[(int)text[from]] : copy_part(text + from, (size_t)(to - from));
-    Text start = letter_place(text, from), end = to - from < APART ? skip(start, to - from) : letter_place(text, to);
-    return copy_part(start, (size_t)(end - start));
+    if (all.plain) {
+        if (to - from == 1) return rt_single[(int)text[from]];
+        if (to - from >= MANY) return long_part(text + from, (size_t)(to - from), to - from);
+        return copy_part(text + from, (size_t)(to - from));
+    }
+    Text start = letter_place(text, from), end = to - from < APART ? skip(start, to - from) : to == all.length ? start + strlen(start) : letter_place(text, to);
+    return to - from >= MANY ? long_part(start, (size_t)(end - start), to - from) : copy_part(start, (size_t)(end - start));
 }
 
 /* The next place of a part of size bytes, in a text that may have it many times. A single letter, such as a comma, is often
@@ -1764,6 +1825,7 @@ typedef struct List {
 } List;
 
 #define FIRST_ITEMS 4 /* a new list that will get items has room for these beside it; also in kurz.kurz */
+enum { FROM_FRONT = 16 }; /* items that are left, from where taking the first one moves no others */
 #define LONGEST ((int64_t)(sizeof(Count) == 4 ? UINT32_MAX : INT64_MAX / 16))
 
 enum { WHOLE_ITEMS, DECIMAL_ITEMS, TEXT_ITEMS };
@@ -1913,6 +1975,13 @@ int64_t rt_length(List *list) {
     return (int64_t)list->length;
 }
 
+/* Where the room of a list starts. Its items start further on after items were taken from the front; see rt_list_remove_at */
+static char *room_start(void *items) {
+    Block *block = table[unit_of(items)];
+    size_t i = ((uintptr_t)items - (uintptr_t)block->start) * block->inverse >> 32;
+    return block->start + i * block->size;
+}
+
 /* Gives the list other room for its items, and maybe another kind. The old room is free at once. */
 static void move_items(List *list, int64_t capacity, Count kind) {
     if (capacity > LONGEST) out_of_memory();
@@ -1920,10 +1989,12 @@ static void move_items(List *list, int64_t capacity, Count kind) {
     size_t size = (size_t)capacity * width_of(kind);
     int64_t length = rt_length(list);
     bool alone = old && old != (void *)(list + 1);
+    void *start = alone ? room_start(old) : old;
     if (kind == list->kind) {
         size_t used = (size_t)length * width_of(kind);
-        list->items = alone ? enlarge(old, used, size, kind == REFERENCES) : rt_alloc(size, kind == REFERENCES);
-        if (!alone && used) copy_short(list->items, old, used);
+        bool stays = alone && start == old;
+        list->items = stays ? enlarge(old, used, size, kind == REFERENCES) : rt_alloc(size, kind == REFERENCES);
+        if (!stays && used) copy_short(list->items, old, used);
     } else {
         List from = *list;
         list->items = rt_alloc(size, kind == REFERENCES);
@@ -1931,11 +2002,24 @@ static void move_items(List *list, int64_t capacity, Count kind) {
         for (int64_t i = 0; i < length; i++) put_at(list, i, item_at(&from, i));
     }
     list->capacity = (Count)capacity;
-    if (alone && list->items != old) give_back(old);
+    if (alone && list->items != old) give_back(start);
 }
 
 __attribute__((noinline)) static void grow(List *list) {
     int64_t capacity = (int64_t)list->capacity;
+    if (capacity >= FROM_FRONT && list->items != (void *)(list + 1)) {
+        /* A queue: as much was taken from the front as there is left, so the items move there, into the room they had */
+        size_t width = width_of(list->kind), used = (size_t)rt_length(list) * width;
+        char *start = room_start(list->items);
+        size_t free = (size_t)((char *)list->items - start);
+        if (free >= used) {
+            memmove(start, list->items, used);
+            if (list->kind == REFERENCES) memset(start + used, 0, free);
+            list->items = start;
+            list->capacity += (Count)(free / width);
+            return;
+        }
+    }
     move_items(list, capacity < 4 ? 4 : capacity < 65536 ? capacity * 2 : capacity + capacity / 2, list->kind);
 }
 
@@ -1968,7 +2052,7 @@ static inline void settle(List *list, Count kind) {
         if (list->items == (void *)(list + 1)) {
             list->capacity = (Count)((size_t)list->capacity * 8 / width_of(kind));
         } else {
-            give_back(list->items);
+            if (list->items) give_back(room_start(list->items));
             list->items = NULL;
             list->capacity = 0;
         }
@@ -2223,6 +2307,14 @@ int64_t rt_list_remove_at(List *list, int64_t i, int line) {
     int64_t item = item_at(list, i);
     list->length--;
     size_t width = width_of(list->kind);
+    /* The first of many: the list starts one item further on. There are always items left, so that the address of the
+       items stays inside their room, where a collection finds it. */
+    if (i == 0 && list->length >= FROM_FRONT && list->items != (void *)(list + 1)) {
+        if (list->kind == REFERENCES) slots(list)[0] = 0;
+        list->items = (char *)list->items + width;
+        list->capacity--;
+        return item;
+    }
     char *place = (char *)list->items + (size_t)i * width;
     memmove(place, place + width, (size_t)(rt_length(list) - i) * width);
     if (list->kind == REFERENCES) slots(list)[list->length] = 0;
