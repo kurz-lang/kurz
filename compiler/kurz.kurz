@@ -3131,6 +3131,7 @@ model Compiler:
         [if value.type == "float": value_text(value, node.line) else: value]
 
     added_parts(node: Node): [Value] =
+        if node.kind == "binary" and node.name == "+": return sum_parts(node)
         if node.kind != "text" or node.parts.length < 2 or node.parts.length > 6: return [expression(node, UNKNOWN)]
         values: [Value] = []
         for part in node.parts:
@@ -4508,7 +4509,8 @@ model Compiler:
         else if kind == "map": map_value(node, wanted)
         else if kind == "binary" and uses_low_bits(node): low_bits_value(node)
         else if kind == "binary":
-            binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line, node.parts[0].kind == "list" and node.parts[0].parts.all(it.kind == "name" and is_bare(it.name)))
+            if node.name == "+": sum_value(node)
+            else: binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line, only_bare_list(node.parts[0]))
         else if kind == "compare": compare_value(node)
         else if kind == "case": case_value(node)
         else if kind == "part": part_value(node)
@@ -5139,9 +5141,42 @@ model Compiler:
             value := text_piece(part)
             kinds += "{value.type[0]}"
             values.add(value)
+        fill_pieces(pieces, kinds, values)
+
+    fill_pieces(pieces, kinds, values: [Value]) =
         for j, value in values:
             keep(to_item(value), produce("text", "getelementptr i64, ptr {pieces}, i64 {j}").code)
         call("text", "rt_build", [whole(values.length), constant(kinds), Value("text", pieces)])
+
+    # Texts and whole numbers behind each other, as one text
+    build_text(values: [Value]) =
+        if values.length == 1: return values[0]
+        if values.length == 2 and values.all(it.type == "text"): return call("text", "rt_join", values)
+        pieces := "%s{fresh()}"
+        scope.slots.add("    {pieces} = alloca [{values.length} x i64]")
+        fill_pieces(pieces, values.map("{it.type[0]}").join(""), values)
+
+    only_bare_list(node: Node) = node.kind == "list" and node.parts.all(it.kind == "name" and is_bare(it.name))
+
+    sum_value(node: Node) =
+        parts := sum_parts(node)
+        if parts.length == 1: parts[0] else: build_text(parts)
+
+    # The parts of a + b + c if they are texts, so that the whole text is made at once, and not a + b first. Any other sum
+    # is one part.
+    sum_parts(node: Node): [Value] =
+        steps := [node]
+        while steps[0].parts[0].kind == "binary" and steps[0].parts[0].name == "+": steps.insert(0, steps[0].parts[0])
+        start := steps[0].parts[0]
+        parts := [expression(start, UNKNOWN)]
+        for j, step in steps:
+            if parts.length == 1 and parts[0].type != "text":
+                parts = [binary("+", parts[0], step.parts[1], step.line, j == 0 and only_bare_list(start))]
+                continue
+            more := added_parts(step.parts[1])
+            if more.length == 1 and more[0].type != "text": parts = [binary_values("+", build_text(parts), more[0], step.line)]
+            else: parts.add_all(more)
+        parts
 
     # A part of a text: text, or a number that still has to be written as text
     text_piece(node: Node) =

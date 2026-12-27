@@ -800,22 +800,49 @@ void rt_root(void **variable) {
 const char rt_single[128][2] = {SIXTEEN(0),  SIXTEEN(16), SIXTEEN(32), SIXTEEN(48),
                                     SIXTEEN(64), SIXTEEN(80), SIXTEEN(96), SIXTEEN(112)};
 
+/* The first 8 bytes of a text, and how many of them come before its end mark. That needs no branch that depends on the
+   length, which is hard to guess for texts of a few letters. Memory is only there or not there in pages of 4096 bytes
+   or more, so reading behind the end is safe inside a page. */
+typedef struct Beginning {
+    uint64_t bytes, length;
+} Beginning;
+
+static inline Beginning start_of(Text text) {
+    Beginning start = {0, 8};
+    if (__builtin_expect(((uintptr_t)text & 4095) > 4088, false)) {
+        for (start.length = 0; start.length < 8 && text[start.length]; start.length++)
+            start.bytes |= (uint64_t)(unsigned char)text[start.length] << start.length * 8;
+        return start;
+    }
+    __asm__("" : "+r"(text)); /* keeps the compiler from reasoning about a text it knows, which can be shorter */
+    memcpy(&start.bytes, text, 8);
+    uint64_t ends = (start.bytes - 0x0101010101010101u) & ~start.bytes & 0x8080808080808080u;
+    if (ends) start.length = (uint64_t)__builtin_ctzll(ends) / 8;
+    return start;
+}
+
+/* Only the bytes before the end mark; the others are 0 */
+static inline uint64_t bytes_of(Beginning start) {
+    return start.length == 8 ? start.bytes : start.bytes & (((uint64_t)1 << start.length * 8) - 1);
+}
+
+static inline bool is_single(Text text) {
+    return (uintptr_t)text - (uintptr_t)rt_single < sizeof rt_single;
+}
+
 /* Most texts are short, and going through those here is faster than calling strlen and memcpy. */
 static inline size_t short_length(Text text) {
-    for (size_t i = 0; i < 16; i++)
-        if (!text[i]) return i;
-    return 16 + strlen(text + 16);
+    Beginning start = start_of(text);
+    if (start.length < 8) return start.length;
+    start = start_of(text + 8);
+    return start.length < 8 ? 8 + start.length : 16 + strlen(text + 16);
 }
 
 /* Copies a text without its end mark. Gives back where the next one goes. */
 static inline char *put_short(char *to, Text text) {
-    for (size_t i = 0; i < 16; i++) {
-        if (!text[i]) return to + i;
-        to[i] = text[i];
-    }
-    size_t rest = strlen(text + 16);
-    memcpy(to + 16, text + 16, rest);
-    return to + 16 + rest;
+    size_t size = short_length(text);
+    copy_short(to, text, size);
+    return to + size;
 }
 
 Text rt_join(Text a, Text b) {
@@ -859,9 +886,16 @@ static inline void forget(Text text) {
    many bytes the text has, or -1 if something else can have it too, so that it has to stay as it is. room: how many it
    can have where it is, once length is known. */
 void rt_grow_text(Text *variable, Text text, Text more, int64_t *length, int64_t *room) {
-    size_t added = short_length(more);
     int64_t used = *length;
     if (used >= 0) forget(text);
+    if (is_single(more) && *more && __builtin_expect(used >= 0 && used < *room, true)) {
+        char *end = (char *)text + used;
+        end[0] = *more;
+        end[1] = '\0';
+        *length = used + 1;
+        return;
+    }
+    size_t added = short_length(more);
     if (__builtin_expect(used < 0 || used + (int64_t)added > *room, false)) {
         extend_far(variable, text, more, added, length, room);
         return;
@@ -872,7 +906,9 @@ void rt_grow_text(Text *variable, Text text, Text more, int64_t *length, int64_t
     *length = used + (int64_t)added;
 }
 
+/* The result may not be changed: a single letter is the one that all share. */
 static Text copy_part(Text text, size_t length) {
+    if (length == 1 && (unsigned char)*text < 128) return rt_single[(unsigned char)*text];
     char *result = rt_alloc(length + 1, false);
     copy_short(result, text, length);
     result[length] = '\0';
@@ -1045,6 +1081,7 @@ __attribute__((noinline)) static void write_dec(char *buffer, size_t size, doubl
 }
 
 Text rt_int_text(int64_t x) {
+    if ((uint64_t)x < 10) return rt_single['0' + x];
     char buffer[32];
     return copy_part(buffer, write_int(buffer, x));
 }
@@ -1179,32 +1216,6 @@ Text rt_repeat(Text text, int64_t times) {
     return result;
 }
 
-/* The first 8 bytes of a text, and how many of them come before its end mark. That needs no branch that depends on the
-   length, which is hard to guess for texts of a few letters. Memory is only there or not there in pages of 4096 bytes
-   or more, so reading behind the end is safe inside a page. */
-typedef struct Beginning {
-    uint64_t bytes, length;
-} Beginning;
-
-static inline Beginning start_of(Text text) {
-    Beginning start = {0, 8};
-    if (__builtin_expect(((uintptr_t)text & 4095) > 4088, false)) {
-        for (start.length = 0; start.length < 8 && text[start.length]; start.length++)
-            start.bytes |= (uint64_t)(unsigned char)text[start.length] << start.length * 8;
-        return start;
-    }
-    __asm__("" : "+r"(text)); /* keeps the compiler from reasoning about a text it knows, which can be shorter */
-    memcpy(&start.bytes, text, 8);
-    uint64_t ends = (start.bytes - 0x0101010101010101u) & ~start.bytes & 0x8080808080808080u;
-    if (ends) start.length = (uint64_t)__builtin_ctzll(ends) / 8;
-    return start;
-}
-
-/* Only the bytes before the end mark; the others are 0 */
-static inline uint64_t bytes_of(Beginning start) {
-    return start.length == 8 ? start.bytes : start.bytes & (((uint64_t)1 << start.length * 8) - 1);
-}
-
 /* Whether two texts are the same, without a branch for each letter */
 static inline bool same_texts(Text a, Text b) {
     if (a == b) return true;
@@ -1248,10 +1259,6 @@ int64_t rt_is(Text a, Text b, int64_t size) {
     return 1;
 }
 
-static inline bool is_single(Text text) {
-    return (uintptr_t)text - (uintptr_t)rt_single < sizeof rt_single;
-}
-
 /* a == b. Letters are compared by where they are, without a branch that depends on which letter it is. */
 int64_t rt_equal(Text a, Text b) {
     if (is_single(a) && is_single(b)) return a == b;
@@ -1279,6 +1286,12 @@ static int64_t letters_in(Text text, size_t size) {
 }
 
 __attribute__((noinline)) static Known count_letters(Text text) {
+    size_t before = 0;
+    for (; before < 16; before += 8) { /* most texts are short, and have only letters of one byte */
+        Beginning start = start_of(text + before);
+        if (bytes_of(start) & 0x8080808080808080u) break;
+        if (start.length < 8) return (Known){text, (int64_t)(before + start.length), true, NULL};
+    }
     size_t size = strlen(text);
     int64_t length = letters_in(text, size);
     Known result = {text, length, length == (int64_t)size, NULL};
@@ -1349,15 +1362,33 @@ static int64_t limit(int64_t i, int64_t length) {
     return i < 0 ? 0 : i > length ? length : i;
 }
 
-__attribute__((noinline)) static Text other_letter(Text text, int64_t i, int line) {
-    if ((uint64_t)i < 16) { /* only what comes before the letter matters */
-        int64_t before = 0;
-        while (before <= i && (unsigned char)(text[before] - 1) < 127) before++;
-        if (before > i) return rt_single[(unsigned char)text[i]];
-    }
+/* Whether the bytes up to number i, which is below 8, are letters of one byte, and the text does not end before. Taking 1
+   from each byte makes the highest bit of a 0 1, and the other letters have it already. */
+static inline bool plain_until(uint64_t bytes, int64_t i) {
+    return !((bytes | (bytes - 0x0101010101010101u)) & 0x8080808080808080u << (56 - i * 8) >> (56 - i * 8));
+}
+
+__attribute__((noinline)) static Text any_letter(Text text, int64_t i, int line) {
     Known all = about(text);
     i = position(i, all.length, line);
     return letter_at(all.plain ? text + i : letter_place(text, i));
+}
+
+/* For one of the first 16 letters, only what comes before it matters. As in start_of, reading behind the end is safe
+   inside a page. */
+__attribute__((noinline)) static Text other_letter(Text text, int64_t i, int line) {
+    if (__builtin_expect((uint64_t)i < 16 && ((uintptr_t)text & 4095) <= 4096 - 16, true)) {
+        uint64_t bytes;
+        __asm__("" : "+r"(text));
+        memcpy(&bytes, text, 8);
+        if (i >= 8 && plain_until(bytes, 7)) {
+            memcpy(&bytes, text + 8, 8);
+            if (plain_until(bytes, i - 8)) return rt_single[(unsigned char)text[i]];
+        } else if (i < 8 && plain_until(bytes, i)) {
+            return rt_single[(unsigned char)text[i]];
+        }
+    }
+    return any_letter(text, i, line);
 }
 
 /* Small enough to become part of the code that uses it, for what is nearly always the case */
@@ -1377,10 +1408,6 @@ Text rt_text_slice(Text text, int64_t from, int64_t to) {
     return copy_part(start, (size_t)(end - start));
 }
 
-static inline char *find_text(Text text, Text part) {
-    return part[0] && !part[1] ? strchr(text, part[0]) : strstr(text, part);
-}
-
 /* The next place of a part of size bytes, in a text that may have it many times. A single letter, such as a comma, is often
    only a few letters away, and then looking at those takes less time than calling strchr. */
 static inline Text next_part(Text text, Text part, size_t size) {
@@ -1390,6 +1417,10 @@ static inline Text next_part(Text text, Text part, size_t size) {
         if (!*text) return NULL;
     }
     return strchr(text, *part);
+}
+
+static inline Text find_text(Text text, Text part) {
+    return part[0] && !part[1] ? next_part(text, part, 1) : strstr(text, part);
 }
 
 int64_t rt_text_has(Text text, Text part) {
@@ -1419,12 +1450,14 @@ int64_t rt_is_space(Text text) {
 }
 
 int64_t rt_starts_with(Text text, Text part) {
-    return strncmp(text, part, strlen(part)) == 0;
+    for (; *part; text++, part++)
+        if (*text != *part) return false;
+    return true;
 }
 
 int64_t rt_ends_with(Text text, Text part) {
-    size_t length = strlen(text), end = strlen(part);
-    return end <= length && strcmp(text + length - end, part) == 0;
+    size_t length = short_length(text), end = short_length(part);
+    return end <= length && same_texts(text + length - end, part);
 }
 
 /* The text up to the first place where a part is, or all of it */
@@ -1595,7 +1628,9 @@ Text rt_upper(Text text) {
 
 /* Each word with a capital first letter: "hello wORLD" gives "Hello World", and "don't" gives "Don't". */
 Text rt_title(Text text) {
-    char *result = (char *)rt_copy(text);
+    size_t size = strlen(text) + 1;
+    char *result = rt_alloc(size, false);
+    memcpy(result, text, size);
     bool in_word = false;
     for (char *c = result; *c; c++) {
         unsigned char x = (unsigned char)*c;

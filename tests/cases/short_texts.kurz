@@ -1,0 +1,56 @@
+# Letters, lengths, parts and sums of short texts, each compared with the same answer found in another way
+
+same_letters(word: text) =
+    letters := word.characters()
+    if word.length != letters.length: return false
+    for i, letter in letters:
+        if word[i] != letter or word[i - letters.length] != letter: return false
+        if not word.has(letter) or not word.starts_with(word[..i]) or not word.ends_with(word[i..]): return false
+        if word[..<i] + letter + word[i + 1..] != word: return false
+    true
+
+past_the_end(word: text) =
+    try: word[word.length]
+    catch problem: "error"
+
+# many texts of every length up to 40, so that some of them lie at the end of a page of memory
+wrong := 0
+count := 0
+kept: [text] := []
+for special in ["", "é", "日", "😀", "~"]:
+    for size in 0..40:
+        for place in [0, size // 2, size]:
+            word := "{"abcdefghij".repeat(5)[..<place]}{special}{"klmnopqrst".repeat(5)[..<size - place]}"
+            for turn in 1..12: kept.add("{word}{turn % 10}")
+            if not same_letters(word): wrong += 1
+            if word != "" and past_the_end(word) != "error": wrong += 1
+            count += 1
+for word in kept:
+    if not same_letters(word): wrong += 1
+print("{count} texts and {kept.length} copies, {wrong} wrong")
+
+# sums of texts
+name := "Ana"
+n := 7
+print(name + " has " + "{n} pears" + ", " + "{n / 2} kilos" + " and é" + name[0])
+print(1 + 2 + 3, 1.5 + 2 + 3, [1] + [2] + [3, 4])
+print("a" + ("b" + ("c" + name)) + ("d" + "e"))
+out := "x"
+out += name + "-" + name
+out += "{n}" + "{n + 1}" + out
+out = out + "!" + "{out.length}" + "?"
+print(out, out.length)
+before := out
+out += "a" + "b"
+print(before == out, out.ends_with("?ab"), before.ends_with("?"))
+
+# numbers and letters as texts, which may share their memory
+digits := (0..12).map("{it}")
+print(digits.join(" "), "{0}" == "0", "{9}" + "{10}", "x".upper(), "x".title(), "x", "ab".title())
+grown := "{5}"
+grown += "6"
+print(grown, "{5}")
+map := {}
+for i in 0..11: map["{i}"[0]] += 1
+print(map)
+print("a,b,,c".split(","), "k=v".before("="), "k=v".after("="), "a b".words(), "abc".has(""), "".has("a"), "".starts_with(""), "a".ends_with("ba"))
