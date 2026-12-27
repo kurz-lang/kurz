@@ -2402,6 +2402,7 @@ model Scope:
     is_firm: bool = false                          # whether it gives a value with return, or one that is not from a call
     pieces: {text: text} = {}                      # see lists_of_pieces
     begun: {text: bool} = {}                       # those that have their variables
+    holds_old: {text: bool} = {}                # variables that can hold a list or map that is somewhere else as well
 
 # One version of a function, for one set of input types
 model Instance:
@@ -2412,6 +2413,7 @@ model Instance:
     result: text = "?"
     standard: bool = false                         # it is given the line that calls it
     has_loop: bool = false
+    gives_old: bool = false                        # whether it can give a list or map that is somewhere else as well, not a new one
 
 # A function as a value: its number in memory, then the values it remembers from the place where it was made
 model Closure:
@@ -3026,7 +3028,9 @@ model Compiler:
                 if not accepts(node.type, value.type):
                     mistake(at, "\"{target.name}\" must be {a(node.type)}, not {a(value.type)}")
                 value = convert(value, node.type, target.name, at)
+            is_from_old := is_collection(value.type) and is_old(node.parts[1])
             store(target.name, value, at)
+            if is_from_old: scope.holds_old[target.name] = true
             teach(node.parts[1], value.type, type_now(target.name), at)
             return
         if node.type != "": mistake(at, "\"{target.name}\" already has a type in its model")
@@ -3445,6 +3449,15 @@ model Compiler:
         if quickens and node.kind in ["index", "field"]:
             mistake(at, "cannot work out what this list or map holds; write the type where it is made, as in groups: \{text: [int]} = \{}")
 
+    # Whether this can be a list or map that is somewhere else as well. empty() = [] gives a new one each time, so one
+    # that becomes a list of text says nothing about the next.
+    is_old(node: Node): bool =
+        if node.kind == "if": return [node.body, node.other].any(branch => branch and branch[-1].kind == "do" and is_old(branch[-1].parts[0]))
+        if node.kind == "name": return is_field(node.name) or node.name not in scope.locals or node.name in scope.holds_old
+        if node.kind == "method" and node.name in ["get", "where", "sort", "reverse", "copy"]: return true
+        if node.kind in ["call", "method"]: return last_called.any(it.name == node.name and it.gives_old)
+        node.kind in ["index", "field"]
+
     # What is put into a list or map tells us more about the type of the variable that holds it.
     refine(node: Node, type) =
         if node.kind == "if":
@@ -3461,7 +3474,7 @@ model Compiler:
         if node.kind in ["call", "method"]:
             for instance in last_called:
                 better := join_types(instance.result, type)
-                if instance.name == node.name and is_open_type(instance.result) and better != "": instance.result = better
+                if instance.gives_old and instance.name == node.name and is_open_type(instance.result) and better != "": instance.result = better
             return
         fields := open_field(node)
         if fields:
@@ -3656,6 +3669,7 @@ model Compiler:
             else:
                 store(name, loop.values[j], at)
                 # for xs in rows, or for key, xs in groups: xs.add(1) tells what rows or groups holds
+                scope.holds_old[name] = true
                 learned := type_now(name)
                 if j == node.names.length - 1 and is_collection(loop.values[j].type) and is_open_type(loop.values[j].type) and not is_open_type(learned):
                     if is_list(given.type): refine(items, "[{learned}]")
@@ -3814,9 +3828,15 @@ model Compiler:
         value := expression(node.parts[0], scope.result)
         needs_value(value, node.line)
         scope.is_firm = true
-        teach(node.parts[0], value.type, scope.result, node.line)
+        gives_back(node.parts[0], value, node.line)
         give(as_written(node.parts[0], value))
         true
+
+    # Notes whether the function gives a list or map that is somewhere else as well, which then learns what it holds
+    gives_back(node: Node, value: Value, at) =
+        if not is_collection(value.type): return
+        if scope.version in instances and is_old(node): instances[scope.version].gives_old = true
+        teach(node, value.type, scope.result, at)
 
     # The name of the function being compiled, as in the program
     shown_name() = scope.function.split(" in ")[0]
@@ -3853,7 +3873,7 @@ model Compiler:
         value := expression(inner, if tail: scope.result else: UNKNOWN)
         if tail and value.type != "Nothing":
             if not (inner.kind in ["call", "method", "apply", "impossible"]) or value.type == "Response": scope.is_firm = true
-            teach(inner, value.type, scope.result, node.line)
+            gives_back(inner, value, node.line)
             give(as_written(inner, value))
             return true
         if not tail and not (inner.kind in ["call", "method", "apply", "impossible"]):
@@ -4409,6 +4429,7 @@ model Compiler:
             scope.locals[name] = true
             scope.defined[name] = true
             scope.types[name] = join_types(scope.types.get(name, UNKNOWN), types[j])
+            scope.holds_old[name] = true
             # a whole-number input that later becomes a decimal is converted here
             input := ranged(Value(types[j], "%\"p_{name}\""), "{full_name} <{j}")
             note(range_name(name), input)

@@ -78,6 +78,28 @@ new := fresh()
 new.add(2.5)
 print(new)
 
+# a function that makes a new one each time can be used for different types, one that gives an old one cannot
+words := fresh()
+words.add("w")
+print(words)
+made(kind) =
+    part := []
+    part
+numbers := made(1)
+numbers.add(1)
+letters := made(1)
+letters.add("l")
+print(numbers, letters)
+stored := {}
+stored["a"] = []
+through(key) =
+    if key not in stored: return []
+    part := stored[key]
+    part
+first := through("a")
+first.add("deep")
+print(stored)
+
 back := index["a"]
 for i, x in back:
     if x != "item {i}": print("different")
