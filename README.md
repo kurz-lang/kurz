@@ -103,7 +103,6 @@ We [tested](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-prog
 | [kurz](https://github.com/kurz-lang/kurz) | This one: the compiler, the standard library, the tests and the documentation |
 | **Libraries** | |
 | [libraries](https://github.com/kurz-lang/libraries) | The official libraries (window, sound, images and statistics), the list of all that `kurz install` knows, and how to add yours |
-| [kurz-statistics](https://github.com/kurz-lang/kurz-statistics) | A template for a library of your own |
 | **Editors and tools** | |
 | [vscode-kurz](https://github.com/kurz-lang/vscode-kurz) | The VS Code extension |
 | [kurz.nvim](https://github.com/kurz-lang/kurz.nvim) | The Neovim plugin |

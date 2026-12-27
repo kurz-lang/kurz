@@ -6063,22 +6063,26 @@ save_packages(folder, packages: [Package]) =
     for package in packages.sort(.name): lines.add("{package.name} {package.source} {package.version}")
     write("{folder}packages.txt", "{lines.join("\n")}\n")
 
+# Without the work that git does in the background after a download: it could still use the folder when that is moved.
+run_git(command: [text]) =
+    full := ["git", "-c", "maintenance.auto=false", "-c", "gc.auto=0"]
+    full.add_all(command)
+    run_with_files(full, "", "{home()}/cache/git.txt")
+
 # Runs git and gives back what it showed. If git fails, so does Kurz, saying what it could not do.
 git(command: [text], what) =
     make_folder("{home()}/cache")
     shown := "{home()}/cache/git.txt"
-    full := ["git"]
-    full.add_all(command)
-    code := run_with_files(full, "", shown)
+    code := run_git(command)
     output := if file_exists(shown): read(shown).trim() else: ""
     if code == -1: exit("Packages are downloaded with git, which is not on this computer. Get it from https://git-scm.com, then try again.")
     if code != 0: exit("could not {what}:\n{output}")
     output
 
-# On Windows a virus scanner can hold new files for a moment, so removing and moving are tried again.
+# On Windows a virus scanner can hold new files for a moment, so removing and moving are tried again for up to a minute.
 remove_folder(place) =
     command := if system_name() == "windows": ["cmd", "/c", "rmdir", "/s", "/q", place.replace("/", "\\")] else: ["rm", "-rf", place]
-    for attempt in 1..40:
+    for attempt in 1..240:
         if has_folder(place) == 0: return
         code := run_with_files(command, "", "{home()}/cache/git.txt")
         if has_folder(place) == 0: return
@@ -6086,7 +6090,7 @@ remove_folder(place) =
     exit("could not remove the folder {place}; another program may be using it")
 
 move_folder(from_place, to_place) =
-    for attempt in 1..40:
+    for attempt in 1..240:
         if move_file(from_place, to_place): return
         pause_for(250)
     exit("could not move {from_place} to {to_place}; another program may be using it")
@@ -6193,7 +6197,7 @@ download_folder(packages, name, source, address, folder, version) =
     write("{new}/.git/info/sparse-checkout", "/{folder}/\n")
     exact := ""
     # git stops if none of the files that are wanted exist
-    code := run_with_files(["git", "-C", new, "checkout", "-q", if version == "": "HEAD" else: version], "", "{home()}/cache/git.txt")
+    code := run_git(["-C", new, "checkout", "-q", if version == "": "HEAD" else: version])
     if code == 0: exact = git(["-C", new, "log", "-1", "--format=%H", "--", folder], "read the version of {name}")
     else if version != "": output = git(["-C", new, "rev-parse", "-q", "--verify", "{version}^\{commit\}"], "find the version {version} of {name}")
     if not file_exists("{new}/{folder}/{name}.kurz"):
