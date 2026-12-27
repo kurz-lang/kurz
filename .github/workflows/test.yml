@@ -21,6 +21,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: setup.cmd
+      - name: Add Kurz to the PATH
+        if: runner.os != 'Windows'
+        run: |
+          # The setup asks only in a terminal, so this makes one
+          export HOME="$RUNNER_TEMP/home" SHELL=/bin/bash CI=
+          mkdir -p "$HOME"
+          { sleep 3; echo y; sleep 2; } | python3 -c 'import pty; pty.spawn(["./setup.sh"])'
+          cat "$HOME"/.bashrc "$HOME"/.profile 2>/dev/null | grep "$PWD"
+          { sleep 3; echo y; } | python3 -c 'import pty; pty.spawn(["./setup.sh"])' > again.txt
+          if grep "y/n" again.txt; then echo "::error::setup asked again"; exit 1; fi
+          rm again.txt
+          file="$PWD/tests/programs/primes.kurz"
+          cd "$HOME" && for f in .bashrc .profile; do [ ! -f "$f" ] || . "./$f"; done
+          kurz run "$file" | tail -1
       - name: Run a program without Clang
         shell: bash
         run: |

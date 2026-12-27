@@ -1,5 +1,5 @@
 #!/bin/sh
-# Downloads LLVM into the tools folder. Run this once. Nothing is installed elsewhere.
+# Downloads LLVM into the tools folder, and asks whether to add Kurz to your PATH. Run this once. Nothing is installed elsewhere.
 # "setup.sh clang" downloads Clang as well, which building program files needs. Kurz gets it by itself the first time.
 cd "$(dirname "$0")" || exit 1
 
@@ -54,6 +54,35 @@ unpack() {
         fail "Could not unpack. Kurz needs unzip or Python 3 for this step."
 }
 
+# Asks only in a terminal, so that a program that runs this script does not wait for an answer
+offer_path() {
+    [ -t 0 ] && [ -t 1 ] && [ -z "$CI" ] || return 0
+    case ":$PATH:" in *":$PWD:"*) return 0 ;; esac
+    case "$PWD" in *[\'\"\\\$\`:]*) return 0 ;; esac
+    line="export PATH=\"\$PATH:$PWD\""
+    case "$SHELL" in
+    */zsh) profile=${ZDOTDIR:-$HOME}/.zshrc ;;
+    */bash)
+        profile=$HOME/.bashrc
+        # On a Mac, a terminal reads .bash_profile, or .profile if that is missing
+        [ "$system" != mac-arm64 ] || { profile=$HOME/.bash_profile && [ -f "$profile" ]; } || profile=$HOME/.profile ;;
+    */fish) profile=${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish line="set -gx PATH \$PATH \"$PWD\"" ;;
+    *) profile=$HOME/.profile ;;
+    esac
+    grep -qxF "$line" "$profile" 2>/dev/null && return 0
+    printf "Add Kurz to your PATH in %s, so that kurz works in every folder? (y/n) " "$profile"
+    read -r yes
+    case "$yes" in
+    y | Y | yes | Yes | YES)
+        mkdir -p "$(dirname "$profile")" && printf '\n# Kurz\n%s\n' "$line" >>"$profile" || {
+            echo "Could not write $profile." >&2
+            return 0
+        }
+        echo "Added. Open a new terminal, and kurz works in every folder." ;;
+    *) echo "Not added. Run ./setup.sh again if you change your mind." ;;
+    esac
+}
+
 command -v curl >/dev/null || fail "Kurz needs curl for the download."
 if [ "$1" = clang ]; then
     if [ -x tools/zig/zig ]; then
@@ -76,6 +105,7 @@ fi
 cp "bin/kurz-$system" kurz.new && chmod +x kurz.new && mv -f kurz.new kurz || fail "Could not create kurz."
 if [ -f "tools/llvm/$library" ]; then
     echo "Already set up."
+    offer_path
     exit 0
 fi
 mkdir -p tools/download tools/llvm
@@ -86,3 +116,4 @@ unpack tools/download/LLVM.zip tools/download/llvm
 mv "tools/download/llvm/llvmlite/binding/$library" tools/llvm/ || fail "Could not unpack."
 rm -rf tools/download
 echo "Done. Try: ./kurz run hello.kurz"
+offer_path

@@ -45,7 +45,7 @@ In Neovim, the plugin [kurz.nvim](https://github.com/kurz-lang/kurz.nvim) does t
 
 Without either:
 
-The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs and building program files needs (Kurz has its own linker for Windows, Linux and Macs with Apple chips). Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, the first time. Nothing is installed outside the Kurz folder.
+The setup downloads LLVM, about 45 MB (60 MB on Linux), which is all that running programs and building program files needs (Kurz has its own linker for Windows, Linux and Macs with Apple chips). Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, the first time. Nothing is installed outside the Kurz folder. At the end, the setup asks whether to add that folder to your PATH, the list of folders where your system looks for programs.
 
 **Windows** (64-bit Intel or AMD):
 
@@ -64,6 +64,8 @@ cd kurz
 ./setup.sh
 ./kurz run hello.kurz
 ```
+
+If you answered yes, open a new terminal, and `kurz` works in every folder. If you answered no, write `.\kurz` on Windows or `./kurz` on Linux and Mac, inside the Kurz folder; running the setup again asks again.
 
 | Command | What it does |
 |---|---|

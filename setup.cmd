@@ -1,5 +1,5 @@
 @echo off
-rem Downloads LLVM into the tools folder. Run this once. Nothing is installed elsewhere.
+rem Downloads LLVM into the tools folder, and asks whether to add Kurz to your PATH. Run this once. Nothing is installed elsewhere.
 rem "setup.cmd clang" downloads Clang as well, which building program files needs. Kurz gets it by itself the first time.
 setlocal
 cd /d "%~dp0"
@@ -12,7 +12,7 @@ if /i "%~1"=="clang" goto clang
 
 if exist tools\llvm\llvmlite.dll (
     echo Already set up.
-    exit /b 0
+    goto path
 )
 call :get llvm %LLVM% %LLVM_SUM% "LLVM, about 45 MB" || goto failed
 echo Unpacking...
@@ -22,6 +22,23 @@ mkdir tools\llvm || goto failed
 "%SYS%\tar.exe" -xf tools\download\llvm.zip -C tools\llvm --strip-components 2 llvmlite/binding/llvmlite.dll || goto failed
 rmdir /s /q tools\download
 echo Done. Try: .\kurz run hello.kurz
+
+rem Asks only in a terminal, so that a program that runs this script does not wait for an answer
+:path
+set KURZ_HOME=%CD%
+set ASK=$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true);
+set ASK=%ASK% $old = [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames');
+set ASK=%ASK% $all = $old + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine');
+set ASK=%ASK% $have = [Environment]::ExpandEnvironmentVariables($all).Split(';').Trim().TrimEnd('\');
+set ASK=%ASK% if ($have -contains $env:KURZ_HOME.TrimEnd('\')) { exit };
+set ASK=%ASK% if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or $env:CI) { exit };
+set ASK=%ASK% $yes = Read-Host 'Add Kurz to your PATH, so that kurz works in every folder? (y/n)';
+set ASK=%ASK% if ($yes.Trim() -notin 'y', 'yes') { 'Not added. Run setup.cmd again if you change your mind.'; exit };
+set ASK=%ASK% $k.SetValue('Path', ($old.TrimEnd(';') + ';' + $env:KURZ_HOME).TrimStart(';'), 'ExpandString');
+rem Setting any variable tells Windows that the list has changed
+set ASK=%ASK% [Environment]::SetEnvironmentVariable('KURZ_SETUP', $null, 'User');
+set ASK=%ASK% 'Added. Open a new terminal, and kurz works in every folder.'
+"%SYS%\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "%ASK%"
 exit /b 0
 
 :clang

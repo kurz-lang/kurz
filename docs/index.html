@@ -191,7 +191,8 @@ cd kurz
 cd kurz
 ./setup.sh
 ./kurz run hello.kurz</pre>
-<p>The setup script downloads LLVM, about 45 MB (60 MB on Linux), into the <code>tools</code> folder. That is all that running programs needs, and building program files too: Kurz has its own linker for Windows, Linux and Macs with Apple chips. Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, by itself the first time. Nothing is installed anywhere else. The rest of this page shows the Windows commands; on Linux and Mac, write <code>./kurz</code> instead of <code>.\kurz</code>.</p>
+<p>The setup script downloads LLVM, about 45 MB (60 MB on Linux), into the <code>tools</code> folder. That is all that running programs needs, and building program files too: Kurz has its own linker for Windows, Linux and Macs with Apple chips. Only a build for another system, on an Intel Mac, or of a program with its own C files downloads Clang, about 100 MB, by itself the first time. Nothing is installed anywhere else.</p>
+<p>At the end, the script asks whether to add Kurz to your PATH, the list of folders where your system looks for programs. If you answer yes, open a new terminal, and <code>kurz</code> works in every folder. Otherwise it only works inside the Kurz folder, as <code>.\kurz</code> on Windows and <code>./kurz</code> on Linux and Mac; running the script again asks again. The rest of this page shows <code>.\kurz</code>.</p>
 <div class="scroll"><table>
 <tr><th>Command</th><th>What it does</th></tr>
 <tr><td><code>.\kurz run game.kurz</code></td><td>Runs the program straight from memory, without creating a program file. Anything after the file name is passed to your program</td></tr>
@@ -1446,7 +1447,7 @@ no: "2.5" is not a whole number</pre>
 <tr><td><code>compiler/link.c</code></td><td>Kurz's own linker: makes program files for Windows, Linux and Macs with Apple chips without Clang</td></tr>
 <tr><td><code>compiler/runtime.c</code></td><td>C support code for arithmetic, text, lists, maps, memory, files, errors, JSON, tables and the web</td></tr>
 <tr><td><code>compiler/support/</code></td><td><code>runtime.c</code> translated to LLVM code for each system, so that running programs needs no Clang</td></tr>
-<tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Download LLVM. With <code>clang</code> after them, they download Clang, which only builds for other systems, on Intel Macs and of programs with their own C files need</td></tr>
+<tr><td><code>setup.cmd</code>, <code>setup.sh</code></td><td>Download LLVM and ask whether to add Kurz to your PATH. With <code>clang</code> after them, they download Clang, which only builds for other systems, on Intel Macs and of programs with their own C files need</td></tr>
 <tr><td><code>docs/llms.txt</code>, <code>docs/llms-web.txt</code>, <code>docs/llms-full.txt</code></td><td>The language in one short file for AI, what it needs for JSON, databases and the web, and all of it</td></tr>
 <tr><td><code>mcp.kurz</code></td><td>Lets AI tools search that file</td></tr>
 <tr><td><code>docs/</code></td><td>This page and the guides for AI</td></tr>
