@@ -720,6 +720,9 @@ static inline void copy_short(char *to, const char *from, size_t size) {
 __attribute__((always_inline)) static inline void *exact_object(size_t size, bool pointers) {
     if (allocated > next_collection) collect();
     if (size > SMALL) {
+        /* A large object counts before it is there, so that it can take the place of one that is not used any more. Not if
+           there is little to find yet: then a program with a few very large objects would only search. */
+        if (allocated + size > next_collection && allocated > next_collection / 2) collect();
         allocated += size;
         return large_object(size, pointers);
     }
@@ -1196,12 +1199,11 @@ Text rt_pad(Text text, int64_t width, int64_t side) {
     return result;
 }
 
-/* One text from several pieces. kinds has a letter for each: t for text, i for int, f for float. */
-Text rt_build(int64_t count, Text kinds, int64_t *pieces) {
-    char small[512];
+/* For rt_build, when the text may not fit into its buffer: measures the pieces first */
+__attribute__((noinline)) static Text build_long(int64_t count, Text kinds, int64_t *pieces) {
     size_t size = 1;
     for (int64_t i = 0; i < count; i++) size += kinds[i] == 't' ? short_length((Text)pieces[i]) : 40;
-    char *result = size <= sizeof small ? small : rt_alloc(size, false), *end = result;
+    char *result = rt_alloc(size, false), *end = result;
     for (int64_t i = 0; i < count; i++) {
         if (kinds[i] == 'i') {
             end += write_int(end, pieces[i]);
@@ -1215,7 +1217,37 @@ Text rt_build(int64_t count, Text kinds, int64_t *pieces) {
         }
     }
     *end = '\0';
-    return result == small ? copy_part(small, end - small) : result;
+    return result;
+}
+
+/* One text from several pieces. kinds has a letter for each: t for text, i for int, f for float. Most pieces have only a
+   few letters, so they are not measured first. */
+Text rt_build(int64_t count, Text kinds, int64_t *pieces) {
+    char small[512], *end = small, *full = small + sizeof small - 40; /* a number needs less than 40 */
+    for (int64_t i = 0; i < count; i++) {
+        if (end >= full) return build_long(count, kinds, pieces);
+        if (kinds[i] == 'i') {
+            end += write_int(end, pieces[i]);
+        } else if (kinds[i] == 'f') {
+            double x;
+            memcpy(&x, &pieces[i], 8);
+            write_dec(end, 40, x);
+            end += strlen(end);
+        } else {
+            Text piece = (Text)pieces[i];
+            size_t size = 0;
+            for (; size < 16 && piece[size]; size++) end[size] = piece[size];
+            if (size == 16) {
+                size_t rest = strlen(piece + 16);
+                if (rest >= (size_t)(full - end)) return build_long(count, kinds, pieces);
+                memcpy(end + 16, piece + 16, rest);
+                size += rest;
+            }
+            end += size;
+        }
+    }
+    *end = '\0';
+    return copy_part(small, (size_t)(end - small));
 }
 
 Text rt_repeat(Text text, int64_t times) {

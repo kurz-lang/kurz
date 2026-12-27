@@ -1,0 +1,31 @@
+# Texts built from pieces of every length, next to the same text made in another way
+
+join_all(pieces: [text]) = pieces.join("")
+
+wrong := 0
+count := 0
+letters := "abcdefghijklmnopqrstuvwxyz".repeat(60)
+for size in 0..40:
+    for other in [0, 1, 7, 8, 15, 16, 17, 31]:
+        a := letters[..<size]
+        b := letters[3..<3 + other]
+        n := size * 1001 - 20000
+        if "{a}{b}{n}|{a}" != join_all([a, b, text(n), "|", a]): wrong += 1
+        if a + "-" + b + "-" + "{n}" != join_all([a, "-", b, "-", text(n)]): wrong += 1
+        count += 2
+
+# around the size where the text is measured first
+for size in 440..530:
+    long := letters[..<size]
+    half := letters[..<size // 2]
+    if "<{long}{7}>" != join_all(["<", long, "7", ">"]): wrong += 1
+    if "{half}{half}{size}" != join_all([half, half, text(size)]): wrong += 1
+    if "{half}é{half}{1.5}{size}" != join_all([half, "é", half, "1.5", text(size)]): wrong += 1
+    if "{long}{long}{long}".length != size * 3: wrong += 1
+    count += 4
+
+many := (1..30).map(9223372036854775807 - it)
+line := "{many[0]} {many[1]} {many[2]} {many[3]} {many[4]} {many[5]} {many[6]} {many[7]} {many[8]} {many[9]} {many[10]} {many[11]} {many[12]} {many[13]} {many[14]} {many[15]} {many[16]} {many[17]} {many[18]} {many[19]} {many[20]} {many[21]} {many[22]} {many[23]} {many[24]} {many[25]} {many[26]} {many[27]} {many[28]} {many[29]}"
+if line != many.map("{it}").join(" "): wrong += 1
+print("{count + 1} texts, {wrong} wrong")
+print("{""}{""}|{-5}{0.1 + 0.2}{12345678.25}|{true}")
