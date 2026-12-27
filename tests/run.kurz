@@ -224,7 +224,9 @@ if PART == PARTS:
     for turn in 1..3:
         run_with_files(in_folder("{root}/left", "{program} install ../many//greet | (cd ../right && {program} install ../many//shout)"), "", OUTPUT)
         both := [read("{root}/left/packages.txt"), read("{root}/right/packages.txt")]
-        expect("two projects at the same time", "{both[0].has("greet ../many//greet {newest}")} {both[1].has("shout ../many//shout {changed}")}", "true true")
+        # what they said is only shown if one of them failed
+        said := if both[0].has("greet ") and both[1].has("shout "): "" else: " {read(OUTPUT)}"
+        expect("two projects at the same time", "{both[0].has("greet ../many//greet {newest}")} {both[1].has("shout ../many//shout {changed}")}{said}", "true true")
     expect("kurz install of a built-in part", shown_by([COMPILER, "install", "json"], "").split(":")[0], "\"json\" is built into Kurz, with no install or use line")
     print("Packages work")
 
