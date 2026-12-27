@@ -838,11 +838,16 @@ static inline size_t short_length(Text text) {
     return start.length < 8 ? 8 + start.length : 16 + strlen(text + 16);
 }
 
-/* Copies a text without its end mark. Gives back where the next one goes. */
+/* Copies a text without its end mark. Gives back where the next one goes. Often it is a single comma, and then this is
+   faster than finding the length with short_length first. */
 static inline char *put_short(char *to, Text text) {
-    size_t size = short_length(text);
-    copy_short(to, text, size);
-    return to + size;
+    for (size_t i = 0; i < 16; i++) {
+        if (!text[i]) return to + i;
+        to[i] = text[i];
+    }
+    size_t rest = strlen(text + 16);
+    memcpy(to + 16, text + 16, rest);
+    return to + 16 + rest;
 }
 
 Text rt_join(Text a, Text b) {
@@ -882,6 +887,21 @@ static inline void forget(Text text) {
     if (place->text == text) place->text = NULL;
 }
 
+/* rt_grow_text for more than one letter, or without room. It stays a call: as a part of a program's main function it made
+   loops there slower that have nothing to do with text. */
+__attribute__((noinline)) static void grow_far(Text *variable, Text text, Text more, int64_t *length, int64_t *room) {
+    int64_t used = *length;
+    size_t added = short_length(more);
+    if (__builtin_expect(used < 0 || used + (int64_t)added > *room, false)) {
+        extend_far(variable, text, more, added, length, room);
+        return;
+    }
+    char *end = (char *)text + used;
+    copy_short(end, more, added);
+    end[added] = '\0';
+    *length = used + (int64_t)added;
+}
+
 /* text += more, for a variable that is the only one with this text: more goes behind it if there is room. length: how
    many bytes the text has, or -1 if something else can have it too, so that it has to stay as it is. room: how many it
    can have where it is, once length is known. */
@@ -895,15 +915,7 @@ void rt_grow_text(Text *variable, Text text, Text more, int64_t *length, int64_t
         *length = used + 1;
         return;
     }
-    size_t added = short_length(more);
-    if (__builtin_expect(used < 0 || used + (int64_t)added > *room, false)) {
-        extend_far(variable, text, more, added, length, room);
-        return;
-    }
-    char *end = (char *)text + used;
-    copy_short(end, more, added);
-    end[added] = '\0';
-    *length = used + (int64_t)added;
+    grow_far(variable, text, more, length, room);
 }
 
 /* The result may not be changed: a single letter is the one that all share. */
