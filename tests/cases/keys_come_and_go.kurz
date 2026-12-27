@@ -1,0 +1,69 @@
+# Maps that get and lose keys all the time, compared with a plain list of keys
+
+next_random(seed) = (seed * 1103515245 + 12345) % 2147483648
+
+check_numbers(rounds, spread) =
+    seed := 7
+    held: {int: int} = {}
+    order: [int] = []
+    for i in 0..<rounds:
+        seed = next_random(seed)
+        key := (seed // 65536) % spread
+        if (seed // 7) % 5 < 2:
+            held.remove(key)
+            order = order.where(it != key)
+        else:
+            if key not in held: order.add(key)
+            held[key] = i
+    good := held.keys() == order
+    for key in 0..<spread:
+        if (key in held) != (key in order): good = false
+    "{good} {held.length} {held.values().sum()}"
+
+check_texts(rounds, spread) =
+    seed := 11
+    held: {text: int} = {}
+    order: [text] = []
+    for i in 0..<rounds:
+        seed = next_random(seed)
+        key := "key {(seed // 65536) % spread}"
+        if (seed // 7) % 5 < 2:
+            held.remove(key)
+            order = order.where(it != key)
+        else:
+            if key not in held: order.add(key)
+            held[key] = i
+    good := held.keys() == order
+    for key in 0..<spread:
+        if ("key {key}" in held) != ("key {key}" in order): good = false
+    "{good} {held.length} {held.values().sum()}"
+
+# Adds keys and takes them away again in the other order, as a search through all ways does
+deep(held: {(int, int): bool}, depth): int =
+    if depth == 0: return 1
+    ways := 0
+    for side in 0..2:
+        spot := (depth, side * depth)
+        if spot in held: continue
+        held[spot] = true
+        ways += deep(held, depth - 1)
+        held.remove(spot)
+    ways
+
+print(check_numbers(3000, 40))
+print(check_numbers(3000, 300))
+print(check_texts(3000, 40))
+print(check_texts(3000, 300))
+print(deep({}, 7))
+queue: {int: int} = {}
+for i in 0..<5000:
+    queue[i] = i
+    if i >= 20: queue.remove(i - 20)
+print("{queue.length} {queue.keys()[0]} {queue.values().sum()}")
+changing := {1 = "a", 2 = "b"}
+for i in 3..60: changing[i] = "{i}"
+seen := 0
+for key in changing.keys():
+    if key % 2 == 0: changing.remove(key)
+    seen += 1
+print("{seen} {changing.length} {changing.keys()[..<4]}")

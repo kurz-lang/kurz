@@ -1,0 +1,116 @@
+# Lists of text that are only added to and joined need no list, nor does the join of a map or an empty list that is only looked at
+
+spaced(words: [text]) =
+    parts := []
+    for word in words: parts.add(word)
+    parts.join(", ")
+
+twice(n) =
+    parts: [text] := []
+    for i in 0..<n: parts.add("{i}")
+    first := parts.join("-")
+    parts.add("end")
+    "{first} | {parts.join("-")} | {first}"
+
+lines_of(rows, width) =
+    result := []
+    line := []
+    for i in 0..<rows * width:
+        line.add("{i}:{i * i}")
+        if (i + 1) % width == 0:
+            result.add(line.join(" "))
+            line = []
+    result.join("\n")
+
+kept(n) =
+    parts := []
+    for i in 0..<n: parts.add("item {i}")
+    "{parts.length} {parts.join(",")}"
+
+in_try(words: [text]) =
+    parts := []
+    try:
+        for word in words:
+            if word == "bad": check(false, "bad word")
+            parts.add(word)
+    catch problem: parts.add("({problem})")
+    parts.join(" ")
+
+show(all: [text]) = print("[{all.join("|")}]")
+
+print("<{spaced([])}>")
+print("<{spaced([""])}>")
+print("<{spaced(["", ""])}>")
+print("<{spaced(["one"])}>")
+print("<{spaced(["é", "", "日本", "x"])}>")
+print(twice(0))
+print(twice(3))
+long := twice(200)
+print("{long.length} {long.ends_with("199")}")
+print(lines_of(3, 4))
+print(kept(3))
+print(in_try(["a", "b"]))
+print(in_try(["a", "bad", "c"]))
+
+letters := []
+for letter in "hello, wörld": letters.add(letter)
+print(letters.join(""))
+print("{letters.length} {letters[8]} {letters.reverse().join("")}")
+letters.add("long one")
+print(letters)
+
+plain := []
+for letter in "abcdefgh": plain.add(letter)
+plain[2] = "changed"
+plain.insert(0, "z")
+print(plain)
+
+numbers := [3, 1, 2]
+print(numbers.map(it * 2).join(", "))
+print(numbers.map(x => "<{x}>").join(""))
+print(numbers.map(x => x / 2).join(" "))
+print(numbers.map(x => x > 1).join(" "))
+print((1..5).map("{it}{it}").join("+"))
+print("abc".map(it.upper()).join("."))
+print({a = 1, b = 2}.keys().map("{it}!").join(" "))
+empty: [int] := []
+print("<{empty.map("{it}").join(", ")}>")
+print(numbers.map(x => (1..x).map("{it}").join("")).join("/"))
+print(numbers.map("{it}").join(", ").length)
+rows := [["a", "b"], ["c"], []]
+print(rows.map(it.join("")).join(";"))
+show(numbers.map("{it}"))
+total := ""
+for i in 0..<300: total += numbers.map(x => x * i).join(" ")
+print(total.length)
+
+# groups.get(key, []) makes no list when it is only looked at, but one that is kept must be a new one each time
+groups := {}
+groups["a"].add("x")
+groups["a"].add("y")
+found := 0
+for key in ["a", "b"]:
+    for item in groups.get(key, []): found += 1
+    print(groups.get(key, []).join("+"), groups.get(key, []).map(it.length).sum(), groups.get(key, []).any(it == "y"))
+mine := groups.get("b", [])
+mine.add("mine")
+yours := groups.get("b", [])
+yours.add("yours")
+print(found, mine, yours, groups)
+for item in groups.get("c", []).where(it != "x"): print("never {item}")
+many: {int: [float]} = {}
+for value in many.get(3, []): print("never {value}")
+print(many.get(3, []).map(it * 2), many)
+
+# "{x}" and text(x) as pieces
+digits(n) =
+    parts := []
+    for i in 0..<n:
+        parts.add(text(i))
+        parts.add("{i * 2}")
+        parts.add("{i / 4}")
+        parts.add(text(i > 1))
+        parts.add("{i:03}")
+    parts.join(" ")
+print(digits(3))
+print((0..5).map(text).join(","), [1.5, 2.0].map(text(it)).join(","), [[1, 2], [3]].map("{it}").join(";"))

@@ -270,3 +270,5 @@ capitals
 long_texts
 low_bits
 exact_time
+pieces
+keys_come_and_go

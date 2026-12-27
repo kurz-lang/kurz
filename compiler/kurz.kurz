@@ -1987,6 +1987,7 @@ power_of_two(code: text) =
     if rest == 1: power else: -1
 
 # How runtime.c keeps the items of a list: decimals, addresses, whole numbers, or true and false
+FIRST_ITEMS :: 4                                   # a new list that will get items has room for these beside it; also in runtime.c
 list_kind(type) = if type == "float": 0 else: if type == "int": 2 else: if type == "bool": 3 else: 1
 
 # The functions of runtime.c that know the type of a list's items: rt_get_int, rt_item_text ...
@@ -2122,7 +2123,7 @@ model Place:
     position: Value = Value("int", "0")
 
 # Support code that changes no list and keeps nothing
-PLAIN_CALLS := ["rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
+PLAIN_CALLS := ["rt_next_piece", "rt_grow_text", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
 
 # What a loop does with one list, which is the same one the whole time
 model QuickList:
@@ -2391,6 +2392,8 @@ model Scope:
     line_code: text = ""                           # in the standard library: the line it was called from, %kurz.line
     written: text = ""                             # the result type that is written after the inputs, or ""
     is_firm: bool = false                          # whether it gives a value with return, or one that is not from a call
+    pieces: {text: text} = {}                      # see lists_of_pieces
+    begun: {text: bool} = {}                       # those that have their variables
 
 # One version of a function, for one set of input types
 model Instance:
@@ -2612,6 +2615,37 @@ find_assigned(body: [Node], names: {text: bool}) =
             find_assigned(node.parts[0].body, names)
             find_assigned(node.parts[0].other, names)
 
+# The lists of text that are only added to and joined, and what goes between their items: parts := [], parts.add(x) and
+# parts.join(", "). See rt_next_piece in runtime.c.
+lists_of_pieces(body: [Node]): {text: text} =
+    joined: {text: text} = {}
+    others: {text: bool} = {}
+    find_pieces(body, joined, others)
+    for name in others.keys(): joined.remove(name)
+    joined
+
+find_pieces(nodes: [Node], joined: {text: text}, others: {text: bool}) =
+    for node in nodes:
+        if node.kind == "lambda" or node.kind == "try": find_names([node], others)
+        else if node.kind == "set" and node.type in ["", "[text]"] and not node.flag and node.parts[0].kind == "name" and node.parts[1].kind == "list" and not node.parts[1].parts: continue
+        else if node.kind == "do" and node.parts[0].kind == "method" and node.parts[0].name == "add" and node.parts[0].parts[0].kind == "name" and node.parts[0].body.length == 1:
+            find_pieces(node.parts[0].body, joined, others)
+        else if node.kind == "method" and node.name == "join" and node.parts[0].kind == "name" and node.body.length == 1 and is_written_text(node.body[0]):
+            name := node.parts[0].name
+            between := plain_text(node.body[0])
+            if joined.get(name, between) != between: others[name] = true
+            joined[name] = between
+        else:
+            if node.kind in ["name", "call", "keep"]: others[node.name] = true
+            for name in node.names: others[name] = true
+            find_pieces(node.parts, joined, others)
+            find_pieces(node.body, joined, others)
+            find_pieces(node.other, joined, others)
+
+# "..." without values in it
+is_written_text(node: Node) = node.kind == "text" and (not node.parts or node.parts.length == 1 and node.parts[0].kind == "plain")
+plain_text(node: Node) = if node.parts: node.parts[0].name else: ""
+
 main_scope(types: {text: text}) = Scope("", "", types, "Nothing")
 
 # Works out types by repeating the whole program until nothing changes, then keeps the LLVM code.
@@ -2630,6 +2664,9 @@ model Compiler:
     looking: bool = false                       # see look
     only_length: bool = false                   # only the length of the next where or join is needed: that takes no list or text
     peeking: bool = false                       # see peek
+    glue_text: text = ""                        # what join puts between the items of that map
+    filling: bool = false                       # whether the next empty list is for a variable, which will get items
+    joining: bool = false                       # whether join wants the text of a map at once, without a list
     plentiful: {text: bool} = {}                     # models, and whether there can be many of them; see starts_unused
     instances: {text: Instance} = {}
     done: {text: bool} = {}                     # instances compiled in this pass
@@ -2707,6 +2744,7 @@ model Compiler:
         for node in body.where(it.kind == "set" and it.name == "::" and it.type == "" and it.parts[0].kind == "name"):
             value := fixed_number(node.parts[1])
             if value.type != UNKNOWN: known_numbers[node.parts[0].name] = value
+        main_pieces := lists_of_pieces(body)
         before := ""
         after := "start"
         # When the types are known, a few more passes find out how large the whole numbers can be. The first of them starts
@@ -2734,6 +2772,8 @@ model Compiler:
             main = main_scope(main_types)
             scope = main
             find_assigned(body, main.locals)
+            for name, between in main_pieces:
+                if name not in shared and name not in read_by_functions: main.pieces[name] = between
             block(body, false)
             for j, test in tests:
                 instance := version(test, "test {j + 1}", [])
@@ -2959,9 +2999,13 @@ model Compiler:
         target := node.parts[0]
         if node.type != "": check_type(node.type, at)
         if target.kind == "name" and not is_field(target.name):
+            if has_pieces(target) and node.parts[1].kind == "list":
+                start_pieces(target.name)
+                return
             if node.type == "" and starts_with_itself(node.parts[1], target.name) and can_grow(target.name):
                 grow(target, node.parts[1])
                 return
+            filling = node.parts[1].kind == "list"
             value := expression(node.parts[1], if node.type != "": node.type else: type_now(target.name))
             needs_value(value, at)
             if node.type != "":
@@ -3038,7 +3082,54 @@ model Compiler:
                 change := if x.type == "int": "rt_grow_int(ptr {variable(target.name)}, ptr {old.code}, i64 {x.code}" else: "rt_grow_text(ptr {variable(target.name)}, ptr {old.code}, ptr {x.code}"
                 emit("call void @{change}, ptr {variable("{target.name} length")}, ptr {variable("{target.name} room")})")
 
+    # A list of text that needs no list: its pieces go into one text at once
+    has_pieces(node: Node) = node.kind == "name" and node.name in scope.pieces and type_now(node.name) == "[text]" and node.name not in scope.renamed
+
+    piece_place(name, what) = Value("text", variable("{name} {what}"))
+
+    start_pieces(name) =
+        if name not in scope.begun:
+            scope.begun[name] = true
+            scope.types["{name} pieces"] = "text"
+            for what in ["size", "space", "started"]: scope.types["{name} {what}"] = "int"
+            scope.slots.add("    store i64 -1, ptr {variable("{name} size")}")
+        call("Nothing", "rt_start_pieces", [piece_place(name, "pieces"), piece_place(name, "size"), piece_place(name, "started")])
+        scope.defined[name] = true
+
+    add_piece(source: Node, item: Node, at) =
+        values := piece_parts(item)
+        if values.length == 1:
+            type := if shown_part(item): "text" else: values[0].type
+            needs_value(values[0], at)
+            refine(source, "[{type}]")
+            if join_types("text", type) == "": mistake(at, "this list holds text, not {a(type)}")
+            if type != "text": return
+        name := source.name
+        write_piece([piece_place(name, "pieces"), piece_place(name, "size"), piece_place(name, "space"), piece_place(name, "started")], values, scope.pieces[name])
+
+    # places: of the text, its length, its room and whether it has a piece
+    write_piece(places: [Value], values: [Value], between) =
+        # without something in between, it makes no difference whether there is a piece already
+        if between != "": call("Nothing", "rt_next_piece", [places[0], constant(between), places[1], places[2], places[3]])
+        for x in values:
+            old := load("text", places[0].code)
+            call("Nothing", if x.type == "int": "rt_grow_int" else: "rt_grow_text", [places[0], old, x, places[1], places[2]])
+
     # What is added to a text that grows: one value, or the parts of "{x} {y}", which are texts and whole numbers
+    # The value that "{x}" or text(x) shows, as a list of one part, or none for anything else
+    shown_part(node: Node): [Node] =
+        if node.kind == "text" and node.parts.length == 1 and node.parts[0].kind != "plain": return node.parts
+        is_own := node.name in functions or node.name in scope.locals or node.name in scope.renamed or scope.owner != "" and node.name in models[scope.owner].methods
+        if node.kind == "call" and node.name == "text" and node.parts.length == 1 and not is_own: return [Node("show", node.line, "", [node.parts[0]])]
+        []
+
+    # The same for a piece of a text that is joined: a whole number goes into it without becoming a text of its own first
+    piece_parts(node: Node): [Value] =
+        shown := shown_part(node)
+        if not shown: return added_parts(node)
+        value := text_piece(shown[0])
+        [if value.type == "float": value_text(value, node.line) else: value]
+
     added_parts(node: Node): [Value] =
         if node.kind != "text" or node.parts.length < 2 or node.parts.length > 6: return [expression(node, UNKNOWN)]
         values: [Value] = []
@@ -3266,6 +3357,10 @@ model Compiler:
         looking = false
         value
 
+    # In groups.get(key, []) the empty list needs not be made, if the list is only looked at
+    only_looks(node: Node) =
+        if node.kind == "method" and node.name == "get" and node.body.length == 2 and node.body[1].kind == "list" and not node.body[1].parts: node.body[1].flag = true
+
     take(place: Place, at) =
         if place.where == "": unknown()
         else if place.where == "field":
@@ -3470,6 +3565,7 @@ model Compiler:
         # for line in data.lines(): one line at a time, so that no list of them is needed
         # and the same for the matches of a pattern
         if items.kind == "method" and items.name in ["lines", "find_all"]: items.flag = true
+        only_looks(items)
         given := if is_range: unknown() else: look(items)
         if is_list(given.type) and node.names.length == 2 and is_tuple(item_type(given.type)) and not node.names[1].starts_with(" "):
             mistake(at, "each item here is {a(item_type(given.type))}: write for ({node.names[0]}, {node.names[1]}) in ... to take it apart, or for {node.names[0]}, (a, b) in ... to count as well")
@@ -4240,6 +4336,8 @@ model Compiler:
             note(range_name(name), input)
             keep(convert(input, scope.types[name]), "%\"v_{name}\"")
             not_alone(name)
+        for name, between in lists_of_pieces(function.body):
+            if name in own_names and name in scope.locals and name not in names: scope.pieces[name] = between
         if not block(function.body, function.result != "Nothing"):
             if not (function.result in ["", "Nothing"]): mistake(function.line, "\"{shown_name()}\" must give {a(function.result)}, but it can end without giving a value")
             scope.returns.Nothing = true
@@ -4465,6 +4563,8 @@ model Compiler:
         mistake(node.line, "nothing is called \"{name}\"{hint_or_guess(NAME_HINTS, name, known)}")
 
     list_value(node: Node, wanted) =
+        is_filled := filling and not node.parts
+        filling = false
         type := if is_list(wanted): item_type(wanted) else: UNKNOWN
         values: [Value] = []
         for part in node.parts:
@@ -4475,7 +4575,7 @@ model Compiler:
             type = joined
             values.add(value)
         if type == NEVER: type = UNKNOWN
-        result := call("[{type}]", "rt_list", [whole(values.length), whole(list_kind(type))])
+        result := call("[{type}]", "rt_list", [whole(if is_filled: FIRST_ITEMS else: values.length), whole(list_kind(type))])
         for value in values: call("Nothing", adder(type), [result, to_item(convert(value, type))])
         result
 
@@ -4584,14 +4684,29 @@ model Compiler:
         source := node.parts[0]
         is_measured := only_length
         only_length = false
+        if name in ["map", "where", "any", "all", "sum", "count", "join"]: only_looks(source)
+        # items.map(...).join(", ") needs no list: map is then asked for a "joined" text
+        joins := joining and name == "map"
+        joining = false
+        if name == "add" and given.length == 1 and has_pieces(source) and source.name in scope.defined:
+            add_piece(source, given[0], at)
+            return nothing()
+        if name == "join" and given.length == 1 and has_pieces(source) and source.name in scope.defined:
+            return call("text", "rt_join_pieces", [piece_place(source.name, "pieces"), piece_place(source.name, "size"), whole(0)])
+        joining = name == "join" and not is_measured and source.kind == "method" and source.name == "map" and source.body.length == 1 and given.length == 1 and is_written_text(given[0])
+        if joining: glue_text = plain_text(given[0])
+        glue := glue_text
         if source.kind == "range" and name in ["map", "where", "any", "all", "sum"]:
-            return with_each(if is_measured: "where length" else: name, Value("[int]"), given, at, source)
+            return with_each(if is_measured: "where length" else: if joins: "join" else: name, Value("[int]"), given, at, source)
         # groups[key].add(word): a key that is not in the map yet starts with an empty list, as counts[word] += 1
         # starts from 0
         grows := name in ["add", "add_all", "insert", "heap_push"] and source.kind in ["index", "field"]
         owner := if grows: list_at(find_place(source), at) else if name in CHANGES or name in ["heap_push", "heap_pop"]: expression(source, UNKNOWN) else: look(source, given)
+        joining = false
+        glue_text = glue
         needs_value(owner, at)
         type := owner.type
+        if type == "joined": return Value("text", owner.code)
         if type == UNKNOWN or not_yet(type):
             values := given.map(x => expression(x, UNKNOWN))
             if grows and values.length > 0:
@@ -4625,7 +4740,7 @@ model Compiler:
             # word.any(it in "aeiou") goes through the characters, like a loop
             if name in ["map", "where", "any", "all", "count"]:
                 letters := call("[text]", "rt_characters", [owner])
-                return if name == "count": summary(name, letters, given, at, source) else: with_each(if is_measured: "where length" else: name, letters, given, at, source)
+                return if name == "count": summary(name, letters, given, at, source) else: with_each(if is_measured: "where length" else: if joins: "join" else: name, letters, given, at, source)
         else if is_list(type):
             # sort(-.total, .name): equal items keep their order, so sorting by the last key first gives the right one
             if name == "sort" and given.length == 0 and is_tuple(item_type(type)):
@@ -4634,7 +4749,7 @@ model Compiler:
             if name == "sort" and given.length > 1:
                 for key in given.reverse(): owner = with_each(name, owner, [key], at, UNKNOWN_NODE)
                 return owner
-            if name in ["map", "where", "any", "all", "sum", "sort"]: return with_each(if is_measured: "where length" else: name, owner, given, at, source)
+            if name in ["map", "where", "any", "all", "sum", "sort"]: return with_each(if is_measured: "where length" else: if joins: "join" else: name, owner, given, at, source)
             if is_measured and given.length == 1 and item_type(type) == "text":
                 between := check_inputs_of(name, [expression(given[0], UNKNOWN)], ["text"], at)[0]
                 return Value("length", call("int", "rt_join_length", [owner, between]).code)
@@ -4890,7 +5005,7 @@ model Compiler:
             return call(owner.type, "rt_map_sort", [owner, whole(if name == "top": 1 else: 0), kind, many])
         key := to_item(map_key(owner.type, expression(arguments[0], UNKNOWN), at))
         if name == "remove": return as_test(call("int", "rt_map_remove", [owner, key]))
-        other := expression(arguments[1], type)
+        other := if arguments[1].kind == "list" and arguments[1].flag and is_list(type): call(type, "rt_no_items", [whole(list_kind(type))]) else: expression(arguments[1], type)
         joined := join_types(type, other.type)
         if joined == "" or type != UNKNOWN and joined != type:
             mistake(at, "this map holds {a(type)}, so the other value cannot be {a(other.type)}")
@@ -4903,6 +5018,13 @@ model Compiler:
     with_each(name, owner: Value, arguments: [Node], at, source: Node) =
         is_length := name == "where length"
         if is_length: name = "where"
+        is_join := name == "join"                  # map, with a text as its result
+        glue := glue_text
+        places: [Value] = []
+        if is_join:
+            for what in ["text", "int", "int", "int"]: places.add(Value("text", slot(what)))
+            keep(whole(-1), places[1].code)
+            call("Nothing", "rt_start_pieces", [places[0], places[1], places[3]])
         if arguments.length > 1 or arguments.length == 0 and not (name in ["sum", "sort", "keys"]):
             mistake(at, "{name} needs 1 input, but got {arguments.length}")
         held := nothing()
@@ -4915,7 +5037,7 @@ model Compiler:
             outer := scope.lines
             scope.lines = []
             held = expression(arguments[0], UNKNOWN)
-            is_each = name in ["map", "count", "where", "any", "all", "sum"] and arguments[0].kind not in ["name", "field", "lambda"] and held.type not in [UNKNOWN, NEVER, "Nothing"] and not is_function(held.type)
+            is_each = name in ["map", "join", "count", "where", "any", "all", "sum"] and arguments[0].kind not in ["name", "field", "lambda"] and held.type not in [UNKNOWN, NEVER, "Nothing"] and not is_function(held.type)
             if not is_each: outer.add_all(scope.lines)
             scope.lines = outer
         if arguments.length == 1 and not is_simple and not is_each:
@@ -4935,16 +5057,19 @@ model Compiler:
         loop := if is_range: start_count(source, at) else: start_each(owner, if with_position: 2 else: 1, at)
         item := loop.values[if with_position: 1 else: 0]
         value := item
+        pieces: [Value] = []
         if is_simple:
             used[arguments[0].type] = true
             before := scope.renamed
             scope.renamed = before.copy()
             scope.renamed[arguments[0].name] = item
-            value = expression(arguments[0].parts[0], UNKNOWN)
+            if is_join: pieces = piece_parts(arguments[0].parts[0])
+            value = if is_join: (if pieces.length == 1: pieces[0] else: Value("text")) else: expression(arguments[0].parts[0], UNKNOWN)
             scope.renamed = before
             needs_value(value, at)
         else if is_each:
-            value = expression(arguments[0], UNKNOWN)
+            if is_join: pieces = piece_parts(arguments[0])
+            value = if is_join: (if pieces.length == 1: pieces[0] else: Value("text")) else: expression(arguments[0], UNKNOWN)
             needs_value(value, at)
         else if arguments.length == 1:
             value = call_held(held, if with_position: loop.values else: [item], [], at)
@@ -4958,7 +5083,10 @@ model Compiler:
         # count(it > 2) counts while it goes; count(.city) needs the list of what it counts
         is_count := is_length or name == "count" and total == "bool"
         n := fresh()
-        if name == "any" or name == "all":
+        if is_join:
+            if total not in ["text", "int", "float", "bool", UNKNOWN]: mistake(at, "join needs a list of text or numbers, not {a("[{total}]")}")
+            if total != UNKNOWN: write_piece(places, if pieces.length > 1: pieces else: [if total in ["float", "bool"]: value_text(value, at) else: value], glue)
+        else if name == "any" or name == "all":
             branch(value, if name == "any": "stop{n}" else: "go{n}", if name == "any": "go{n}" else: "stop{n}")
             label("stop{n}")
             keep(Value("bool", if name == "any": "true" else: "false"), answer)
@@ -4978,6 +5106,7 @@ model Compiler:
         else if is_count: keep(produce("int", "add i64 {load("int", answer).code}, {to_item(value).code}"), answer)
         else: call("Nothing", adder(total), [collected, to_item(value)])
         if is_range: end_count(loop) else: end_each(loop)
+        if is_join: return Value("joined", call("text", "rt_join_pieces", [places[0], places[1], whole(1)]).code)
         if is_count: total = "int"
         if is_count or name in ["any", "all", "sum"]:
             if name in ["any", "all"]:
@@ -4989,9 +5118,9 @@ model Compiler:
             return if is_length: Value("length", result.code) else: result
         new := if name == "where": type else: total
         # There is one new item for each old one, so that the list has the right size at once
-        size := if not is_range and name != "where" and is_list(owner.type): "%t{fresh()}" else: "0"
+        size := if not is_range and name != "where" and is_list(owner.type): "%t{fresh()}" else: "{FIRST_ITEMS}"
         scope.lines[spot] = "    {answer} = call ptr @rt_list(i64 {size}, i64 {list_kind(new)})"
-        if size != "0": scope.lines[spot] = "    {size} = call i64 @rt_length(ptr {owner.code})\n{scope.lines[spot]}"
+        if size.starts_with("%"): scope.lines[spot] = "    {size} = call i64 @rt_length(ptr {owner.code})\n{scope.lines[spot]}"
         if name == "sort": call(owner.type, "rt_list_sort", [owner, Value("[{new}]", answer), order(new, at)])
         else: Value("[{new}]", answer)
 

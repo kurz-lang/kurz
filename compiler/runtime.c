@@ -1065,6 +1065,43 @@ void rt_grow_int(Text *variable, Text text, int64_t number, int64_t *length, int
     *length = used + (int64_t)added;
 }
 
+/* Text made of pieces: parts.add(x) for each, and parts.join(", ") at the end. When a list is used for nothing else, its
+   pieces go behind each other at once, and there is no list. variable, length and room are as in rt_grow_text, for a text
+   that nothing else has. started: whether there is a piece, which can be empty. */
+void rt_start_pieces(Text *variable, int64_t *length, int64_t *started) {
+    *started = 0;
+    if (*length < 0) *variable = "";
+    else *length = 0; /* the text before this one was given away as a copy, so its place can be used again */
+}
+
+void rt_next_piece(Text *variable, Text between, int64_t *length, int64_t *room, int64_t *started) {
+    if (*started) {
+        rt_grow_text(variable, *variable, between, length, room);
+    } else if (*length < 0) {
+        char *text = rt_alloc(47, false);
+        *text = '\0';
+        *variable = text;
+        *length = 0;
+        *room = room_of(text);
+    }
+    *started = 1;
+}
+
+/* The whole text. A short one is copied, so that it takes no more memory than it needs. */
+__attribute__((noinline)) Text rt_join_pieces(Text *variable, int64_t *length, int64_t is_last) {
+    Text text = *variable;
+    if (*length < 0) return text;
+    size_t size = (size_t)*length;
+    if (!size) return "";
+    if (size > SMALL) {
+        *length = -1;
+        return text;
+    }
+    Text result = size == 1 && *text > 0 ? rt_single[(int)*text] : copy_part(text, size);
+    if (is_last) give_back((void *)text);
+    return result;
+}
+
 Text rt_dec_text(double x) {
     char buffer[40];
     write_dec(buffer, sizeof buffer, x);
@@ -1629,6 +1666,7 @@ typedef struct List {
     Count length, capacity, kind;
 } List;
 
+#define FIRST_ITEMS 4 /* a new list that will get items has room for these beside it; also in kurz.kurz */
 #define LONGEST ((int64_t)(sizeof(Count) == 4 ? UINT32_MAX : INT64_MAX / 16))
 
 enum { WHOLE_ITEMS, DECIMAL_ITEMS, TEXT_ITEMS };
@@ -1830,9 +1868,13 @@ void *rt_items_of(List *list, int64_t kind, int line) {
 /* An empty list can be made before the type of its items is known. */
 static inline void settle(List *list, Count kind) {
     if (list->kind == REFERENCES && !list->length) {
-        if (list->items != (void *)(list + 1)) give_back(list->items);
-        list->items = NULL;
-        list->capacity = 0;
+        if (list->items == (void *)(list + 1)) {
+            list->capacity = (Count)((size_t)list->capacity * 8 / width_of(kind));
+        } else {
+            give_back(list->items);
+            list->items = NULL;
+            list->capacity = 0;
+        }
         list->kind = kind;
     }
 }
@@ -2036,8 +2078,19 @@ void rt_list_add_decimal(List *list, int64_t item) {
     ((double *)list->items)[list->length++] = as_decimal(item);
 }
 
+/* A list that starts with single letters takes one byte for each, until another text comes. */
+__attribute__((noinline)) static void add_fifth(List *list, int64_t item) {
+    bool are_letters = fits(LETTERS, item);
+    for (int64_t i = 0; i < rt_length(list) && are_letters; i++) are_letters = fits(LETTERS, item_at(list, i));
+    if (are_letters) move_items(list, 32, LETTERS);
+    else grow(list);
+    append(list, item);
+}
+
 void rt_list_add_text(List *list, int64_t item) {
     if (list->kind == LETTERS) append(list, item);
+    else if (list->length < list->capacity) addresses(list)[list->length++] = item;
+    else if (list->length == 4) add_fifth(list, item);
     else rt_list_add(list, item);
 }
 
@@ -3265,6 +3318,7 @@ typedef struct Map {
     uint32_t length, used, capacity;
     uint32_t text_keys; /* 1 for texts, 0 for whole numbers, and otherwise for tuples; see key_code in kurz.kurz */
     bool pointers;
+    uint32_t left; /* places that hold REMOVED */
 } Map;
 
 /* Where the entries are: an entry number + 1, or 0. There are twice as many places as entries can be there. The bits
@@ -3291,7 +3345,7 @@ static const List empty_lists[] = {{.kind = 0}, {.kind = 1}, {.kind = 2}, {.kind
 static const Map empty_maps[] = {{0}, {.text_keys = true}, {.pointers = true}, {.text_keys = true, .pointers = true}};
 
 __attribute__((noinline)) static void *fill_field(void **field, int64_t kind) {
-    return *field = kind < 8 ? (void *)rt_list(0, kind) : (void *)rt_map(kind >> 8 ? kind >> 8 : kind & 1, kind >> 1 & 1);
+    return *field = kind < 8 ? (void *)rt_list(FIRST_ITEMS, kind) : (void *)rt_map(kind >> 8 ? kind >> 8 : kind & 1, kind >> 1 & 1);
 }
 
 void *rt_filled(void **field, int64_t kind) {
@@ -3300,6 +3354,11 @@ void *rt_filled(void **field, int64_t kind) {
 
 void *rt_seen(void **field, int64_t kind) {
     return __builtin_expect(*field != NULL, true) ? *field : kind < 8 ? (void *)&empty_lists[kind] : (void *)&empty_maps[kind & 3];
+}
+
+/* An empty list that is only looked at */
+void *rt_no_items(int64_t kind) {
+    return (void *)&empty_lists[kind];
 }
 
 /* For the functions that go through values by their type */
@@ -3431,8 +3490,30 @@ static inline void place_entry(Map *map, uint32_t entry) {
     if (map->capacity <= FEW) return;
     uint32_t *places = places_of(map), last = number_bits(map), hash = map->hashes[entry];
     uint32_t i = first_place(map->text_keys, map->entries[entry].key, hash), step = step_of(map->text_keys, hash);
-    while (places[i & last]) i += step;
+    while (places[i & last] & last) i += step; /* one that a removed entry left can be used again */
+    map->left -= places[i & last] != 0;
     places[i & last] = (hash & ~last) | (entry + 1);
+}
+
+/* A place whose entry was removed. The search for other keys may have to go past it, unless the next place is free: then
+   this one is free too, and so are the ones before it that were left the same way. */
+static inline void leave_place(Map *map, uint32_t place) {
+    uint32_t *places = places_of(map), last = number_bits(map);
+    places[place] = REMOVED;
+    map->left++;
+    if (!map->text_keys) return; /* the steps of numbers differ */
+    if (places[(place + 1) & last]) return;
+    for (; places[place & last] == REMOVED; place--) {
+        places[place & last] = 0;
+        map->left--;
+    }
+}
+
+/* When all entries were given out: whether enough of the last ones are removed ones. A program that adds keys and removes
+   them again, such as one that tries every way through something, then never has to make its map again. */
+static inline bool has_room_again(Map *map) {
+    while (map->used && !map->hashes[map->used - 1]) map->used--;
+    return map->capacity - map->used > map->capacity / 4 && map->left <= map->capacity / 4;
 }
 
 static void make_room(Map *map) {
@@ -3452,6 +3533,7 @@ static void make_room(Map *map) {
     map->hashes = hashes;
     map->capacity = (uint32_t)capacity;
     map->used = count;
+    map->left = 0;
     for (uint32_t i = 0; i < count; i++) place_entry(map, i);
     give_back(old);
     give_back(old_hashes);
@@ -3462,7 +3544,7 @@ EACH_KIND int64_t *place_in(Map *map, uint32_t keys, int64_t key) {
     uint32_t hash = hash_key(keys, key), place;
     int64_t found = find_entry(map, keys, key, hash, &place);
     if (found >= 0) return &map->entries[found].value;
-    if (map->used == map->capacity) make_room(map);
+    if (map->used == map->capacity && !(map->capacity && has_room_again(map))) make_room(map);
     Entry *entry = &map->entries[map->used];
     *entry = (Entry){key, 0};
     map->hashes[map->used] = hash;
@@ -3485,7 +3567,7 @@ int64_t *rt_map_place(Map *map, int64_t key) {
 List *rt_map_list(Map *map, int64_t key, int64_t kind) {
     int64_t *place = rt_map_place(map, key);
     if (!*place) {
-        List *list = rt_list(0, kind);
+        List *list = rt_list(FIRST_ITEMS, kind);
         place = rt_map_place(map, key); /* making the list can move the map's entries */
         *place = (int64_t)list;
     }
@@ -3565,7 +3647,7 @@ int64_t rt_map_remove(Map *map, int64_t key) {
     uint32_t place;
     int64_t found = find_entry(map, map->text_keys, key, hash_key(map->text_keys, key), &place);
     if (found < 0) return false;
-    if (map->capacity > FEW) places_of(map)[place] = REMOVED;
+    if (map->capacity > FEW) leave_place(map, place);
     map->entries[found] = (Entry){0, 0};
     map->hashes[found] = 0;
     map->length--;
