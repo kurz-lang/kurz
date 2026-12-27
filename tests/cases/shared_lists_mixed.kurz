@@ -1,0 +1,7 @@
+index := {}
+index["a"] = []
+xs := index["a"]
+xs.add("hello")
+ys := index["a"]
+ys.add(1)
+print(xs.length, ys)

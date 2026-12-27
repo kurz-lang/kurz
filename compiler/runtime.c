@@ -921,6 +921,24 @@ void rt_grow_text(Text *variable, Text text, Text more, int64_t *length, int64_t
     grow_far(variable, text, more, length, room);
 }
 
+/* out += f(), where f can see out: until f is done, a length of -2 makes everything else that adds to out write a copy, so
+   that the text from before stays as it is. A length of -1 or less always means that. */
+int64_t rt_hold(int64_t *length) {
+    int64_t known = *length;
+    if (known >= 0) *length = -2;
+    return known;
+}
+
+/* After f. If f changed out, the text from before counts, as in out = out + f(). */
+void rt_release(Text *variable, Text before, int64_t *length, int64_t known) {
+    if (*variable != before) {
+        *variable = before;
+        *length = -1;
+    } else if (known >= 0 && *length == -2) {
+        *length = known;
+    }
+}
+
 /* The result may not be changed: a single letter is the one that all share. */
 static Text copy_part(Text text, size_t length) {
     if (length == 1 && (unsigned char)*text < 128) return rt_single[(unsigned char)*text];
@@ -4845,12 +4863,22 @@ double rt_log(double x, int line) {
 }
 
 /* pow takes many times as long as a multiplication, and squares and cubes are what most programs need. */
-double rt_power(double x, double y) {
+double rt_power(double x, double y, int line) {
     if (y == 2) return x * x;
     if (y == 3) return x * x * x;
-    return pow(x, y);
+    double result = pow(x, y);
+    if (__builtin_expect(!__builtin_isfinite(result), false) && __builtin_isfinite(x) && __builtin_isfinite(y)) {
+        Text shown = rt_join(rt_join(rt_dec_text(x), " to the power "), rt_dec_text(y));
+        rt_fail(rt_join(shown, __builtin_isnan(result) ? " is not a number" : x == 0 ? " would divide by zero" : " is too large"), line);
+    }
+    return result;
 }
-double rt_exp(double x) { return exp(x); }
+
+double rt_exp(double x, int line) {
+    double result = exp(x);
+    if (__builtin_expect(__builtin_isinf(result), false) && __builtin_isfinite(x)) rt_fail(rt_join(rt_join("exp of ", rt_dec_text(x)), " is too large"), line);
+    return result;
+}
 double rt_sin(double x) { return sin(x); }
 double rt_cos(double x) { return cos(x); }
 double rt_tan(double x) { return tan(x); }
@@ -6894,10 +6922,16 @@ Table *rt_table(Text path, Text model, int line) {
     load_sqlite(line);
     bool is_memory = strcmp(path, ":memory:") == 0;
     Database database = NULL;
-    for (Table *table = tables; table && !is_memory; table = table->next) {
+    for (Table *table = tables; table; table = table->next) {
         if (strcmp(table->path, path)) continue;
+        if (is_memory && database && table->database != database) break;
         database = table->database;
-        if (strcmp(table->shape->name, model) == 0) return table;
+        if (strcmp(table->shape->name, model)) continue;
+        if (!is_memory) return table;
+        /* In memory, a second table for the same model starts empty, as each test may want its own. Other models go with
+           the newest one, so that all_or_nothing counts for all of them. */
+        database = NULL;
+        break;
     }
     if (!database) {
         if (sql_open_v2(path, &database, 6 /* read, write and create */, NULL)) {

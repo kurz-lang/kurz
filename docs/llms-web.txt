@@ -2,6 +2,8 @@
 
 > Read llms.txt first; this adds to it.
 
+For the newest Kurz from GitHub, which has more than release 0.0.21. With that release, use its own guide: https://raw.githubusercontent.com/kurz-lang/kurz/v0.0.21/docs/llms-web.txt
+
 ```kurz
 model User:
     name: text

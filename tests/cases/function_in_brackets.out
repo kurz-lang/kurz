@@ -1,0 +1,3 @@
+function_in_brackets.kurz, line 3: a function with several lines cannot be inside brackets; give it a name first, such as f(x) = and then its lines, and write f here
+    y := x * 2
+exit 1

@@ -274,3 +274,9 @@ pieces
 keys_come_and_go
 short_texts
 built_texts
+shared_lists
+shared_lists_mixed
+shared_text
+function_in_brackets
+library_edges
+memory_tables

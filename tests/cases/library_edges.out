@@ -1,0 +1,29 @@
+2026-12-21 14:30:05
+2026-12-21 14:30:05
+2026-12-21 09:05:00
+2026-12-21 00:00:00
+true
+true
+true
+true
+true
+true
+true
+true
+true
+true
+2026-03-02 Monday March true
+2027-01-01 January 2027-01-01 02:01:00
+-0005-01-01 0005-01-01 2024-02-29 2025-03-01
+9007199254740993 9007199254740993 9007199254740993 9223372036854775807
+3 -3 3
+1024.0 2.0 1.0 0.5
+stopped: -1.0 to the power 0.5 is not a number
+stopped: 10.0 to the power 400.0 is too large
+stopped: 0.0 to the power -1.0 would divide by zero
+stopped: exp of 1000.0 is too large
+0.0
+stopped: the name of a cookie cannot hold line breaks, tabs or other control characters
+stopped: the name of a cookie cannot hold line breaks, tabs or other control characters
+false
+stopped: not found

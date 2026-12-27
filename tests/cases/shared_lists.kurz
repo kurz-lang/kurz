@@ -1,0 +1,92 @@
+# A list or map that starts empty and is filled through another variable: both are the same, so both know what it holds
+model Post(doc: int, times = 1)
+model Box(items = [])
+
+index := {}
+index["a"] = []
+xs := index["a"]
+xs.add("hello")
+print(index, xs)
+
+decimals := {}
+decimals["a"] = []
+ds := decimals["a"]
+ds.add(1.5)
+print(decimals)
+
+posts := {}
+put(word, doc) =
+    if word not in posts: posts[word] = []
+    found := posts[word]
+    found.add(Post(doc))
+put("a", 7)
+put("a", 8)
+for w, p in posts: print(w, p.map(.doc))
+
+maps := {}
+maps["a"] = {}
+inner := maps["a"]
+inner["k"] = "v"
+print(maps)
+
+rows := [[]]
+row := rows[0]
+row.add("hello")
+print(rows)
+
+box := Box()
+things := box.items
+things.add("in a box")
+print(box.items)
+
+looped := {}
+looped["a"] = []
+for k, ys in looped: ys.add("from {k}")
+print(looped)
+lines := [[], []]
+for line in lines: line.add(0.5)
+print(lines)
+
+# through an if, a function, .get and .where
+names := {}
+names["a"] = []
+names["b"] = []
+some := if names.length > 1: names["a"] else: names["b"]
+some.add("if")
+print(names)
+
+given := {}
+given["a"] = []
+list_of(key) = given[key]
+got := list_of("a")
+got.add("function")
+print(given)
+
+kept := {}
+kept["a"] = []
+one := kept.get("a", [])
+one.add("get")
+print(kept)
+
+groups := [[], []]
+few := groups.where(it.length == 0)[0]
+few.add("where")
+print(groups)
+
+fresh() = []
+new := fresh()
+new.add(2.5)
+print(new)
+
+back := index["a"]
+for i, x in back:
+    if x != "item {i}": print("different")
+
+in_function() =
+    all := {}
+    all["x"] = []
+    part := all["x"]
+    part.add((1, "one"))
+    all
+print(in_function())
+print([], {})

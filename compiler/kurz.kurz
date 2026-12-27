@@ -26,6 +26,7 @@ HELP := "The Kurz compiler.
 
     kurz run game.kurz       run straight from memory, without creating a program file
     kurz test game.kurz      run the tests in this file
+    kurz check game.kurz     only look for mistakes, without running it
     kurz build game.kurz     create game.exe (or game)
     kurz build game.kurz linux-x64
                              create a program for another system: windows-x64, linux-x64, linux-arm64,
@@ -135,9 +136,9 @@ SYSTEM := {
     "kurz_unix_now" = Standard([], "int", "rt_unix_now"),
     "kurz_zone_offset" = Standard(["text", "int"], "int", "rt_zone_offset", true),
     "kurz_sqrt" = Standard(["float"], "float", "rt_sqrt", true),
-    "kurz_power" = Standard(["float", "float"], "float", "rt_power"),
+    "kurz_power" = Standard(["float", "float"], "float", "rt_power", true),
     "kurz_log" = Standard(["float"], "float", "rt_log", true),
-    "kurz_exp" = Standard(["float"], "float", "rt_exp"),
+    "kurz_exp" = Standard(["float"], "float", "rt_exp", true),
     "kurz_sin" = Standard(["float"], "float", "rt_sin"),
     "kurz_cos" = Standard(["float"], "float", "rt_cos"),
     "kurz_tan" = Standard(["float"], "float", "rt_tan"),
@@ -681,6 +682,8 @@ C_RESULTS :: ["int", "float", "bool", "text", "text?"]
 
 # In words.map(LETTERS.find(it)), it belongs to map, because find does not take a function.
 # These give something new, so on a line of their own they do nothing
+# These give the same items again, so what is found out about their items is true for the list they come from
+SAME_ITEMS :: ["where", "sort", "reverse", "copy"]
 GIVES_NEW :: ["sort", "reverse", "copy", "upper", "lower", "title", "trim", "replace"]
 
 # These also work without brackets, as .length does
@@ -1668,6 +1671,8 @@ model Parser:
             else: values.add(argument(is_method))
             more = accept(",")
         in_list = outer
+        if values and values[-1].kind == "lambda" and not at(")") and now().line > values[-1].line:
+            mistake(now().line, "a function with several lines cannot be inside brackets; give it a name first, such as f(x) = and then its lines, and write f here")
         expect(")", "to end the call")
         values
 
@@ -1901,6 +1906,9 @@ key_code(type) =
     code
 is_map(type) = type.starts_with("\{")
 is_maybe(type) = type.length > 1 and type.ends_with("?")      # Tree? is written "Tree or nothing"
+# Whether it is not known yet what a list or map of this type holds
+is_open_type(type) = type == UNKNOWN or type.has("[?]") or type.has(": ?}") or type.has("\{?:")
+
 is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER])
 llvm_type(type) = LLVM_TYPES.get(type, "ptr")
 zero(type) = ZEROS.get(type, "null")
@@ -2685,6 +2693,8 @@ model Compiler:
     line: int = 0
     uses_models: bool = false                   # whether the support code must know the fields of the models
     fixed: {text: bool} = {}                    # variables with a written type, by version of the function and name
+    grown: {text: bool} = {}                    # main variables with a text that grows while functions can see it
+    last_called: [Instance] = []                # the version of the function that was called last
     kept_types: {text: text} = {}               # variables made with keep, by function and name
     swapped: text = ""                          # "i, part" for a loop such as for part, i in parts: which has them the wrong way round
     undecided: bool = false                     # whether m[a][1] = x was seen, where m[a] can still be a list or a map
@@ -2728,7 +2738,7 @@ model Compiler:
         parts := ["{main_types} {shared.keys()} {done.keys()}"]
         for key, item in instances: parts.add("{key} {item.types} {item.result}")
         for key, closure in closures: parts.add("{key} {closure.types}")
-        parts.add("{made.keys()} {GROUPS} {kept_types}")
+        parts.add("{made.keys()} {GROUPS} {kept_types} {grown.keys()}")
         for name, shape in models:
             if name.starts_with("__") or shape.fields.any(.open): parts.add("{name} {shape.fields.map(.type)}")
         parts.join("\n")
@@ -2803,6 +2813,9 @@ model Compiler:
                 type := main_types[name]
                 code.add("@\"g_{name}\" = internal global {llvm_type(type)} {zero(type)}")
                 if is_pointer(type): roots.add("    call void @rt_root(ptr @\"g_{name}\")")
+                if name in grown:
+                    code.add("@\"g_{name} length\" = internal global i64 -1")
+                    code.add("@\"g_{name} room\" = internal global i64 0")
         for key, type in kept_types:
             if type != UNKNOWN and type != NEVER:
                 code.add("@\"k_{key}\" = internal global {llvm_type(type)} {zero(type)}")
@@ -3014,6 +3027,7 @@ model Compiler:
                     mistake(at, "\"{target.name}\" must be {a(node.type)}, not {a(value.type)}")
                 value = convert(value, node.type, target.name, at)
             store(target.name, value, at)
+            teach(node.parts[1], value.type, type_now(target.name), at)
             return
         if node.type != "": mistake(at, "\"{target.name}\" already has a type in its model")
         place := find_place(target)
@@ -3050,8 +3064,12 @@ model Compiler:
     # behind it instead of into a copy. The variable "out length" has its length for that, or -1 from when something
     # reads out, and could keep it, until it grows again; "out room" has the length it can get where it is. LLVM leaves out what is not needed of this.
     can_grow(name) =
-        if type_now(name) != "text" or name in scope.renamed or name in scope.kept or not (name in scope.defined): return false
-        name in scope.locals and not (scope.function == "" and name in shared)
+        if type_now(name) != "text" or name in scope.renamed or name in scope.kept or not (name in scope.defined or is_main(name)): return false
+        name in scope.locals or name in main.defined
+
+    # Whether this is a variable of the main program that functions can see as well
+    is_shared(name) = if scope.function == "": name in shared else: is_main(name)
+    text_place(name, what = "") = if is_shared(name): "@\"g_{name}{what}\"" else: variable("{name}{what}")
 
     # out + a + b, for out
     starts_with_itself(node: Node, name) =
@@ -3065,22 +3083,33 @@ model Compiler:
         while step.kind == "binary" and step.name == "+":
             steps.insert(0, step)
             step = step.parts[0]
+        name := target.name
+        # A function that is called in the sum can change a variable that it sees. The text from before the call counts
+        # then, so it is held until all the parts are known, and put back if it was changed.
+        is_held := is_shared(name) and steps.any(has_call(it.parts[1]))
+        if is_shared(name):
+            grown[name] = true
+            shared[name] = true
+        held := if is_held: load("text", text_place(name)) else: unknown()
+        held_length := if is_held: call("int", "rt_hold", [Value("text", text_place(name, " length"))]) else: unknown()
         # out += "{x} {y}" adds each part by itself, so that the text between the quotes is never made
         parts := steps.map(added_parts(it.parts[1]))
         if parts.any(it.length == 1 and it[0].type != "text"):
-            value := name_value(target)
+            value := if is_held: held else: name_value(target)
             for j, pieces in parts:
                 more := if pieces.length == 1: pieces[0] else: join_texts(pieces.map(value_text(it, steps[j].line)))
                 value = binary_values("+", value, more, steps[j].line)
             store(target.name, value, sum.line)
             return
-        scope.types["{target.name} length"] = "int"
-        scope.types["{target.name} room"] = "int"
+        if is_held: call("Nothing", "rt_release", [Value("text", text_place(name)), held, Value("text", text_place(name, " length")), held_length])
+        if not is_shared(name):
+            scope.types["{name} length"] = "int"
+            scope.types["{name} room"] = "int"
         for pieces in parts:
             for x in pieces:
-                old := load("text", variable(target.name))
-                change := if x.type == "int": "rt_grow_int(ptr {variable(target.name)}, ptr {old.code}, i64 {x.code}" else: "rt_grow_text(ptr {variable(target.name)}, ptr {old.code}, ptr {x.code}"
-                emit("call void @{change}, ptr {variable("{target.name} length")}, ptr {variable("{target.name} room")})")
+                old := load("text", text_place(name))
+                change := if x.type == "int": "rt_grow_int(ptr {text_place(name)}, ptr {old.code}, i64 {x.code}" else: "rt_grow_text(ptr {text_place(name)}, ptr {old.code}, ptr {x.code}"
+                emit("call void @{change}, ptr {text_place(name, " length")}, ptr {text_place(name, " room")})")
 
     # A list of text that needs no list: its pieces go into one text at once
     has_pieces(node: Node) = node.kind == "name" and node.name in scope.pieces and type_now(node.name) == "[text]" and node.name not in scope.renamed
@@ -3141,18 +3170,23 @@ model Compiler:
 
     # Says that something else can hold the text of this variable, if it is one that grows
     not_alone(name) =
-        if "{name} length" in scope.types: emit("store i64 -1, ptr {variable("{name} length")}")
+        if is_shared(name):
+            if name in grown: emit("store i64 -1, ptr {text_place(name, " length")}")
+        else if "{name} length" in scope.types: emit("store i64 -1, ptr {variable("{name} length")}")
 
-    # A value that is only read right now and that nothing keeps, as in out.length and out != ""
-    peek(node: Node) =
-        peeking = node.kind == "name"
+    # A value that is only read right now and that nothing keeps, as in out.length and out != "". later: what runs before
+    # that is over. A call there could change a variable that functions can see.
+    peek(node: Node, later: [Node] = []) =
+        peeking = can_peek(node, later)
         value := expression(node, UNKNOWN)
         peeking = false
         value
 
+    can_peek(node: Node, later: [Node]) = node.kind == "name" and not (is_shared(node.name) and later.any(has_call(it)))
+
     # The same, and the value is not changed or kept either
     glance(node: Node, later: [Node] = []) =
-        peeking = node.kind == "name"
+        peeking = can_peek(node, later)
         value := look(node, later)
         peeking = false
         value
@@ -3403,8 +3437,32 @@ model Compiler:
     is_main_name(name) = scope.function == "" or name not in scope.locals
     has_written_type(name) = "{if is_main_name(name): "" else: scope.version} {name}" in fixed
 
+    # After xs := index["a"], both are the same list. What xs.add(1) tells about xs is true for index as well. It is only
+    # known after this line, so index learns it in the next pass. from: what node is known to give now, type: what it holds.
+    teach(node: Node, from, type, at) =
+        if not is_collection(from) or not is_open_type(from) or is_open_type(type): return
+        refine(node, type)
+        if quickens and node.kind in ["index", "field"]:
+            mistake(at, "cannot work out what this list or map holds; write the type where it is made, as in groups: \{text: [int]} = \{}")
+
     # What is put into a list or map tells us more about the type of the variable that holds it.
     refine(node: Node, type) =
+        if node.kind == "if":
+            for branch in [node.body, node.other]:
+                if branch and branch[-1].kind == "do": refine(branch[-1].parts[0], type)
+            return
+        if node.kind == "method" and node.name in SAME_ITEMS and is_list(type) and is_list(known_type(node.parts[0])):
+            refine(node.parts[0], type)
+            return
+        if node.kind == "method" and node.name == "get" and is_map(known_type(node.parts[0])):
+            refine(node.parts[0], "\{{UNKNOWN}: {type}\}")
+            return
+        # A function that gives a list or map gives one with these items. It says so to its own return in the next pass.
+        if node.kind in ["call", "method"]:
+            for instance in last_called:
+                better := join_types(instance.result, type)
+                if instance.name == node.name and is_open_type(instance.result) and better != "": instance.result = better
+            return
         fields := open_field(node)
         if fields:
             better := join_types(fields[0].type, type)
@@ -3429,6 +3487,12 @@ model Compiler:
         if node.kind == "index":
             owner := known_type(node.parts[0])
             return if is_list(owner) or is_map(owner): item_type(owner) else: UNKNOWN
+        if node.kind == "method" and node.name in SAME_ITEMS:
+            owner := known_type(node.parts[0])
+            return if is_list(owner): owner else: UNKNOWN
+        if node.kind == "method" and node.name == "get":
+            owner := known_type(node.parts[0])
+            return if is_map(owner): item_type(owner) else: UNKNOWN
         # the type of a field, or of an input of a small function
         if node.kind == "field" or node.kind == "name" and is_field(node.name):
             owner := if node.kind == "name": scope.owner else: known_type(node.parts[0]).replace("?", "")
@@ -3462,6 +3526,7 @@ model Compiler:
         main_types[name] = new
         note(" {name}", value)
         keep(convert(value, new), "@\"g_{name}\"")
+        not_alone(name)
 
     store(name, given: Value, at) =
         old := type_now(name)
@@ -3588,7 +3653,13 @@ model Compiler:
                 if not changed: scope.renamed = renamed.copy()
                 changed = true
                 scope.renamed[name] = loop.values[j]
-            else: store(name, loop.values[j], at)
+            else:
+                store(name, loop.values[j], at)
+                # for xs in rows, or for key, xs in groups: xs.add(1) tells what rows or groups holds
+                learned := type_now(name)
+                if j == node.names.length - 1 and is_collection(loop.values[j].type) and is_open_type(loop.values[j].type) and not is_open_type(learned):
+                    if is_list(given.type): refine(items, "[{learned}]")
+                    if is_map(given.type): refine(items, "\{{UNKNOWN}: {learned}\}")
             scope.loops[name] = true
         # The same for the names of a tuple or list that is taken apart
         unpacked := scope.unpacked
@@ -3743,6 +3814,7 @@ model Compiler:
         value := expression(node.parts[0], scope.result)
         needs_value(value, node.line)
         scope.is_firm = true
+        teach(node.parts[0], value.type, scope.result, node.line)
         give(as_written(node.parts[0], value))
         true
 
@@ -3781,6 +3853,7 @@ model Compiler:
         value := expression(inner, if tail: scope.result else: UNKNOWN)
         if tail and value.type != "Nothing":
             if not (inner.kind in ["call", "method", "apply", "impossible"]) or value.type == "Response": scope.is_firm = true
+            teach(inner, value.type, scope.result, node.line)
             give(as_written(inner, value))
             return true
         if not tail and not (inner.kind in ["call", "method", "apply", "impossible"]):
@@ -4006,6 +4079,7 @@ model Compiler:
         instance := version(function, name, values)
         if calls_in: CALLERS.remove_last()
         for j, argument in ordered: filled(argument, instance, inputs[j].name)
+        last_called = [instance]
         call_version(instance, values, at)
 
     # Whether a function can be called with this many inputs
@@ -4223,6 +4297,9 @@ model Compiler:
         if name == "kurz_reply":
             inner := given[0]
             return call_any(name_value(inner), inner.parts.map(x => expression(x, UNKNOWN)), inner.parts, at, true)
+        # round, floor and ceil of a whole number: that number, as a decimal cannot hold every large one
+        if name in ["kurz_round", "kurz_floor", "kurz_ceil"] and given[0].kind == "call" and known_type(given[0].parts[0]) == "int":
+            return expression(given[0].parts[0], UNKNOWN)
         if name in SYSTEM: return standard(name, SYSTEM[name], [], given, at)
         values := given.map(x => expression(x, UNKNOWN))
         if values.any(x => x.type in [UNKNOWN, NEVER]): return unknown()
@@ -4548,7 +4625,10 @@ model Compiler:
             shared[name] = true
             type = main_types.get(name, UNKNOWN)
             if name in known_numbers and type == known_numbers[name].type: return known_numbers[name]
-            return if type == UNKNOWN: unknown() else: ranged(load(type, "@\"g_{name}\""), " {name}")
+            if type == UNKNOWN: return unknown()
+            value := ranged(load(type, "@\"g_{name}\""), " {name}")
+            if not only_peek: not_alone(name)
+            return value
         if name in functions: return named_value(name)
         if name in skipped:
             mistake(node.line, "\"{name}\" belongs to a main program that does not run now; give it a fixed value with :: to use it here")
@@ -5261,7 +5341,7 @@ model Compiler:
         label("end{n}")
         load("bool", answer)
 
-    compare_value(node: Node) = compare_sides(node, peek(node.parts[0]), peek(node.parts[1]))
+    compare_value(node: Node) = compare_sides(node, peek(node.parts[0], [node.parts[1]]), peek(node.parts[1]))
 
     compare_sides(node: Node, a_side: Value, b_side: Value) =
         needs_value(a_side, node.line)
@@ -6524,7 +6604,7 @@ if inputs.length > 1 and inputs[0] == "format":
 
 if inputs.length < 2: exit(HELP)
 command := inputs[0]
-if not (command in ["run", "test", "build", "llvm"]): exit(HELP)
+if not (command in ["run", "test", "check", "build", "llvm"]): exit(HELP)
 path := inputs[1]
 target = if command == "build" and inputs.length > 2: inputs[2] else: ""
 if target != "" and not (target in TARGETS): exit("cannot build for \"{target}\"; use {TARGETS.keys().join(", ")}")
@@ -7010,6 +7090,10 @@ folder := path[0..<after_folder(path)]
 for library in parser.libraries:
     if not file_exists("{folder}{library.path}"):
         mistake(library.line, "cannot find the C file {library.path}")
+
+if command == "check":
+    print("no mistakes found in {file_name}")
+    exit(0)
 
 llvm_library := {"windows" = "llvmlite.dll", "mac" = "libllvmlite.dylib", "linux" = "libllvmlite.so"}[system_name()]
 if not file_exists("{home()}/tools/llvm/{llvm_library}"): exit("Kurz needs LLVM. Run {SETUP} in {home()} once to download it.")

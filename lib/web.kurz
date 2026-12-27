@@ -40,6 +40,8 @@ model Response:
     cookie(name: text, value: text, days = 30) =
         if not name or ["=", ";", ",", " ", "\"", "\\", "%"].any(x => name.has(x)):
             fail("the name of a cookie cannot be empty or hold = ; , % spaces or quotes")
+        # a line break would start another cookie
+        if name.any(it.code() < 32 or it.code() == 127): fail("the name of a cookie cannot hold line breaks, tabs or other control characters")
         line := "{name}={kurz_cookie_value(value)}; Path=/; Max-Age={days * 86400}; HttpOnly; SameSite=Lax"
         old := self.headers.get("Set-Cookie", "")
         self.headers["Set-Cookie"] = if old: "{old}\n{line}" else: line
@@ -79,7 +81,9 @@ escape_html(text: text) = text.replace("&", "&amp;").replace("<", "&lt;").replac
 
 # A file as the answer, such as a picture: file("public/logo.png"). Its type comes from the end of its name. A path
 # with .. in it is never sent, and a missing file gives 404.
-file(path: text) = Response(200, "", {}, path)
+file(path: text) =
+    if path == "": fail(404, "not found")
+    Response(200, "", {}, path)
 
 # Sends the browser to another address, such as after a form: redirect("/")
 redirect(address: text) = Response(303, "", {"Location" = address})

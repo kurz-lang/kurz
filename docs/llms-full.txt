@@ -2,7 +2,9 @@
 
 > The whole Kurz language. A small compiled language that looks like Python but is not: use only what is here. The short version is llms.txt, with llms-web.txt for JSON, databases and the web.
 
-`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz test f.kurz`, `kurz format f.kurz`. Docs: https://kurz-lang.github.io/kurz/
+For the newest Kurz from GitHub, which has more than release 0.0.21. With that release, use its own guide: https://raw.githubusercontent.com/kurz-lang/kurz/v0.0.21/docs/llms-full.txt
+
+`kurz run f.kurz`, `kurz build f.kurz` (makes a program file), `kurz check f.kurz` (only looks for mistakes), `kurz test f.kurz`, `kurz format f.kurz`. Docs: https://kurz-lang.github.io/kurz/
 
 ## Example
 

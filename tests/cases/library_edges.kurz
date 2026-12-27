@@ -1,0 +1,29 @@
+# What the standard library does with values that are out of the ordinary
+shown(action) =
+    try: "{action()}"
+    catch p: "stopped: {p}"
+
+for t in ["2026-12-21 14:30:05.123", "2026-12-21T14:30:05.5Z", "2026-12-21 9:05", " 2026-12-21 "]: print(parse_time(t).text())
+for t in ["2026-12-21 14:30:05.123garbage", "2026-12-21.", "2026-12-21 14:30.5", "2026-12-21 14:30:05.123+02:00", "2026-+1-01", "2026-01-+1", "2026-12-21 +14:+30", "2026-12-21 14:\t30", "2026-1-001", "26-12-21"]:
+    print(shown(() => parse_time(t).text()).starts_with("stopped: cannot read the time"))
+
+t := Time(2026, 2, 30)
+print(t.date(), t.weekday(), t.month_name(), t == Time(2026, 3, 2))
+print(Time(2026, 13, 1).date(), Time(2026, 13, 1).month_name(), Time(2026, 12, 31, 25, 61, 0).text())
+print(Time(-5, 1, 1).date(), Time(5, 1, 1).date(), Time(2024, 2, 29).date(), Time(2025, 2, 29).date())
+
+big := 9007199254740993
+print(round(big), floor(big), ceil(big), round(9223372036854775807))
+print(round(2.5), floor(-2.7), ceil(2.1))
+
+print(power(2, 10), power(4, 0.5), exp(0), power(2, -1))
+print(shown(() => power(-1, 0.5)))
+print(shown(() => power(10, 400)))
+print(shown(() => power(0, -1)))
+print(shown(() => exp(1000)))
+print(exp(-1000))
+
+print(shown(() => redirect("/").cookie("a\nb", "v").status))
+print(shown(() => redirect("/").cookie("a\tb", "v").status))
+print(redirect("/").cookie("session", "x\ny").headers["Set-Cookie"].has("\n"))
+print(shown(() => file("").status))

@@ -2,6 +2,8 @@
 
 > A compiled language that looks like Python but is not: use only what is here. JSON, databases and web servers: llms-web.txt. Everything, also programs that fill the terminal and the packages window (games), sound and images: llms-full.txt
 
+For the newest Kurz from GitHub, which has more than release 0.0.21. With that release, use its own guide: https://raw.githubusercontent.com/kurz-lang/kurz/v0.0.21/docs/llms.txt
+
 ```kurz
 model Item(name, price, count = 1):              # types are worked out; no functions: no colon
     total() = price * count                      # fields by name, no self

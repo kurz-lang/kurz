@@ -198,6 +198,7 @@ cd kurz
 <tr><td><code>.\kurz run game.kurz</code></td><td>Runs the program straight from memory, without creating a program file. Anything after the file name is passed to your program</td></tr>
 <tr><td><code>.\kurz build game.kurz</code></td><td>Creates <code>game.exe</code> (<code>game</code> on Linux and Mac) beside the source file. It runs without Kurz</td></tr>
 <tr><td><code>.\kurz build game.kurz linux-x64</code></td><td>Creates a program for another system: <code>windows-x64</code>, <code>linux-x64</code>, <code>linux-arm64</code>, <code>mac-arm64</code> (Apple chips) or <code>mac-x64</code> (Intel)</td></tr>
+<tr><td><code>.\kurz check game.kurz</code></td><td>Only looks for mistakes, without running the program or making a file. Good for editors, automatic tests and AI tools. It needs a Kurz newer than 0.0.21</td></tr>
 <tr><td><code>.\kurz test game.kurz</code></td><td>Runs the <a href="#tests">tests</a> in the file</td></tr>
 <tr><td><code>.\kurz format game.kurz</code></td><td>Gives the file the usual layout: 4 spaces for each block and one around signs. It never changes what a program does. A folder works too, and then every <code>.kurz</code> file in it is done</td></tr>
 <tr><td><code>.\kurz llvm game.kurz</code></td><td>Shows the LLVM code made from your program</td></tr>
@@ -991,7 +992,7 @@ print(round(area(2)), sin(PI / 2))</pre>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it gives</th></tr>
 <tr><td><code>sqrt(x)</code></td><td>The square root, as a decimal. Below zero is an error</td></tr>
-<tr><td><code>power(x, y)</code></td><td>x to the power y, as a decimal</td></tr>
+<tr><td><code>power(x, y)</code></td><td>x to the power y, as a decimal. It stops the program if there is no such number, as for <code>power(-1, 0.5)</code>, or if it is too large</td></tr>
 <tr><td><code>abs(x)</code></td><td>The number without its sign, of the same type</td></tr>
 <tr><td><code>round(x)</code> <code>floor(x)</code> <code>ceil(x)</code></td><td>A whole number: the nearest (halves away from zero), the one at or below, or the one at or above. To show 2 decimals, write <code>{x:.2f}</code> in text</td></tr>
 <tr><td><code>round(x, 2)</code></td><td>A decimal number, rounded to 2 places as <code>{x:.2f}</code> does. With <code>-2</code>, to whole hundreds</td></tr>
@@ -1175,7 +1176,7 @@ print(users.count())</pre>
 2</pre>
 <div class="scroll"><table>
 <tr><th>Function</th><th>What it does</th></tr>
-<tr><td><code>table("app.db", User)</code></td><td>Opens the table, and creates the file and the table if needed. <code>":memory:"</code> keeps the data only until the program ends</td></tr>
+<tr><td><code>table("app.db", User)</code></td><td>Opens the table, and creates the file and the table if needed. <code>":memory:"</code> keeps the data only until the program ends; there, tables for different models share a database, and a second table for the same model starts empty</td></tr>
 <tr><td><code>users.add(user)</code></td><td>Adds an item and gives back its id</td></tr>
 <tr><td><code>users.get(1)</code> <code>users.has(1)</code></td><td>The item with this id, or whether there is one. <code>get</code> stops if it is missing</td></tr>
 <tr><td><code>users.all()</code></td><td>A list of all items, in the order of their ids</td></tr>
@@ -1317,7 +1318,7 @@ serve(8000, {
 <li><code>secret()</code> gives 43 random letters that nobody can guess, for session keys and links in emails. <code>random</code> is for games, not for this.</li>
 <li><code>"GET /public/*path"</code> takes the rest of the address, slashes and all, so one route serves a whole folder. Browsers keep the files and ask each time whether one changed; if not, the answer is a short 304 without the file.</li>
 <li><code>"EVERY 10 minutes"</code> runs a function between requests, from the start of the server on: seconds, minutes, hours or days.</li>
-<li><code>environment("API_KEY")</code> reads a setting from outside the program, so that keys stay out of the code; <code>environment("PORT", "8000")</code> gives another value if it is not set. <code>sha256(text)</code> and <code>hmac(key, text)</code> make fingerprints, such as to check messages from payment services.</li>
+<li><code>environment("API_KEY")</code> reads a setting from outside the program, so that keys stay out of the code; <code>environment("PORT", "8000")</code> gives another value if it is not set or empty. <code>sha256(text)</code> and <code>hmac(key, text)</code> make fingerprints, such as to check messages from payment services.</li>
 <li>Uploads can be up to 10 MB, and are kept only while their request is answered: call <code>save</code> before then.</li>
 </ul>
 <p><a href="https://github.com/kurz-lang/examples/blob/main/expenses.kurz"><code>expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>kurz run expenses.kurz</code>.</p>

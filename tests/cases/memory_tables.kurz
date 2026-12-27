@@ -1,0 +1,18 @@
+# Tables in memory: different models share a database, and a second table of the same model starts empty
+model User:
+    name: text
+model Post:
+    title: text
+
+users := table(":memory:", User)
+posts := table(":memory:", Post)
+both() =
+    users.add(User("Ana"))
+    posts.add(Post("Hi"))
+    if posts.count() > 1: fail("too many")
+users.all_or_nothing(both)
+try: users.all_or_nothing(both)
+catch p: print(p)
+print(users.count(), posts.count())
+again := table(":memory:", User)
+print(again.count(), users.count())

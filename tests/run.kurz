@@ -109,6 +109,13 @@ if PART == min(2, PARTS):
     run_program([COMPILER, "build", "cache/c headers/main.kurz"])
     expect("a large C file (built)", shown_by([if COMPILER == "./kurz.exe": "cache/c headers/main.exe" else: "cache/c headers/main"], ""), "200 7\n")
 
+# kurz check says whether there are mistakes, and does not run the program
+if PART == 1:
+    write("{EXAMPLE}/right.kurz", "print(1 + 1)\n")
+    write("{EXAMPLE}/wrong.kurz", "x := 1\nprint(x + \"a\")\n")
+    expect("kurz check", shown_by([COMPILER, "check", "{EXAMPLE}/right.kurz"], ""), "no mistakes found in right.kurz\n")
+    expect("kurz check with a mistake", "{shown_by([COMPILER, "check", "{EXAMPLE}/wrong.kurz"], "").starts_with("wrong.kurz, line 2: ")}", "true")
+
 # kurz format: messy.kurz becomes tidy.kurz, and the files of Kurz itself are in that layout
 if PART == 1:
     write("{EXAMPLE}/messy.kurz", read("tests/format/messy.kurz"))

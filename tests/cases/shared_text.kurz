@@ -1,0 +1,86 @@
+# A text of the main program that functions add to grows where it is, and still behaves like any other text
+out := ""
+add(n) =
+    for i in 0..<n: out += "ab"
+add(3)
+copy := out
+add(1)
+print(out, copy)
+
+# the text from before the call counts, as in out = out + f()
+nested() =
+    out += "[inside]"
+    "x"
+out = "start"
+out += nested()
+print(out)
+out = "start"
+out = out + nested() + nested()
+print(out)
+
+quiet(x) = "<{x}>"
+out = ""
+for i in 1..4: out += quiet(i) + ","
+print(out, out.length)
+
+# someone keeps the text while f runs
+kept := []
+keeps() =
+    kept.add(out)
+    "y"
+out = "k"
+out += "k"
+out += keeps()
+out += keeps()
+print(out, kept)
+
+# a call that fails halfway leaves a text that can go on
+breaks() =
+    out += "lost?"
+    if out != "": fail("no")
+    "never"
+out = "a"
+out += "b"
+try: out += breaks()
+catch: out += "!"
+out += "c"
+print(out)
+held := out
+deep() =
+    try: out += breaks()
+    catch: kept.add(out)
+    "d"
+out += deep()
+out += "e"
+print(out, held, kept[-1])
+
+compares() = out == (if out.length > 2: "{out}" else: "") and out != nested()
+out = "same"
+print(compares(), out)
+
+reads() = out
+out = "1"
+out += "2"
+r := reads()
+out += "3"
+s := reads()
+out += "4"
+print(out, r, s)
+out += out
+out += out + reads()
+print(out)
+count := 7
+numbers() =
+    for i in 1..3: out += "{i}:{count};"
+out = ""
+numbers()
+print(out)
+other := "o"
+both() =
+    other += "p"
+    out += other
+    other += "q"
+    out += other
+both()
+both()
+print(out, other)

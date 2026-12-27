@@ -71,6 +71,7 @@ If you answered yes, open a new terminal, and `kurz` works in every folder. If y
 |---|---|
 | `kurz run game.kurz` | Runs the program right away |
 | `kurz build game.kurz` | Creates a program file that runs without Kurz |
+| `kurz check game.kurz` | Only looks for mistakes, without running the program |
 | `kurz test game.kurz` | Runs the tests in the file |
 | `kurz format game.kurz` | Gives the file the usual layout |
 | `kurz install money` | Gets a [package](https://kurz-lang.github.io/kurz/#packages), which a program uses with `use money` |

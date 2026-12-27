@@ -1,7 +1,8 @@
 # The computer the program runs on. Part of Kurz's standard library: a program gets the functions it uses, without a
 # use line.
 
-# A setting from outside the program, such as a key for another service: environment("API_KEY"). other if it is not set.
+# A setting from outside the program, such as a key for another service: environment("API_KEY"). other if it is not set or
+# empty.
 environment(name: text, other = "") =
     value := kurz_environment(name)
     if value: value else: other

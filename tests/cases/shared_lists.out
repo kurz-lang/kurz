@@ -1,0 +1,16 @@
+{a = ["hello"]} ["hello"]
+{a = [1.5]}
+a [7, 8]
+{a = {k = "v"}}
+[["hello"]]
+["in a box"]
+{a = ["from a"]}
+[[0.5], [0.5]]
+{a = ["if"], b = []}
+{a = ["function"]}
+{a = ["get"]}
+[["where"], []]
+[2.5]
+different
+{x = [(1, "one")]}
+[] {}
