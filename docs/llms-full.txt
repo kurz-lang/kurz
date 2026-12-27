@@ -64,7 +64,7 @@ size := try: int(answer) catch: 0
 
 ## Files and packages
 
-`use "bank.kurz"` gives another file's functions, models and `::` constants. `kurz install money` (or `owner/name`, `name@v1.2`), then `use money`; also `kurz update`, `kurz remove money`, `kurz search word`. Dates, JSON, tables and the web need no `use`.
+`use "bank.kurz"` gives another file's functions, models and `::` constants. `kurz install money` (or `owner/name`, `owner/repo//folder`, `name@v1.2`), then `use money`; also `kurz update`, `kurz remove money`, `kurz search word`. Dates, JSON, tables and the web need no `use`.
 
 ## Dates and times
 

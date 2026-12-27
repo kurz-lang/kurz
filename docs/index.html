@@ -890,7 +890,7 @@ ana.deposit(20)</pre>
 <tr><td><a href="#window"><code>window</code></a></td><td>Games, drawings and emulators: a window, with the keyboard and the mouse</td></tr>
 <tr><td><a href="#sound"><code>sound</code></a></td><td>Music and sound files, tones, and sound that the program makes itself</td></tr>
 <tr><td><a href="#images"><code>images</code></a></td><td>Opening, changing, drawing and saving pictures</td></tr>
-<tr><td><a href="https://github.com/kurz-lang/kurz-statistics"><code>statistics</code></a></td><td>Median, percentiles, correlation and trends</td></tr>
+<tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/statistics"><code>statistics</code></a></td><td>Median, percentiles, correlation and trends</td></tr>
 </table></div>
 <p><code>kurz search music</code> searches the whole list by a word. Get a package with <code>kurz install</code>, then use it with one line:</p>
 <pre class="shell">kurz install money            # a package from the list
@@ -924,23 +924,24 @@ while window.next():
     if window.is_held("right"): x += 100 * window.seconds()
     window.clear("#14141f")
     window.circle(x, 75, 10, "orange")</pre>
-<p><a href="game.html">Build a small game</a> explains it step by step. <a href="https://github.com/kurz-lang/kurz-window">All its functions</a></p>
+<p><a href="game.html">Build a small game</a> explains it step by step. <a href="https://github.com/kurz-lang/libraries/tree/main/window">All its functions</a></p>
 <h3 id="sound">sound: music and tones</h3>
 <pre class="plan">use sound
 
 music := play_sound("theme.mp3", loop = true, volume = 0.5)
 beep := play_tone(440, 0.2)</pre>
-<p>It plays wav, mp3 and flac files while the program goes on. <a href="https://github.com/kurz-lang/kurz-sound">All its functions</a></p>
+<p>It plays wav, mp3 and flac files while the program goes on. <a href="https://github.com/kurz-lang/libraries/tree/main/sound">All its functions</a></p>
 <h3 id="images">images: pictures</h3>
 <pre class="plan">use images
 
 photo := open_image("photo.jpg").resized(800)
 photo.box(0, 0, photo.width, 40, "#00000080")
 photo.save("small.png")</pre>
-<p>It opens png, jpg, bmp and gif files. <a href="https://github.com/kurz-lang/kurz-images">All its functions</a></p>
+<p>It opens png, jpg, bmp and gif files. <a href="https://github.com/kurz-lang/libraries/tree/main/images">All its functions</a></p>
 <h3>Making a package</h3>
 <p>A package is a git repository with a file of the same name: the package <code>money</code> has <code>money.kurz</code>. The repository can also be called <code>kurz-money</code>. Its functions and models are what others get; its main program does not run, so it can hold examples. It can use files of its own with <code>use "parts/rates.kurz"</code>, and other packages with <code>use</code> and its own <code>packages.txt</code>. Start the names of helpers that others should not call with the name of the package, such as <code>money_round</code>, so that they do not take names that programs want.</p>
 <p>Put it on GitHub, and anyone can get it with <code>kurz install you/money</code>. To let them write <code>kurz install money</code>, add a line to the <a href="https://github.com/kurz-lang/libraries">list of libraries</a> with a pull request. The quickest start is to copy <a href="https://github.com/kurz-lang/kurz-statistics">kurz-statistics</a>, a small library with tests, with <strong>Use this template</strong>.</p>
+<p>One repository can also hold several packages, each in a folder with its name. Two slashes come before the folder, and only that folder is downloaded: <code>kurz install you/tools//money</code>. This needs a Kurz newer than 0.0.21.</p>
 
 <h2 id="time">Dates and times</h2>
 <p><code>now()</code> gives the time on the computer's clock, <code>today()</code> the start of today, and <code>parse_time</code> reads a time written as <code>2026-12-21</code>, <code>2026-12-21 14:30</code> or <code>2026-12-21 14:30:05</code>. Each gives a <code>Time</code>, which has the fields <code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>, <code>minute</code> and <code>second</code>.</p>

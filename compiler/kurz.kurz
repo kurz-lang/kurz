@@ -6096,9 +6096,21 @@ is_near(source) = not (source.has("://") or source.has(":") or source.starts_wit
 
 # ana/money is on GitHub. Other addresses and folders stay as they are. A plain name, such as money, gives "".
 source_of(word) =
-    if word.has(":") or word.has("\\") or word.starts_with(".") or word.starts_with("/"): return word
-    if word.has("/"): return if word.split("/").length == 2: "https://github.com/{word}" else: word
+    if word.starts_with("."): return word.replace("\\", "/")     # packages.txt can also be read on another system
+    if word.has(":") or word.has("\\") or word.starts_with("/"): return word
+    if word.has("/"): return if split_folder(word)[0].split("/").length == 2: "https://github.com/{word}" else: word
     ""
+
+# One repository can hold several packages, each in a folder of its own, which is named after two slashes:
+# https://github.com/ana/tools//money gives ["https://github.com/ana/tools", "money"]. Otherwise the folder is "".
+split_folder(source) =
+    start := if source.has("://"): source.find("://") + 3 else: 1      # //server/folder is a place on a Windows network
+    place := source[min(start, source.length)..].find("//")
+    if place < 0: return [source, ""]
+    folder := source[start + place + 2..]
+    # the address can come from a list or a package that somebody else wrote
+    if folder == "" or folder.has("\\") or folder.has(":") or folder.split("/").any(x => x == "" or x.starts_with(".") or x.starts_with("-")): exit("\"{folder}\" cannot be the folder of a package in {source[0..<start + place]}")
+    [source[0..<start + place], folder]
 
 # https://github.com/ana/kurz-money.git gives money
 package_name(source) =
@@ -6155,7 +6167,9 @@ download(folder, name, source, version) =
     if not file_exists("{packages}/.gitignore"): write("{packages}/.gitignore", "# kurz install gets these again from packages.txt\n*\n")
     new := "{packages}/.new-{name}"
     remove_folder(new)
-    address := if is_near(source): "{folder}{source}" else: source
+    parts := split_folder(source)
+    address := if is_near(source): "{folder}{parts[0]}" else: parts[0]
+    if parts[1] != "": return download_folder(packages, name, source, address, parts[1], version)
     command := ["clone", "-q"]
     if version == "" and not is_near(source): command.add_all(["--depth", "1"])
     command.add_all([address, new])
@@ -6168,6 +6182,32 @@ download(folder, name, source, version) =
     remove_folder("{packages}/{name}")
     move_folder(new, "{packages}/{name}")
     exact
+
+# The same for a package that is a folder of a repository. Only the files of that folder are downloaded. Its version is
+# the last commit that changed the folder, so that a change to another package in the repository is not a new version.
+download_folder(packages, name, source, address, folder, version) =
+    new := "{packages}/.new-{name}"
+    output := git(["clone", "-q", "--no-checkout", "--filter=blob:none", address, new], "get {name} from {source}")
+    output = git(["-C", new, "config", "core.sparseCheckout", "true"], "get {name} from {source}")
+    make_folder("{new}/.git/info")
+    write("{new}/.git/info/sparse-checkout", "/{folder}/\n")
+    exact := ""
+    # git stops if none of the files that are wanted exist
+    code := run_with_files(["git", "-C", new, "checkout", "-q", if version == "": "HEAD" else: version], "", "{home()}/cache/git.txt")
+    if code == 0: exact = git(["-C", new, "log", "-1", "--format=%H", "--", folder], "read the version of {name}")
+    else if version != "": output = git(["-C", new, "rev-parse", "-q", "--verify", "{version}^\{commit\}"], "find the version {version} of {name}")
+    if not file_exists("{new}/{folder}/{name}.kurz"):
+        remove_folder(new)
+        exit("{source} is not a Kurz package called {name}: it has no file {folder}/{name}.kurz")
+    write("{new}/{folder}/{VERSION_FILE}", "{exact}\n")
+    remove_folder("{packages}/{name}")
+    move_folder("{new}/{folder}", "{packages}/{name}")
+    remove_folder(new)
+    exact
+
+# A package from a folder has no git repository of its own, so its version is kept in this file.
+VERSION_FILE :: ".kurz-version"
+version_here(place, name) = if file_exists("{place}/{VERSION_FILE}"): read("{place}/{VERSION_FILE}").trim() else: git(["-C", place, "rev-parse", "HEAD"], "read the version of {name}")
 
 # Gets the packages that a package needs, which its own packages.txt names, unless the project has them already
 add_needed(folder, packages: [Package], name) =
@@ -6189,7 +6229,7 @@ install(words: [text]) =
         for package in packages.copy():
             place := "{folder}packages/{package.name}"
             if file_exists("{place}/{package.name}.kurz"):
-                if git(["-C", place, "rev-parse", "HEAD"], "read the version of {package.name}") == package.version: continue
+                if version_here(place, package.name) == package.version: continue
             exact := download(folder, package.name, package.source, package.version)
             print("installed {package.name} {exact[0..6]}")
             add_needed(folder, packages, package.name)
