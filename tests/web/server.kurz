@@ -27,6 +27,13 @@ rename(request, change: User) =
     users.save(user)
     user
 
+SAVED :: "pbkdf2_sha256$1000$salt$iKtYgbrxht1ahAf/ps7POorOvIM0SieXhhUFRXMmscA="
+
+# The answer after a password was checked in the background
+check_done(request, right) =
+    if not right: fail(401, "{request.values.word} is wrong")
+    page("right").cookie("user", "Ana")
+
 home(): Response = page("<h1>Hello</h1>")
 
 # A form that was sent, and a cookie in the answer
@@ -57,6 +64,10 @@ serve(8123, {
     "GET /files/*path" = request => file("tests/web/files/{request.values.path}")
     "GET /news/:room" = request => listen(request.values.room)
     "POST /news/:room" = request => publish(request.values.room, request.text)
+    "GET /check/:word" = request => answer_later(start_check_password(request.values.word, SAVED), right => check_done(request, right))
+    "GET /hash" = request => answer_later(start_hash_password("tea"), made => answer_later(start_check_password("tea", made), right => {right = right}))
+    "GET /other" = request => answer_later(start_fetch("http://127.0.0.1:8123/hi?name=me"), got => "it said: {got.text}")
+    "GET /unreachable" = request => answer_later(start_fetch("http://127.0.0.1:1/"), got => got.text)
     "GET /silence" = request => listen("")
     "EVERY 1 second" = request => ticks.add(Tick())
     "GET /ticks" = request => ticks.count() > 0

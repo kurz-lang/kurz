@@ -147,11 +147,12 @@ serve(8000, {
 - A route takes the `request`, the JSON that was sent with its type, or both: `(request, change: Change)`. It gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`. Put text from users into a page as `escape_html(text)`.
 - `request` has `.method .path .text .id` (from `:id`) and the text maps `.values` (each `:name`) `.query .headers` (lowercase names) `.cookies .form` (what a form sent), `.address` (of the visitor), and `.files`: uploads with `.field .name .type .size` and `.save(path)`.
 - `"GET /files/*path"` takes the rest of the address. `file("public/{request.values.path}")` sends a file with its type and never one with `..` in its path. `redirect("/")` gives 303. `redirect("/").cookie("session", key)` sets a cookie for 30 days, or `.cookie("session", key, 1)` for 1 day; 0 days removes it. Only the server can read it.
+- Slow work must not make the others wait: `"GET /weather" = request => answer_later(start_fetch(url), found => page(found.text))` answers this visitor when the work is done, and others meanwhile. The work is `start_fetch`, `start_send`, `start_check_password(given, saved)` (gives a bool), `start_hash_password(text)`, or anything with `is_done()` and `answer()`. Not in release 0.0.21.
 - `"GET /news" = request => listen("news")` keeps the connection open (server-sent events, for `new EventSource("/news")` in the page); `publish("news", text)` sends to all who listen now and gives how many. Not in release 0.0.21.
 - `"EVERY 10 minutes" = request => clean()` runs between requests (seconds, minutes, hours, days).
 - Wrong JSON gives 400, a missing table item 404, other problems 500. `serve(8000, routes, "0.0.0.0")` lets other computers in.
 - `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status .text .headers`; a map of headers can come last. `loading := start_fetch(url)` (or `start_send`) does not wait: `loading.is_done()`, then `loading.answer()`.
-- Requests are answered one at a time, so two can never change the same thing at once; a route should not take long. Each is shown in the terminal (`log_requests(false)` stops that).
+- Requests are answered one at a time, so two can never change the same thing at once; a route should not take long (see `answer_later`). Each is shown in the terminal (`log_requests(false)` stops that).
 - Before `serve`: `use_https("fullchain.pem", "privkey.pem")` (needs OpenSSL 3), `allow_origin("https://myapp.com")` or `allow_origin("*")` lets pages of other sites call the server.
 
 ## Passwords and keys

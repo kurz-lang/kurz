@@ -6069,34 +6069,190 @@ static void pbkdf2(Text password, Text salt, int64_t rounds, unsigned char resul
 
 enum { PASSWORD_ROUNDS = 600000 };
 
-/* In the form that Django uses too: pbkdf2_sha256$600000$salt$hash */
-Text rt_hash_password(Text password, int line) {
-    unsigned char data[22], result[32];
-    char salt[23];
+static Text new_salt(int line) {
+    unsigned char data[22];
+    char *salt = rt_alloc(23, false);
     secure_bytes(data, sizeof data, line);
     for (int i = 0; i < 22; i++) salt[i] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[data[i] % 62];
     salt[22] = '\0';
-    pbkdf2(password, salt, PASSWORD_ROUNDS, result);
+    return salt;
+}
+
+/* In the form that Django uses too: pbkdf2_sha256$600000$salt$hash */
+static Text saved_form(Text salt, const unsigned char result[32]) {
     char start[64];
     write_text(start, sizeof start, "pbkdf2_sha256$%d$%s$", PASSWORD_ROUNDS, salt);
     return rt_join(start, base64_text(result, 32, false));
 }
 
-int64_t rt_check_password(Text password, Text saved) {
+Text rt_hash_password(Text password, int line) {
+    unsigned char result[32];
+    Text salt = new_salt(line);
+    pbkdf2(password, salt, PASSWORD_ROUNDS, result);
+    return saved_form(salt, result);
+}
+
+/* The parts of a saved password. false if it is none. */
+static bool read_saved(Text saved, int64_t *rounds, Text *salt, size_t *salt_length, Text *hash) {
     if (strncmp(saved, "pbkdf2_sha256$", 14)) return false;
     Text at = saved + 14;
     char *end;
-    long long rounds = strtoll(at, &end, 10);
-    if (end == at || *end != '$' || rounds < 1 || rounds > 100000000) return false;
-    Text salt_start = end + 1, salt_end = strchr(salt_start, '$');
+    *rounds = strtoll(at, &end, 10);
+    if (end == at || *end != '$' || *rounds < 1 || *rounds > 100000000) return false;
+    Text salt_end = strchr(end + 1, '$');
     if (!salt_end) return false;
-    unsigned char result[32];
-    pbkdf2(password, copy_part(salt_start, (size_t)(salt_end - salt_start)), rounds, result);
-    Text wanted = base64_text(result, 32, false), given = salt_end + 1;
+    *salt = end + 1;
+    *salt_length = (size_t)(salt_end - *salt);
+    *hash = salt_end + 1;
+    return true;
+}
+
+static bool is_same_hash(const unsigned char result[32], Text given) {
+    Text wanted = base64_text(result, 32, false);
     if (strlen(given) != strlen(wanted)) return false;
     unsigned char difference = 0; /* every letter is compared, so the time does not tell where they differ */
     for (size_t i = 0; wanted[i]; i++) difference |= (unsigned char)(wanted[i] ^ given[i]);
     return difference == 0;
+}
+
+int64_t rt_check_password(Text password, Text saved) {
+    int64_t rounds;
+    Text salt, wanted;
+    size_t length;
+    if (!read_saved(saved, &rounds, &salt, &length, &wanted)) return false;
+    unsigned char result[32];
+    pbkdf2(password, copy_part(salt, length), rounds, result);
+    return is_same_hash(result, wanted);
+}
+
+/* The same in threads of their own, for a server that has others to answer meanwhile. A thread only touches its own
+   Hashing, never the heap of the program. */
+typedef struct Hashing {
+    struct Hashing *next;
+    int64_t number, rounds;
+    char *password, *salt, *wanted; /* wanted: the end of the saved password, or NULL to make a new one */
+    unsigned char result[32];
+    bool started;
+    int done; /* set by the thread when the result is there */
+} Hashing;
+
+static Hashing *hashings; /* the oldest first */
+
+static char *keep_part(Text text, size_t length) {
+    char *copy = malloc(length + 1);
+    if (!copy) out_of_memory();
+    memcpy(copy, text, length);
+    copy[length] = '\0';
+    return copy;
+}
+
+#ifdef _WIN32
+static DWORD WINAPI hash_in_thread(void *given) {
+#else
+static void *hash_in_thread(void *given) {
+#endif
+    Hashing *hashing = given;
+    pbkdf2(hashing->password, hashing->salt, hashing->rounds, hashing->result);
+    __atomic_store_n(&hashing->done, 1, __ATOMIC_RELEASE);
+    return 0;
+}
+
+/* Starts as many as there are processors, less one for the rest of the program; the others wait for their turn. */
+static void start_hashings(void) {
+    static int most;
+    if (!most) {
+#ifdef _WIN32
+        SYSTEM_INFO system;
+        GetSystemInfo(&system);
+        most = (int)system.dwNumberOfProcessors - 1;
+#else
+        most = (int)sysconf(_SC_NPROCESSORS_ONLN) - 1;
+#endif
+        if (most < 1) most = 1;
+    }
+    int running = 0;
+    for (Hashing *each = hashings; each; each = each->next) running += each->started && !__atomic_load_n(&each->done, __ATOMIC_ACQUIRE);
+    for (Hashing *each = hashings; each && running < most; each = each->next) {
+        if (each->started) continue;
+        each->started = true;
+#ifdef _WIN32
+        HANDLE thread = CreateThread(NULL, 0, hash_in_thread, each, 0, NULL);
+        if (thread) CloseHandle(thread);
+        else hash_in_thread(each);
+#else
+        pthread_t thread;
+        pthread_attr_t settings;
+        pthread_attr_init(&settings);
+        pthread_attr_setdetachstate(&settings, PTHREAD_CREATE_DETACHED);
+        if (pthread_create(&thread, &settings, hash_in_thread, each)) hash_in_thread(each);
+#endif
+        running++;
+    }
+}
+
+/* saved: the password to compare with, or "" to make a new one */
+int64_t rt_password_start(Text password, Text saved, int64_t is_new, int line) {
+    static int64_t count;
+    int waiting = 0;
+    for (Hashing *each = hashings; each; each = each->next) waiting++;
+    if (waiting >= 500) { /* so that nobody can fill the memory */
+        next_status = 503;
+        rt_fail("too many passwords are being checked now; try again in a minute", line);
+    }
+    Hashing *hashing = calloc(1, sizeof *hashing);
+    if (!hashing) out_of_memory();
+    hashing->number = ++count;
+    hashing->password = keep_part(password, strlen(password));
+    if (is_new) {
+        hashing->rounds = PASSWORD_ROUNDS;
+        hashing->salt = keep_part(new_salt(line), 22);
+    } else {
+        Text salt, wanted;
+        size_t length;
+        if (read_saved(saved, &hashing->rounds, &salt, &length, &wanted)) {
+            hashing->salt = keep_part(salt, length);
+            hashing->wanted = keep_part(wanted, strlen(wanted));
+        } else { /* not a password, so nothing is right */
+            hashing->wanted = keep_part("", 0);
+            hashing->started = hashing->done = true;
+        }
+    }
+    Hashing **last = &hashings;
+    while (*last) last = &(*last)->next;
+    *last = hashing;
+    start_hashings();
+    return hashing->number;
+}
+
+static Hashing *find_hashing(int64_t number) {
+    Hashing *hashing = hashings;
+    while (hashing && hashing->number != number) hashing = hashing->next;
+    return hashing;
+}
+
+int64_t rt_password_ended(int64_t number) {
+    Hashing *hashing = find_hashing(number);
+    start_hashings();
+    return !hashing || __atomic_load_n(&hashing->done, __ATOMIC_ACQUIRE);
+}
+
+/* What hash_password gives, or for a check "right" or "". Waits if needed, and can be asked for once. */
+Text rt_password_answer(int64_t number) {
+    while (!rt_password_ended(number)) rt_wait(0.002, 0);
+    Hashing *hashing = find_hashing(number);
+    if (!hashing) return "";
+    Text answer = hashing->wanted ? (is_same_hash(hashing->result, hashing->wanted) ? "right" : "") : saved_form(hashing->salt, hashing->result);
+    Hashing **from = &hashings;
+    while (*from != hashing) from = &(*from)->next;
+    *from = hashing->next;
+    size_t length = strlen(hashing->password);
+    for (volatile char *c = hashing->password; length--;) *c++ = 0;
+    free(hashing->password);
+    free(hashing->salt);
+    free(hashing->wanted);
+    free(hashing);
+    start_hashings();
+    return answer;
 }
 
 #ifdef EXTRAS
@@ -7528,6 +7684,7 @@ typedef struct Response {
     Map *headers;
     Text file; /* a file to send in place of the text */
     Text channel; /* from listen(channel): the connection stays open for what is published there */
+    List *is_ready, *finish; /* functions, from answer_later; only the program itself looks at them */
 } Response;
 
 /* A file that came with a request. It waits in a temporary file until the next request. */
@@ -7724,6 +7881,7 @@ Response *rt_send_answer(int64_t number, int line) {
     Response *result = rt_alloc(sizeof *result, true);
     result->text = body;
     result->file = result->channel = "";
+    result->is_ready = result->finish = rt_no_items(REFERENCES);
     result->headers = rt_map(true, true);
     /* after a redirect there are several groups of headers; only the last one counts */
     for (Text at = received ? received : ""; *at;) {
@@ -7751,7 +7909,7 @@ Response *rt_send(Text method, Text url, Text text, Map *headers, int line) {
 #ifdef _WIN32
 typedef SOCKET Socket;
 #define close_socket closesocket
-#define wait_for(list, count) WSAPoll(list, (ULONG)(count), 1000)
+#define wait_for(list, count, time) WSAPoll(list, (ULONG)(count), time)
 static bool would_wait(void) {
     return WSAGetLastError() == WSAEWOULDBLOCK;
 }
@@ -7763,7 +7921,7 @@ static void never_wait(Socket socket) {
 typedef int Socket;
 #define INVALID_SOCKET (-1)
 #define close_socket close
-#define wait_for(list, count) poll(list, (nfds_t)(count), 1000)
+#define wait_for(list, count, time) poll(list, (nfds_t)(count), time)
 static bool would_wait(void) {
     return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
 }
@@ -7788,6 +7946,7 @@ typedef struct Connection {
     bool shaking, wants_out; /* the TLS handshake is not done yet; OpenSSL waits until it can send */
     char *channel; /* what this visitor listens to, NULL for an ordinary connection */
     char address[16];
+    int64_t late; /* the number of the Later that this visitor waits for, or 0 */
 } Connection;
 
 /* HTTPS, with OpenSSL 3 from the system, which a program only loads when it calls use_https */
@@ -7871,6 +8030,7 @@ static int connection_count, next_turn;
 static Connection *asking; /* whose request is being answered */
 static bool asking_head;   /* for HEAD, only the headers are sent */
 static Text route = "";    /* the route that fits, such as "GET /users/:id" */
+static bool asker_left;    /* the visitor went away before the answer was there */
 
 void rt_open(int64_t port, Text address, int line) {
 #ifdef _WIN32
@@ -8533,8 +8693,75 @@ Text rt_cookie_value(Text value) {
     return out.length ? take_text(&out) : "";
 }
 
-/* Waits for the next request that has a route. */
-Request *rt_next_request(List *routes) {
+/* answer_later: what is known about a request, until its answer is there */
+typedef struct Later {
+    struct Later *next;
+    int64_t number;
+    bool closes, asking_head, through_https;
+    char wished_tag[sizeof wished_tag], asking_origin[sizeof asking_origin], asked_method[sizeof asked_method], asked_path[sizeof asked_path];
+    uint64_t asked_at;
+    char *route;
+} Later;
+
+static Later *laters;
+
+/* Whether a visitor waits for what the program does now, so that the answer can come later */
+int64_t rt_can_wait(void) {
+    return asking != NULL;
+}
+
+int64_t rt_wait_start(void) {
+    static int64_t count;
+    Later *later = malloc(sizeof *later);
+    char *name = malloc(strlen(route) + 1);
+    if (!later || !name) out_of_memory();
+    *later = (Later){.next = laters, .number = ++count, .closes = asking->closes, .asking_head = asking_head,
+                     .through_https = through_https, .asked_at = asked_at, .route = strcpy(name, route)};
+    memcpy(later->wished_tag, wished_tag, sizeof wished_tag);
+    memcpy(later->asking_origin, asking_origin, sizeof asking_origin);
+    memcpy(later->asked_method, asked_method, sizeof asked_method);
+    memcpy(later->asked_path, asked_path, sizeof asked_path);
+    laters = later;
+    asking->late = later->number;
+    asking->closes = false; /* until the answer is sent */
+    asking = NULL;
+    return later->number;
+}
+
+/* From here on, the program answers that request. */
+void rt_wait_end(int64_t number) {
+    Later **from = &laters;
+    while ((*from)->number != number) from = &(*from)->next;
+    Later *later = *from;
+    *from = later->next;
+    asking = NULL;
+    for (int i = 0; i < connection_count; i++) {
+        if (connections[i].late == number) asking = &connections[i];
+    }
+    asker_left = !asking;
+    if (asking) {
+        asking->late = 0;
+        asking->closes |= later->closes;
+        asking->last = time(NULL);
+    }
+    asking_head = later->asking_head;
+    through_https = later->through_https;
+    asked_at = later->asked_at;
+    memcpy(wished_tag, later->wished_tag, sizeof wished_tag);
+    memcpy(asking_origin, later->asking_origin, sizeof asking_origin);
+    memcpy(asked_method, later->asked_method, sizeof asked_method);
+    memcpy(asked_path, later->asked_path, sizeof asked_path);
+    route = rt_copy(later->route);
+    free(later->route);
+    free(later);
+}
+
+/* Waits for the next request that has a route. While answers are on their way (waits), it soon comes back with a request
+   without a method, so that the program can look whether they are there. */
+Request *rt_next_request(List *routes, int64_t waits) {
+    static Request nobody = {.method = ""};
+    bool looked = false;
+    asker_left = false;
     static struct pollfd waiting[MOST_CONNECTIONS + 1];
     find_jobs(routes);
     while (true) {
@@ -8542,7 +8769,7 @@ Request *rt_next_request(List *routes) {
         for (int i = 0; i < connection_count; i++) {
             int turn = (next_turn + i) % connection_count;
             Connection *from = &connections[turn];
-            while (!from->out.length && !from->channel) { /* answers go out in the order of the requests */
+            while (!from->out.length && !from->channel && !from->late) { /* answers go out in the order of the requests */
                 Request *request = take_request(from);
                 if (!request) {
                     if (from->out.length) send_out(from);
@@ -8572,6 +8799,8 @@ Request *rt_next_request(List *routes) {
         }
         Request *job = due_job();
         if (job) return job;
+        if (waits && looked) return &nobody;
+        looked = true;
         time_t now = time(NULL);
         for (int i = 0; i < connection_count; i++) { /* a proxy, or this server, would end a connection that is silent */
             Connection *to = &connections[i];
@@ -8580,7 +8809,7 @@ Request *rt_next_request(List *routes) {
             send_out(to);
         }
         for (int i = connection_count - 1; i >= 0; i--) {
-            if ((connections[i].closes && !connections[i].out.length) || now - connections[i].last > PATIENCE) drop(i);
+            if ((connections[i].closes && !connections[i].out.length) || (now - connections[i].last > PATIENCE && !connections[i].late)) drop(i);
         }
         int count = connection_count;
         waiting[0].fd = listener;
@@ -8588,8 +8817,9 @@ Request *rt_next_request(List *routes) {
         for (int i = 0; i < count; i++) {
             waiting[i + 1].fd = connections[i].socket;
             waiting[i + 1].events = connections[i].out.length || connections[i].wants_out ? POLLOUT : POLLIN;
+            if (connections[i].late && connections[i].in.length > LONGEST_HEAD) waiting[i + 1].events = 0;
         }
-        if (wait_for(waiting, count + 1) <= 0) continue;
+        if (wait_for(waiting, count + 1, waits ? 4 : 1000) <= 0) continue;
         for (int i = 0; i < count; i++) {
             if (!waiting[i + 1].revents) continue;
             if (connections[i].out.length) send_out(&connections[i]);
@@ -8610,6 +8840,7 @@ Response *rt_reply(int64_t status, Text text, int64_t is_json) {
     result->text = text;
     result->headers = rt_map(true, true);
     result->file = result->channel = "";
+    result->is_ready = result->finish = rt_no_items(REFERENCES);
     if (is_json) rt_map_set(result->headers, (int64_t)"Content-Type", (int64_t)"application/json");
     return result;
 }
@@ -8749,6 +8980,7 @@ void rt_answer(Response *response, int line) {
     if (response->status < 200 || response->status > 599) {
         rt_fail("the status of a response is a number from 200 to 599", line);
     }
+    if (asker_left) return;
     if (!asking) { /* a job, which answers nobody */
         if (logs_requests) {
             char entry[300];
@@ -8786,7 +9018,7 @@ void rt_save_upload(Text from, Text to, int line) {
 /* Something failed while a request was being answered. Only a wrong request is explained to the one who sent it. */
 void rt_answer_problem(void) {
     int status = problem_status;
-    if (status == 500 || !asking) {
+    if (status == 500 || (!asking && !asker_left)) {
         char place[300];
         write_place(place, sizeof place, problem_line);
         rt_warn(rt_join(rt_join(rt_join(rt_join("error in ", route), place), ": "), problem));

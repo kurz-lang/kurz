@@ -36,6 +36,8 @@ model Response:
     headers: {text: text} = {}
     file: text = ""
     channel: text = ""
+    is_ready = []       # these two are for answer_later
+    finish = []
 
     # Asks the browser to keep a cookie and send it with each request: redirect("/").cookie("session", key).
     # Only this site can read it, scripts on the page cannot. .cookie("session", "", 0) takes it away. The value can
@@ -56,14 +58,53 @@ model Response:
 serve(port: int, routes, address = "127.0.0.1") =
     kurz_routes(routes)
     kurz_open(port, address)
+    # the answers that come later: their numbers, and what looks whether they are there and what makes them
+    numbers: [int] = []
+    looks := []
+    makes := []
     while true:
-        request: Request = kurz_next(routes.keys())
-        action := routes[kurz_route()]
-        try:
-            answer: Response = kurz_reply(action(request))
-            kurz_answer(answer)
-        catch:
-            kurz_problem()
+        request: Request = kurz_next(routes.keys(), numbers.length)
+        if request.method != "":
+            action := routes[kurz_route()]
+            try:
+                answer: Response = kurz_reply(action(request))
+                if answer.finish.length > 0:
+                    looks.add_all(answer.is_ready)
+                    makes.add_all(answer.finish)
+                    numbers.add(kurz_wait_start())
+                else: kurz_answer(answer)
+            catch:
+                kurz_problem()
+        i := 0
+        while i < numbers.length:
+            look := looks[i]
+            if not look(0):
+                i += 1
+            else:
+                make := makes[i]
+                looks.remove_at(i)
+                makes.remove_at(i)
+                kurz_wait_end(numbers.remove_at(i))
+                try:
+                    made: Response = make(0, 0)
+                    if made.finish.length > 0:
+                        looks.add_all(made.is_ready)
+                        makes.add_all(made.finish)
+                        numbers.add(kurz_wait_start())
+                    else: kurz_answer(made)
+                catch:
+                    kurz_problem()
+
+# For an answer that needs something slow, such as another website or a password: the server answers others meanwhile.
+# work is what start_fetch, start_send, start_check_password or start_hash_password gives, or anything with is_done() and
+# answer(). action gets its answer, and gives what a route gives, also another answer_later:
+#
+#     "GET /weather" = request => answer_later(start_fetch(address), found => page(found.text))
+#
+# Files that came with the request are gone when action runs; save them before.
+answer_later(work, action) =
+    if not kurz_can_wait(): return kurz_reply(action(work.answer()))
+    Response(0, "", {}, "", "", [x => work.is_done()], [(x, y) => kurz_reply(action(work.answer()))])
 
 # Lets pages from another site ask this server, such as a front end on its own address: allow_origin("https://myapp.com"),
 # or allow_origin("*") for every site. Call it before serve, once for each site.

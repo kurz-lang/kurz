@@ -7,6 +7,34 @@ hash_password(password: text) = kurz_hash_password(password)
 # Whether a password is the one that hash_password was given. Also takes Django's pbkdf2_sha256 passwords.
 check_password(password: text, saved: text) = kurz_check_password(password, saved)
 
+# The same two without waiting, for a server that has others to answer meanwhile:
+# answer_later(start_check_password(given, saved), right => if right: page("Welcome") else: page("Wrong"))
+start_hash_password(password: text) = Hashing(kurz_password_start(password, "", 1))
+start_check_password(password: text, saved: text) = PasswordCheck(kurz_password_start(password, saved, 0))
+
+model Hashing:
+    number: int
+    kept: [text] = []
+
+    # Whether answer() can be called without waiting
+    is_done(): bool = kept.length > 0 or kurz_password_ended(number)
+
+    # What hash_password gives
+    answer(): text =
+        if not kept: kept.add(kurz_password_answer(number))
+        kept[0]
+
+model PasswordCheck:
+    number: int
+    kept: [bool] = []
+
+    is_done(): bool = kept.length > 0 or kurz_password_ended(number)
+
+    # Whether the password is right
+    answer(): bool =
+        if not kept: kept.add(kurz_password_answer(number) == "right")
+        kept[0]
+
 # 43 random letters that nobody can guess, for session keys, links in emails and the like
 secret() = kurz_secret()
 

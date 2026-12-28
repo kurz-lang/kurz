@@ -1309,7 +1309,7 @@ serve(8000, {
 <ul>
 <li>If a function fails, the server goes on. It shows the problem in the terminal, and the visitor only gets "Internal Server Error". <code>fail(422, "the age is too low")</code> answers with that status and message instead, also from deep inside other functions or <code>all_or_nothing</code>. Wrong JSON gets 400 with the reason, and a missing item of a table gets 404.</li>
 <li>Only this computer can reach the server. <code>serve(8000, routes, "0.0.0.0")</code> opens it to others.</li>
-<li>Requests are answered one at a time, so two of them can never change the same data at once, but a slow route makes the others wait. Each request is shown in the terminal, such as <code>GET /users/1 200 (2 ms)</code>; <code>log_requests(false)</code> stops that.</li>
+<li>Requests are answered one at a time, so two of them can never change the same data at once, but a slow route makes the others wait, unless it uses <a href="#later"><code>answer_later</code></a>. Each request is shown in the terminal, such as <code>GET /users/1 200 (2 ms)</code>; <code>log_requests(false)</code> stops that.</li>
 <li><code>use_https("fullchain.pem", "privkey.pem")</code> before <code>serve</code> makes it speak HTTPS, with a certificate such as one from Let's Encrypt. It needs OpenSSL 3: on Linux the package <code>libssl3</code>, which most systems have; on a Mac <code>brew install openssl@3</code>; on Windows the files <code>libssl-3-x64.dll</code> and <code>libcrypto-3-x64.dll</code> beside the program, or Git for Windows. A server such as Caddy in front works too. Cookies get the Secure mark over HTTPS, also when the server in front says the visitor used it (the header <code>X-Forwarded-Proto</code>).</li>
 <li><code>allow_origin("https://myapp.com")</code> before <code>serve</code> lets pages of that site call the server, such as a front end on its own address; <code>allow_origin("*")</code> lets every site. Kurz answers the browser's questions about it (CORS) by itself.</li>
 </ul>
@@ -1356,6 +1356,15 @@ serve(8000, {
 <li>Uploads can be up to 10 MB, and are kept only while their request is answered: call <code>save</code> before then.</li>
 </ul>
 <p><a href="https://github.com/kurz-lang/examples/blob/main/expenses.kurz"><code>expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>kurz run expenses.kurz</code>.</p>
+<h3 id="later">Slow answers</h3>
+<p>Asking another website or checking a password takes a while. With <code>answer_later</code> the server does that in the background and answers others meanwhile. The first input is the work that was started, the second is a function that gets its result and gives the answer:</p>
+<pre class="code">weather(request) = answer_later(start_fetch("https://example.com/weather"), found =&gt; page("It is {escape_html(found.text)}"))
+
+log_in(request) =
+    account := accounts.where("name = ?", request.form.name)[0]
+    answer_later(start_check_password(request.form.password, account.password), right =&gt; welcome(account, right))
+</pre>
+<p>The work can be <code>start_fetch</code>, <code>start_send</code>, <code>start_check_password(given, saved)</code>, <code>start_hash_password(password)</code>, or anything of your own with <code>is_done()</code> and <code>answer()</code>. The answer can be another <code>answer_later</code>. In between, other requests may have changed the data, so look again at what must still be true. Files that came with the request are gone by then; save them before. This is new: it needs a Kurz newer than 0.0.21.</p>
 <h3 id="live">Live pages</h3>
 <p>For a chat, or a list that changes while people look at it, the server can tell the open pages by itself. A route that answers with <code>listen("news")</code> keeps the connection open, and <code>publish("news", text)</code> sends text to everyone who listens there now. It gives how many they are. This is new: it needs a Kurz newer than 0.0.21.</p>
 <pre class="code">add_order(request) =
