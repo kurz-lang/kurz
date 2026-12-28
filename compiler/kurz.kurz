@@ -31,6 +31,8 @@ HELP := "The Kurz compiler.
     kurz build game.kurz linux-x64
                              create a program for another system: windows-x64, linux-x64, linux-arm64,
                              mac-arm64 (Apple chips) or mac-x64 (Intel)
+    kurz build game.kurz web
+                             create a folder with a web page that runs the program in a browser
     kurz format game.kurz    give a file, or every file in a folder, the usual layout
     kurz llvm game.kurz      show the generated LLVM code
 
@@ -56,7 +58,8 @@ TARGETS := {
     "linux-x64" = "x86_64-linux-gnu.2.28",
     "linux-arm64" = "aarch64-linux-gnu.2.28",
     "mac-arm64" = "aarch64-macos.13.0",
-    "mac-x64" = "x86_64-macos.13.0"
+    "mac-x64" = "x86_64-macos.13.0",
+    "web" = "wasm32-wasi"
 }
 STACK := 267386880                                  # bytes: room for functions that call themselves many times
 LEAVING := {"break" = 2, "continue" = 3, "return" = 4}    # how the code in a try can leave it
@@ -6138,6 +6141,7 @@ c_code(path, part, target, settings: [text] = [], start = "") =
     options := if target == "": [] else: ["-target", TARGETS[target]]
     options.add_all(["-std=gnu17", "-O2", "-g0", "-fno-sanitize=undefined", "-fomit-frame-pointer", "-S", "-emit-llvm", path, "-o", "{new}.ll"])
     if part == "extras": options.add("-DEXTRAS")
+    if target == "web": options.add_all(WEB_SETTINGS)
     options.add_all(settings)
     clang(options)
     if not is_support:
@@ -6150,8 +6154,8 @@ c_code(path, part, target, settings: [text] = [], start = "") =
         # Clang names the C file with its whole path, which would show the folders of whoever translated it
         else if line.starts_with("!") and line.has(" = !DIFile("):
             lines.add("{line.split(" = ")[0]} = !DIFile(filename: \"{path[after_folder(path)..]}\", directory: \".\")")
-        else if is_support and line.starts_with("define ") and not line.starts_with("define internal "):
-            lines.add(line.replace("define dso_local ", "define ").replace("define ", "define internal "))
+        else if is_support and line.starts_with("define ") and not line.starts_with("define internal ") and not line.has("@web_stack_full("):
+            lines.add(line.replace("define dso_local ", "define ").replace("define hidden ", "define ").replace("define ", "define internal "))
         else: lines.add(line)
     code := "{lines.join("\n")}\n"
     write("{new}.ll", code)
@@ -6159,6 +6163,188 @@ c_code(path, part, target, settings: [text] = [], start = "") =
     move_file("{new}.ll", "{folder}/{name}.ll")
     move_file(new, "{folder}/{name}")
     code
+
+# ---------------------------------------------------------------- programs for browsers
+
+# Clang makes WebAssembly from the same code. compiler/web has the rest: web.h stands in for what browsers do not have, and
+# web.js is the page that shows the window, and the worker that runs the program.
+WEB_SETTINGS :: ["-mexception-handling", "-mllvm", "-wasm-enable-sjlj"]
+
+# A collection finds what is still used by looking at the stack, but in WebAssembly the values that a function holds are
+# nowhere that it can look. So each value that may refer to memory, and that is still needed after a call that can collect,
+# is also written to a place on the stack: a "keep". This works on code that is improved already, as improving moves values.
+
+is_llvm_letter(letter: text): bool = letter.is_letter() or letter.is_digit() or letter in "._$-"
+
+# The names after this sign in a line of LLVM code: %x or @f
+names_after(line: text, sign: text): [text] =
+    found: [text] := []
+    parts := line.split(sign)
+    for part in parts[1..]:
+        if part.starts_with("\""): found.add(part[..part[1..].find("\"") + 1])
+        else:
+            i := 0
+            while i < part.length and is_llvm_letter(part[i]): i += 1
+            if i > 0: found.add(part[..<i])
+    found
+
+# The function that a line calls: its name, "?" for one that is not known, or "" if it does not call any
+called_in(line: text): text =
+    at := line.find("call ")
+    if at < 0 or line[..<at].has("\""): return ""
+    rest := line[at..]
+    open := rest.find("(")
+    f, x := rest.find("@"), rest.find("%")
+    # a type with brackets can come before the name, such as "call void (ptr, ...) @f("
+    if rest.has(" asm "): return ""
+    if f >= 0 and (x < 0 or f < x or rest[..<f].ends_with(") ")): return names_after(rest, "@")[0]
+    if open < 0: "" else: "?"
+
+# What an instruction gives: "ptr", "i64", "i32" or "" for others
+type_given(code: text): text =
+    words := code.split(" ")
+    first := words[0]
+    if first == "getelementptr": return if code.has("<"): "" else: "ptr"
+    if first in ["inttoptr", "ptrtoint", "zext", "sext", "trunc", "bitcast", "fptosi", "fptoui", "sitofp", "uitofp", "fpext", "fptrunc", "addrspacecast"]:
+        end := code.split(" to ")[-1].split(",")[0].trim()
+        return if end in ["ptr", "i64", "i32"]: end else: ""
+    # Two or more values at once: "load <2 x ptr>, ptr %x"
+    if code.has("<") and code.find("<") < (code + ",").find(",") and not code.before("<").has("("):
+        vector := code[code.find("<")..code.find(">")]
+        item := vector[..<vector.length - 1].split(" ")[-1]
+        if first == "extractelement": return if item in ["ptr", "i64", "i32"]: item else: ""
+        if first in ["icmp", "fcmp", "getelementptr", "store"] or item not in ["ptr", "i64", "i32"]: return ""
+        return vector
+    if first == "select":
+        for word in words[1..]:
+            if word in ["ptr", "i64", "i32"]: return word
+        return ""
+    if first == "extractvalue":
+        # extractvalue { i64, i1 } %x, 1
+        if not code.has("\{ ") or code.has("[") or code.split("\{").length != 2: return ""
+        types := code[code.find("\{") + 1..<code.find("}")].split(",").map(it.trim())
+        found := types[int(code.split(", ")[-1].before("!").trim())]
+        return if found in ["ptr", "i64", "i32"]: found else: ""
+    if first in ["icmp", "fcmp", "alloca", "store"]: return ""
+    until := if first in ["call", "tail", "notail"]: code.before("(") else: code.before(",")
+    for word in until.split(" ")[1..]:
+        if word in ["ptr", "i64", "i32"]: return word
+        if word.starts_with("@") or word.starts_with("%") or word.starts_with("[") or word.starts_with("<") or word.starts_with("\{"): return ""
+    ""
+
+model MadeValue(name: text, type: text, block: int, at: int, is_phi: bool, from: [text])
+
+FROM_ADDRESSES :: ["getelementptr", "ptrtoint", "inttoptr", "zext", "trunc", "add", "sub", "or", "and", "bitcast", "freeze", "insertelement", "shufflevector"]
+
+# One function: lines from "define" to "}"
+with_kept_values(lines: [text], collects: {text: bool}): [text] =
+    calls := lines.map(line => (f => f == "?" or f in collects)(called_in(line)))
+    if not calls.any(it): return lines
+    made: {text: MadeValue} := {}
+    block := 0
+    blocks := [0] * lines.length
+    last_call := [-1] * lines.length             # the last line up to this one, in the same block, that can collect
+    for i, line in lines:
+        if i > 0 and not line.starts_with(" ") and line != "" and line != "}": block += 1
+        blocks[i] = block
+        if calls[i]: last_call[i] = i
+        else if i > 0 and blocks[i - 1] == block: last_call[i] = last_call[i - 1]
+        if line.starts_with("  %") and line.has(" = "):
+            name := names_after(line, "%")[0]
+            code := line[line.find(" = ") + 3..]
+            made[name] = MadeValue(name, type_given(code), block, i, code.starts_with("phi "), if code.before(" ") in FROM_ADDRESSES: names_after(code, "%") else: [])
+    wanted: {text: bool} := {}
+    want(name: text) =
+        if name not in made or name in wanted: return
+        wanted[name] = true
+        for source in made[name].from: want(source)
+    for i, line in lines:
+        if not line.has("%"): continue
+        for j, name in names_after(line, "%"):
+            if name not in made: continue
+            it_ := made[name]
+            if it_.at == i: continue
+            if it_.block != blocks[i] or line.has(" = phi ") or last_call[i] > it_.at: want(name)
+    result: [text] := []
+    slots: [text] := []
+    late: [text] := []
+    for i, line in lines:
+        is_phi := line.has(" = phi ")
+        if late and not is_phi:
+            result.add_all(late)
+            late = []
+        result.add(line)
+        if line.starts_with("  %") and line.has(" = "):
+            name := names_after(line, "%")[0]
+            it_ := made[name]
+            if name in wanted and it_.type != "":
+                slot := "%keep.{slots.length}"
+                slots.add("  {slot} = alloca {it_.type}, align 16")
+                store := "  store volatile {it_.type} %{name}, ptr {slot}, align 16"
+                if is_phi: late.add(store) else: result.add(store)
+    # The first line inside may be the name of the first block
+    at := if result[1].starts_with(" "): 1 else: 2
+    result[..<at] + slots + result[at..]
+
+keep_in_memory(code: text): text =
+    lines := code.lines()
+    callers: {text: [text]} := {}
+    collects: {text: bool} := {}
+    now := ""
+    for line in lines:
+        if line.starts_with("define "): now = names_after(line, "@")[0]
+        else if now != "" and line.starts_with(" "):
+            f := called_in(line)
+            if f == "?": collects[now] = true
+            else if f != "":
+                if f not in callers: callers[f] = []
+                callers[f].add(now)
+    collects["collect"] = true
+    waiting := collects.keys()
+    while waiting:
+        f := waiting.pop()
+        for caller in callers.get(f, []):
+            if caller not in collects:
+                collects[caller] = true
+                waiting.add(caller)
+    result: [text] := []
+    i := 0
+    while i < lines.length:
+        if not lines[i].starts_with("define "):
+            result.add(lines[i])
+            i += 1
+            continue
+        end := i
+        while lines[end] != "}": end += 1
+        result.add_all(with_kept_values(lines[i..end], collects))
+        i = end + 1
+    result.join("\n") + "\n"
+
+# Dividing 64 bits is slow in many processors, so numbers that fit in 31 bits are divided as such.
+with_short_division(code: text): text =
+    result: [text] := []
+    for line in code.lines():
+        way := if line.has(" i64 ") and line.has(", %"): line.after(" = ").before(" ") else: ""
+        if way in ["srem", "sdiv", "urem", "udiv"]:
+            parts := line.after(" i64 ").split(", ")
+            result.add("{line.before(" = ")} = call i64 @web_{way}(i64 {parts[0]}, i64 {parts[1]})")
+        else: result.add(line)
+    for way in ["srem", "sdiv", "urem", "udiv"]: result.add("define internal i64 @web_{way}(i64 %a, i64 %b) alwaysinline \{
+    %both = or i64 %a, %b
+    %high = lshr i64 %both, 31
+    %is_small = icmp eq i64 %high, 0
+    br i1 %is_small, label %small, label %large
+small:
+    %a32 = trunc i64 %a to i32
+    %b32 = trunc i64 %b to i32
+    %c32 = u{way[1..]} i32 %a32, %b32
+    %c = zext i32 %c32 to i64
+    ret i64 %c
+large:
+    %d = {way} i64 %a, %b
+    ret i64 %d
+}")
+    result.join("\n") + "\n"
 
 MAIN := "
 define i32 @main(i32 %count, ptr %values) \{
@@ -7240,6 +7426,28 @@ if not file_exists("{home()}/tools/llvm/{llvm_library}"): exit("Kurz needs LLVM.
 
 # The VS Code extension has the support code right beside the compiler.
 support_part := if compiler.uses_models or FILES.any(x => x.name in ["lib/web.kurz", "lib/tables.kurz"]): "extras" else: "runtime"
+
+# A folder that any web server can offer. The page in it is only written once, so that it can be changed.
+if target == "web":
+    page := "{path[0..<path.length - 5]}-web"
+    make_folder(page)
+    own := "{home()}/cache/{random(1, 1000000000)}"
+    write("{own}.ll", "{c_code(runtime, support_part, target)}\n{with_short_division(code)}{MAIN.replace("@main(", "@__main_argc_argv(")}")
+    options := ["-target", TARGETS[target], "-fno-sanitize=undefined"] + WEB_SETTINGS
+    clang(options + ["-O2", "-S", "-emit-llvm", "{own}.ll", "-o", "{own}.better.ll"])
+    write("{own}.ll", keep_in_memory(read("{own}.better.ll")))
+    objects: [text] := ["{own}.o"]
+    clang(options + ["-O2", "-Xclang", "-disable-llvm-passes", "-c", "{own}.ll", "-o", "{own}.o"])
+    for library in parser.libraries:
+        object := "{own}-{objects.length}.o"
+        clang(["-target", TARGETS[target], "-std=gnu17", "-O2", "-fno-sanitize=undefined", "-c", "{folder}{library.path}", "-o", object] + settings_for(library, target).where(is_for_c(it)))
+        objects.add(object)
+    clang(options + objects + ["{home()}/compiler/web/tag.s", "-o", "{page}/program.wasm", "-s", "-Wl,-z,stack-size=8388608", "-Wl,--export=web_stack_full", "-Wl,--export=__stack_pointer"])
+    for file in objects + ["{own}.ll", "{own}.better.ll"]: delete_file(file)
+    for file in ["index.html", "web.js", "sw.js"]:
+        if file != "index.html" or not file_exists("{page}/{file}"): write("{page}/{file}", read("{home()}/compiler/web/{file}"))
+    print("created {page}/index.html. Browsers open it from a web server only, such as: kurz run {home()}/compiler/web/show.kurz {page}")
+    exit(0)
 
 # For another system, Clang does the work of LLVM as well.
 if target != "":

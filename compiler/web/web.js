@@ -6,6 +6,7 @@ const KEYS = ["left", "right", "up", "down", "space", "enter", "escape", "tab", 
   "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12", "click", "right_click", ...Array.from({length: 94}, (_, i) => String.fromCharCode(33 + i))];
 // The shared numbers: how many events the page wrote and the program read, the mouse, the gamepad, answers, then the events
 const WROTE = 0, READ = 1, MOVED_X = 2, MOVED_Y = 3, PAD = 4, STICKS = 5, ANSWER = 9, SHOWN = 10, TICK = 11, EVENTS = 16, MOST = 256;
+const SOUND_ROOM = 8192, SOUND_AHEAD = 3600;        // pairs of samples, 48000 a second: 0.075 seconds are ready
 const LINE = (EVENTS + MOST * 3) * 4, LINE_SIZE = 65536;
 
 // ---- What a program asks of its system (WASI). system: write(fd, bytes), line(), exit(code), load(name), save(name, bytes or null)
@@ -100,12 +101,28 @@ function systemOf(memory, system, given) {
 
 class Ended { constructor(code) { this.code = code; } }
 
+// The speaker: takes what the worker mixed. at: how many were written, how many were read, and whether it plays
+if (typeof registerProcessor != "undefined") registerProcessor("kurz", class extends AudioWorkletProcessor {
+  constructor(options) { super(); this.at = new Int32Array(options.processorOptions, 0, 4); this.samples = new Float32Array(options.processorOptions, 16); }
+  process(inputs, [output]) {
+    const from = Atomics.load(this.at, 1), count = Math.min(output[0].length, Atomics.load(this.at, 0) - from);
+    for (let i = 0; i < count; i++) {
+      const place = (from + i) % SOUND_ROOM * 2;
+      output[0][i] = this.samples[place];
+      if (output[1]) output[1][i] = this.samples[place + 1];
+    }
+    Atomics.store(this.at, 1, from + count);
+    return true;
+  }
+});
+
 // Runs a program to its end and gives its exit code
 function runProgram(module, system, page, given, stress) {
   let memory;
   const imports = {wasi_snapshot_preview1: systemOf(() => memory, system, given), kurz: page(() => memory)};
   const program = new WebAssembly.Instance(module, imports).exports;
   memory = program.memory;
+  system.started?.(program);
   if (stress) program.web_stress(stress);          // for tests: collects that often
   try { program._start(); }
   catch (problem) {
@@ -123,9 +140,39 @@ function runProgram(module, system, page, given, stress) {
 function work() {
   self.onmessage = ({data: {module, shared, saved, address, name}}) => {
     const numbers = new Int32Array(shared, 0, LINE / 4), sleeper = new Int32Array(new SharedArrayBuffer(4));
-    const wait = seconds => { if (seconds > 0) Atomics.wait(sleeper, 0, 0, seconds * 1000); };
+    // Sound is mixed whenever the program waits, a little ahead. Until the page may play it, which it may only after a key
+    // or a click, the time passes in silence.
+    let program, speaker, mixed = 0, since;
+    const mix = () => {
+      if (!program?.kurz_sound_next) return;
+      for (;;) {
+        const plays = speaker && Atomics.load(speaker.at, 2);
+        if (plays) { if (Atomics.load(speaker.at, 0) - Atomics.load(speaker.at, 1) >= SOUND_AHEAD) return; since = undefined; }
+        else {
+          if (since === undefined) { since = performance.now(); mixed = 0; }
+          if (mixed >= (performance.now() - since) * 48) return;
+        }
+        const from = program.kurz_sound_next(256);
+        if (!from) { since = undefined; return; }
+        if (!speaker) {
+          const room = new SharedArrayBuffer(16 + SOUND_ROOM * 8);
+          speaker = {at: new Int32Array(room, 0, 4), samples: new Float32Array(room, 16)};
+          postMessage({kind: "sound", room});
+        }
+        mixed += 256;
+        if (!plays) continue;
+        const now = Atomics.load(speaker.at, 0), samples = new Float32Array(program.memory.buffer, from, 512);
+        for (let i = 0; i < 512; i++) speaker.samples[(now * 2 + i) % (SOUND_ROOM * 2)] = samples[i];
+        Atomics.store(speaker.at, 0, now + 256);
+      }
+    };
+    const wait = seconds => {
+      const end = performance.now() + seconds * 1000;
+      for (let left; mix(), (left = end - performance.now()) > 0;) Atomics.wait(sleeper, 0, 0, program?.kurz_sound_next ? Math.min(left, 20) : left);
+    };
     const system = {
       wait,
+      started(instance) { program = instance; },
       write: (fd, bytes) => postMessage({kind: "write", fd, bytes}),
       line() {
         const before = Atomics.load(numbers, ANSWER);
@@ -165,6 +212,7 @@ function work() {
       // up for by the next pictures, so the speed is right with any screen.
       next(seconds) {
         const each = seconds * 1000;
+        mix();
         due = Math.max(due + each, performance.now() - 3 * each);
         for (let left; (left = due - performance.now()) > Math.min(4, each / 4);) Atomics.wait(numbers, TICK, Atomics.load(numbers, TICK), left);
       },
@@ -254,6 +302,9 @@ async function startPage() {
     canvas.style.height = size.height * times + "px";
   };
   addEventListener("resize", fit);
+  let audio;
+  const play = () => { if (audio?.state == "suspended") audio.resume(); };
+  for (const kind of ["pointerup", "keydown", "touchend"]) addEventListener(kind, play);
   const readPad = () => {
     const pad = [...navigator.getGamepads?.() ?? []].find(pad => pad?.connected);
     if (!pad) return Atomics.store(numbers, PAD, -1);
@@ -305,8 +356,17 @@ async function startPage() {
     },
     close() { size = null; canvas.hidden = true; document.body.classList.remove("touch"); },
     hold() { wants_hold = data.is_held; if (!wants_hold) document.exitPointerLock?.(); },
+    async sound() {
+      audio = new AudioContext({sampleRate: 48000, latencyHint: "interactive"});
+      const at = new Int32Array(data.room, 0, 4), tell = () => { if (audio.state == "running") Atomics.store(at, 1, Atomics.load(at, 0)); Atomics.store(at, 2, +(audio.state == "running")); };
+      await audio.audioWorklet.addModule("web.js");
+      new AudioWorkletNode(audio, "kurz", {numberOfInputs: 0, outputChannelCount: [2], processorOptions: data.room}).connect(audio.destination);
+      audio.onstatechange = tell;
+      tell();
+      play();
+    },
     broken() { say("The program broke. This is a bug in Kurz:\n" + data.words + "\n"); },
-    end() { document.body.dataset.ended = data.code; }
+    end() { audio?.close(); document.body.dataset.ended = data.code; }
   })[data.kind]();
   const module = await WebAssembly.compileStreaming(fetch("program.wasm"));
   worker.postMessage({module, shared, saved, address: location.href, name: document.body.dataset.name ?? "program"});

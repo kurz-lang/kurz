@@ -1,0 +1,10 @@
+# Shows a folder that "kurz build game.kurz web" made, in a browser on this computer:
+# kurz run compiler/web/show.kurz game-web
+if arguments().length == 0: exit("say which folder to show, such as: kurz run compiler/web/show.kurz game-web")
+folder := arguments()[0]
+if not file_exists("{folder}/index.html"): exit("{folder} has no index.html. Make it with: kurz build game.kurz web")
+print("Open http://localhost:8123 in a browser. Ctrl+C ends it.")
+serve(8123, {
+    "GET /" = request => file("{folder}/index.html"),
+    "GET /*path" = request => file("{folder}/{request.values.path}")
+})

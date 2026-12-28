@@ -106,6 +106,13 @@ jobs:
           cat output.txt
           [ $code = 0 ] || tail -10 output.txt | sed 's/^/::error::/'
           exit $code
+      - name: Test programs for browsers
+        shell: bash
+        run: |
+          node tests/browser.js > output.txt 2>&1 && code=0 || code=$?
+          cat output.txt
+          [ $code = 0 ] || head -10 output.txt | sed 's/^/::error::/'
+          exit $code
       - name: Test the web features
         shell: bash
         run: |
