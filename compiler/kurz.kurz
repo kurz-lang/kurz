@@ -2138,7 +2138,7 @@ model Place:
     name: text = ""                                # of a field
 
 # Support code that changes no list and keeps nothing
-PLAIN_CALLS := ["rt_next_piece", "rt_grow_text", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
+PLAIN_CALLS := ["rt_next_piece", "rt_grow_text", "rt_grow_front", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
 
 # What a loop does with one list, which is the same one the whole time
 model QuickList:
@@ -3026,9 +3026,14 @@ model Compiler:
             if has_pieces(target) and node.parts[1].kind == "list":
                 start_pieces(target.name)
                 return
-            if node.type == "" and starts_with_itself(node.parts[1], target.name) and can_grow(target.name):
-                grow(target, node.parts[1])
-                return
+            if node.type == "" and can_grow(target.name):
+                sum := as_sum(node.parts[1], target.name)
+                if starts_with_itself(sum, target.name):
+                    grow(target, sum)
+                    return
+                if sum.kind == "binary" and sum.name == "+" and sum.parts[1].kind == "name" and sum.parts[1].name == target.name:
+                    grow_front(target, sum)
+                    return
             filling = node.parts[1].kind == "list"
             value := expression(node.parts[1], if node.type != "": node.type else: type_now(target.name))
             needs_value(value, at)
@@ -3089,6 +3094,33 @@ model Compiler:
         first := node
         while first.kind == "binary" and first.name == "+": first = first.parts[0]
         first.kind == "name" and first.name == name and node.kind == "binary"
+
+    # "{out}x" as out + "x", and "x{out}" as "x" + out, for out
+    as_sum(node: Node, name): Node =
+        if node.kind != "text" or node.parts.length < 2: return node
+        is_itself(part: Node) = part.kind == "show" and part.name == "" and part.parts[0].kind == "name" and part.parts[0].name == name
+        last := node.parts.length - 1
+        if is_itself(node.parts[0]):
+            return Node("binary", node.line, "+", [node.parts[0].parts[0], Node("text", node.line, node.name, node.parts[1..])])
+        if is_itself(node.parts[-1]):
+            return Node("binary", node.line, "+", [Node("text", node.line, node.name, node.parts[..<last]), node.parts[-1].parts[0]])
+        node
+
+    # out = x + out. Whatever x changes, out is read after it.
+    grow_front(target: Node, sum: Node) =
+        name := target.name
+        x := expression(sum.parts[0], UNKNOWN)
+        if x.type != "text":
+            store(name, binary_values("+", x, name_value(target), sum.line), sum.line)
+            return
+        if is_shared(name):
+            grown[name] = true
+            shared[name] = true
+        else:
+            scope.types["{name} length"] = "int"
+            scope.types["{name} room"] = "int"
+        old := load("text", text_place(name))
+        emit("call void @rt_grow_front(ptr {text_place(name)}, ptr {old.code}, ptr {x.code}, ptr {text_place(name, " length")}, ptr {text_place(name, " room")})")
 
     grow(target: Node, sum: Node) =
         steps: [Node] = []

@@ -1,0 +1,102 @@
+# Text that grows at its front, which moves where it is, and still behaves like any other text
+digits(n: int, base: int): text =
+    out := ""
+    while n > 0:
+        out = "{n % base}" + out
+        n //= base
+    out
+print(digits(1234567890, 10), digits(255, 2))
+
+in_quotes(n: int): text =
+    out := ""
+    for i in 1..n: out = "{i},{out}"
+    out
+print(in_quotes(30), in_quotes(0) == "")
+
+# what holds an earlier text keeps it
+out, kept := "", []
+for i in 1..12:
+    out = "{i}." + out
+    if i % 4 == 0: kept.add(out)
+print(kept, out)
+copy := out
+out = "<" + out
+print(copy, out)
+
+# the text itself is in what is added
+twice := "ab"
+twice = twice[1] + twice
+twice = twice.trim() + twice
+twice = "{twice}-{twice}"
+twice = "({twice}{twice})" + twice
+twice += "[{twice}]"
+print(twice)
+same := "xyz"
+for i in 1..4: same = (if i % 2 == 0: same else: same[1..]) + same
+print(same.length, same)
+quoted := "q"
+for i in 1..3: quoted = "'{quoted}'"
+print(quoted)
+ended := "e"
+for i in 1..12: ended = "{ended}{i}"
+print(ended)
+
+# both ends, with letters of several bytes, and lengths in between
+both := ""
+for i in 1..200:
+    both = (if i % 7 == 0: "é" else: "a") + both
+    both += if i % 5 == 0: "ü" else: "b"
+    if both.length != i * 2 or both[i] != (if i == 0: "" else: both.characters()[i]): print("wrong")
+print(both.length, both[0..8], both[-6..], both.count("é"), both.reverse()[0..5])
+
+# in functions: the input, and a small function that remembers it
+front(start: text, parts: [text]): text =
+    before := start
+    for part in parts: start = part + start
+    seen := parts.map(x => x + start)
+    start = "|" + start
+    "{before}: {start} {seen[0]}"
+print(front("s", ["a", "b", "c"]))
+
+# a variable of the main program that functions read and change
+log := "0"
+note(what) =
+    log = what + log
+    log
+for i in 1..3: log = note("{i}") + "-" + log
+print(log)
+label := "n"
+label = "{2 + 3}{1.5}" + label
+print(label)
+
+# random steps, against a list of the letters
+seed := 7
+pick(n: int): int =
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    seed // 65536 % n
+word := ""
+letters: [text] = []
+olds: [text] = []
+checks: [text] = []
+for i in 1..3000:
+    more := "abcdefghijklmnopqrstuvwxyz"[0..pick(26)]
+    if pick(2) == 0:
+        word = more + word
+        letters.insert(0, more)
+    else:
+        word += more
+        letters.add(more)
+    if pick(200) == 0:
+        olds.add(word)
+        checks.add(letters.join(""))
+print(word == letters.join(""), olds == checks, olds.length, word.length)
+
+# comparing long texts that are the same up to somewhere
+base := "0123456789" * 2000
+for place in [17, 18, 63, 64, 65, 80, 81, 4095, 4096, 4097, 12345, 19900]:
+    for shift in [0, 1, 7, 16]:
+        a := base[shift..]
+        cut := a[..<place - 1]
+        b := cut + "z" + a[place..]
+        if a == b or not (a < b) or b < a or a != a[..<100] + a[100..] or not (cut < a) or cut == a: print("wrong at", place, shift)
+print(base.reverse()[0..11], base.reverse().reverse() == base, "abcdefghijk".reverse(), "éa".reverse())

@@ -936,6 +936,29 @@ void rt_grow_text(Text *variable, Text text, Text more, int64_t *length, int64_t
     grow_far(variable, text, more, length, room);
 }
 
+/* text = more + text, for the same variables as in rt_grow_text: the text moves up where it is, if there is room. */
+void rt_grow_front(Text *variable, Text text, Text more, int64_t *length, int64_t *room) {
+    int64_t used = *length;
+    size_t added = short_length(more), size = used < 0 ? short_length(text) : (size_t)used, all = size + added;
+    bool is_part = (uintptr_t)more - (uintptr_t)text <= size; /* of the text itself, which must not move then */
+    if (used >= 0) forget(text);
+    if (used >= 0 && (int64_t)all <= *room && !is_part) {
+        char *start = (char *)text;
+        memmove(start + added, start, size + 1);
+        copy_short(start, more, added);
+        *length = (int64_t)all;
+        return;
+    }
+    char *result = rt_alloc(used < 0 ? all + 1 : all + all / 2 + 16, false);
+    copy_short(result, more, added);
+    copy_short(result + added, text, size);
+    result[all] = '\0';
+    if (used >= 0 && !is_part) give_back((void *)text);
+    *length = (int64_t)all;
+    *room = used < 0 ? (int64_t)all : room_of(result); /* many texts only grow once, so finding out waits */
+    *variable = result;
+}
+
 /* out += f(), where f can see out: until f is done, a length of -2 makes everything else that adds to out write a copy, so
    that the text from before stays as it is. A length of -1 or less always means that. */
 int64_t rt_hold(int64_t *length) {
@@ -1338,13 +1361,52 @@ static inline bool same_texts(Text a, Text b) {
     }
 }
 
+/* 16 bytes at a time while they are the same in both and have no end mark. Memory is only there or not there in pages of
+   4096 bytes or more, so what is behind an end is only read inside its page. */
+typedef unsigned char Sixteen __attribute__((vector_size(16)));
+
+/* For each byte: 255 if it is different or an end mark, and 0 otherwise */
+static inline Sixteen stops(Text a, Text b) {
+    Sixteen x, y;
+    memcpy(&x, a, 16), memcpy(&y, b, 16);
+    return (Sixteen)(x != y) | (Sixteen)(x == 0);
+}
+
+static inline bool has_any(Sixteen found, uint64_t halves[2]) {
+    memcpy(halves, &found, 16);
+    return halves[0] | halves[1];
+}
+
+__attribute__((noinline)) static int compare_long(Text a, Text b) {
+    uint64_t halves[2];
+    while (true) {
+        size_t left = 4096 - ((uintptr_t)a & 4095), other = 4096 - ((uintptr_t)b & 4095);
+        if (other < left) left = other;
+        while (left >= 16) {
+            if (has_any(stops(a, b), halves)) {
+                size_t i = halves[0] ? (size_t)__builtin_ctzll(halves[0]) / 8 : 8 + (size_t)__builtin_ctzll(halves[1]) / 8;
+                return (unsigned char)a[i] - (unsigned char)b[i];
+            }
+            left -= 16, a += 16, b += 16;
+            for (; left >= 64; left -= 64, a += 64, b += 64) {
+                if (has_any(stops(a, b) | stops(a + 16, b + 16) | stops(a + 32, b + 32) | stops(a + 48, b + 48), halves)) break;
+            }
+        }
+        for (size_t i = 0; i < left; i++) {
+            int now = (unsigned char)a[i] - (unsigned char)b[i];
+            if (now || !b[i]) return now;
+        }
+        a += left, b += left;
+    }
+}
+
 /* Short texts are compared here, which is faster than calling strcmp. */
 __attribute__((noinline)) static int compare_rest(Text a, Text b) {
     for (int i = 0; i < 16; i++) {
         int now = (unsigned char)a[i] - (unsigned char)b[i];
         if (now || !b[i]) return now;
     }
-    return strcmp(a + 16, b + 16);
+    return compare_long(a + 16, b + 16);
 }
 
 /* Most texts differ in their first two letters, and a letter in the source has no more: neither needs a call. */
@@ -1391,7 +1453,21 @@ static Text skip(Text text, int64_t characters) {
 
 /* How many letters start in these bytes */
 static int64_t letters_in(Text text, size_t size) {
+    typedef signed char Sixteen __attribute__((vector_size(16)));
     int64_t length = 0;
+    while (size >= 64) { /* each of the 16 counters gets to 252 at most */
+        size_t rounds = size / 64 < 63 ? size / 64 : 63;
+        Sixteen counts = {0};
+        for (size_t i = 0; i < rounds; i++, text += 64) {
+            Sixteen some[4];
+            memcpy(some, text, 64);
+            counts -= (some[0] > -65) + (some[1] > -65) + (some[2] > -65) + (some[3] > -65);
+        }
+        unsigned char each[16];
+        memcpy(each, &counts, 16);
+        for (int i = 0; i < 16; i++) length += each[i];
+        size -= rounds * 64;
+    }
     for (size_t i = 0; i < size; i++) length += !continues(text[i]);
     return length;
 }
@@ -1626,7 +1702,14 @@ Text rt_text_reverse(Text text) {
     char *result = rt_alloc(length + 1, false), *end = result + length;
     *end = '\0';
     if (letters_in(text, length) == (int64_t)length) {
-        for (size_t i = 0; i < length; i++) result[i] = text[length - 1 - i];
+        size_t i = 0;
+        for (; i + 8 <= length; i += 8) {
+            uint64_t eight;
+            memcpy(&eight, text + length - 8 - i, 8);
+            eight = __builtin_bswap64(eight);
+            memcpy(result + i, &eight, 8);
+        }
+        for (; i < length; i++) result[i] = text[length - 1 - i];
         return result;
     }
     while (*text) {
