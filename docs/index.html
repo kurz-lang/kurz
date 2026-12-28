@@ -890,7 +890,9 @@ ana.deposit(20)</pre>
 <div class="scroll"><table>
 <tr><th>Package</th><th>What it is for</th></tr>
 <tr><td><a href="#window"><code>window</code></a></td><td>Games, drawings and emulators: a window, with the keyboard and the mouse</td></tr>
-<tr><td><a href="#game-package"><code>game</code></a></td><td>What 2D games need: sprites with animations, levels with walls and platforms, and a camera</td></tr>
+<tr><td><a href="#game-package"><code>game</code></a></td><td>What 2D games need: sprites with animations, levels with walls, platforms and slopes, a camera, menus, sparks, and a level editor</td></tr>
+<tr><td><a href="#space"><code>space</code></a></td><td>3D games: shapes, light, fog, pictures on walls, an eye that walks around, and bodies that stop at walls</td></tr>
+<tr><td><a href="#online"><code>online</code></a></td><td>Multiplayer games over a network: hosts, players and messages</td></tr>
 <tr><td><a href="#sound"><code>sound</code></a></td><td>Music and sound files, tones, and sound that the program makes itself</td></tr>
 <tr><td><a href="#images"><code>images</code></a></td><td>Opening, changing, drawing and saving pictures</td></tr>
 <tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/statistics"><code>statistics</code></a></td><td>Median, percentiles, correlation and trends</td></tr>
@@ -959,6 +961,36 @@ while window.next():
     level.draw(window, camera)
     hero.draw(window, camera)</pre>
 <p>A level is drawn with letters, and a sprite stops at its walls. <code>window</code> and <code>images</code> come with it. Pictures can come from a file with <code>open_sheet("hero.png", 16, 16)</code>, or from letters with <code>pixel_art</code>. <a href="https://github.com/kurz-lang/libraries/tree/main/game">All its functions</a>, with a whole platform game to play</p>
+<h3 id="space">space: 3D games</h3>
+<pre class="plan">use space
+
+window := open_window("Hello", 480, 270, scale = 2)
+scene := new_scene(window, sky = "#87ceeb", far = 60)
+ground := new_ground(100, 100, "#3a8f3a")
+box := new_box(1, 1, 1, "orange")
+eye := Eye(0, 1.7, 5)
+
+while window.next():
+    if window.is_held("up"): eye.walk(4 * window.seconds())
+    if window.is_held("left"): eye.look(-90 * window.seconds())
+    if window.is_held("right"): eye.look(90 * window.seconds())
+
+    scene.start(eye)
+    scene.draw(ground, 0, 0, 0)
+    scene.draw(box, 0, 0.5, 0, turn = 30)
+    window.write(8, 8, "Text goes on top")</pre>
+<p>The graphics card draws on Windows and Linux; without one, and on a Mac, the processor does. <a href="https://github.com/kurz-lang/libraries/tree/main/space">All its functions</a>, with a maze to play</p>
+<h3 id="online">online: multiplayer</h3>
+<pre class="plan">use online
+
+host := host_online(7777)
+print("Others can join {own_address()}")
+while true:
+    for event in host.events():
+        if event.kind == "joined": print("Player {event.from} is here")
+        if event.kind == "message": host.send("{event.from} says {event.words}")
+    wait(0.01)</pre>
+<p>A player joins with <code>game := join_online("192.168.1.5", 7777)</code>. <code>send</code> always arrives, and <code>send_fast</code> is for places of players, many times a second. Messages are not encrypted. <a href="https://github.com/kurz-lang/libraries/tree/main/online">All its functions</a></p>
 <h3 id="sound">sound: music and tones</h3>
 <pre class="plan">use sound
 
