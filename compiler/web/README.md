@@ -16,7 +16,7 @@ window and the sound for browsers.
 | `tag.s` | the exception that `try` and `catch` use |
 | `web.js` | the page, the worker that runs the program, the speaker, and what the program asks of its system |
 | `sw.js` | adds the two headers for shared memory when the server does not send them, as on GitHub Pages |
-| `index.html` | the page, with buttons for touch screens |
+| `index.html` | the page and its look, also of the buttons for touch screens. They appear for the keys that the program asks for: arrows at the left, others at the right |
 | `show.kurz` | a small web server for trying it |
 
 `tests/browser.js` compares what programs show in Node with what they should show.

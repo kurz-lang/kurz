@@ -229,6 +229,10 @@ function work() {
         Atomics.store(numbers, READ, at + 1);
         return kind;
       },
+      asks(name) {
+        const from = new Uint8Array(memory().buffer);
+        postMessage({kind: "asks", name: String.fromCharCode(...from.subarray(name, from.indexOf(0, name)))});
+      },
       hold: is_held => postMessage({kind: "hold", is_held: !!is_held}),
       moved(x, y) { const to = new DataView(memory().buffer); to.setInt32(x, Atomics.exchange(numbers, MOVED_X, 0), true); to.setInt32(y, Atomics.exchange(numbers, MOVED_Y, 0), true); },
       pad(sticks) { const to = new DataView(memory().buffer); for (let i = 0; i < 4; i++) to.setFloat64(sticks + i * 8, Atomics.load(numbers, STICKS + i) / 10000, true); return Atomics.load(numbers, PAD); }
@@ -281,27 +285,80 @@ async function startPage() {
   });
   addEventListener("keyup", event => { const name = down.get(event.code); if (name) { down.delete(event.code); key(name, false); } });
   addEventListener("blur", () => { down.clear(); send(3, 0, 0); });
+  const looks = new Map();
   const place = event => { const box = canvas.getBoundingClientRect(); send(2, Math.floor((event.clientX - box.left) / box.width * size.width), Math.floor((event.clientY - box.top) / box.height * size.height)); };
   canvas.addEventListener("pointermove", event => {
-    if (document.pointerLockElement == canvas) { Atomics.add(numbers, MOVED_X, event.movementX); Atomics.add(numbers, MOVED_Y, event.movementY); }
+    if (wants_hold && event.pointerType == "touch") {            // a finger cannot be held, so it looks around by sliding
+      const from = looks.get(event.pointerId);
+      if (from) { Atomics.add(numbers, MOVED_X, Math.round(event.clientX - from.x)); Atomics.add(numbers, MOVED_Y, Math.round(event.clientY - from.y)); }
+      looks.set(event.pointerId, {x: Math.round(event.clientX), y: Math.round(event.clientY)});
+    } else if (document.pointerLockElement == canvas) { Atomics.add(numbers, MOVED_X, event.movementX); Atomics.add(numbers, MOVED_Y, event.movementY); }
     else place(event);
   });
-  canvas.addEventListener("pointerdown", event => { if (wants_hold && document.pointerLockElement != canvas) canvas.requestPointerLock(); else if (!wants_hold) canvas.setPointerCapture(event.pointerId); place(event); key(event.button == 2 ? "right_click" : "click", true); });
-  for (const kind of ["pointerup", "pointercancel"]) canvas.addEventListener(kind, event => key(event.button == 2 ? "right_click" : "click", false));
+  canvas.addEventListener("pointerdown", event => { if (wants_hold && event.pointerType == "touch") { canvas.setPointerCapture(event.pointerId); looks.delete(event.pointerId); return; } if (wants_hold && document.pointerLockElement != canvas) canvas.requestPointerLock(); else if (!wants_hold) canvas.setPointerCapture(event.pointerId); place(event); key(event.button == 2 ? "right_click" : "click", true); });
+  for (const kind of ["pointerup", "pointercancel"]) canvas.addEventListener(kind, event => looks.delete(event.pointerId) || key(event.button == 2 ? "right_click" : "click", false));
   canvas.addEventListener("contextmenu", event => event.preventDefault());
-  // Buttons for fingers
-  for (const button of document.querySelectorAll("[data-key]")) {
-    const press = is_down => event => { event.preventDefault(); button.classList.toggle("down", is_down); key(button.dataset.key, is_down); };
-    button.addEventListener("pointerdown", press(true));
-    for (const kind of ["pointerup", "pointercancel"]) button.addEventListener(kind, press(false));
-    button.addEventListener("contextmenu", event => event.preventDefault());
+  // Fingers. Only the keys that the program asks for get buttons: arrows at the left, which a finger can slide over, and up to
+  // 4 others at the right. A finger need not hit a button: the nearest one in its part of the screen counts.
+  const asked = new Set(), fingers = new Map(), zones = {};
+  const SIGNS = {left: "\u25c0", right: "\u25b6", up: "\u25b2", down: "\u25bc", space: "\u25cf", enter: "\u21b5", shift: "\u21e7"};
+  let held = new Set();
+  const press = () => {
+    const now = new Set([...fingers.values()].flat());
+    for (const name of held) if (!now.has(name)) key(name, false);
+    for (const name of now) if (!held.has(name)) key(name, true);
+    held = now;
+    for (const zone of Object.values(zones)) for (const button of zone.children) button.classList.toggle("down", held.has(button.dataset.key));
+  };
+  const under = (zone, event) => {
+    const spots = [...zone.children].map(button => { const box = button.getBoundingClientRect(); return {name: button.dataset.key, x: event.clientX - box.left - box.width / 2, y: event.clientY - box.top - box.height / 2}; });
+    const names = spots.map(spot => spot.name);
+    if (names.includes("up") && names.includes("down") && zone.dataset.place == "left") {
+      // The direction from the middle of the four, also between two of them
+      const x = spots.reduce((sum, spot) => sum + spot.x, 0) / spots.length, y = spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length, far = Math.hypot(x, y);
+      if (far < 10) return [];
+      return [x < -far * 0.38 && "left", x > far * 0.38 && "right", y < -far * 0.38 && "up", y > far * 0.38 && "down"].filter(name => names.includes(name));
+    }
+    return spots.length ? [spots.reduce((a, b) => Math.hypot(a.x, a.y) <= Math.hypot(b.x, b.y) ? a : b).name] : [];
+  };
+  for (const place of ["left", "right", "top"]) {
+    const zone = zones[place] = document.createElement("div");
+    zone.className = "keys";
+    zone.dataset.place = place;
+    document.body.append(zone);
+    const follow = event => { event.preventDefault(); fingers.set(event.pointerId, under(zone, event)); press(); };
+    zone.addEventListener("pointerdown", event => { zone.setPointerCapture(event.pointerId); follow(event); });
+    zone.addEventListener("pointermove", event => { if (fingers.has(event.pointerId)) follow(event); });
+    for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) zone.addEventListener(kind, event => { fingers.delete(event.pointerId); press(); });
+    for (const kind of ["contextmenu", "touchstart"]) zone.addEventListener(kind, event => event.preventDefault(), {passive: false});
   }
+  addEventListener("blur", () => { fingers.clear(); press(); });
+  const makeButtons = () => {
+    // Up without down is a jump, so it is at the right, and space beside it would do the same
+    const has = name => asked.has(name), jumps = has("up") && !has("down");
+    const left = ["left", "up", "down", "right"].filter(name => has(name) && !(jumps && name == "up"));
+    const right = [...jumps ? ["up"] : has("space") ? ["space"] : [], ...[...asked].filter(name => name.length == 1 && !(left.length > 1 && "wasd".includes(name)) || name == "shift")].slice(0, 4);
+    const wanted = {left, right, top: has("enter") ? ["enter"] : []};
+    for (const [place, names] of Object.entries(wanted)) {
+      if (zones[place].dataset.names == names.join(" ")) continue;
+      zones[place].dataset.names = names.join(" ");
+      zones[place].classList.toggle("cross", place == "left" && names.includes("down"));
+      zones[place].replaceChildren(...names.map(name => { const button = document.createElement("b"); button.dataset.key = name; button.textContent = SIGNS[name] ?? name.toUpperCase(); return button; }));
+    }
+  };
+  // The picture as large as possible. With buttons, it leaves room for them beside or below it, unless it would get too small.
   const fit = () => {
     if (!size) return;
-    const room = Math.min(innerWidth / size.width, innerHeight / size.height), times = room >= 1 ? Math.min(size.scale, room) : room;
+    const is_touch = document.body.classList.contains("touch"), has_keys = is_touch && (zones.left.children.length || zones.right.children.length);
+    const is_tall = innerHeight > innerWidth, room = (width, height) => Math.min(width / size.width, height / size.height);
+    const all = room(innerWidth, innerHeight), beside = is_tall ? room(innerWidth, innerHeight - 230) : room(innerWidth - 300, innerHeight);
+    const most = has_keys && beside > all * 0.55 ? beside : all, times = most >= 1 && !is_touch ? Math.min(size.scale, most) : most;
+    document.body.classList.toggle("tall", is_tall);
     canvas.style.width = size.width * times + "px";
     canvas.style.height = size.height * times + "px";
   };
+  const useTouch = () => { if (document.body.classList.contains("touch")) return; document.body.classList.add("touch"); fit(); };
+  addEventListener("touchstart", () => { if (size) useTouch(); }, {passive: true});
   addEventListener("resize", fit);
   let audio;
   const play = () => { if (audio?.state == "suspended") audio.resume(); };
@@ -351,11 +408,12 @@ async function startPage() {
       canvas.width = data.width, canvas.height = data.height, canvas.hidden = false;
       const pen = canvas.getContext("2d");
       size = {...data, pen, image: pen.createImageData(data.width, data.height)};
-      if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+      if (matchMedia("(pointer: coarse)").matches) useTouch();
       fit();
       draw();
     },
     close() { size = null; canvas.hidden = true; document.body.classList.remove("touch"); },
+    asks() { asked.add(data.name); makeButtons(); fit(); },
     hold() { wants_hold = data.is_held; if (!wants_hold) document.exitPointerLock?.(); },
     async sound() {
       audio = new AudioContext({sampleRate: 48000, latencyHint: "interactive"});
