@@ -1524,7 +1524,7 @@ no: "2.5" is not a whole number</pre>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything was measured on one Windows computer between 24 and 26 December 2026, and you can repeat it with the programs in the repository <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a>. The newest test comes first; the <a href="#older-tests">older ones</a> are at the end.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything except the web servers was measured on one Windows computer between 24 and 28 December 2026, and you can repeat it with the programs in the repository <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a>. The newest test comes first; the <a href="#older-tests">older ones</a> are at the end.</p>
 <h3 id="strange">The newest test: ten strange tasks</h3>
 <p>Nine new AI agents wrote ten programs on strange subjects, such as bell ringing, knitting patterns, dice that beat each other in a ring, and the pedigree of a herd. Three wrote them in Kurz, three in Python and three in Rust. The tasks were made by another agent and stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.</p>
 <div class="scroll"><table>
@@ -1575,6 +1575,42 @@ no: "2.5" is not a whole number</pre>
 <p>After Kurz 0.0.21, <code>kurz build</code> of the small program went from 1.9 s to 1.1 s: long support functions are now made ready once and then kept.</p>
 <p>Capitals take longer because letters with accents are now changed as well; before, they stayed small. Kurz is still slower than Python in three of the 46: adding to the front of a text again and again, turning a text around, and counting a short part in a text.</p>
 <p><code>kurz run</code> starts sooner because the support code is made ready once and then kept. The price: that code is no longer improved together with your program, so a program that calculates for long can take up to 45% longer with <code>kurz run</code> than when it is built. For the full speed, use <code>kurz build</code>.</p>
+<h3 id="web-servers">Web servers</h3>
+<p>The same small shop, as a web server with a SQLite database of 10,000 products, in four languages: Kurz, Go with its own web server, Node with its own web server, and Python with FastAPI. All four gave the same answers before they were measured. 64 visitors asked at the same time, on a Linux computer of GitHub, on 28 December 2026.</p>
+<p>Requests answered in a second, with one processor (more is better):</p>
+<div class="scroll"><table>
+<tr><th></th><th>Plain text</th><th>50 products as JSON</th><th>A page with 50 rows</th><th>One product by its number</th><th>20 cheap products</th><th>Save an order</th></tr>
+<tr><td>Kurz</td><td>119,753</td><td>35,679</td><td>41,448</td><td>20,577</td><td>12,836</td><td>1,266</td></tr>
+<tr><td>Go</td><td>48,636</td><td>22,706</td><td>20,174</td><td>17,935</td><td>10,982</td><td>1,257</td></tr>
+<tr><td>Node</td><td>34,371</td><td>16,906</td><td>15,084</td><td>16,681</td><td>10,726</td><td>1,044</td></tr>
+<tr><td>Python</td><td>7,238</td><td>1,656</td><td>5,024</td><td>4,639</td><td>2,249</td><td>1,011</td></tr>
+</table></div>
+<p>The same with two processors:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Plain text</th><th>50 products as JSON</th><th>A page with 50 rows</th><th>One product by its number</th><th>20 cheap products</th><th>Save an order</th></tr>
+<tr><td>Kurz</td><td>118,380</td><td>35,593</td><td>40,983</td><td>28,884</td><td>15,442</td><td>1,310</td></tr>
+<tr><td>Go</td><td>70,483</td><td>29,904</td><td>25,364</td><td>24,366</td><td>13,334</td><td>818</td></tr>
+<tr><td>Node</td><td>34,445</td><td>17,137</td><td>15,071</td><td>16,692</td><td>11,064</td><td>1,058</td></tr>
+<tr><td>Python</td><td>7,173</td><td>1,646</td><td>4,917</td><td>4,306</td><td>2,166</td><td>1,007</td></tr>
+</table></div>
+<p>How long the slowest 1 of 100 requests took with one processor, in milliseconds (less is better):</p>
+<div class="scroll"><table>
+<tr><th></th><th>Plain text</th><th>50 products as JSON</th><th>A page with 50 rows</th><th>One product by its number</th><th>20 cheap products</th><th>Save an order</th></tr>
+<tr><td>Kurz</td><td>1.0</td><td>1.9</td><td>1.7</td><td>3.3</td><td>5.4</td><td>68</td></tr>
+<tr><td>Go</td><td>2.7</td><td>5.6</td><td>6.5</td><td>7.1</td><td>12.4</td><td>64</td></tr>
+<tr><td>Node</td><td>3.0</td><td>5.5</td><td>14.4</td><td>6.0</td><td>49.3</td><td>1,430</td></tr>
+<tr><td>Python</td><td>120</td><td>839</td><td>209</td><td>211</td><td>581</td><td>1,450</td></tr>
+</table></div>
+<p>At most, Kurz needed 6 MB of memory, Go 17 (31 with two processors), Python 59 and Node 109 (116). The programs have 37 lines in Kurz, 54 in Node, 61 in Python and 123 in Go.</p>
+<ul>
+<li>Kurz uses one processor, and so do Node and Python as they are started here. Go uses all it gets: with a second one it became up to 45% faster at everything but saving. Kurz stayed the same there, except for the two that read from the database, which rose by 40% and 20% but also varied the most between rounds. With many processors, Go can overtake one Kurz program.</li>
+<li>Saving an order is about the same in Kurz and Go on one processor, because the disk decides there. Go gets slower with two, since its connections to the database wait for each other; giving it a single connection for saving would probably help.</li>
+<li>A few requests to save an order took longer than two seconds and were given up: in Go with two processors, in Node and in Python, but not in Kurz.</li>
+<li>Each number is the middle one of three rounds of four seconds. The rounds were mostly within 5% of each other; Kurz's, Go's and Node's database answers on one processor varied by up to 38%.</li>
+<li>The programs and the load came from one computer, with processors of their own. Kurz wrote no log of the requests, and neither did the others.</li>
+<li>The AI that works on Kurz wrote all four programs, and someone who knows Go, Node or Python well may make theirs faster.</li>
+</ul>
+<p>The programs are in <a href="https://github.com/kurz-lang/benchmarks/tree/main/web"><code>web</code></a>.</p>
 <h3 id="fresh">Ten programs in eight languages</h3>
 <p>The programs are from 24 December 2026. All of them were measured again on 26 December with the Kurz of that day, so the times and the memory are new, and the tokens are the same.</p>
 <p>An AI wrote the same ten programs in each language, in its usual style and with only what comes with it. It did not get the Kurz guide or any documentation, only the compiler and its messages. So the Kurz programs do not use its newest forms, such as tuples and models without types. Nim and Go are the languages closest to Kurz.</p>
