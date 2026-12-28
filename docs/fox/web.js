@@ -273,7 +273,7 @@ async function startPage() {
     Atomics.store(numbers, WROTE, at + 1);
   };
   const key = (name, is_down) => { const i = KEYS.indexOf(name); if (i >= 0) send(1, i, +is_down); };
-  let size, wants_hold = false, shown = 0;
+  let size, had_window = false, wants_hold = false, shown = 0;
   const names = {ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "space", Enter: "enter", Escape: "escape", Tab: "tab", Backspace: "backspace", Delete: "delete", Home: "home", End: "end", PageUp: "page_up", PageDown: "page_down", Shift: "shift", Control: "ctrl", Alt: "alt"};
   const down = new Map();
   addEventListener("keydown", event => {
@@ -352,7 +352,11 @@ async function startPage() {
     const is_touch = document.body.classList.contains("touch"), has_keys = is_touch && (zones.left.children.length || zones.right.children.length);
     const is_tall = innerHeight > innerWidth, room = (width, height) => Math.min(width / size.width, height / size.height);
     const all = room(innerWidth, innerHeight), beside = is_tall ? room(innerWidth, innerHeight - 230) : room(innerWidth - 300, innerHeight);
-    const most = has_keys && beside > all * 0.55 ? beside : all, times = most >= 1 && !is_touch ? Math.min(size.scale, most) : most;
+    const most = (has_keys && beside > all * 0.55 ? beside : all) * devicePixelRatio;
+    // Each pixel of the program gets the same whole number of pixels on the screen, or some would be wider than others. On
+    // phones that is hard to see, and a larger picture is worth more.
+    const whole = Math.max(1, Math.floor(most + 0.01));
+    const times = (most >= 1 && (!is_touch || whole > most * 0.9) ? whole : most) / devicePixelRatio;
     document.body.classList.toggle("tall", is_tall);
     canvas.style.width = size.width * times + "px";
     canvas.style.height = size.height * times + "px";
@@ -412,7 +416,7 @@ async function startPage() {
       fit();
       draw();
     },
-    close() { size = null; canvas.hidden = true; document.body.classList.remove("touch"); },
+    close() { size = null; had_window = true; canvas.hidden = true; document.body.classList.remove("touch"); },
     asks() { asked.add(data.name); makeButtons(); fit(); },
     hold() { wants_hold = data.is_held; if (!wants_hold) document.exitPointerLock?.(); },
     async sound() {
@@ -425,7 +429,13 @@ async function startPage() {
       play();
     },
     broken() { say("The program broke. This is a bug in Kurz:\n" + data.words + "\n"); },
-    end() { audio?.close(); document.body.dataset.ended = data.code; }
+    end() {
+      audio?.close();
+      document.body.dataset.ended = data.code;
+      if (!had_window) return;
+      say("\nThe program has ended. Click or tap to start it again.\n");
+      setTimeout(() => addEventListener("pointerup", () => location.reload()), 500);
+    }
   })[data.kind]();
   const module = await WebAssembly.compileStreaming(fetch("program.wasm"));
   worker.postMessage({module, shared, saved, address: location.href, name: document.body.dataset.name ?? "program"});
