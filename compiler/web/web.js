@@ -250,7 +250,8 @@ async function startPage() {
     const tried = +(sessionStorage[TRIED] ?? 0);
     if (tried >= 3) { delete sessionStorage[TRIED]; return say("This browser does not allow shared memory here, which the program needs."); }
     sessionStorage[TRIED] = tried + 1;
-    await navigator.serviceWorker.register("sw.js");
+    try { await navigator.serviceWorker.register("sw.js"); }
+    catch (problem) { return say("This browser could not prepare the program. Open the page again, or try another browser. (" + problem.message + ")"); }
     await navigator.serviceWorker.ready;
     // It only helps once it serves this page
     if (!navigator.serviceWorker.controller) await new Promise(done => { navigator.serviceWorker.addEventListener("controllerchange", done); setTimeout(done, 2000); });
