@@ -13,10 +13,13 @@
   /* On touch screens: arrows at the left, other keys at the right */
   .touch { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .tall { justify-content: flex-start; }
+  .fills { overflow: hidden; }
+  .fills canvas { position: fixed; left: 0; top: 0; }
   .keys { display: none; position: fixed; bottom: 0; box-sizing: border-box; touch-action: none; align-items: flex-end; gap: 6px; padding: 0 0 max(20px, env(safe-area-inset-bottom)); }
   .touch .keys:not(:empty) { display: flex; }
   .keys b { display: flex; align-items: center; justify-content: center; width: 66px; height: 88px; border-radius: 18px; font-size: 26px; color: #ffffffc0; background: #ffffff26; pointer-events: none; }
-  .keys b.down { background: #ffffff70; }
+  .fills .keys b { background: #00000038; box-shadow: inset 0 0 0 2px #ffffff50; color: #ffffffe0; }
+  .keys b.down, .fills .keys b.down { background: #ffffff70; }
   [data-place=left] { left: 0; min-width: 150px; height: 60%; padding-left: max(6px, env(safe-area-inset-left)); }
   [data-place=right] { right: 0; min-width: 150px; height: 60%; padding-right: max(14px, env(safe-area-inset-right)); flex-wrap: wrap-reverse; justify-content: flex-end; align-content: flex-start; width: 190px; }
   [data-place=right] b { width: 84px; height: 84px; border-radius: 50%; }

@@ -10,6 +10,10 @@ The first line makes the folder `game-web`, which any web server can offer. The 
 sounds, go into that folder too. The branch `web-trial` of [libraries](https://github.com/kurz-lang/libraries) has the
 window and the sound for browsers.
 
+`open_window("Game", 320, 180, scale = 3, fills = true)` gives a window with the shape of the page, without empty borders:
+at least that large, and `window.width` and `window.height` change when a phone is turned. So the program has to draw any
+shape. Only the window of `web-trial` has `fills` yet; the fox game on the site is `games/fox_platformer.kurz` with it.
+
 | File | What it does |
 |---|---|
 | `web.h` | stands in for what browsers do not have, such as threads and sockets |
