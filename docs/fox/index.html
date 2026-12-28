@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Fox: a game made with Kurz</title>
 <style>
   html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 16px/1.4 ui-monospace, Consolas, monospace; overscroll-behavior: none; }
@@ -10,17 +10,33 @@
   pre { box-sizing: border-box; width: 100%; max-width: 60rem; margin: 0; padding: 1rem; overflow: auto; white-space: pre-wrap; }
   form { width: 100%; max-width: 60rem; box-sizing: border-box; padding: 0 1rem 1rem; }
   input { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; color: inherit; background: #222; border: 1px solid #555; }
-  .pad { display: none; position: fixed; bottom: max(1rem, env(safe-area-inset-bottom)); gap: .5rem; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .touch .pad { display: flex; }
-  .pad button { width: 3.6rem; height: 3.6rem; border: 0; border-radius: 50%; font-size: 1.3rem; color: #fff; background: #ffffff38; touch-action: none; }
-  .pad button.down { background: #ffffff80; }
+  /* On touch screens: arrows at the left, other keys at the right */
+  .touch { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .tall { justify-content: flex-start; }
+  .keys { display: none; position: fixed; bottom: 0; box-sizing: border-box; touch-action: none; align-items: flex-end; gap: 6px; padding: 0 0 max(20px, env(safe-area-inset-bottom)); }
+  .touch .keys:not(:empty) { display: flex; }
+  .keys b { display: flex; align-items: center; justify-content: center; width: 66px; height: 88px; border-radius: 18px; font-size: 26px; color: #ffffffc0; background: #ffffff26; pointer-events: none; }
+  .keys b.down { background: #ffffff70; }
+  [data-place=left] { left: 0; min-width: 150px; height: 60%; padding-left: max(6px, env(safe-area-inset-left)); }
+  [data-place=right] { right: 0; min-width: 150px; height: 60%; padding-right: max(14px, env(safe-area-inset-right)); flex-wrap: wrap-reverse; justify-content: flex-end; align-content: flex-start; width: 190px; }
+  [data-place=right] b { width: 84px; height: 84px; border-radius: 50%; }
+  [data-place=right] { width: 100px; }
+  [data-place=right]:has(b + b) { width: 194px; }
+  .tall .keys { height: 210px; }
+  .tall [data-place=left] b { width: 82px; }
+  .tall [data-place=left], .tall [data-place=right] { padding-bottom: 60px; }
+  .cross { display: none; grid-template: 1fr 1fr 1fr / 1fr 1fr 1fr; gap: 2px; width: 164px; }
+  .touch .cross:not(:empty) { display: grid; height: 178px; }
+  .cross b, .tall .cross b { width: 100%; height: 100%; border-radius: 12px; }
+  .cross [data-key=up] { grid-area: 1 / 2; } .cross [data-key=left] { grid-area: 2 / 1; } .cross [data-key=right] { grid-area: 2 / 3; } .cross [data-key=down] { grid-area: 3 / 2; }
+  [data-place=top], .tall [data-place=top] { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); bottom: auto; height: auto; padding: 0; }
+  .tall [data-place=top] { top: auto; bottom: 190px; }
+  [data-place=top] b { width: 52px; height: 40px; border-radius: 12px; font-size: 20px; }
 </style>
 <body>
 <canvas hidden></canvas>
 <pre hidden></pre>
 <form hidden><input aria-label="Your answer" autocomplete="off"></form>
-<div class="pad" style="left: 1rem"><button data-key="left" aria-label="Left">◀</button><button data-key="down" aria-label="Down">▼</button><button data-key="right" aria-label="Right">▶</button></div>
-<div class="pad" style="right: 1rem"><button data-key="enter" aria-label="Enter">↵</button><button data-key="up" aria-label="Up">▲</button></div>
 <script src="web.js"></script>
 </body>
 </html>
