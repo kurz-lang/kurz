@@ -91,7 +91,7 @@ Games, sound and pictures are packages: get one with `kurz install window`, then
 | [pages](https://github.com/kurz-lang/libraries/tree/main/pages) | The look and the parts of web pages: a menu, cards, forms, tables and charts |
 | [accounts](https://github.com/kurz-lang/libraries/tree/main/accounts) | Accounts for a website: signing up, logging in, roles, and a stop for those who guess passwords |
 
-[Build a small game](https://kurz-lang.github.io/kurz/game.html) uses the first one, step by step.
+[Build a small game](https://kurz-lang.github.io/kurz/game.html) uses the first one, step by step. Or [play a platform game made with Kurz](https://kurz-lang.github.io/kurz/fox/) in the browser; that is still a trial.
 
 ## Examples
 
