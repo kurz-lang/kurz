@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Kurz</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 16px/1.4 ui-monospace, Consolas, monospace; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; touch-action: none; }
+  pre { box-sizing: border-box; width: 100%; max-width: 60rem; margin: 0; padding: 1rem; overflow: auto; white-space: pre-wrap; }
+  form { width: 100%; max-width: 60rem; box-sizing: border-box; padding: 0 1rem 1rem; }
+  input { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; color: inherit; background: #222; border: 1px solid #555; }
+  .pad { display: none; position: fixed; bottom: max(1rem, env(safe-area-inset-bottom)); gap: .5rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .touch .pad { display: flex; }
+  .pad button { width: 3.6rem; height: 3.6rem; border: 0; border-radius: 50%; font-size: 1.3rem; color: #fff; background: #ffffff38; touch-action: none; }
+  .pad button.down { background: #ffffff80; }
+</style>
+<body>
+<canvas hidden></canvas>
+<pre hidden></pre>
+<form hidden><input aria-label="Your answer" autocomplete="off"></form>
+<div class="pad" style="left: 1rem"><button data-key="left" aria-label="Left">◀</button><button data-key="down" aria-label="Down">▼</button><button data-key="right" aria-label="Right">▶</button></div>
+<div class="pad" style="right: 1rem"><button data-key="enter" aria-label="Enter">↵</button><button data-key="up" aria-label="Up">▲</button></div>
+<script src="web.js"></script>
+</body>
+</html>

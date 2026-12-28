@@ -1,0 +1,152 @@
+# The memory of programs in a browser. A collection finds what is still used by looking at the stack, but in WebAssembly the
+# values that a function holds are nowhere that it can look. So each value that may refer to memory, and that is still
+# needed after a call that can collect, is also written to a place on the stack: a "keep".
+# This works on LLVM code that is improved already, as improving it can move values.
+
+is_name_letter(letter: text): bool = letter.is_letter() or letter.is_digit() or letter in "._$-"
+
+# The names after this sign in a line of LLVM code: %x or @f
+names_in(line: text, sign: text): [text] =
+    found: [text] := []
+    parts := line.split(sign)
+    for part in parts[1..]:
+        if part.starts_with("\""): found.add(part[..part[1..].find("\"") + 1])
+        else:
+            i := 0
+            while i < part.length and is_name_letter(part[i]): i += 1
+            if i > 0: found.add(part[..<i])
+    found
+
+# The function that a line calls: its name, "?" for one that is not known, or "" if it does not call any
+called(line: text): text =
+    at := line.find("call ")
+    if at < 0 or line[..<at].has("\""): return ""
+    rest := line[at..]
+    open := rest.find("(")
+    f, x := rest.find("@"), rest.find("%")
+    # a type with brackets can come before the name, such as "call void (ptr, ...) @f("
+    if rest.has(" asm "): return ""
+    if f >= 0 and (x < 0 or f < x or rest[..<f].ends_with(") ")): return names_in(rest, "@")[0]
+    if open < 0: "" else: "?"
+
+# What an instruction gives: "ptr", "i64", "i32" or "" for others
+type_of(code: text): text =
+    words := code.split(" ")
+    first := words[0]
+    if first == "getelementptr": return if code.has("<"): "" else: "ptr"
+    if first in ["inttoptr", "ptrtoint", "zext", "sext", "trunc", "bitcast", "fptosi", "fptoui", "sitofp", "uitofp", "fpext", "fptrunc", "addrspacecast"]:
+        end := code.split(" to ")[-1].split(",")[0].trim()
+        return if end in ["ptr", "i64", "i32"]: end else: ""
+    # Two or more values at once: "load <2 x ptr>, ptr %x"
+    if code.has("<") and code.find("<") < (code + ",").find(",") and not code.before("<").has("("):
+        vector := code[code.find("<")..code.find(">")]
+        item := vector[..<vector.length - 1].split(" ")[-1]
+        if first == "extractelement": return if item in ["ptr", "i64", "i32"]: item else: ""
+        if first in ["icmp", "fcmp", "getelementptr", "store"] or item not in ["ptr", "i64", "i32"]: return ""
+        return vector
+    if first == "select":
+        for word in words[1..]:
+            if word in ["ptr", "i64", "i32"]: return word
+        return ""
+    if first == "extractvalue":
+        # extractvalue { i64, i1 } %x, 1
+        if not code.has("\{ ") or code.has("[") or code.split("\{").length != 2: return ""
+        types := code[code.find("\{") + 1..<code.find("}")].split(",").map(it.trim())
+        found := types[int(code.split(", ")[-1].before("!").trim())]
+        return if found in ["ptr", "i64", "i32"]: found else: ""
+    if first in ["icmp", "fcmp", "alloca", "store"]: return ""
+    until := if first in ["call", "tail", "notail"]: code.before("(") else: code.before(",")
+    for word in until.split(" ")[1..]:
+        if word in ["ptr", "i64", "i32"]: return word
+        if word.starts_with("@") or word.starts_with("%") or word.starts_with("[") or word.starts_with("<") or word.starts_with("\{"): return ""
+    ""
+
+model Made(name: text, type: text, block: int, at: int, is_phi: bool, from: [text])
+
+DERIVED :: ["getelementptr", "ptrtoint", "inttoptr", "zext", "trunc", "add", "sub", "or", "and", "bitcast", "freeze", "insertelement", "shufflevector"]
+
+# One function: lines from "define" to "}"
+keep_function(lines: [text], collects: {text: bool}): [text] =
+    calls := lines.map(line => (f => f == "?" or f in collects)(called(line)))
+    if not calls.any(it): return lines
+    made: {text: Made} := {}
+    block := 0
+    blocks := [0] * lines.length
+    last_call := [-1] * lines.length             # the last line up to this one, in the same block, that can collect
+    for i, line in lines:
+        if i > 0 and not line.starts_with(" ") and line != "" and line != "}": block += 1
+        blocks[i] = block
+        if calls[i]: last_call[i] = i
+        else if i > 0 and blocks[i - 1] == block: last_call[i] = last_call[i - 1]
+        if line.starts_with("  %") and line.has(" = "):
+            name := names_in(line, "%")[0]
+            code := line[line.find(" = ") + 3..]
+            made[name] = Made(name, type_of(code), block, i, code.starts_with("phi "), if code.before(" ") in DERIVED: names_in(code, "%") else: [])
+    wanted: {text: bool} := {}
+    want(name: text) =
+        if name not in made or name in wanted: return
+        wanted[name] = true
+        for source in made[name].from: want(source)
+    for i, line in lines:
+        if not line.has("%"): continue
+        for j, name in names_in(line, "%"):
+            if name not in made: continue
+            it_ := made[name]
+            if it_.at == i: continue
+            if it_.block != blocks[i] or line.has(" = phi ") or last_call[i] > it_.at: want(name)
+    result: [text] := []
+    slots: [text] := []
+    late: [text] := []
+    for i, line in lines:
+        is_phi := line.has(" = phi ")
+        if late and not is_phi:
+            result.add_all(late)
+            late = []
+        result.add(line)
+        if line.starts_with("  %") and line.has(" = "):
+            name := names_in(line, "%")[0]
+            it_ := made[name]
+            if name in wanted and it_.type != "":
+                slot := "%keep.{slots.length}"
+                slots.add("  {slot} = alloca {it_.type}, align 16")
+                store := "  store volatile {it_.type} %{name}, ptr {slot}, align 16"
+                if is_phi: late.add(store) else: result.add(store)
+    # The first line inside may be the name of the first block
+    at := if result[1].starts_with(" "): 1 else: 2
+    result[..<at] + slots + result[at..]
+
+keep_in_memory(code: text): text =
+    lines := code.lines()
+    callers: {text: [text]} := {}
+    collects: {text: bool} := {}
+    now := ""
+    for line in lines:
+        if line.starts_with("define "): now = names_in(line, "@")[0]
+        else if now != "" and line.starts_with(" "):
+            f := called(line)
+            if f == "?": collects[now] = true
+            else if f != "":
+                if f not in callers: callers[f] = []
+                callers[f].add(now)
+    collects["collect"] = true
+    waiting := collects.keys()
+    while waiting:
+        f := waiting.pop()
+        for caller in callers.get(f, []):
+            if caller not in collects:
+                collects[caller] = true
+                waiting.add(caller)
+    result: [text] := []
+    i := 0
+    while i < lines.length:
+        if not lines[i].starts_with("define "):
+            result.add(lines[i])
+            i += 1
+            continue
+        end := i
+        while lines[end] != "}": end += 1
+        result.add_all(keep_function(lines[i..end], collects))
+        i = end + 1
+    result.join("\n") + "\n"
+
+write(arguments()[1], keep_in_memory(read(arguments()[0])))

@@ -6,7 +6,9 @@
 #include <inttypes.h>
 #include <math.h>
 #include <setjmp.h>
+#ifndef __wasm__
 #include <signal.h>
+#endif
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -21,6 +23,8 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+#elif defined(__wasm__)
+#include "web/web.h"
 #else
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -66,6 +70,8 @@ RARE static void test_failed(Text message, int line);
    On Windows, NULL stands for a plain jump, which needs no information about the functions it leaves. */
 #ifdef _WIN32
 #define REMEMBER_PLACE(place) _setjmp(place, NULL)
+#elif defined(__wasm__)
+#define REMEMBER_PLACE(place) setjmp(place)
 #else
 #define REMEMBER_PLACE(place) _setjmp(place)
 #define longjmp _longjmp
@@ -345,6 +351,10 @@ RARE static void out_of_memory(void) {
 static void *reserve(size_t size) {
 #ifdef _WIN32
     return VirtualAlloc(NULL, size, MEM_RESERVE, PAGE_READWRITE);
+#elif defined(__wasm__)
+    /* A browser gives memory only when it is used, so all of it can be taken at once */
+    size_t place = __builtin_wasm_memory_grow(0, (size + UNIT - 1) / UNIT);
+    return place == (size_t)-1 ? NULL : (void *)(place * UNIT);
 #else
     void *place = mmap(NULL, size, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     return place == MAP_FAILED ? NULL : place;
@@ -355,6 +365,8 @@ static void *reserve(size_t size) {
 static void supply(void *place, size_t size) {
 #ifdef _WIN32
     if (!VirtualAlloc(place, size, MEM_COMMIT, PAGE_READWRITE)) out_of_memory();
+#elif defined(__wasm__)
+    (void)place, (void)size;
 #else
     if (mprotect(place, size, PROT_READ | PROT_WRITE)) out_of_memory();
 #endif
@@ -364,6 +376,8 @@ static void supply(void *place, size_t size) {
 static void withdraw(size_t unit, size_t count) {
 #ifdef _WIN32
     VirtualFree(heap + unit * UNIT, count * UNIT, MEM_DECOMMIT);
+#elif defined(__wasm__)
+    memset(heap + unit * UNIT, 0, count * UNIT);
 #else
     mmap(heap + unit * UNIT, count * UNIT, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE | MAP_FIXED, -1, 0);
 #endif
@@ -376,8 +390,8 @@ static void start_heap(void) {
        several large ranges. */
     size_t each = UNIT + sizeof *table + sizeof *usable + sizeof *blocks + MARK_WORDS * sizeof *marks;
     char *place = NULL;
-    for (heap_units = (size_t)1 << 24; !place; heap_units /= 2) { /* 1 TB, or less if the system has a limit */
-        if (heap_units < 8192) out_of_memory();
+    for (heap_units = (size_t)1 << (sizeof(void *) == 8 ? 24 : 13); !place; heap_units /= 2) { /* 1 TB, or less if the system has a limit */
+        if (heap_units < (sizeof(void *) == 8 ? 8192 : 512)) out_of_memory();
         place = reserve(heap_units * each + UNIT);
         if (place) break;
     }
@@ -484,8 +498,9 @@ static inline void mark(uintptr_t address) {
 }
 
 static void mark_range(char *from, char *to) {
-    from = (char *)(((uintptr_t)from + 7) & ~(uintptr_t)7);
-    for (; from + 8 <= to; from += 8) mark(*(uintptr_t *)from);
+    size_t step = sizeof(void *);
+    from = (char *)(((uintptr_t)from + step - 1) & ~(uintptr_t)(step - 1));
+    for (; from + step <= to; from += step) mark(*(uintptr_t *)from);
 }
 
 static void sweep(void) {
@@ -542,7 +557,9 @@ __attribute__((noinline)) static void collect_from(char *stack_top) {
 }
 
 __attribute__((noinline)) static void collect(void) {
+#ifndef __wasm__ /* there, see keep_in_memory in kurz.kurz */
     __builtin_unwind_init(); /* puts values held in registers on the stack, where they can be found */
+#endif
     char *volatile here = __builtin_frame_address(0);
     void *volatile low[1];
     collect_from((char *)low < here ? (char *)low : here);
@@ -575,6 +592,10 @@ static void watch_stack(char *low) {
     if (!watching) AddVectoredExceptionHandler(1, broken_access);
     watching = true;
 }
+#elif defined(__wasm__)
+/* web.js says it when the stack is full */
+extern char __stack_high;
+void web_stack_full(void) { stack_full(); }
 #else
 static char *stack_low;
 
@@ -603,6 +624,8 @@ static void find_stack(void) {
     GetCurrentThreadStackLimits(&low, &high);
     stack_base = (char *)high;
     watch_stack((char *)low);
+#elif defined(__wasm__)
+    stack_base = &__stack_high;
 #elif defined(__APPLE__)
     stack_base = pthread_get_stackaddr_np(pthread_self());
     watch_stack(stack_base - pthread_get_stacksize_np(pthread_self()));
@@ -1941,30 +1964,37 @@ static void *boxed(int64_t a, int64_t b, int64_t c, int64_t count) {
     return __builtin_assume_aligned(tuple, 8);
 }
 
+/* How many bits each value of a packed tuple has: all of them, and one that says it is packed, are as many as an address has */
+#ifdef __wasm__
+enum { PAIR_A = 16, PAIR_B = 15, TRIPLE_A = 11, TRIPLE_B = 10 };
+#else
+enum { PAIR_A = 32, PAIR_B = 31, TRIPLE_A = 31, TRIPLE_B = 16 };
+#endif
+
 void *rt_pair(int64_t a, int64_t b) {
-    if (__builtin_expect(in_bits(a, 32) && in_bits(b, 31), true)) {
-        return (void *)((uint64_t)(a + SPREAD(32)) << 32 | (uint64_t)(b + SPREAD(31)) << 1 | 1);
+    if (__builtin_expect(in_bits(a, PAIR_A) && in_bits(b, PAIR_B), true)) {
+        return (void *)(uintptr_t)((uint64_t)(a + SPREAD(PAIR_A)) << (PAIR_B + 1) | (uint64_t)(b + SPREAD(PAIR_B)) << 1 | 1);
     }
     return boxed(a, b, 0, 2);
 }
 
 void *rt_triple(int64_t a, int64_t b, int64_t c) {
-    if (__builtin_expect(in_bits(a, 31) && in_bits(b, 16) && in_bits(c, 16), true)) {
-        return (void *)((uint64_t)(a + SPREAD(31)) << 33 | (uint64_t)(b + SPREAD(16)) << 17 | (uint64_t)(c + SPREAD(16)) << 1 | 1);
+    if (__builtin_expect(in_bits(a, TRIPLE_A) && in_bits(b, TRIPLE_B) && in_bits(c, TRIPLE_B), true)) {
+        return (void *)(uintptr_t)((uint64_t)(a + SPREAD(TRIPLE_A)) << (TRIPLE_B * 2 + 1) | (uint64_t)(b + SPREAD(TRIPLE_B)) << (TRIPLE_B + 1) | (uint64_t)(c + SPREAD(TRIPLE_B)) << 1 | 1);
     }
     return boxed(a, b, c, 3);
 }
 
 int64_t rt_of_pair(int64_t *tuple, int64_t place) {
     uint64_t value = (uint64_t)tuple;
-    if (__builtin_expect(is_packed((int64_t)value), true)) return place ? (int64_t)((uint32_t)value >> 1) - SPREAD(31) : (int64_t)(value >> 32) - SPREAD(32);
+    if (__builtin_expect(is_packed((int64_t)value), true)) return place ? (int64_t)(value >> 1 & (((uint64_t)1 << PAIR_B) - 1)) - SPREAD(PAIR_B) : (int64_t)(value >> (PAIR_B + 1)) - SPREAD(PAIR_A);
     return tuple[place];
 }
 
 int64_t rt_of_triple(int64_t *tuple, int64_t place) {
     uint64_t value = (uint64_t)tuple;
     if (__builtin_expect(is_packed((int64_t)value), true)) {
-        return place == 0 ? (int64_t)(value >> 33) - SPREAD(31) : (int64_t)(value >> (place == 1 ? 17 : 1) & 0xFFFF) - SPREAD(16);
+        return place == 0 ? (int64_t)(value >> (TRIPLE_B * 2 + 1)) - SPREAD(TRIPLE_A) : (int64_t)(value >> (place == 1 ? TRIPLE_B + 1 : 1) & (((uint64_t)1 << TRIPLE_B) - 1)) - SPREAD(TRIPLE_B);
     }
     return tuple[place];
 }
@@ -2046,7 +2076,7 @@ List *rt_list(int64_t capacity, int64_t kind) {
     if (capacity > LONGEST) out_of_memory();
     size_t size = (size_t)capacity * width_of((Count)kind);
     bool together = capacity > 0 && size <= 64; /* a few items are kept right behind the list itself */
-    List *list = together ? rt_alloc(sizeof(List) + size, true) : rt_new(sizeof(List) / 8, true);
+    List *list = together ? rt_alloc(sizeof(List) + size, true) : rt_new((sizeof(List) + 7) / 8, true);
     list->kind = (Count)kind;
     if (together) list->items = list + 1;
     else if (capacity) list->items = rt_alloc(size, kind == REFERENCES);
@@ -3604,7 +3634,7 @@ static inline uint32_t *places_of(Map *map) {
 #define FEW 8
 
 Map *rt_map(int64_t text_keys, int64_t pointers) {
-    Map *map = rt_new(sizeof(Map) / 8, true);
+    Map *map = rt_new((sizeof(Map) + 7) / 8, true);
     map->text_keys = text_keys;
     map->pointers = pointers;
     return map;
@@ -4613,7 +4643,7 @@ int64_t rt_make_folder(Text path) {
 }
 
 static int compare_names(const void *a, const void *b) {
-    return strcmp(*(const Text *)a, *(const Text *)b);
+    return strcmp((Text)*(const int64_t *)a, (Text)*(const int64_t *)b);
 }
 
 static void add_name(List *names, Text name, bool is_folder) {
@@ -4643,7 +4673,7 @@ List *rt_list_files(Text path, int line) {
     }
     closedir(folder);
 #endif
-    qsort(names->items, (size_t)names->length, sizeof(Text), compare_names);
+    qsort(names->items, (size_t)names->length, sizeof(int64_t), compare_names);
     return names;
 }
 
@@ -5648,7 +5678,7 @@ static bool is_down(Text name) {
     return false;
 }
 
-bool rt_screen_held(Text name) {
+int64_t rt_screen_held(Text name) {
     held.wanted = true;
     return is_down(name);
 }
@@ -5967,6 +5997,9 @@ static void secure_bytes(unsigned char *data, size_t count, int line) {
         if (library) generate = (LONG(WINAPI *)(void *, unsigned char *, ULONG, ULONG))(void *)GetProcAddress(library, "BCryptGenRandom");
     }
     worked = generate && generate(NULL, data, (ULONG)count, 2 /* the system's own generator */) == 0;
+#elif defined(__wasm__)
+    worked = true;
+    for (size_t i = 0; i < count && worked; i += 256) worked = getentropy(data + i, count - i < 256 ? count - i : 256) == 0;
 #else
     FILE *file = fopen("/dev/urandom", "rb");
     worked = file && fread(data, 1, count, file) == count;

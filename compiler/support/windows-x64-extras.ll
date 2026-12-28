@@ -1,4 +1,4 @@
-; translated from runtime.c 594260009
+; translated from runtime.c 113911252
 target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-unknown-windows-gnu"
 
@@ -32659,10 +32659,12 @@ declare dso_local void @qsort(ptr noundef, i64 noundef, i64 noundef, ptr noundef
 
 ; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
 define internal i32 @compare_names(ptr noundef readonly captures(none) %0, ptr noundef readonly captures(none) %1) #44 {
-  %3 = load ptr, ptr %0, align 8, !tbaa !18
-  %4 = load ptr, ptr %1, align 8, !tbaa !18
-  %5 = tail call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %3, ptr noundef nonnull dereferenceable(1) %4) #61
-  ret i32 %5
+  %3 = load i64, ptr %0, align 8, !tbaa !29
+  %4 = inttoptr i64 %3 to ptr
+  %5 = load i64, ptr %1, align 8, !tbaa !29
+  %6 = inttoptr i64 %5 to ptr
+  %7 = tail call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %4, ptr noundef nonnull dereferenceable(1) %6) #61
+  ret i32 %7
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(write, argmem: none, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
@@ -35576,7 +35578,7 @@ define internal range(i64 -2147483648, 2147483648) i64 @rt_screen_mouse_y() loca
 }
 
 ; Function Attrs: nounwind uwtable
-define internal noundef zeroext i1 @rt_screen_held(ptr noundef readonly captures(none) %0) local_unnamed_addr #6 {
+define internal range(i64 0, 2) i64 @rt_screen_held(ptr noundef readonly captures(none) %0) local_unnamed_addr #6 {
   store i8 1, ptr getelementptr inbounds nuw (i8, ptr @held, i64 1024), align 8, !tbaa !543
   br label %2
 
@@ -35613,8 +35615,8 @@ define internal noundef zeroext i1 @rt_screen_held(ptr noundef readonly captures
   br i1 %23, label %24, label %2, !llvm.loop !547
 
 24:                                               ; preds = %11, %15, %21
-  %25 = phi i1 [ true, %11 ], [ true, %15 ], [ false, %21 ]
-  ret i1 %25
+  %25 = phi i64 [ 1, %11 ], [ 1, %15 ], [ 0, %21 ]
+  ret i64 %25
 }
 
 ; Function Attrs: nounwind uwtable
@@ -54826,7 +54828,7 @@ attributes #90 = { allocsize(0,1) }
 !65 = !{!66}
 !66 = distinct !{!66, !67, !"start_of: argument 0"}
 !67 = distinct !{!67, !"start_of"}
-!68 = !{i64 32642}
+!68 = !{i64 33536}
 !69 = !{!70}
 !70 = distinct !{!70, !71, !"start_of: argument 0"}
 !71 = distinct !{!71, !"start_of"}
@@ -54923,7 +54925,7 @@ attributes #90 = { allocsize(0,1) }
 !162 = distinct !{!162, !26}
 !163 = distinct !{!163, !26, !97, !96}
 !164 = !{!73, !10, i64 20}
-!165 = !{i64 63297}
+!165 = !{i64 64191}
 !166 = !{!167}
 !167 = distinct !{!167, !168, !"about: argument 0"}
 !168 = distinct !{!168, !"about"}
