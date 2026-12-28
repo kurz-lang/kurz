@@ -5,7 +5,7 @@
 const KEYS = ["left", "right", "up", "down", "space", "enter", "escape", "tab", "backspace", "delete", "home", "end", "page_up", "page_down", "shift", "ctrl", "alt",
   "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12", "click", "right_click", ...Array.from({length: 94}, (_, i) => String.fromCharCode(33 + i))];
 // The shared numbers: how many events the page wrote and the program read, the mouse, the gamepad, answers, then the events
-const WROTE = 0, READ = 1, MOVED_X = 2, MOVED_Y = 3, PAD = 4, STICKS = 5, ANSWER = 9, SHOWN = 10, TICK = 11, EVENTS = 16, MOST = 256;
+const WROTE = 0, READ = 1, MOVED_X = 2, MOVED_Y = 3, PAD = 4, STICKS = 5, ANSWER = 9, SHOWN = 10, TICK = 11, PAGE_WIDTH = 12, PAGE_HEIGHT = 13, EVENTS = 16, MOST = 256;
 const SOUND_ROOM = 8192, SOUND_AHEAD = 3600;        // pairs of samples, 48000 a second: 0.075 seconds are ready
 const LINE = (EVENTS + MOST * 3) * 4, LINE_SIZE = 65536;
 
@@ -191,13 +191,21 @@ function work() {
       },
       save: (name, bytes) => postMessage({kind: "save", name, bytes})
     };
-    let screen, turn = 0, due = 0;
+    let screen, turn = 0, due = 0, fills = 0;
     const page = memory => ({
       open(title, width, height, scale) {
         const all = new Uint8Array(memory().buffer);
         const words = new TextDecoder().decode(all.slice(title, all.indexOf(0, title)));
         screen = new SharedArrayBuffer(width * height * 8);
-        postMessage({kind: "open", title: words, width, height, scale, screen});
+        postMessage({kind: "open", title: words, width, height, scale, screen, fills});
+      },
+      // As many pixels as fill the page when each is the same whole number of pixels of the screen
+      fill(width, height) {
+        const to = new DataView(memory().buffer), page = [Atomics.load(numbers, PAGE_WIDTH), Atomics.load(numbers, PAGE_HEIGHT)];
+        const least = [to.getInt32(width, true), to.getInt32(height, true)].sort((a, b) => a - b), sides = [...page].sort((a, b) => a - b);
+        fills = Math.max(1, Math.floor(Math.min(sides[0] / least[0], sides[1] / least[1])));
+        to.setInt32(width, Math.max(1, Math.ceil(page[0] / fills)), true);
+        to.setInt32(height, Math.max(1, Math.ceil(page[1] / fills)), true);
       },
       close() { postMessage({kind: "close"}); },
       // The page shows one half of the shared picture while the other is written
@@ -264,6 +272,12 @@ async function startPage() {
   delete sessionStorage[TRIED];
   const shared = new SharedArrayBuffer(LINE + LINE_SIZE), numbers = new Int32Array(shared, 0, LINE / 4);
   Atomics.store(numbers, PAD, -1);
+  const measure = () => {
+    Atomics.store(numbers, PAGE_WIDTH, Math.round(innerWidth * devicePixelRatio));
+    Atomics.store(numbers, PAGE_HEIGHT, Math.round(innerHeight * devicePixelRatio));
+  };
+  measure();
+  addEventListener("resize", measure);
   const store = "kurz:" + location.pathname + ":", saved = {};
   for (const name of Object.keys(localStorage)) if (name.startsWith(store)) saved[name.slice(store.length)] = Uint8Array.from(atob(localStorage[name]), c => c.charCodeAt(0));
   const send = (kind, first, second) => {
@@ -358,6 +372,12 @@ async function startPage() {
     const whole = Math.max(1, Math.floor(most + 0.01));
     const times = (most >= 1 && (!is_touch || whole > most * 0.9) ? whole : most) / devicePixelRatio;
     document.body.classList.toggle("tall", is_tall);
+    document.body.classList.toggle("fills", !!size.fills);
+    if (size.fills) {                                   // the buttons are on the picture
+      canvas.style.width = size.width * size.fills / devicePixelRatio + "px";
+      canvas.style.height = size.height * size.fills / devicePixelRatio + "px";
+      return;
+    }
     canvas.style.width = size.width * times + "px";
     canvas.style.height = size.height * times + "px";
   };
@@ -408,13 +428,14 @@ async function startPage() {
     ask() { line.hidden = false; line.elements[0].focus(); },
     save() { try { if (data.bytes) localStorage[store + data.name] = btoa(Array.from(data.bytes, c => String.fromCharCode(c)).join("")); else delete localStorage[store + data.name]; } catch { console.warn("the browser has no room to save " + data.name); } },
     open() {
-      document.title = data.title;
+      const is_drawing = !!size;
+      if (data.title) document.title = data.title;
       canvas.width = data.width, canvas.height = data.height, canvas.hidden = false;
       const pen = canvas.getContext("2d");
       size = {...data, pen, image: pen.createImageData(data.width, data.height)};
       if (matchMedia("(pointer: coarse)").matches) useTouch();
       fit();
-      draw();
+      if (!is_drawing) draw();
     },
     close() { size = null; had_window = true; canvas.hidden = true; document.body.classList.remove("touch"); },
     asks() { asked.add(data.name); makeButtons(); fit(); },
