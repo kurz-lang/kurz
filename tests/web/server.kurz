@@ -55,6 +55,9 @@ serve(8123, {
     "GET /me" = request => "user {request.cookies.get("user", "nobody")}"
     "POST /files" = keep
     "GET /files/*path" = request => file("tests/web/files/{request.values.path}")
+    "GET /news/:room" = request => listen(request.values.room)
+    "POST /news/:room" = request => publish(request.values.room, request.text)
+    "GET /silence" = request => listen("")
     "EVERY 1 second" = request => ticks.add(Tick())
     "GET /ticks" = request => ticks.count() > 0
 })

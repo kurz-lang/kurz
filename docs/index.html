@@ -893,6 +893,7 @@ ana.deposit(20)</pre>
 <tr><td><a href="#sound"><code>sound</code></a></td><td>Music and sound files, tones, and sound that the program makes itself</td></tr>
 <tr><td><a href="#images"><code>images</code></a></td><td>Opening, changing, drawing and saving pictures</td></tr>
 <tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/statistics"><code>statistics</code></a></td><td>Median, percentiles, correlation and trends</td></tr>
+<tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/live"><code>live</code></a></td><td>Web pages that change without loading again, and without JavaScript of your own. It needs a Kurz newer than 0.0.21</td></tr>
 </table></div>
 <p><code>kurz search music</code> searches the whole list by a word. Get a package with <code>kurz install</code>, then use it with one line:</p>
 <pre class="shell">kurz install money            # a package from the list
@@ -1270,6 +1271,7 @@ serve(8000, {
 <tr><td><code>page("&lt;h1&gt;Hi&lt;/h1&gt;")</code></td><td>An answer that is a web page. Text from users must not go into it as it is: <code>escape_html(text)</code> makes it safe</td></tr>
 <tr><td><code>file("public/logo.png")</code></td><td>A file as the answer, with the type its name ends in. A path with <code>..</code> is never sent, and a missing file gives 404</td></tr>
 <tr><td><code>redirect("/")</code></td><td>Sends the browser to another address</td></tr>
+<tr><td><code>listen("news")</code></td><td>Keeps the connection open, and sends what is published on this channel; see <a href="#live">live pages</a></td></tr>
 <tr><td><code>answer.cookie("session", key)</code></td><td>Asks the browser to keep a cookie for 30 days. <code>.cookie("session", key, 1)</code> keeps it for 1 day, and 0 days removes it. Scripts on the page cannot read it</td></tr>
 </table></div>
 <ul>
@@ -1322,6 +1324,23 @@ serve(8000, {
 <li>Uploads can be up to 10 MB, and are kept only while their request is answered: call <code>save</code> before then.</li>
 </ul>
 <p><a href="https://github.com/kurz-lang/examples/blob/main/expenses.kurz"><code>expenses.kurz</code></a> is a complete small app: it keeps shared expenses in a database. Start it with <code>kurz run expenses.kurz</code>.</p>
+<h3 id="live">Live pages</h3>
+<p>For a chat, or a list that changes while people look at it, the server can tell the open pages by itself. A route that answers with <code>listen("news")</code> keeps the connection open, and <code>publish("news", text)</code> sends text to everyone who listens there now. It gives how many they are. This is new: it needs a Kurz newer than 0.0.21.</p>
+<pre class="code">add_order(request) =
+    publish("orders", "Table {request.form.table} wants {request.form.dish}")
+    redirect("/")
+
+serve(8000, {
+    "GET /orders/news" = request =&gt; listen("orders")
+    "POST /orders" = add_order
+})
+</pre>
+<p>In the page, <code>new EventSource("/orders/news")</code> in JavaScript gets each text. To write no JavaScript at all, use the package <a href="https://github.com/kurz-lang/libraries/tree/main/live"><code>live</code></a>: pieces of HTML that you publish find their own place in the page, forms are sent without loading the page again, and a search can answer while someone types.</p>
+<ul>
+<li>Whoever is not listening at that moment misses the text, so keep what matters in a table. The package catches up by itself after a break.</li>
+<li>Everyone who may open the address hears its channel. If not everyone should, check the cookie before <code>listen</code>, as for any other page.</li>
+<li>Up to 900 can listen at once; others get status 503. Someone whose connection is much too slow is cut off, and the browser connects again.</li>
+</ul>
 <h3>Asking other servers</h3>
 <pre class="code">model Repo:
     name: text

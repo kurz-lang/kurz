@@ -48,3 +48,8 @@ print(two.answer().status, one.answer().status, one.is_done(), one.answer().text
 lost := start_fetch("http://127.0.0.1:1/")
 try: print(lost.answer().status)
 catch: print("nobody answers there either")
+# tests/web.sh listens to /news/a meanwhile
+show(send("POST", "{base}/news/a", "one\ntwo\r\n\nfour é"))
+show(send("POST", "{base}/news/nobody", "x"))
+show(send("POST", "{base}/news/a", ""))
+show(fetch("{base}/silence"))

@@ -147,6 +147,7 @@ serve(8000, {
 - A route takes the `request`, the JSON that was sent with its type, or both: `(request, change: Change)`. It gives back text, any value (sent as JSON), `page(html)` or `Response(status, text, headers)`. Put text from users into a page as `escape_html(text)`.
 - `request` has `.method .path .text .id` (from `:id`) and the text maps `.values` (each `:name`) `.query .headers` (lowercase names) `.cookies .form` (what a form sent), and `.files`: uploads with `.field .name .type .size` and `.save(path)`.
 - `"GET /files/*path"` takes the rest of the address. `file("public/{request.values.path}")` sends a file with its type and never one with `..` in its path. `redirect("/")` gives 303. `redirect("/").cookie("session", key)` sets a cookie for 30 days, or `.cookie("session", key, 1)` for 1 day; 0 days removes it. Only the server can read it.
+- `"GET /news" = request => listen("news")` keeps the connection open (server-sent events, for `new EventSource("/news")` in the page); `publish("news", text)` sends to all who listen now and gives how many. Not in release 0.0.21.
 - `"EVERY 10 minutes" = request => clean()` runs between requests (seconds, minutes, hours, days).
 - Wrong JSON gives 400, a missing table item 404, other problems 500. `serve(8000, routes, "0.0.0.0")` lets other computers in.
 - `fetch(url)` and `send("POST", url, text)` give a `Response` with `.status .text .headers`; a map of headers can come last. `loading := start_fetch(url)` (or `start_send`) does not wait: `loading.is_done()`, then `loading.answer()`.
@@ -163,6 +164,7 @@ serve(8000, {
 - sound: `music := play_sound("a.mp3", loop = true, volume = 0.5)`, `play_tone(440, 0.2, wave = "square")`, both give a `Sound` with `.stop() .is_playing() .set_volume(0.5)`; `play_samples(samples, 44100)`, `seconds_waiting()`, `wait_for_sounds()`.
 - images: `open_image(path) new_image(width, height, color)`; `.resized(80) .cut(x, y, w, h) .turned() .mirrored() .gray()` give new ones; `.dot .box .line .circle .draw(other, x, y) .color(x, y) .save("a.png") .width .height .pixels`.
 - statistics: `median percentile(list, 95) deviation correlation trend`.
+- live (web pages without JavaScript of your own): `live_page(title, body, address = "", head = "")` answers with a page that listens to your route `address`, such as `"GET /news" = request => listen("news")`. `publish("news", html)` then changes all open pages: each piece replaces the element with the same id; `<li id=m7 data-add="list">` is added at the end of the element `list`; `<li id=m7 data-remove>` goes away. `<form data-live>` is sent without loading the page, and its answer `page(html)` is put in place the same way (a failure is shown in the form's `<p data-problem>`); `<form data-live="typing">` is sent while someone types.
 
 ## C code
 

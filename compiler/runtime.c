@@ -7414,6 +7414,7 @@ typedef struct Response {
     Text text;
     Map *headers;
     Text file; /* a file to send in place of the text */
+    Text channel; /* from listen(channel): the connection stays open for what is published there */
 } Response;
 
 /* A file that came with a request. It waits in a temporary file until the next request. */
@@ -7609,7 +7610,7 @@ Response *rt_send_answer(int64_t number, int line) {
     if (!body) rt_fail(rt_join(url, " did not answer with text"), line);
     Response *result = rt_alloc(sizeof *result, true);
     result->text = body;
-    result->file = "";
+    result->file = result->channel = "";
     result->headers = rt_map(true, true);
     /* after a redirect there are several groups of headers; only the last one counts */
     for (Text at = received ? received : ""; *at;) {
@@ -7661,7 +7662,8 @@ static void never_wait(Socket socket) {
 #define MSG_NOSIGNAL 0
 #endif
 
-enum { MOST_CONNECTIONS = 1000, LONGEST_HEAD = 64 * 1024, LONGEST_BODY = 10 * 1024 * 1024, PATIENCE = 30 };
+enum { MOST_CONNECTIONS = 1000, LONGEST_HEAD = 64 * 1024, LONGEST_BODY = 10 * 1024 * 1024, PATIENCE = 30,
+       MOST_LISTENERS = 900 /* so that others can still ask */, LONGEST_WAITING = 4 * 1024 * 1024, HEARTBEAT = 15 };
 
 typedef struct Connection {
     Socket socket;
@@ -7671,6 +7673,7 @@ typedef struct Connection {
     bool closes; /* once everything is sent */
     void *tls;   /* OpenSSL's state of an HTTPS connection */
     bool shaking, wants_out; /* the TLS handshake is not done yet; OpenSSL waits until it can send */
+    char *channel; /* what this visitor listens to, NULL for an ordinary connection */
 } Connection;
 
 /* HTTPS, with OpenSSL 3 from the system, which a program only loads when it calls use_https */
@@ -7792,6 +7795,7 @@ static void drop(int i) {
     close_socket(connections[i].socket);
     free(connections[i].in.data);
     free(connections[i].out.data);
+    free(connections[i].channel);
     connections[i] = connections[--connection_count];
     connections[connection_count] = (Connection){0};
 }
@@ -7908,7 +7912,7 @@ static void answer_data(Connection *to, int64_t status, Text text, size_t length
         fputs(entry, stdout);
         fflush(stdout);
     }
-    if (has_body) {
+    if (has_body && !to->channel) {
         write_text(line, sizeof line, "Content-Length: %llu\r\n", (unsigned long long)length);
         put_text(out, line);
     }
@@ -8254,6 +8258,7 @@ static Request *take_request(Connection *from) {
 
 static void receive(Connection *from) {
     char part[16384];
+    if (from->channel) from->in.length = 0; /* who listens has nothing more to say; reading only shows whether they left */
     if (from->tls) {
         if (from->shaking) {
             int result = tls_SSL_do_handshake(from->tls);
@@ -8419,7 +8424,7 @@ Request *rt_next_request(List *routes) {
         for (int i = 0; i < connection_count; i++) {
             int turn = (next_turn + i) % connection_count;
             Connection *from = &connections[turn];
-            while (!from->out.length) { /* answers go out in the order of the requests */
+            while (!from->out.length && !from->channel) { /* answers go out in the order of the requests */
                 Request *request = take_request(from);
                 if (!request) {
                     if (from->out.length) send_out(from);
@@ -8450,6 +8455,12 @@ Request *rt_next_request(List *routes) {
         Request *job = due_job();
         if (job) return job;
         time_t now = time(NULL);
+        for (int i = 0; i < connection_count; i++) { /* a proxy, or this server, would end a connection that is silent */
+            Connection *to = &connections[i];
+            if (!to->channel || to->out.length || now - to->last < HEARTBEAT) continue;
+            put_text(&to->out, ":\n\n");
+            send_out(to);
+        }
         for (int i = connection_count - 1; i >= 0; i--) {
             if ((connections[i].closes && !connections[i].out.length) || now - connections[i].last > PATIENCE) drop(i);
         }
@@ -8480,7 +8491,7 @@ Response *rt_reply(int64_t status, Text text, int64_t is_json) {
     result->status = status;
     result->text = text;
     result->headers = rt_map(true, true);
-    result->file = "";
+    result->file = result->channel = "";
     if (is_json) rt_map_set(result->headers, (int64_t)"Content-Type", (int64_t)"application/json");
     return result;
 }
@@ -8560,6 +8571,61 @@ static void send_file(Response *response, int line) {
     send_out(asking);
 }
 
+/* listen("chat") as the answer: "server-sent events", which a page reads with new EventSource(address). The answer has
+   no end, and so no length. */
+static void start_listening(Response *response) {
+    int count = 0;
+    for (int i = 0; i < connection_count; i++) count += connections[i].channel != NULL;
+    if (count >= MOST_LISTENERS) {
+        answer(asking, 503, reason(503), NULL);
+        send_out(asking);
+        return;
+    }
+    if (asking_head) {
+        answer(asking, response->status, "", response->headers);
+        send_out(asking);
+        return;
+    }
+    char *channel = malloc(strlen(response->channel) + 1);
+    if (!channel) out_of_memory();
+    strcpy(channel, response->channel);
+    asking->channel = channel;
+    asking->closes = true; /* for the header */
+    answer(asking, response->status, ":\n\n", response->headers);
+    asking->closes = false;
+    send_out(asking);
+}
+
+/* publish("chat", text): to everyone who listens there now. Gives how many they are. */
+int64_t rt_publish(Text channel, Text text) {
+    Buffer event = {0};
+    for (Text at = text;; at++) { /* each line has its own data: in front; the page gets them back as one text */
+        size_t length = strcspn(at, "\r\n");
+        put_text(&event, "data: ");
+        put(&event, at, length);
+        put_text(&event, "\n");
+        at += length;
+        if (!*at) break;
+        if (*at == '\r' && at[1] == '\n') at++;
+    }
+    put_text(&event, "\n");
+    int64_t count = 0;
+    for (int i = 0; i < connection_count; i++) {
+        Connection *to = &connections[i];
+        if (!to->channel || to->closes || strcmp(to->channel, channel)) continue;
+        if (to->out.length - to->sent + event.length > LONGEST_WAITING) { /* much too slow; its page connects again */
+            to->out.length = to->sent = 0;
+            to->closes = true;
+            continue;
+        }
+        put(&to->out, event.data, event.length);
+        send_out(to);
+        count += !to->closes;
+    }
+    free(event.data);
+    return count;
+}
+
 void rt_answer(Response *response, int line) {
     check_headers(response->headers, line);
     if (response->status < 200 || response->status > 599) {
@@ -8572,6 +8638,10 @@ void rt_answer(Response *response, int line) {
             fputs(entry, stdout);
             fflush(stdout);
         }
+        return;
+    }
+    if (*response->channel) {
+        start_listening(response);
         return;
     }
     if (*response->file) {

@@ -33,6 +33,7 @@ model Response:
     text: text = ""
     headers: {text: text} = {}
     file: text = ""
+    channel: text = ""
 
     # Asks the browser to keep a cookie and send it with each request: redirect("/").cookie("session", key).
     # Only this site can read it, scripts on the page cannot. .cookie("session", "", 0) takes it away. The value can
@@ -87,6 +88,16 @@ file(path: text) =
 
 # Sends the browser to another address, such as after a form: redirect("/")
 redirect(address: text) = Response(303, "", {"Location" = address})
+
+# Keeps the connection open, so that the page hears what happens on the server without asking again and again. As the
+# answer to a request: "GET /news" = request => listen("news"). In the page, new EventSource("/news") reads it; the
+# package live does that without JavaScript of your own. Check first whether the visitor may hear this channel.
+listen(channel: text) =
+    if channel == "": fail("listen needs the name of a channel, such as listen(\"news\")")
+    Response(200, "", {"Content-Type" = "text/event-stream; charset=utf-8", "Cache-Control" = "no-store", "X-Accel-Buffering" = "no"}, "", channel)
+
+# Sends text to everyone who listens to this channel now, and gives how many they are: publish("news", "It rains")
+publish(channel: text, text: text) = kurz_publish(channel, text)
 
 # Asks another server for a page: fetch("https://example.com").text
 fetch(url, headers: {text: text} = {}) = send("GET", url, "", headers)

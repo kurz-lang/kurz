@@ -14,9 +14,15 @@ check() {
         curl -s http://127.0.0.1:8123/hi > cache/ready.txt && break
         sleep 0.1
     done
+    curl -sN --max-time 60 http://127.0.0.1:8123/news/a > cache/news.txt &
+    listener=$!
+    sleep 1
     "$@" 2>&1 | tr -d '\r' > cache/client.txt
+    kill $listener 2> /dev/null
+    wait $listener 2> /dev/null
     kill $process
     wait $process 2> cache/ready.txt
+    diff tests/web/news.out cache/news.txt || { echo "FAILED: live messages ($name)"; cat cache/server.txt; exit 1; }
     diff tests/web/client.out cache/client.txt || { echo "FAILED: the web ($name)"; cat cache/server.txt; exit 1; }
 }
 
