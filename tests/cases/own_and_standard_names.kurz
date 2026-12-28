@@ -1,0 +1,14 @@
+# A function of a model can have the name of a standard one, and both can be used
+model Watch(started):
+    seconds() = 42
+    twice() = seconds() * 2
+    today(day: int) = "day {day}"
+    shown() = today(3)
+
+    # the start of this function is not a use of the standard one, and this call with a dot is not either
+    now(hour: int) = "at {hour}"
+    both() = self.now(5)
+
+w := Watch(1)
+print(w.seconds(), w.twice(), w.shown(), w.both())
+print(seconds() > 0, today().hour, w.seconds())

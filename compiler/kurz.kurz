@@ -6326,18 +6326,27 @@ git(command: [text], what) =
     output
 
 # On Windows a virus scanner can hold new files for a moment, so removing and moving are tried again for up to a minute.
-remove_folder(place) =
+# Four attempts take a second. Whether it is gone
+try_to_remove(place, attempts: int): bool =
     command := if system_name() == "windows": ["cmd", "/c", "rmdir", "/s", "/q", place.replace("/", "\\")] else: ["rm", "-rf", place]
-    for attempt in 1..240:
-        if has_folder(place) == 0: return
+    for attempt in 1..attempts:
+        if has_folder(place) == 0: return true
         code := run_hidden(command)
-        if has_folder(place) == 0: return
+        if has_folder(place) == 0: return true
         pause_for(250)
-    exit("could not remove the folder {place}; another program may be using it")
+    false
+
+remove_folder(place) =
+    if not try_to_remove(place, 240): exit("could not remove the folder {place}; another program may be using it")
 
 move_folder(from_place, to_place) =
     for attempt in 1..240:
         if move_file(from_place, to_place): return
+        # A program that watches the folder, such as an editor, can hold it for much longer. Copying works even then.
+        if attempt % 12 == 0 and system_name() == "windows":
+            code := run_hidden(["cmd", "/c", "xcopy", from_place.replace("/", "\\"), "{to_place.replace("/", "\\")}\\", "/e", "/h", "/i", "/q", "/y"])
+            ignored := try_to_remove(if code == 0: from_place else: to_place, 4)
+            if code == 0: return
         pause_for(250)
     exit("could not move {from_place} to {to_place}; another program may be using it")
 
@@ -6456,7 +6465,7 @@ download_folder(packages, name, source, address, folder, version) =
     write("{new}/{folder}/{VERSION_FILE}", "{exact}\n")
     remove_folder("{packages}/{name}")
     move_folder("{new}/{folder}", "{packages}/{name}")
-    remove_folder(new)
+    ignored := try_to_remove(new, 20)               # what stays is removed the next time
     exact
 
 # A package from a folder has no git repository of its own, so its version is kept in this file.
@@ -6854,6 +6863,14 @@ code_only(source) =
         kept.add(if letter == "\"" or letter == "#": " " else: letter)
     kept.join("")
 
+# Whether name( is somewhere without a dot before it. starts: the lines that start a function, which count from behind it
+calls_by_itself(code: text, name: text, starts: {int: bool}): bool =
+    for i, line in code.lines():
+        if not line.has("{name}("): continue
+        rest := if i in starts and line.trim().starts_with("{name}("): line.after("{name}(") else: line
+        if rest.find_all("(^|[^.\w]){name}\(").length > 0: return true
+    false
+
 add_library(file, text_so_far) =
     place := "{home()}/lib/{file}"
     if not file_exists(place): return text_so_far
@@ -6867,11 +6884,14 @@ add_library(file, text_so_far) =
             parts.add(LibraryPart(first_name(line[6..]), true, i, i))
         else:
             parts.add(LibraryPart(first_name(line), false, i, i))
-    # Names the program gives to the functions of its models also stay its own: in a model, a function with the
-    # name of one in the library would call that one instead.
+    # A function of a model can have the name of one in the library, such as window.seconds(). The library is only needed
+    # then if the name is also called by itself, somewhere else than in the line that starts the function.
     taken: {text: bool} = {}
+    starts: {int: bool} = {}
     for item in parser.models.values():
-        for method in item.methods.keys(): taken[method] = true
+        for name, method in item.methods:
+            taken[name] = true
+            starts[method.line - 1] = true
     chosen: {int: bool} = {}
     text := code_only(text_so_far)
     for method, function in LIBRARY_HOOKS:
@@ -6883,7 +6903,8 @@ add_library(file, text_so_far) =
         changed = false
         for p, part in parts:
             if p in chosen or part.name in parser.functions or part.name in parser.models or not (part.name in words): continue
-            if not part.is_model and (part.name in taken or not text.has("{part.name}(")): continue
+            if not part.is_model and not text.has("{part.name}("): continue
+            if part.name in taken and not calls_by_itself(text, part.name, starts): continue
             chosen[p] = true
             changed = true
             code := lines[part.first..part.last].join("\n")
