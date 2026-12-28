@@ -893,7 +893,9 @@ ana.deposit(20)</pre>
 <tr><td><a href="#sound"><code>sound</code></a></td><td>Music and sound files, tones, and sound that the program makes itself</td></tr>
 <tr><td><a href="#images"><code>images</code></a></td><td>Opening, changing, drawing and saving pictures</td></tr>
 <tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/statistics"><code>statistics</code></a></td><td>Median, percentiles, correlation and trends</td></tr>
-<tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/live"><code>live</code></a></td><td>Web pages that change without loading again, and without JavaScript of your own. It needs a Kurz newer than 0.0.21</td></tr>
+<tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/live"><code>live</code></a></td><td>Web pages that change without loading again, and without JavaScript of your own: live updates, forms, search, drag and drop. It needs a Kurz newer than 0.0.21</td></tr>
+<tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/pages"><code>pages</code></a></td><td>The look and the parts of web pages: a menu, cards, forms, tables and charts</td></tr>
+<tr><td><a href="https://github.com/kurz-lang/libraries/tree/main/accounts"><code>accounts</code></a></td><td>Accounts for a website: signing up, logging in, roles, and a stop for those who guess passwords. It needs a Kurz newer than 0.0.21</td></tr>
 </table></div>
 <p><code>kurz search music</code> searches the whole list by a word. Get a package with <code>kurz install</code>, then use it with one line:</p>
 <pre class="shell">kurz install money            # a package from the list
@@ -1186,7 +1188,9 @@ print(users.count())</pre>
 <tr><td><code>users.index("age")</code></td><td>Makes searches by age faster in a big table. Both also take several fields: <code>"name, city"</code></td></tr>
 <tr><td><code>users.save(user)</code></td><td>Saves the changes you made to an item</td></tr>
 <tr><td><code>users.remove(1)</code></td><td>Removes an item and gives back whether it was there</td></tr>
-<tr><td><code>users.count()</code></td><td>How many items there are</td></tr>
+<tr><td><code>users.count()</code></td><td>How many items there are, or with <code>users.count("age &gt; ?", 18)</code> how many pass a condition</td></tr>
+<tr><td><code>users.query(Total, "select ...")</code></td><td>Any question in SQL, answered as a list of <code>Total</code>; see below</td></tr>
+<tr><td><code>users.run("update ...")</code></td><td>Changes many items at once with <code>update</code>, <code>delete</code> or <code>insert</code>, and gives how many</td></tr>
 <tr><td><code>users.all_or_nothing(action)</code></td><td>Runs a function. If it fails, all its changes in that file are undone</td></tr>
 </table></div>
 <pre class="run">model Account:
@@ -1231,6 +1235,33 @@ catch problem: print(problem)</pre>
 Tables 8
 ["Hello"]
 another Post already has this title</pre>
+<p>Several tables together, sums and groups are questions for the database, which answers them much faster than a program that reads every item. <code>query</code> takes any SQL <code>select</code>. The model says what you want back: each field gets the column with its name. The tables have the names of their models. This is new: it needs a Kurz newer than 0.0.21.</p>
+<pre class="run">model Product:
+    name: text
+    price: float
+
+model Sale:
+    product_id: int
+    count: int
+
+model Earned:
+    name: text
+    money: float
+
+products := table(":memory:", Product)
+sales := table(":memory:", Sale)
+products.add(Product("Tea", 2.5))
+products.add(Product("Cake", 4.0))
+for (id, count) in [(1, 3), (2, 1), (1, 2)]: sales.add(Sale(id, count))
+earned := sales.query(Earned, """
+    select Product.name, sum(Sale.count * Product.price) as money
+    from Sale join Product on Product.id = Sale.product_id
+    where Sale.count &gt; ? group by Product.name order by money desc""", 0)
+for each in earned: print(each.name, each.money)
+print(products.run("update Product set price = price * ? where price &gt; ?", 0.5, 3), products.get(2).price)</pre>
+<pre class="out">Tea 12.5
+Cake 4.0
+1 2.0</pre>
 <p>Tables can hold <code>int</code>, <code>float</code>, <code>bool</code>, <code>text</code> and <code>Time</code>. A new field in the model is added to an old file by itself. The database is SQLite, which comes with Windows and macOS; most Linux systems have it too, and otherwise it is one package.</p>
 <p>For PostgreSQL, give its address instead of a file: <code>table("postgres://ana:secret@localhost/shop", User)</code>, or better <code>table(environment("DATABASE_URL"), User)</code>, so that the password stays out of the code. Everything else is the same, also <code>where</code> with <code>?</code>, <code>all_or_nothing</code> and <code>unique</code>. It needs libpq: on Linux the package <code>libpq5</code>, on a Mac <code>brew install libpq</code>, and on Windows PostgreSQL itself, or <code>libpq.dll</code> and the files beside it next to the program. <code>bool</code> fields are kept as 0 and 1, as in SQLite, so write <code>where("open = ?", true)</code> rather than <code>open = true</code>.</p>
 
@@ -1267,6 +1298,7 @@ serve(8000, {
 <tr><td><code>request.form</code> <code>request.cookies</code></td><td>Maps of text: what a form on a web page sent, and the cookies of the browser</td></tr>
 <tr><td><code>request.files</code></td><td>The files that a form sent. Each has <code>field</code>, <code>name</code>, <code>type</code>, <code>size</code> and <code>save(path)</code></td></tr>
 <tr><td><code>request.method</code> <code>request.path</code></td><td>Such as <code>GET</code> and <code>/users/1</code></td></tr>
+<tr><td><code>request.address</code></td><td>The address of the visitor's computer, such as <code>203.0.113.7</code>, or of a proxy in front of the server</td></tr>
 <tr><td><code>Response(404, "not here")</code></td><td>An answer with its own status. A map of headers can come after the text</td></tr>
 <tr><td><code>page("&lt;h1&gt;Hi&lt;/h1&gt;")</code></td><td>An answer that is a web page. Text from users must not go into it as it is: <code>escape_html(text)</code> makes it safe</td></tr>
 <tr><td><code>file("public/logo.png")</code></td><td>A file as the answer, with the type its name ends in. A path with <code>..</code> is never sent, and a missing file gives 404</td></tr>

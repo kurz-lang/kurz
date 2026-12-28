@@ -284,3 +284,5 @@ growing_fields
 queues
 json_forms
 map_copies
+table_queries
+query_unsafe

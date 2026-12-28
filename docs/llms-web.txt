@@ -16,7 +16,7 @@ id := users.add(User("Ana", 30))
 ana := users.get(id)
 ana.age += 1
 users.save(ana)
-adults := users.where("age > ? order by name limit 10", 18)   # also .all() .has(id) .remove(id) .count() .unique("name")
+adults := users.where("age > ? order by name limit 10", 18)   # also .all() .has(id) .remove(id) .count("age > ?", 18) .query(Total, "select sum(age) as total from User") .run("delete from User where age < ?", 18) .unique("name")
 
 add_user(user: User) =                    # the JSON that was sent
     if not user.name: fail(422, "a name is needed")

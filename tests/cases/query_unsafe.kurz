@@ -1,0 +1,6 @@
+model Product:
+    name: text
+
+products := table(":memory:", Product)
+word := "x"
+print(products.query(Product, "select * from Product where name = '{word}'"))

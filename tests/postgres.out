@@ -9,3 +9,10 @@ stop 3
 4 true true false
 true
 true
+true
+Sum(name = "Milk", Pieces = 7, worth = 8.4, note = "none")
+Sum(name = "Cake", Pieces = 1, worth = 4.0, note = "none")
+3 2
+2 [12, 1, 15]
+this query gives no "Pieces", which Sum needs; name it with: as Pieces
+true

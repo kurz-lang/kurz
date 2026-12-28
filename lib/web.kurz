@@ -3,7 +3,8 @@
 # without a use line.
 
 # What a visitor asks for. values holds the parts of the address for each :name in the route. form holds what a form
-# sent, and files the files that came with it.
+# sent, and files the files that came with it. address is that of the visitor's computer, such as "203.0.113.7", or that
+# of a proxy in front of the server.
 model Request:
     method: text
     path: text
@@ -15,6 +16,7 @@ model Request:
     cookies: {text: text} = {}
     form: {text: text} = {}
     files: [Upload] = []
+    address: text = ""
 
 # A file that came with a request: field is the name of the form field, name the name of the file
 model Upload:

@@ -1,0 +1,63 @@
+# Questions to the database: several tables together, sums, groups, counts, and changes to many items at once
+model Product:
+    name: text
+    price: float
+    stock: int = 0
+    added: Time = Time(2026, 1, 2)
+
+# Order is also a word of SQL
+model Order:
+    customer: text
+    open: bool = true
+
+model Line:
+    order_id: int
+    product_id: int
+    count: int
+
+model Sale:
+    name: text
+    revenue: float
+    pieces: int
+
+model Total:
+    total: float
+    biggest: float = -1
+    last: Time
+
+shop := ":memory:"
+products := table(shop, Product)
+orders := table(shop, Order)
+lines := table(shop, Line)
+for (name, price, stock) in [("Tea", 2.5, 10), ("Cake", 4.0, 0), ("Milk", 1.25, 7)]: products.add(Product(name, price, stock))
+for name in ["Ana", "Bo", "Ana"]: orders.add(Order(name))
+for (order, product, count) in [(1, 1, 2), (1, 2, 1), (2, 1, 4), (3, 3, 8)]: lines.add(Line(order, product, count))
+
+for sale in lines.query(Sale, """
+    select Product.name, sum(Line.count * price) as revenue, sum(Line.count) as pieces
+    from Line join Product on Product.id = product_id join Order on Order.id = order_id
+    where customer != ? group by Product.id order by revenue desc, Product.name""", "Bo"): print(sale)
+print(products.query(Total, "select sum(price) as TOTAL, max(added) as last from Product where stock > ?", 1))
+print(products.query(Total, "select sum(price) as total, max(added) as last from Product where stock > 100"))
+print(orders.query(Order, "select * from Order Order by id desc limit 1"), orders.query(Order, "select 'Order' as customer").map(.customer))
+print(products.count(), products.count("stock > ?", 0), products.count("name = 'Order' or name = ?", "Tea"), orders.count("customer = ? and open", "Ana"))
+
+print(products.run("update Product set price = price * ?, stock = stock + 1 where stock > ?", 2, 0), products.all().map(x => "{x.name} {x.price} {x.stock}"))
+print(orders.run("update Order set open = ? where customer = ?", false, "Ana"), orders.count("open"), orders.run("delete from Order where id > 100"))
+stop_after() =
+    lines.run("delete from Line")
+    fail("not like this")
+try: lines.all_or_nothing(stop_after)
+catch problem: print(problem, lines.count())
+print(lines.run("insert into Line (order_id, product_id, count) select 9, id, 1 from Product"), lines.count("order_id = 9"))
+
+try: products.query(Sale, "select name from Product")
+catch problem: print(problem)
+try: products.query(Sale, "select nonsense")
+catch problem: print(problem)
+try: products.count("stock > ? and stock < ?", 1)
+catch problem: print(problem)
+try: products.run("drop table Product")
+catch problem: print(problem)
+try: products.query(Sale, " ")
+catch problem: print(problem)

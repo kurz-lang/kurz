@@ -37,3 +37,27 @@ try: shops.get(first)
 catch problem: print(problem.starts_with("there is no Shop with the id"))
 try: shops.where("nonsense ???")
 catch problem: print(problem.starts_with("this condition"))
+
+# questions with several tables, counts and changes to many items; Order is also a word of SQL
+model Order:
+    shop_id: int
+    pieces: int
+
+model Sum:
+    name: text
+    Pieces: int
+    worth: float
+    note: text = "none"
+
+orders := table(address, Order)
+print(orders.run("delete from Order") >= 0)
+milk := shops.where("name = ?", "Milk")[0].id
+cake := shops.where("name = ?", "Cake")[0].id
+for (id, pieces) in [(milk, 2), (cake, 1), (milk, 5)]: orders.add(Order(id, pieces))
+for each in orders.query(Sum, "select Shop.name, sum(pieces) as Pieces, sum(pieces * price) as worth from Order join Shop on Shop.id = shop_id where pieces > ? group by Shop.name order by worth desc", 0): print(each)
+print(orders.count(), orders.count("pieces > ? and shop_id = ?", 1, milk))
+print(orders.run("update Order set pieces = pieces + ? where shop_id = ?", 10, milk), orders.where("order by id").map(.pieces))
+try: orders.query(Sum, "select name from Shop")
+catch problem: print(problem)
+try: orders.query(Sum, "select nonsense")
+catch problem: print(problem.starts_with("this query is not correct: "))

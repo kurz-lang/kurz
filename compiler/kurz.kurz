@@ -125,7 +125,6 @@ TABLE_METHODS := {
     "get" = Standard(["int"], "item", "rt_table_get"),
     "has" = Standard(["int"], "bool", "rt_table_has"),
     "remove" = Standard(["int"], "bool", "rt_table_remove"),
-    "count" = Standard([], "int", "rt_table_count"),
     "unique" = Standard(["text"], "Nothing", "rt_table_unique"),
     "index" = Standard(["text"], "Nothing", "rt_table_index")
 }
@@ -4338,13 +4337,15 @@ model Compiler:
 
     check_table(type, at) =
         if not (type in models): mistake(at, "a table holds one kind of model, such as: table(\"shop.db\", Product)")
-        fields := models[type].fields
-        for field in fields:
+        check_table_fields(type, at)
+        if not models[type].fields.any(x => x.name == "id" and x.type == "int"):
+            mistake(at, "\"{type}\" needs a field for its number in the table: id: int = 0")
+
+    check_table_fields(type, at) =
+        for field in models[type].fields:
             if field.open and field.type == UNKNOWN: mistake(at, "\"{field.name}\" of {type} needs a type for a table, such as {field.name}: text")
             if not (field.type in TYPES or is_clock(field.type)):
                 mistake(at, "a table can hold int, float, bool, text and Time, but \"{field.name}\" is {a(field.type)}")
-        if not fields.any(x => x.name == "id" and x.type == "int"):
-            mistake(at, "\"{type}\" needs a field for its number in the table: id: int = 0")
 
     # What only the standard library in lib/ uses
     internal(name, node: Node, at) =
@@ -4389,7 +4390,7 @@ model Compiler:
             call_value(Node("call", at, "kurz_together", [Node("name", at, " table"), given[0]]))
             scope.renamed = outer
             return nothing()
-        if name == "where" or name == "all": return find_rows(name, type, owner, given, at)
+        if name in ["where", "all", "count", "query", "run"]: return ask_table(name, type, owner, given, at)
         if not (name in TABLE_METHODS): mistake(at, "a table has no function called \"{name}\"")
         details := TABLE_METHODS[name]
         wanted := details.inputs.map(x => if x == "item": type else: x)
@@ -4399,24 +4400,42 @@ model Compiler:
         call_at(if details.result == "item": type else: details.result, details.function, inputs, at)
 
     # The condition must be plain text, with the values apart from it, so that text from a user can never change it.
-    find_rows(name, type, owner: Value, given: [Node], at) =
+    ask_table(name, table_type, owner: Value, all_given: [Node], at) =
         condition := ""
         values: [Value] = []
+        given := all_given
+        type := table_type
         if name == "all" and given.length > 0: mistake(at, "all needs 0 inputs, but got {given.length}")
-        if name == "where":
+        if name == "query":
+            is_model := given.length > 0
+            if is_model: is_model = given[0].kind == "name" and given[0].name in models
+            if not is_model: mistake(at, "query needs a model for what it gives, then the SQL, such as: query(Total, \"select sum(price) as price from Product\")")
+            type = given[0].name
+            given = given[1..]
+            check_type(type, at)
+            check_table_fields(type, at)
+            uses_models = true
+        if name == "where" or name == "query" or name == "run" or given.length > 0:
             pieces := if given.length > 0: given[0].parts else: []
             is_plain := pieces.length == 1 and given[0].kind == "text"
             if is_plain: is_plain = pieces[0].kind == "plain"
-            if not is_plain: mistake(at, "where needs a plain condition, with a ? for each value, such as: where(\"age > ?\", 18)")
+            if not is_plain:
+                what := if name == "query" or name == "run": "plain SQL" else: "a plain condition"
+                shown := if name == "query": "query(Total, \"select sum(price) as price from Product where stock > ?\", 0)" else: if name == "run": "run(\"delete from Product where stock < ?\", 1)" else: "{name}(\"age > ?\", 18)"
+                mistake(at, "{name} needs {what}, with a ? for each value, such as: {shown}")
             condition = pieces[0].name
             values = given[1..].map(x => expression(x, UNKNOWN))
         kinds := ""
         items := call("[int]", "rt_list", [whole(values.length), whole(1)])
         for value in values:
-            if not (value.type in TYPES or value.type in [UNKNOWN, NEVER] or is_clock(value.type)): mistake(at, "where cannot compare with {a(value.type)}")
+            if not (value.type in TYPES or value.type in [UNKNOWN, NEVER] or is_clock(value.type)): mistake(at, "{name} cannot compare with {a(value.type)}")
             kinds += "{value.type}:"
             call("Nothing", "rt_list_add", [items, to_item(value)])
-        call_at("[{type}]", "rt_table_where", [owner, constant(condition), items, constant(kinds)], at)
+        inputs := [constant(condition), items, constant(kinds)]
+        if name == "count": return call_at("int", "rt_table_count", [owner] + inputs, at)
+        if name == "run": return call_at("int", "rt_table_run", [owner] + inputs, at)
+        if name == "query": return call_at("[{type}]", "rt_table_query", [owner, constant(type)] + inputs, at)
+        call_at("[{type}]", "rt_table_where", [owner] + inputs, at)
 
     call_closure(closure: Closure, held: Value, values: [Value], arguments: [Node], at) =
         function := closure.function

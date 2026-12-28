@@ -6625,6 +6625,8 @@ typedef void *Database, *Statement;
     F(int, finalize, (Statement)) \
     F(int, changes, (Database)) \
     F(int, busy_timeout, (Database, int)) \
+    F(int, column_count, (Statement)) \
+    F(const char *, column_name, (Statement, int)) \
     F(int, column_type, (Statement, int)) \
     F(int64_t, column_int64, (Statement, int)) \
     F(double, column_double, (Statement, int)) \
@@ -6745,6 +6747,8 @@ static int64_t *text_time(Text text) {
     F(void *, PQexecParams, (void *, const char *, int, const unsigned int *, const char *const *, const int *, const int *, int)) \
     F(int, PQresultStatus, (const void *)) \
     F(int, PQntuples, (const void *)) \
+    F(int, PQnfields, (const void *)) \
+    F(char *, PQfname, (const void *, int)) \
     F(char *, PQgetvalue, (const void *, int, int)) \
     F(int, PQgetisnull, (const void *, int, int)) \
     F(char *, PQcmdTuples, (void *)) \
@@ -6836,35 +6840,66 @@ static Text pg_value(int64_t item, Text type) {
     return rt_int_text(item);
 }
 
-static int64_t *pg_row(Table *table, void *result, int row) {
+static void pg_read(Text type, Text value, int64_t *to) {
+    if (is_type(type, "Time")) {
+        *to = (int64_t)text_time(value);
+    } else if (is_type(type, "text")) {
+        *to = (int64_t)rt_copy(value);
+    } else if (is_type(type, "float")) {
+        double number = strtod(value, NULL);
+        memcpy(to, &number, 8);
+    } else {
+        *to = strtoll(value, NULL, 10);
+    }
+}
+
+/* The field of an item that has no value in the database */
+static void fill_missing(Shape *shape, int64_t i, int64_t *item) {
+    Text type = shape->fields[i].type;
+    if (shape->fields[i].has_default) set_default(shape - shapes, i, &item[i]);
+    else if (is_type(type, "text")) item[i] = (int64_t)"";
+    else if (is_type(type, "Time")) item[i] = (int64_t)text_time("");
+}
+
+/* For table.query: which column has the field i of the model, by its name. -1 if none has it and the field can do
+   without. Column names from PostgreSQL are in small letters. */
+static int *columns_for(Shape *shape, int count, Text (*name_of)(void *, int), void *result, int line) {
+    int *from = rt_alloc((size_t)(shape->count + 1) * sizeof *from, false);
+    for (int64_t i = 0; i < shape->count; i++) {
+        Text name = shape->fields[i].name;
+        from[i] = -1;
+        for (int c = 0; c < count && from[i] < 0; c++) {
+            if (!strcmp(rt_lower(name_of(result, c)), rt_lower(name))) from[i] = c;
+        }
+        if (from[i] < 0 && !shape->fields[i].has_default && strcmp(name, "id")) {
+            rt_fail(rt_join(rt_join("this query gives no \"", name), rt_join(rt_join("\", which ", shape->name), rt_join(rt_join(" needs; name it with: as ", name), ""))), line);
+        }
+    }
+    return from;
+}
+
+static Text pg_name_of(void *result, int column) {
+    return pg_PQfname(result, column);
+}
+
+/* from says which column each field has; NULL for a table's own order */
+static int64_t *pg_row(Table *table, void *result, int row, const int *from) {
     Shape *shape = table->shape;
     int64_t *item = rt_alloc((size_t)shape->count * 8, true);
-    for (int i = 0; i < shape->count; i++) {
-        Text type = shape->fields[i].type;
-        if (pg_PQgetisnull(result, row, i)) {
-            if (shape->fields[i].has_default) set_default(shape - shapes, i, &item[i]);
-            else if (is_type(type, "text")) item[i] = (int64_t)"";
-            else if (is_type(type, "Time")) item[i] = (int64_t)text_time("");
+    for (int field = 0; field < shape->count; field++) {
+        int i = from ? from[field] : field;
+        if (i < 0 || pg_PQgetisnull(result, row, i)) {
+            fill_missing(shape, field, item);
             continue;
         }
-        Text value = pg_PQgetvalue(result, row, i);
-        if (is_type(type, "Time")) {
-            item[i] = (int64_t)text_time(value);
-        } else if (is_type(type, "text")) {
-            item[i] = (int64_t)rt_copy(value);
-        } else if (is_type(type, "float")) {
-            double number = strtod(value, NULL);
-            memcpy(&item[i], &number, 8);
-        } else {
-            item[i] = strtoll(value, NULL, 10);
-        }
+        pg_read(shape->fields[field].type, pg_PQgetvalue(result, row, i), &item[field]);
     }
     return item;
 }
 
-static List *pg_rows(Table *table, void *result) {
+static List *pg_rows(Table *table, void *result, const int *from) {
     List *rows = rt_list(0, true);
-    for (int row = 0; row < pg_PQntuples(result); row++) rt_list_add(rows, (int64_t)pg_row(table, result, row));
+    for (int row = 0; row < pg_PQntuples(result); row++) rt_list_add(rows, (int64_t)pg_row(table, result, row, from));
     pg_PQclear(result);
     return rows;
 }
@@ -6953,27 +6988,31 @@ static Table *postgres_table(Text path, Text model, int line) {
     return table;
 }
 
-static List *pg_where(Table *table, Text sql, List *items, Text types, int line) {
+/* what: "condition" or "query" */
+static void check_marks(Text what, int count, List *values, int line) {
+    if (count == rt_length(values)) return;
+    char message[96];
+    write_text(message, sizeof message, "this %s has %d question marks, but got %d values", what, count, (int)values->length);
+    rt_fail(message, line);
+}
+
+static void *pg_ask(Table *table, Text what, Text sql, List *items, Text types, int line) {
     int count;
     sql = numbered(sql, &count);
-    if (count != rt_length(items)) {
-        char message[96];
-        write_text(message, sizeof message, "this condition has %d question marks, but got %d values", count, (int)items->length);
-        rt_fail(message, line);
-    }
+    check_marks(what, count, items, line);
     Text *values = pg_values(count);
     for (int i = 0; i < count; i++) {
         values[i] = pg_value(item_at(items, i), types);
         types = after_type(types) + 1;
     }
-    return pg_rows(table, pg_run(table, sql, values, count, "this condition is not correct: ", false, line));
+    return pg_run(table, sql, values, count, rt_join(rt_join("this ", what), " is not correct: "), false, line);
 }
 
 static int64_t *pg_find(Table *table, int64_t id, int line) {
     Text sql = rt_join(rt_join(rt_join("SELECT ", table->columns), " FROM "), rt_join(quoted(table->shape->name), " WHERE id = $1"));
     Text *values = pg_values(1);
     values[0] = rt_int_text(id);
-    List *rows = pg_rows(table, pg_run(table, sql, values, 1, "cannot read the table: ", false, line));
+    List *rows = pg_rows(table, pg_run(table, sql, values, 1, "cannot read the table: ", false, line), NULL);
     return rows->length ? (int64_t *)item_at(rows, 0) : NULL;
 }
 
@@ -7137,27 +7176,108 @@ static void bind_value(Statement statement, int place, int64_t item, Text type) 
     else sql_bind_int64(statement, place, is_type(type, "bool") ? item & 1 : item);
 }
 
-static int64_t *read_row(Table *table, Statement statement) {
+static Text name_of(void *statement, int column) {
+    return sql_column_name(statement, column);
+}
+
+/* from says which column each field has; NULL for a table's own order */
+static int64_t *read_row(Table *table, Statement statement, const int *from) {
     Shape *shape = table->shape;
     int64_t *item = rt_alloc((size_t)shape->count * 8, true);
-    for (int i = 0; i < shape->count; i++) {
-        Text type = shape->fields[i].type;
-        if (sql_column_type(statement, i) == SQL_NULL) {
-            if (shape->fields[i].has_default) set_default(shape - shapes, i, &item[i]);
-            else if (is_type(type, "text")) item[i] = (int64_t)"";
-            else if (is_type(type, "Time")) item[i] = (int64_t)text_time("");
+    for (int field = 0; field < shape->count; field++) {
+        Text type = shape->fields[field].type;
+        int i = from ? from[field] : field;
+        if (i < 0 || sql_column_type(statement, i) == SQL_NULL) {
+            fill_missing(shape, field, item);
         } else if (is_type(type, "Time")) {
-            item[i] = (int64_t)text_time((Text)sql_column_text(statement, i));
+            item[field] = (int64_t)text_time((Text)sql_column_text(statement, i));
         } else if (is_type(type, "text")) {
-            item[i] = (int64_t)rt_copy((Text)sql_column_text(statement, i));
+            item[field] = (int64_t)rt_copy((Text)sql_column_text(statement, i));
         } else if (is_type(type, "float")) {
             double number = sql_column_double(statement, i);
-            memcpy(&item[i], &number, 8);
+            memcpy(&item[field], &number, 8);
         } else {
-            item[i] = sql_column_int64(statement, i);
+            item[field] = sql_column_int64(statement, i);
         }
     }
     return item;
+}
+
+static Statement ask(Table *table, Text what, Text sql, List *values, Text types, int line) {
+    Statement statement = prepare(table, sql, rt_join(rt_join("this ", what), " is not correct: "), line);
+    if (!statement) rt_fail(rt_join(rt_join("this ", what), " is empty"), line);
+    int count = sql_bind_parameter_count(statement);
+    if (count != rt_length(values)) sql_finalize(statement);
+    check_marks(what, count, values, line);
+    for (int i = 0; i < count; i++) {
+        bind_value(statement, i + 1, item_at(values, i), types);
+        types = after_type(types) + 1;
+    }
+    return statement;
+}
+
+static bool is_name_part(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || (unsigned char)c > 127;
+}
+
+/* SQL in which the names of models are the names of tables. They are put in quotes, because Order is also a word of
+   SQL, and because PostgreSQL would look for small letters. */
+static Text with_tables(Text sql) {
+    Buffer out = {0};
+    for (Text at = sql; *at;) {
+        size_t length = 1;
+        if (*at == '\'' || *at == '"') {
+            Text end = strchr(at + 1, *at);
+            length = end ? (size_t)(end - at) + 1 : strlen(at);
+        } else if (is_name_part(*at)) {
+            while (is_name_part(at[length])) length++;
+            Text word = copy_part(at, length), next = at + length + strspn(at + length, " \r\n\t");
+            bool is_table = false;
+            for (int64_t i = 0; i < shape_count; i++) is_table |= !strcmp(shapes[i].name, word);
+            if (is_table && !(length == 5 && !strcmp(word, "Order") && !strncmp(rt_lower(copy_part(next, strnlen(next, 3))), "by ", 3))) {
+                put_text(&out, quoted(word));
+                at += length;
+                continue;
+            }
+        }
+        put(&out, at, length);
+        at += length;
+    }
+    return out.length ? take_text(&out) : "";
+}
+
+/* shop.query(Sales, "select name, sum(price) as total from Product group by name"): any question to the database,
+   answered as items of this model */
+List *rt_table_query(Table *table, Text model, Text sql, List *values, Text types, int line) {
+    Table result = *table;
+    result.shape = find_shape(model);
+    sql = with_tables(sql);
+    if (table->link) {
+        void *rows = pg_ask(table, "query", sql, values, types, line);
+        return pg_rows(&result, rows, columns_for(result.shape, pg_PQnfields(rows), pg_name_of, rows, line));
+    }
+    Statement statement = ask(table, "query", sql, values, types, line);
+    int *from = columns_for(result.shape, sql_column_count(statement), name_of, statement, line);
+    List *items = rt_list(0, true);
+    while (step(table, statement, line)) rt_list_add(items, (int64_t)read_row(&result, statement, from));
+    return items;
+}
+
+/* shop.run("update Product set price = price * ? where stock > 100", 0.9): gives how many rows changed */
+int64_t rt_table_run(Table *table, Text sql, List *values, Text types, int line) {
+    Text word = rt_lower(copy_part(rt_trim(sql), strnlen(rt_trim(sql), 6)));
+    bool changes = !strcmp(word, "update") || !strcmp(word, "delete") || !strcmp(word, "insert");
+    if (!changes) rt_fail("run is for SQL that starts with update, delete or insert; to read, use query", line);
+    sql = with_tables(sql);
+    if (table->link) {
+        void *result = pg_ask(table, "query", sql, values, types, line);
+        int64_t count = strtoll(pg_PQcmdTuples(result), NULL, 10);
+        pg_PQclear(result);
+        return count;
+    }
+    Statement statement = ask(table, "query", sql, values, types, line);
+    while (step(table, statement, line)) {}
+    return sql_changes(table->database);
 }
 
 /* condition: such as "age > ?", with a value and a type for each question mark */
@@ -7187,21 +7307,10 @@ List *rt_table_where(Table *table, Text condition, List *values, Text types, int
         put_text(&sql, " ");
         put_text(&sql, rest);
     }
-    if (is_postgres) return pg_where(table, take_text(&sql), values, types, line);
-    Statement statement = prepare(table, take_text(&sql), "this condition is not correct: ", line);
-    int count = sql_bind_parameter_count(statement);
-    if (count != rt_length(values)) {
-        sql_finalize(statement);
-        char message[96];
-        write_text(message, sizeof message, "this condition has %d question marks, but got %d values", count, (int)values->length);
-        rt_fail(message, line);
-    }
-    for (int i = 0; i < count; i++) {
-        bind_value(statement, i + 1, item_at(values, i), types);
-        types = after_type(types) + 1;
-    }
+    if (is_postgres) return pg_rows(table, pg_ask(table, "condition", take_text(&sql), values, types, line), NULL);
+    Statement statement = ask(table, "condition", take_text(&sql), values, types, line);
     List *result = rt_list(0, true);
-    while (step(table, statement, line)) rt_list_add(result, (int64_t)read_row(table, statement));
+    while (step(table, statement, line)) rt_list_add(result, (int64_t)read_row(table, statement, NULL));
     return result;
 }
 
@@ -7211,7 +7320,7 @@ static int64_t *find_row(Table *table, int64_t id, int line) {
     Statement statement = prepare(table, sql, "cannot read the table: ", line);
     sql_bind_int64(statement, 1, id);
     if (!step(table, statement, line)) return NULL;
-    int64_t *item = read_row(table, statement);
+    int64_t *item = read_row(table, statement, NULL);
     sql_finalize(statement);
     return item;
 }
@@ -7354,14 +7463,17 @@ void rt_table_index(Table *table, Text fields, int line) {
     make_index(table, fields, false, line);
 }
 
-int64_t rt_table_count(Table *table, int line) {
+/* users.count(), or users.count("age > ?", 18) */
+int64_t rt_table_count(Table *table, Text condition, List *values, Text types, int line) {
+    Text sql = rt_join("SELECT COUNT(*) FROM ", quoted(table->shape->name));
+    if (*condition) sql = rt_join(rt_join(rt_join(sql, " WHERE ("), condition), ")");
     if (table->link) {
-        void *result = pg_run(table, rt_join("SELECT COUNT(*) FROM ", quoted(table->shape->name)), NULL, 0, "cannot read the table: ", false, line);
+        void *result = pg_ask(table, "condition", sql, values, types, line);
         int64_t count = strtoll(pg_PQgetvalue(result, 0, 0), NULL, 10);
         pg_PQclear(result);
         return count;
     }
-    Statement statement = prepare(table, rt_join("SELECT COUNT(*) FROM ", quoted(table->shape->name)), "cannot read the table: ", line);
+    Statement statement = ask(table, "condition", sql, values, types, line);
     step(table, statement, line);
     int64_t count = sql_column_int64(statement, 0);
     sql_finalize(statement);
@@ -7407,6 +7519,7 @@ typedef struct Request {
     int64_t id; /* the :id of the route, if it is a whole number, or 0 */
     Map *cookies, *form;
     List *files; /* of Upload */
+    Text address; /* of the visitor, such as 203.0.113.7 */
 } Request;
 
 typedef struct Response {
@@ -7674,6 +7787,7 @@ typedef struct Connection {
     void *tls;   /* OpenSSL's state of an HTTPS connection */
     bool shaking, wants_out; /* the TLS handshake is not done yet; OpenSSL waits until it can send */
     char *channel; /* what this visitor listens to, NULL for an ordinary connection */
+    char address[16];
 } Connection;
 
 /* HTTPS, with OpenSSL 3 from the system, which a program only loads when it calls use_https */
@@ -8194,6 +8308,7 @@ static Request *take_request(Connection *from) {
     request->cookies = rt_map(true, true);
     request->form = rt_map(true, true);
     request->files = rt_list(0, true);
+    request->address = rt_copy(from->address);
     size_t path = 0;
     while (path < length && target[path] != '?') path++;
     request->path = copy_part(target, path);
@@ -8318,7 +8433,9 @@ static void send_out(Connection *to) {
 
 static void accept_all(void) {
     while (connection_count < MOST_CONNECTIONS) {
-        Socket new = accept(listener, NULL, NULL);
+        struct sockaddr_in from = {0};
+        socklen_t from_size = sizeof from;
+        Socket new = accept(listener, (struct sockaddr *)&from, &from_size);
         if (new == INVALID_SOCKET) return;
         never_wait(new);
         int yes = 1;
@@ -8331,6 +8448,7 @@ static void accept_all(void) {
 #endif
         connections[connection_count] = (Connection){0};
         connections[connection_count].socket = new;
+        inet_ntop(AF_INET, &from.sin_addr, connections[connection_count].address, sizeof connections[0].address);
         if (tls_context) {
             void *tls = tls_SSL_new(tls_context);
             if (!tls) {
@@ -8391,7 +8509,7 @@ static Request *due_job(void) {
         jobs[i].next = now + (time_t)jobs[i].every;
         Request *request = rt_alloc(sizeof *request, true);
         *request = (Request){"EVERY", "", "", rt_map(true, true), rt_map(true, true), rt_map(true, true), 0,
-                             rt_map(true, true), rt_map(true, true), rt_list(0, true)};
+                             rt_map(true, true), rt_map(true, true), rt_list(0, true), ""};
         route = jobs[i].pattern;
         asking = NULL;
         asked_at = milliseconds();

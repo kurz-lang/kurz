@@ -1,0 +1,3 @@
+query_unsafe.kurz, line 6: query needs plain SQL, with a ? for each value, such as: query(Total, "select sum(price) as price from Product where stock > ?", 0)
+    print(products.query(Product, "select * from Product where name = '{word}'"))
+exit 1

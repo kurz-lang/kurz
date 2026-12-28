@@ -86,7 +86,9 @@ Games, sound and pictures are packages: get one with `kurz install window`, then
 | [sound](https://github.com/kurz-lang/libraries/tree/main/sound) | Music and sound files, tones, and sound that the program makes itself |
 | [images](https://github.com/kurz-lang/libraries/tree/main/images) | Opens, changes, draws and saves pictures |
 | [statistics](https://github.com/kurz-lang/libraries/tree/main/statistics) | Median, percentiles, correlation and trends |
-| [live](https://github.com/kurz-lang/libraries/tree/main/live) | Web pages that change without loading again, and without JavaScript of your own |
+| [live](https://github.com/kurz-lang/libraries/tree/main/live) | Web pages that change without loading again, and without JavaScript of your own: live updates, forms, search, drag and drop |
+| [pages](https://github.com/kurz-lang/libraries/tree/main/pages) | The look and the parts of web pages: a menu, cards, forms, tables and charts |
+| [accounts](https://github.com/kurz-lang/libraries/tree/main/accounts) | Accounts for a website: signing up, logging in, roles, and a stop for those who guess passwords |
 
 [Build a small game](https://kurz-lang.github.io/kurz/game.html) uses the first one, step by step.
 
@@ -106,7 +108,7 @@ We [tested](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-prog
 |---|---|
 | [kurz](https://github.com/kurz-lang/kurz) | This one: the compiler, the standard library, the tests and the documentation |
 | **Libraries** | |
-| [libraries](https://github.com/kurz-lang/libraries) | The official libraries (window, sound, images, statistics and live), the list of all that `kurz install` knows, and how to add yours |
+| [libraries](https://github.com/kurz-lang/libraries) | The official libraries (window, sound, images, statistics, live, pages and accounts), the list of all that `kurz install` knows, and how to add yours |
 | **Editors and tools** | |
 | [vscode-kurz](https://github.com/kurz-lang/vscode-kurz) | The VS Code extension |
 | [kurz.nvim](https://github.com/kurz-lang/kurz.nvim) | The Neovim plugin |
