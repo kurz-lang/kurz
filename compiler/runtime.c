@@ -1899,7 +1899,7 @@ typedef unsigned long long Count;
 #else
 typedef unsigned long Count;
 #endif
-enum { DECIMALS, REFERENCES, NUMBERS, BYTES, LETTERS }; /* the first four are also in kurz.kurz, as list_kind */
+enum { DECIMALS, REFERENCES, NUMBERS, BYTES, LETTERS, SINGLES }; /* all but LETTERS are also in kurz.kurz, as list_kind. SINGLES: [float32] */
 #define WIDE_NUMBERS DECIMALS
 
 typedef struct List {
@@ -1917,6 +1917,12 @@ static double as_decimal(int64_t item) {
     double x;
     memcpy(&x, &item, 8);
     return x;
+}
+
+static int64_t decimal_item(double x) {
+    int64_t item;
+    memcpy(&item, &x, 8);
+    return item;
 }
 
 typedef int64_t Compare(int64_t a, int64_t b);
@@ -2004,7 +2010,7 @@ int64_t rt_order(int64_t a, int64_t b, int64_t kind) {
 }
 
 static inline size_t width_of(Count kind) {
-    return kind <= REFERENCES ? 8 : kind == NUMBERS ? 4 : 1;
+    return kind <= REFERENCES ? 8 : kind == NUMBERS || kind == SINGLES ? 4 : 1;
 }
 
 /* Items of any kind that takes 8 bytes. Clang knows that a whole number and a decimal are never in the same place, so
@@ -2024,6 +2030,7 @@ static inline int64_t *addresses(List *list) {
 static inline int64_t item_at(List *list, int64_t i) {
     if (list->kind <= REFERENCES) return slots(list)[i];
     if (list->kind == NUMBERS) return ((int *)list->items)[i];
+    if (list->kind == SINGLES) return decimal_item(((float *)list->items)[i]);
     unsigned char byte = ((unsigned char *)list->items)[i];
     return list->kind == BYTES ? byte : (int64_t)rt_single[byte];
 }
@@ -2031,11 +2038,12 @@ static inline int64_t item_at(List *list, int64_t i) {
 static inline void put_at(List *list, int64_t i, int64_t item) {
     if (list->kind <= REFERENCES) slots(list)[i] = item;
     else if (list->kind == NUMBERS) ((int *)list->items)[i] = (int)item;
+    else if (list->kind == SINGLES) ((float *)list->items)[i] = (float)as_decimal(item);
     else ((unsigned char *)list->items)[i] = list->kind == BYTES ? (unsigned char)item : (unsigned char)*(Text)item;
 }
 
 static inline bool fits(Count kind, int64_t item) {
-    if (kind <= REFERENCES) return true;
+    if (kind <= REFERENCES || kind == SINGLES) return true;
     if (kind == NUMBERS) return item == (int)item;
     if (kind == BYTES) return (uint64_t)item < 256;
     Text letter = (Text)item;
@@ -2423,6 +2431,10 @@ int64_t rt_item_decimal(List *list, int64_t i) {
     return item;
 }
 
+int64_t rt_item_single(List *list, int64_t i) {
+    return decimal_item(((float *)list->items)[i]);
+}
+
 int64_t rt_item_int(List *list, int64_t i) {
     if (__builtin_expect(list->kind == NUMBERS, true)) return ((int *)list->items)[i];
     return list->kind == BYTES ? ((unsigned char *)list->items)[i] : addresses(list)[i];
@@ -2445,6 +2457,10 @@ int64_t rt_get_decimal(List *list, int64_t i, int line) {
     return rt_item_decimal(list, position(i, rt_length(list), line));
 }
 
+int64_t rt_get_single(List *list, int64_t i, int line) {
+    return rt_item_single(list, position(i, rt_length(list), line));
+}
+
 int64_t rt_get_int(List *list, int64_t i, int line) {
     return rt_item_int(list, position(i, rt_length(list), line));
 }
@@ -2463,6 +2479,10 @@ void rt_set(List *list, int64_t i, int64_t item, int line) {
 
 void rt_set_decimal(List *list, int64_t i, int64_t item, int line) {
     ((double *)list->items)[position(i, rt_length(list), line)] = as_decimal(item);
+}
+
+void rt_set_single(List *list, int64_t i, int64_t item, int line) {
+    ((float *)list->items)[position(i, rt_length(list), line)] = (float)as_decimal(item);
 }
 
 void rt_set_int(List *list, int64_t i, int64_t item, int line) {
@@ -2514,6 +2534,10 @@ void rt_drop_decimal(List *list, int64_t i, int64_t item) {
     ((double *)list->items)[i] = as_decimal(item);
 }
 
+void rt_drop_single(List *list, int64_t i, int64_t item) {
+    ((float *)list->items)[i] = (float)as_decimal(item);
+}
+
 void rt_drop_bool(List *list, int64_t i, int64_t item) {
     ((unsigned char *)list->items)[i] = (unsigned char)item;
 }
@@ -2543,6 +2567,10 @@ int64_t rt_at_decimal(List *list, int64_t i, int line) {
     return rt_item_decimal(list, inside(list, i, line));
 }
 
+int64_t rt_at_single(List *list, int64_t i, int line) {
+    return rt_item_single(list, inside(list, i, line));
+}
+
 int64_t rt_at_int(List *list, int64_t i, int line) {
     return rt_item_int(list, inside(list, i, line));
 }
@@ -2561,6 +2589,10 @@ void rt_put(List *list, int64_t i, int64_t item, int line) {
 
 void rt_put_decimal(List *list, int64_t i, int64_t item, int line) {
     ((double *)list->items)[inside(list, i, line)] = as_decimal(item);
+}
+
+void rt_put_single(List *list, int64_t i, int64_t item, int line) {
+    ((float *)list->items)[inside(list, i, line)] = (float)as_decimal(item);
 }
 
 void rt_put_int(List *list, int64_t i, int64_t item, int line) {
@@ -2600,6 +2632,26 @@ void rt_list_add_decimal(List *list, int64_t item) {
     settle(list, DECIMALS);
     if (list->length == list->capacity) grow(list);
     ((double *)list->items)[list->length++] = as_decimal(item);
+}
+
+void rt_list_add_single(List *list, int64_t item) {
+    settle(list, SINGLES);
+    if (list->length == list->capacity) grow(list);
+    ((float *)list->items)[list->length++] = (float)as_decimal(item);
+}
+
+/* float32(items): a new list with the same numbers in 32 bits each */
+List *rt_list_singles(List *list, int64_t are_whole) {
+    int64_t length = rt_length(list);
+    List *result = rt_list(length, SINGLES);
+    float *items = result->items;
+    if (list->kind == DECIMALS && !are_whole) {
+        for (int64_t i = 0; i < length; i++) items[i] = (float)((double *)list->items)[i];
+    } else {
+        for (int64_t i = 0; i < length; i++) items[i] = are_whole ? (float)item_at(list, i) : (float)as_decimal(item_at(list, i));
+    }
+    result->length = (Count)length;
+    return result;
 }
 
 /* A list that starts with single letters takes one byte for each, until another text comes. */
@@ -2678,6 +2730,10 @@ int64_t rt_remove_last(List *list, int line) {
 
 int64_t rt_remove_last_int(List *list, int line) {
     return rt_item_int(list, last_place(list, line));
+}
+
+int64_t rt_remove_last_single(List *list, int line) {
+    return rt_item_single(list, last_place(list, line));
 }
 
 int64_t rt_remove_last_bool(List *list, int line) {
@@ -3013,7 +3069,7 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
         else sort_few(result, keys, length, kind, sign);
         return result;
     }
-    if (list == keys && list->kind >= NUMBERS) {
+    if (list == keys && list->kind >= NUMBERS && list->kind != SINGLES) {
         if (list->kind == NUMBERS && length > SOME_NUMBERS) sort_numbers(result->items, length);
         else if (list->kind == NUMBERS) {
             int *room = room_for(length, sizeof *room), *sorted = whole_numbers(result->items, room, length, 1);
@@ -3037,7 +3093,7 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
         if (backwards) turn_around(result);
         return result;
     }
-    if (list == keys) {
+    if (list == keys && list->kind != SINGLES) {
         int64_t *items = addresses(result), *room = room_for(length, sizeof *room);
         int64_t *sorted = kind == DECIMAL_ITEMS ? merge_items(items, room, length, DECIMAL_ITEMS, sign)
                                                 : merge_items(items, room, length, kind, sign);
@@ -3981,7 +4037,7 @@ Map *rt_map(int64_t text_keys, int64_t pointers) {
 /* A field of a model that starts as [] or {} is NULL until something needs the list or map itself, so that most empty
    ones are never made. kind is that of the list, or for a map 8, + 1 for text keys and + 2 for values that refer to
    objects. rt_seen is for code that only looks. */
-static const List empty_lists[] = {{.kind = 0}, {.kind = 1}, {.kind = 2}, {.kind = 3}};
+static const List empty_lists[] = {{.kind = 0}, {.kind = 1}, {.kind = 2}, {.kind = 3}, {.kind = 4}, {.kind = 5}};
 static const Map empty_maps[] = {{0}, {.text_keys = true}, {.pointers = true}, {.text_keys = true, .pointers = true}};
 
 __attribute__((noinline)) static void *fill_field(void **field, int64_t kind) {
@@ -6766,6 +6822,10 @@ static inline bool is_type(Text type, Text word) {
     return strncmp(type, word, length) == 0 && strchr("]}:?", type[length]);
 }
 
+static inline bool is_decimal(Text type) {
+    return is_type(type, "float") || is_type(type, "float32");
+}
+
 static Shape *find_shape(Text type) {
     for (int64_t i = 0; i < shape_count; i++) {
         if (is_type(type, shapes[i].name)) return &shapes[i];
@@ -6857,7 +6917,7 @@ static void put_json(Buffer *out, int64_t item, Text type, int depth, int line) 
         put(out, number, write_int(number, item));
     } else if (is_type(type, "bool")) {
         put_text(out, item & 1 ? "true" : "false");
-    } else if (is_type(type, "float")) {
+    } else if (is_decimal(type)) {
         double x = as_decimal(item);
         if (__builtin_isfinite(x)) write_dec(number, sizeof number, x);
         put_text(out, __builtin_isfinite(x) ? number : "null");
@@ -7136,7 +7196,7 @@ static int64_t json_value(Reader *from, Text type) {
     if (!c) json_broken(from);
     if (*type == '[') {
         if (!json_accept(from, '[')) json_problem(from, "needs a list");
-        List *list = rt_list(0, is_type(type + 1, "int") ? NUMBERS : is_type(type + 1, "float") ? DECIMALS : is_type(type + 1, "bool") ? BYTES : REFERENCES);
+        List *list = rt_list(0, is_type(type + 1, "int") ? NUMBERS : is_type(type + 1, "float") ? DECIMALS : is_type(type + 1, "float32") ? SINGLES : is_type(type + 1, "bool") ? BYTES : REFERENCES);
         json_enter(from);
         if (json_accept(from, ']')) {
             from->depth--;
@@ -7178,7 +7238,7 @@ static int64_t json_value(Reader *from, Text type) {
         if (!json_word(from, "false")) json_problem(from, "needs true or false");
         return 0;
     }
-    if (is_type(type, "int") || is_type(type, "float")) {
+    if (is_type(type, "int") || is_decimal(type)) {
         bool is_int = is_type(type, "int");
         if (c != '-' && (c < '0' || c > '9')) json_problem(from, is_int ? "needs a whole number" : "needs a number");
         Text start = from->at;

@@ -33,3 +33,7 @@ int64_t letters(const char *const *words, int64_t count) {
 int64_t both(const int64_t *a, const uint8_t *b) {
     return a[0] + b[0];
 }
+
+void halve_32(float *samples, int64_t count) {
+    for (int64_t i = 0; i < count; i++) samples[i] /= 2;
+}

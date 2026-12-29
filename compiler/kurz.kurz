@@ -52,10 +52,10 @@ KEYWORDS := "if else elif for in while return and or not model use try fail brea
 TYPES := ["int", "float", "bool", "text"]
 OTHER_TYPES := ["str", "string", "String", "boolean", "void", "None"]        # what other languages call them
 RESULT_EXAMPLE := "f(x: int): int = x * 2"
-LLVM_TYPES := {"int" = "i64", "float" = "double", "bool" = "i1", "text" = "ptr", "Nothing" = "void", "?" = "i64", "!" = "i64", " line" = "i32"}
+LLVM_TYPES := {"int" = "i64", "float" = "double", "float32" = "double", "bool" = "i1", "text" = "ptr", "Nothing" = "void", "?" = "i64", "!" = "i64", " line" = "i32"}
 ZEROS := {"int" = "0", "float" = "0.0", "bool" = "false", "?" = "0", "!" = "0"}
-KIND_NAMES := {"int" = "a whole number", "float" = "a decimal number", "text" = "text", "bool" = "true or false", "Nothing" = "nothing", "nothing" = "nothing"}
-MANY_NAMES := {"int" = "whole numbers", "float" = "decimal numbers", "text" = "text", "bool" = "true or false values", "?" = "unknown values"}
+KIND_NAMES := {"int" = "a whole number", "float" = "a decimal number", "float32" = "a 32-bit decimal number", "text" = "text", "bool" = "true or false", "Nothing" = "nothing", "nothing" = "nothing"}
+MANY_NAMES := {"int" = "whole numbers", "float" = "decimal numbers", "float32" = "32-bit decimal numbers", "text" = "text", "bool" = "true or false values", "?" = "unknown values"}
 ESCAPES := {"n" = "\n", "t" = "\t", "r" = "\r", "\"" = "\"", "\\" = "\\", "\{" = "\{", "}" = "}"}
 # names for other systems, and what Clang calls them
 TARGETS := {
@@ -719,7 +719,7 @@ model LinkSetting:
     value: text
 
 # What C can take and give back. [byte] is a list of whole numbers for Kurz, and uint8_t * for C.
-C_INPUTS :: ["int", "float", "bool", "text", "text?", "[int]", "[float]", "[bool]", "[text]", "[byte]"]
+C_INPUTS :: ["int", "float", "bool", "text", "text?", "[int]", "[float]", "[float32]", "[bool]", "[text]", "[byte]"]
 C_RESULTS :: ["int", "float", "bool", "text", "text?"]
 
 # In words.map(LETTERS.find(it)), it belongs to map, because find does not take a function.
@@ -2093,7 +2093,7 @@ is_maybe(type) = type.length > 1 and type.ends_with("?")      # Tree? is written
 # Whether it is not known yet what a list or map of this type holds
 is_open_type(type) = type == UNKNOWN or type.has("[?]") or type.has(": ?}") or type.has("\{?:")
 
-is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER] or is_address(type) or is_vector(type))
+is_pointer(type) = not (type in ["int", "float", "float32", "bool", "Nothing", UNKNOWN, NEVER] or is_address(type) or is_vector(type))
 # Whether an item or field with this type points to memory that Kurz looks after
 is_reference(type) = is_pointer(type) or is_vector(type)
 llvm_type(type) = LLVM_TYPES.get(type, if is_address(type): "i64" else: if is_vector(type): vector_name(type) else: "ptr")
@@ -2186,12 +2186,14 @@ power_of_two(code: text) =
         power++
     if rest == 1: power else: -1
 
-# How runtime.c keeps the items of a list: decimals, addresses, whole numbers, or true and false
+# [float32] is the only place for the type float32 outside unsafe: blocks. An item of such a list is an ordinary decimal as
+# soon as it is read. Only what is put into such a list is worked out with 32 bits; see single_value.
+# How runtime.c keeps the items of a list: decimals, addresses, whole numbers, true and false, or 32-bit decimals
 FIRST_ITEMS :: 4                                   # a new list that will get items has room for these beside it; also in runtime.c
-list_kind(type) = if type == "float": 0 else: if type == "int" or is_address(type): 2 else: if type == "bool": 3 else: 1
+list_kind(type) = if type == "float": 0 else: if type == "int" or is_address(type): 2 else: if type == "bool": 3 else: if type == "float32": 5 else: 1
 
 # The functions of runtime.c that know the type of a list's items: rt_get_int, rt_item_text ...
-for_items(name, type) = if type in ["int", "bool", "text"]: "{name}_{type}" else if is_address(type): "{name}_int" else if type == "float": "{name}_decimal" else: name
+for_items(name, type) = if type in ["int", "bool", "text"]: "{name}_{type}" else if is_address(type): "{name}_int" else if type == "float": "{name}_decimal" else if type == "float32": "{name}_single" else: name
 adder(type) = for_items("rt_list_add", type)
 
 is_collection(type: text) = is_list(type) or is_map(type)
@@ -2214,6 +2216,7 @@ model Value:
     bottom: text = ""                              # and one that this plus "under" is never below
     under: int = 0
     is_guess: bool = false                         # whether least and most come from a check before the loop, see QuickLoop
+    is_single: bool = false                        # a decimal that is exactly one of 32 bits, see single_value
 
 whole(number) = Value("int", "{number}")
 
@@ -2791,7 +2794,7 @@ model QuickLoop:
         for line in lines:
             if expects_small and sized(line, new): continue
             called_name := name_in(line)
-            kind := if called_name.has("_int"): "int" else: if called_name.has("_decimal"): "decimal" else: if called_name.has("_bool"): "bool" else: if called_name.has("_text"): "text" else: ""
+            kind := if called_name.has("_int"): "int" else: if called_name.has("_decimal"): "decimal" else: if called_name.has("_single"): "single" else: if called_name.has("_bool"): "bool" else: if called_name.has("_text"): "text" else: ""
             is_get := called_name.starts_with("rt_at") or called_name.starts_with("rt_get") or called_name.starts_with("rt_item")
             is_put := called_name.starts_with("rt_put") or called_name.starts_with("rt_set")
             register := line.before(" = ").trim()
@@ -2808,10 +2811,10 @@ model QuickLoop:
                         else: new.add("    call void @\"rt_put_either\"(ptr {list.items}, i64 {list.kind}, i64 {given[1]}, i64 {given[2]})")
                     else if list.items == "" or kind == "text" or kind == "int" and any_size:      # only the check is left out
                         if called_name.starts_with("rt_item"): new.add(line)
-                        else if is_get: new.add("    {register} = call i64 @\"{for_items("rt_item", {"" = "", "int" = "int", "decimal" = "float", "bool" = "bool", "text" = "text"}[kind])}\"(ptr {list.code}, i64 {given[1]})")
+                        else if is_get: new.add("    {register} = call i64 @\"{for_items("rt_item", {"" = "", "int" = "int", "decimal" = "float", "single" = "float32", "bool" = "bool", "text" = "text"}[kind])}\"(ptr {list.code}, i64 {given[1]})")
                         else: new.add("    call void @\"rt_drop{if kind == "": "" else: "_{kind}"}\"(ptr {list.code}, i64 {given[1]}, i64 {given[2]})")
                     else:
-                        type := {"" = "i64", "int" = "i32", "decimal" = "double", "bool" = "i8"}[kind]
+                        type := {"" = "i64", "int" = "i32", "decimal" = "double", "single" = "float", "bool" = "i8"}[kind]
                         if kind == "int": whole_lists[key] = true
                         place := fresh()
                         new.add("    {place} = getelementptr {type}, ptr {list.items}, i64 {given[1]}")
@@ -2820,12 +2823,20 @@ model QuickLoop:
                             new.add("    {item} = load {type}, ptr {place}")
                             if kind == "int": new.add("    {register} = sext i32 {item} to i64")
                             if kind == "decimal": new.add("    {register} = bitcast double {item} to i64")
+                            if kind == "single":
+                                wider := fresh()
+                                new.add("    {wider} = fpext float {item} to double")
+                                new.add("    {register} = bitcast double {wider} to i64")
                             if kind == "bool": new.add("    {register} = zext i8 {item} to i64")
                             if kind == "int": facts[register] = Value("int", register, -2147483648, 2147483647)
                         else:
                             if kind == "": item = given[2]
                             if kind == "int" or kind == "bool": new.add("    {item} = trunc i64 {given[2]} to {type}")
                             if kind == "decimal": new.add("    {item} = bitcast i64 {given[2]} to double")
+                            if kind == "single":
+                                wider := fresh()
+                                new.add("    {wider} = bitcast i64 {given[2]} to double")
+                                new.add("    {item} = fptrunc double {wider} to float")
                             new.add("    store {type} {item}, ptr {place}")
                     gains += 1
                     continue
@@ -3385,7 +3396,9 @@ model Compiler:
             return
         if type in TUPLES:
             for part in TUPLES[type]: check_type(part, at)
+        else if is_list(type) and item_type(type) == "float32": return
         else if is_list(type) or is_map(type): check_type(item_type(type), at)
+        else if type == "float32": mistake(at, "float32 is only for the items of a list: [float32]; a single decimal is a float")
         else if type in CASES: mistake(at, "{type} is one of the cases of {CASES[type].case_of}; the type is {CASES[type].case_of}")
         else if not (type in TYPES) and not (type in models):
             mistake(at, "unknown type \"{type}\"; use {TYPES.join(", ")}, a list, a map or a model")
@@ -3718,6 +3731,10 @@ model Compiler:
     from_item(item: Value, type) =
         if UNSAFE and is_vector(type): return unboxed(produce("text", "inttoptr i64 {item.code} to ptr"), type)
         if type == "float": produce(type, "bitcast i64 {item.code} to double")
+        else if type == "float32":
+            item = produce("float", "bitcast i64 {item.code} to double")
+            item.is_single = true
+            item
         else if type == "bool": produce(type, "icmp ne i64 {item.code}, 0")
         else if is_pointer(type): produce(type, "inttoptr i64 {item.code} to ptr")
         else: Value(type, item.code)
@@ -3769,7 +3786,7 @@ model Compiler:
             if node.type != "":
                 fixed["{if is_main_name(target.name): "" else: scope.version} {target.name}"] = true
                 if not accepts(node.type, value.type):
-                    mistake(at, "\"{target.name}\" must be {a(node.type)}, not {a(value.type)}")
+                    mistake(at, "\"{target.name}\" must be {a(node.type)}, not {a(value.type)}{if node.type == "[float32]" and value.type in ["[int]", "[float]"]: "; float32(...) around the list makes one" else: ""}")
                 value = convert(value, node.type, target.name, at)
             is_from_old := is_collection(value.type) and is_old(node.parts[1])
             store(target.name, value, at)
@@ -3778,7 +3795,7 @@ model Compiler:
             return
         if node.type != "": mistake(at, "\"{target.name}\" already has a type in its model")
         place := find_place(target)
-        value = expression(node.parts[1], place.type)
+        value = if place.type == "float32": single_value(node.parts[1]) else: expression(node.parts[1], place.type)
         needs_value(value, at)
         put(target, place, value, at)
 
@@ -3982,6 +3999,9 @@ model Compiler:
             ignored := extend(list_at(place, node.line), target, node.parts[1], "\"+=\"", node.line)
         else if place.where == "map" and node.name in ["+", "-"]: add_to_key(node, place)
         else if node.name == "+" and place.type == "text" and growing_field(place) != "": grow_field(target, place, node)
+        else if place.type == "float32":
+            before := take(place, node.line)
+            put(target, place, single_step(node.name, before, single_value(node.parts[1]), node.line), node.line)
         else: put(target, place, binary(node.name, take(place, node.line), node.parts[1], node.line), node.line)
 
     # The field that a place is, such as "Page.html", if its text can grow where it is
@@ -4219,7 +4239,7 @@ model Compiler:
             from_item(call_at("int", name, [place.owner, place.position], at), place.type)
 
     put(target: Node, place: Place, value: Value, at) =
-        if place.where == "list": refine(target.parts[0], "[{value.type}]")
+        if place.where == "list" and place.type != "float32": refine(target.parts[0], "[{value.type}]")
         if place.where == "map": refine(target.parts[0], "\{{key_type(place.owner.type)}: {value.type}\}")
         if place.where == "field" and place.position.type in models:
             for field in models[place.position.type].fields:
@@ -4929,7 +4949,7 @@ model Compiler:
     takes(function: Function, given) = given <= function.inputs.length and given >= function.inputs.count(it.default.length == 0)
 
     # Whether a value can go where this type is needed. One that can be nothing is checked while the program runs.
-    accepts(type, given) = given == "{type}?" or join_types(type, given) == type
+    accepts(type, given) = given == "{type}?" or join_types(type, given) == type or type == "float32" and given in ["int", "float"]
 
     # A value for an input, which may need a certain type
     fit(input: Input, value: Value, at) =
@@ -5329,7 +5349,7 @@ model Compiler:
         for step in ["rt_items_for_c", "rt_items_of"]:
             for j, type in types:
                 if type.starts_with("["):
-                    kind := whole({"[int]" = 0, "[float]" = 0, "[text]" = 1, "[bool]" = 3, "[byte]" = 3}[type])
+                    kind := whole({"[int]" = 0, "[float]" = 0, "[float32]" = 5, "[text]" = 1, "[bool]" = 3, "[byte]" = 3}[type])
                     if step == "rt_items_for_c": ignored := call_at("Nothing", step, [new[j], kind], at)
                     else: new[j] = call_at("text", step, [new[j], kind], at)
         result := call_c(outside_name(name), types.map(if is_list(it): "text" else: it), function.result, new, at, further, function.more)
@@ -5461,7 +5481,7 @@ model Compiler:
         else if kind == "binary" and uses_low_bits(node): low_bits_value(node)
         else if kind == "binary":
             if node.name == "+": sum_value(node)
-            else: binary(node.name, expression(node.parts[0], UNKNOWN), node.parts[1], node.line, only_bare_list(node.parts[0]))
+            else: binary(node.name, expression(node.parts[0], if node.name == "*" and node.parts[0].kind == "list" and wanted == "[float32]": wanted else: UNKNOWN), node.parts[1], node.line, only_bare_list(node.parts[0]))
         else if kind == "compare": compare_value(node)
         else if kind == "case": case_value(node)
         else if kind == "part": part_value(node)
@@ -5529,9 +5549,9 @@ model Compiler:
         type := if is_list(wanted): item_type(wanted) else: UNKNOWN
         values: [Value] = []
         for part in node.parts:
-            value := expression(part, type)
+            value := if type == "float32": single_value(part) else: expression(part, type)
             needs_value(value, node.line)
-            joined := join_types(type, value.type)
+            joined := if type == "float32" and accepts(type, value.type): type else: join_types(type, value.type)
             if joined == "": mistake(node.line, "this list holds {a(type)}, so it cannot also hold {a(value.type)}; a record can hold both: (size = 1, name = \"a\")")
             type = joined
             values.add(value)
@@ -5926,11 +5946,11 @@ model Compiler:
             watch(model_place.code, memory_size(kind, at), at)
             return Value(kind, model_place.code)
         if name == "list_at":                      # the kinds of lists that runtime.c has
-            kinds := {"int" = 0, "float" = 0, "int32" = 2, "uint8" = 3}
+            kinds := {"int" = 0, "float" = 0, "float32" = 5, "int32" = 2, "uint8" = 3}
             if value.type[8..] not in kinds: mistake(at, "list_at needs a pointer to {kinds.keys().join(", ")}, not {a(value.type)}")
             length := check_inputs_of(name, [value, expression(node.parts[1], UNKNOWN)], [value.type, "int"], at)[1]
             if watches_memory: call_at("Nothing", "rt_watched", [real_address(value), produce("int", "mul i64 {length.code}, {memory_size(value.type[8..], at)}"), stack_end()], at)
-            return call_at("[{kurz_type(value.type[8..])}]", "rt_list_at", [real_address(value), length, whole(kinds[value.type[8..]])], at)
+            return call_at("[{if value.type[8..] == "float32": "float32" else: kurz_type(value.type[8..])}]", "rt_list_at", [real_address(value), length, whole(kinds[value.type[8..]])], at)
         if name == "free" and watches_memory: return call_at("Nothing", "rt_watched_free", [real_address(value)], at)
         if name == "free": return call("Nothing", "rt_free", [real_address(value)])
         kind = value.type[8..]
@@ -5955,10 +5975,11 @@ model Compiler:
     # The items of a list of numbers, for as long as the list lives and its length stays the same, the letters of a text,
     # or an address
     new_pointer(value: Value, kind, at) =
-        if value.type in ["[int]", "[float]"]:
+        if value.type in ["[int]", "[float]", "[float32]"]:
             if kind != "": mistake(at, "a pointer to the items of a list takes no type: pointer(items)")
-            kept := call_at("Nothing", "rt_items_for_c", [value, whole(0)], at)
-            return Value("pointer {item_type(value.type)}", to_item(call_at("text", "rt_items_of", [value, whole(0)], at)).code)
+            size := whole(if value.type == "[float32]": 5 else: 0)
+            kept := call_at("Nothing", "rt_items_for_c", [value, size], at)
+            return Value("pointer {item_type(value.type)}", to_item(call_at("text", "rt_items_of", [value, size], at)).code)
         if value.type == "text": return Value("pointer uint8", to_item(value).code)
         if value.type == UNKNOWN: return if kind == "": unknown() else: Value("pointer {kind}", "0")
         if not (value.type == "int" or is_address(value.type)): mistake(at, "a pointer is made from a list of numbers, a text, a function, an address or another pointer, not from {a(value.type)}")
@@ -6255,11 +6276,12 @@ model Compiler:
             comparers[type] = true
             return produce("int", "ptrtoint ptr @\"order {type}\" to i64")
         if is_pointer(type) and type != "text": mistake(at, "cannot compare {a(type)} here")
-        whole(if type == "float": 1 else: if type == "text": 2 else: 0)
+        whole(if type in ["float", "float32"]: 1 else: if type == "text": 2 else: 0)
 
     # The name of a function that compares two items for heap_push and heap_pop. Records and models are compared by their
     # first field, then by the second if those are the same, and so on.
-    comparer(type, at) =
+    comparer(given, at) =
+        type := if given == "float32": "float" else: given
         name := "@\"order {type}\""
         if type == UNKNOWN: return Value("text", "null")
         if not (type in models or type in ["int", "float", "text"]): mistake(at, "a heap needs numbers, text, records or models, not {a(type)}")
@@ -6300,6 +6322,11 @@ model Compiler:
 
     list_item(owner: Value, holder: Node, argument: Node, at) =
         type := item_type(owner.type)
+        if type == "float32":
+            single := single_value(argument)
+            needs_value(single, at)
+            if not accepts(type, single.type): mistake(at, "this list holds {a(type)}, not {a(single.type)}")
+            return to_item(rounded(single))
         value := expression(argument, type)
         needs_value(value, at)
         refine(holder, "[{value.type}]")
@@ -6349,7 +6376,7 @@ model Compiler:
             return find_item(owner, item, type, at)
         if name == "join":
             between := check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["text"], at)[0]
-            if type in ["int", "float", "bool"]: return call("text", "rt_list_join", [call("[text]", "rt_list_texts", [owner, constant(type)]), between])
+            if type in ["int", "float", "float32", "bool"]: return call("text", "rt_list_join", [call("[text]", "rt_list_texts", [owner, constant(type)]), between])
             if type != "text" and type != UNKNOWN: mistake(at, "join needs a list of text or numbers, not {a(owner.type)}")
             return call("text", "rt_list_join", [owner, between])
         if name == "reverse": return call(owner.type, "rt_list_reverse", [owner])
@@ -6837,6 +6864,7 @@ model Compiler:
             return compare(">=", call("int", "rt_map_find", [items, to_item(map_key(type, value, at))]), whole(0))
         if is_list(type):
             kind := item_type(type)
+            if kind == "float32" and accepts(kind, value.type): return compare(">=", find_item(items, to_item(rounded(value)), kind, at), whole(0))
             if join_types(kind, value.type) != kind: mistake(at, "this list holds {a(kind)}, not {a(value.type)}")
             return compare(">=", find_item(items, to_item(convert(value, kind)), kind, at), whole(0))
         mistake(at, "cannot look for {a(value.type)} in {a(type)}")
@@ -6900,6 +6928,35 @@ model Compiler:
         while most < max(a_most, b_most): most = most * 2 + 1
         with_range(value, 0, most)
 
+    # What is put into a [float32]. A step of + - * / that uses an item of such a list, or the result of such a step, is done
+    # with 32 bits, as in C and NumPy, so that the processor can do four at once. The others are done with 64.
+    single_value(node: Node): Value =
+        if node.kind == "binary" and node.name in ["+", "-", "*", "/"]:
+            first := single_value(node.parts[0])
+            return single_step(node.name, first, single_value(node.parts[1]), node.line)
+        if node.kind == "negative":
+            value := single_value(node.parts[0])
+            if value.is_single: return widened(produce("float", "fneg float {narrowed(value)}").code)
+            number(value, node.line, "\"-\"")
+            if value.type == "float": return produce("float", "fneg double {value.code}")
+            return if value.type == "int": call_at("int", "rt_sub", [whole(0), value], node.line) else: value
+        expression(node, UNKNOWN)
+
+    single_step(operator, first: Value, other: Value, at) =
+        if not (first.is_single or other.is_single) or not (operator in ["+", "-", "*", "/"]) or not (first.type in ["int", "float"] and other.type in ["int", "float"]):
+            return binary_values(operator, first, other, at)
+        # The nearest 32-bit number to a 64-bit quotient of two such numbers is that of the exact one
+        if operator == "/": return rounded(binary_values(operator, first, other, at))
+        widened(produce("float", "{{"+" = "fadd", "-" = "fsub", "*" = "fmul"}[operator]} float {narrowed(first)}, {narrowed(other)}").code)
+
+    # A number as LLVM's float, and back
+    narrowed(value: Value) = if value.type == "int": produce("float", "sitofp i64 {value.code} to float").code else: produce("float", "fptrunc double {value.code} to float").code
+    widened(code: text) =
+        value := produce("float", "fpext float {code} to double")
+        value.is_single = true
+        value
+    rounded(value: Value) = widened(narrowed(convert(value, "float")))
+
     # only_bare: the first value is a list with nothing but such cases, as in [Empty] * 9
     binary(operator, first: Value, second: Node, at, only_bare = false) = binary_values(operator, first, expression(second, UNKNOWN), at, only_bare)
 
@@ -6926,7 +6983,7 @@ model Compiler:
         if operator == "*" and is_list(first.type) and other.type in ["int", UNKNOWN]:
             kind := item_type(first.type)
             is_simple := kind in models and models[kind].cases.length > 0 and models[kind].cases.all(not it.fields)
-            if not (only_bare or is_simple or kind in ["int", "float", "bool", "text", UNKNOWN]):
+            if not (only_bare or is_simple or kind in ["int", "float", "float32", "bool", "text", UNKNOWN]):
                 mistake(at, "{a(first.type)} cannot be repeated with *, because each repeat would hold the very same items; write (0..<n).map(i => ...)")
             return call(first.type, "rt_list_repeat", [first, Value("int", other.code)])
         if operator == "*" and first.type == "text" and other.type in ["int", UNKNOWN]: return call("text", "rt_repeat", [first, Value("int", other.code)])
@@ -7183,6 +7240,11 @@ model Compiler:
             leave("unreachable")
             return never()
         if name in ["int", "float", "text"] and values.length == 1: return change_type(values[0], name, at)
+        if name == "float32" and values.length == 1:
+            items := values[0]
+            if items.type == UNKNOWN: return unknown()
+            if items.type not in ["[int]", "[float]", "[float32]", "[?]"]: mistake(at, "float32 needs a list of numbers, not {a(items.type)}")
+            return call("[float32]", "rt_list_singles", [items, whole(if items.type == "[int]": 1 else: 0)])
         if name in MEMORY_CALLS: mistake(at, "\"{name}\" can only be used inside an unsafe: block")
         known := functions.keys()
         known.add_all(FUNCTIONS.keys())
@@ -7288,6 +7350,7 @@ model Compiler:
             call_at("Nothing", "rt_not_missing", [value, constant(name)], if at > 0: at else: line)
             return Value(type, value.code)
         if value.type == "int" and type == "float": return produce("float", "sitofp i64 {value.code} to double")
+        if type == "float32": return convert(value, "float")
         if value.type in [UNKNOWN, NEVER]: return Value(type, zero(type))
         if is_list(type) or is_map(type):
             if not is_same_type(value.type, type):

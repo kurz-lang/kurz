@@ -5,6 +5,7 @@ use "c_files/lists.c":
     total(numbers: [int], count: int): int
     squares(numbers: [int], count: int)
     halve(samples: [float], count: int)
+    halve_32(samples: [float32], count: int)
     invert(bytes: [byte], count: int)
     flip(flags: [bool], count: int)
     letters(words: [text], count: int): int
@@ -26,6 +27,10 @@ for i in 0..<3:
 samples := [1.0, 0.5, -3]
 halve(samples, 3)
 print(samples)
+smaller := float32(samples)
+halve_32(smaller, 3)
+smaller.add(4)
+print(smaller, samples)
 rom := [0x00, 0xFF, 0x10]
 invert(rom, 3)
 print(rom, total(rom, 3))

@@ -235,6 +235,23 @@ print(name, age, price, ready)</pre>
 </table></div>
 <p>A variable keeps its type. There are two exceptions: a whole-number variable becomes a decimal one if you ever store a decimal in it, and a model variable becomes "or nothing" if you store <code>nothing</code> in it. <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code> and <code>%=</code> change a variable using its current value. <code>age++</code> adds 1. It works on variables, fields and items, on a line of its own.</p>
 <p>You rarely need to write a type, even for an empty list or map: in <code>scores := []</code>, Kurz works out the type from what the program adds later. You can write one: <code>scores: [float] = []</code> makes a new variable with that type. To change a value's type, use <code>int("42")</code>, <code>float("2.5")</code> or <code>text(42)</code>. <code>int(3.9)</code> drops the decimal part and gives 3, and <code>int(true)</code> gives 1, so <code>total += int(a != b)</code> counts differences.</p>
+<h3 id="float32">Many decimals in half the memory</h3>
+<p>A list with the type <code>[float32]</code> keeps each decimal in 32 bits instead of 64, as graphics, sound and matrices usually do. It works like any other list, and an item that you read is an ordinary decimal.</p>
+<pre class="run">speeds: [float32] = [1.5, 2, 0.25]
+places: [float32] = [0.0] * 3
+for i in 0..<3: places[i] += speeds[i] * 0.5
+print(places, places.sum())
+halves := float32((1..4).map(it / 2))
+print(halves)</pre>
+<pre class="out">[0.75, 1.0, 0.125] 1.875
+[0.5, 1.0, 1.5, 2.0]</pre>
+<p><code>float32(items)</code> makes such a list from another list of numbers. Use one only for many numbers that you calculate with, because it has limits:</p>
+<ul>
+<li>It keeps only about 7 digits: 0.1 becomes 0.10000000149011612. Never use it for money. Show items with <code>{x:.2f}</code>, and do not compare them with <code>==</code>.</li>
+<li>When you put a calculation into such a list, each step with one of its items is done with 32 bits, as in C. Other steps, and everything that you put elsewhere, such as a sum, use 64.</li>
+<li>Loops that change whole lists are up to 2.6 times as fast. Adding all the items takes the same time, and sorting and <code>sqrt</code> take a little longer than with <code>[float]</code>.</li>
+<li>A <code>[float]</code> cannot be used where a <code>[float32]</code> is needed. <code>items.map(it)</code> turns one back into a <code>[float]</code>.</li>
+</ul>
 <h3>New names, changes and constants</h3>
 <p>Every new name starts with <code>:</code>. A constant is a name that cannot be given another value.</p>
 <pre class="run">price := 50
@@ -1474,6 +1491,7 @@ print(cube(3))</pre>
 <tr><td><code>bool</code></td><td><code>bool</code></td></tr>
 <tr><td><code>text</code></td><td><code>const char *</code>, UTF-8; Kurz copies any text you give back</td></tr>
 <tr><td><code>[int]</code> <code>[float]</code> <code>[bool]</code></td><td><code>int64_t *</code>, <code>double *</code>, <code>bool *</code></td></tr>
+<tr><td><code>[float32]</code></td><td><code>float *</code></td></tr>
 <tr><td><code>[byte]</code></td><td><code>uint8_t *</code>; in Kurz it is a <code>[int]</code> with numbers from 0 to 255, such as from <code>read_bytes</code></td></tr>
 <tr><td><code>[text]</code></td><td><code>const char *const *</code>, only to read</td></tr>
 </table></div>
@@ -1514,7 +1532,7 @@ print(brightest(10))</pre>
 <tr><td><code>free(p)</code></td><td>Gives the memory back. Kurz never does this for you</td></tr>
 <tr><td><code>stack(16, int32)</code></td><td>Memory that is there until the function ends, for a plain number of items. It needs no <code>free</code></td></tr>
 <tr><td><code>address_of(x)</code></td><td>Points to a variable with a number, true or false, or a pointer</td></tr>
-<tr><td><code>list_at(p, 20)</code></td><td>A normal list whose 20 items are in your memory: a change in one is a change in the other. When the list gets longer than that, Kurz moves it to memory of its own. For <code>int</code>, <code>float</code>, <code>int32</code> and <code>uint8</code>; free the memory only after the last use of the list</td></tr>
+<tr><td><code>list_at(p, 20)</code></td><td>A normal list whose 20 items are in your memory: a change in one is a change in the other. When the list gets longer than that, Kurz moves it to memory of its own. For <code>int</code>, <code>float</code>, <code>float32</code>, <code>int32</code> and <code>uint8</code>; free the memory only after the last use of the list</td></tr>
 <tr><td><code>model_at(p, Player)</code></td><td>A normal model whose fields are in your memory, which needs <code>size_of(Player)</code> bytes. Only for models with numbers and true or false, because Kurz does not look there for texts and lists that are still in use</td></tr>
 <tr><td><code>pointer(items)</code></td><td>Points to the items of a list of numbers, until the list gets longer or shorter or is no longer used</td></tr>
 <tr><td><code>pointer(p, uint8)</code></td><td>The same address, read as another type. <code>int(p)</code> gives the address as a number, and <code>pointer(number, int)</code> makes a pointer of one</td></tr>
@@ -1774,7 +1792,7 @@ no: "2.5" is not a whole number</pre>
 <tr><td>Kurz, only normal</td><td>1.45</td><td>1.16</td></tr>
 <tr><td>Go</td><td>1.56</td><td>1.53</td></tr>
 </table></div>
-<p><strong>The first run was the fairer test,</strong> because Kurz was then improved partly by looking at where these programs were slow. On 28 older programs, normal Kurz takes 0.79 times as long as Rust, and that was already 0.80 before. Kurz is weakest with matrices, because normal Kurz has only 64-bit decimals, and in packing data. Every time, the memory and the programs are in <a href="https://github.com/kurz-lang/benchmarks#nine-programs-drawn-by-chance-normal-low-level-and-games">benchmarks</a>.</p>
+<p><strong>The first run was the fairer test,</strong> because Kurz was then improved partly by looking at where these programs were slow. On 28 older programs, normal Kurz takes 0.79 times as long as Rust, and that was already 0.80 before. Kurz is weakest in packing data. Its matrix program was slow too, because it used 64-bit decimals and the others 32-bit ones. With <a href="#float32">[float32]</a> lists, which came after this test, it needs 46 ms instead of 77, as long as the one in C. Every time, the memory and the programs are in <a href="https://github.com/kurz-lang/benchmarks#nine-programs-drawn-by-chance-normal-low-level-and-games">benchmarks</a>.</p>
 <h3 id="web-servers">Web servers</h3>
 <p>The same small shop, as a web server with a SQLite database of 10,000 products, in four languages: Kurz, Go with its own web server, Node with its own web server, and Python with FastAPI. All four gave the same answers before they were measured. 64 visitors asked at the same time, on a Linux computer of GitHub, on 28 December 2026.</p>
 <p>Requests answered in a second, with one processor (more is better):</p>

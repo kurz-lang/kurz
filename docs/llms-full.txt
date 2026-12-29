@@ -26,7 +26,7 @@ print("Sum: {items.sum(.total()):.2f}", items.where(.count == 1).map(.name))    
 ## Rules
 
 - Indent blocks 4 spaces after `:` or a function's `=`; a short statement can follow on the same line. `#` comments.
-- Types are worked out and never change: int (64-bit), float, bool, text (double quotes only), `[int]`, `{text: int}`, models. Even `scores := []` gets its type from later use; write one only when needed: `half(x: float) = x / 2`, `type Phonebook = {text: text}`.
+- Types are worked out and never change: int (64-bit), float, bool, text (double quotes only), `[int]`, `{text: int}`, models. For many decimals, `xs: [float32] = [0.0] * n` or `float32(items)` is a list with 32-bit items (7 digits, half the memory, faster loops); its items read as float. Even `scores := []` gets its type from later use; write one only when needed: `half(x: float) = x / 2`, `type Phonebook = {text: text}`.
 - `x := 5` makes a variable, `x = 6` changes it. Several at once: `low, high := 0, 9`, `a, b = b, a`, `name, age := line.split(",")`, `low, high := bounds(x)` (the items of a list or tuple, or the fields of a record or model, in order), `(x, y), name := place`. After a block ends, `:=` can use its names again. Constants: `TAX :: 0.2`, `RED, GREEN, BLUE :: 0..2`.
 - Text: `"{first} {last}"`, `{x:.2f}`, widths as in Python: `{name:<10}` `{x:>5}` `{x:^7}` `{price:>8.2f}`, `{n:02}` (zeros in front), `\{` for a plain bracket; `"""..."""` when it holds quotes; both can go over several lines; `+` joins two texts, `line += "!"`. Parts of text and lists: `text[2..5]` (includes 5), `text[2..]` (to the end), `text[..<3]`, `items[-2..]`.
 - `6.02e23` and `1e-9` are float. `/` always gives float, `//` rounds down; `x++` and `x--` are statements, or inside `[ ]`: `tokens[pos++]` takes the item, then adds 1. Bits: `& | ^ << >>`. `a * b & 0xFFFFFFFF` wraps to 32 bits, never "too large" (also `+ - <<`, and `% 256`). Ranges: `1..10` (includes 10), `1..<10`, `10..0 by -2`, also as lists: `[1..5]`, `(1..5).map(x => x * x)`. `0 <= x < n` works; name a call in the middle first.
@@ -179,7 +179,7 @@ use "tools.c":
     cube(x: int): int
 ```
 
-int is `int64_t`, float `double`, bool `bool`, text `const char *`, `[int]` `int64_t *`, `[float]` `double *`, `[byte]` `uint8_t *` (a `[int]` of 0 to 255 in Kurz). C can change the items; give the length too: `total(items, items.length)`. Libraries go in the same block: `link "-lSDL2"`, `link mac "-framework CoreAudio"` (also `windows`, `linux`).
+int is `int64_t`, float `double`, bool `bool`, text `const char *`, `[int]` `int64_t *`, `[float]` `double *`, `[float32]` `float *`, `[byte]` `uint8_t *` (a `[int]` of 0 to 255 in Kurz). C can change the items; give the length too: `total(items, items.length)`. Libraries go in the same block: `link "-lSDL2"`, `link mac "-framework CoreAudio"` (also `windows`, `linux`).
 
 ## Raw memory
 
