@@ -1,0 +1,14 @@
+unsafe:
+    deep(n) =
+        p := stack(2)
+        p[0] = n
+        if n > 0: deep(n - 1) + p[0] else: 0
+    f(n) =
+        p := stack(4)
+        for i in 0..3: p[i] = n * i
+        p + n
+    total := 0
+    for i in 1..200: total += deep(1000)
+    print(total)
+    q := f(2)
+    print(q[0])

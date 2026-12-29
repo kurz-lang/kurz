@@ -1,0 +1,4 @@
+100100000
+memory mistake on line 14: the function that this stack memory belonged to has ended
+    it is the memory of 32 bytes that was made on line 7
+exit 1

@@ -2282,21 +2282,33 @@ void *rt_watched_reserve(int64_t count, int64_t size, int line) {
 /* Functions that have ended were below the stack that is in use now. The same place in the same function gets the same
    memory again, as without checks. */
 __attribute__((noinline)) void *rt_watched_stack(char *marker, int64_t size, char *here, int line) {
-    static size_t first; /* before it there is no stack that is still in use */
+    static size_t *in_use, count, room; /* the places in watched of the stack memory whose function may still run */
     uint64_t thread = this_thread();
     void *memory = NULL;
-    bool all_ended = true;
+    size_t kept = 0;
     lock_watched();
-    for (size_t i = first; i < watched_count; i++) {
-        Watched *old = &watched[i];
-        if (old->marker && !old->freed_line) {
-            if (old->thread == thread && old->marker < here) end_watched(old, -1);
-            else if (old->thread == thread && old->marker == marker && old->size == (size_t)size) memory = old->start;
+    for (size_t i = 0; i < count; i++) {
+        Watched *old = &watched[in_use[i]];
+        if (old->freed_line) continue;
+        if (old->thread == thread && old->marker < here) {
+            end_watched(old, -1);
+            continue;
         }
-        if (old->marker && !old->freed_line) all_ended = false;
-        else if (all_ended) first = i + 1;
+        if (old->thread == thread && old->marker == marker && old->size == (size_t)size) memory = old->start;
+        in_use[kept++] = in_use[i];
     }
-    if (!memory) memory = new_watched((size_t)size, marker, line);
+    count = kept;
+    if (!memory) {
+        memory = new_watched((size_t)size, marker, line);
+        if (memory) {
+            if (count == room) {
+                room = room ? room * 2 : 64;
+                in_use = realloc(in_use, room * sizeof *in_use);
+                if (!in_use) out_of_memory();
+            }
+            in_use[count++] = watched_count - 1;
+        }
+    }
     unlock_watched();
     if (!memory) memory = marker;
     memset(memory, 0, (size_t)size);
