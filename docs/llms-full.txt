@@ -196,7 +196,20 @@ unsafe:
     free(first)
 ```
 
-Only for memory you manage yourself; normal programs do not need it. Pointers work only inside `unsafe:` (functions, models and statements can stand there): `p[i]`, `p[i] = x`, `p.field`, `p + 1`, `q - p`, `int(p)`, `pointer(number, int8)`, `pointer(items)` for a `[int]` or `[float]` (until its length changes). Types: `int8 uint8 int16 uint16 int32 uint32 int float32 float bool`, `pointer T`. C functions take and give `pointer T`. Bounds are not checked.
+Only for memory you manage yourself; normal programs do not need it. Pointers work only inside `unsafe:` (functions, models and statements can stand there): `p[i]`, `p[i] = x`, `p.field`, `p + 1`, `q - p`, `int(p)`, `pointer(number, int8)`, `pointer(items)` for a `[int]` or `[float]` (until its length changes). `stack(16, int32)` (a plain number of items, gone when the function ends), `cut(x * y, int32)` (wraps around, no check), `pointer("abc")` (its letters as uint8, then 0). Types: `int8 uint8 int16 uint16 int32 uint32 int uint64 float32 float bool`, `pointer T`. C functions take and give `pointer T`. Bounds are not checked.
+
+```kurz
+unsafe:
+    use system:                                  # functions of the system, without a C file; C int is int32
+        c_abs(x: int32): int32 = "abs"           # with another name
+        qsort(items: pointer int, count: int, size: int, order: pointer by_size)
+    by_size(a: pointer int, b: pointer int): int32 = if a[0] < b[0]: -1 else if a[0] > b[0]: 1 else: 0
+    numbers := [5, 3, 9]
+    qsort(pointer(numbers), 3, size_of(int), pointer(by_size))
+    print(numbers, c_abs(-4))
+```
+
+`pointer(f)` is the address of a function with typed inputs and result; `pointer f` is the type of every function like f; call it with `p(1)`. Also `atomic_read(p) atomic_write(p, x) atomic_add(p, n) atomic_swap(p, x)` (both give the old value) `atomic_replace(p, old, new)` (gives a bool), `volatile_read(p) volatile_write(p, x)`, `assembly("bswap $0", "=r,0", x)`. `kurz build x.kurz bare-x64` (also bare-arm64, bare-arm32, bare-riscv64, bare-riscv32) makes an object file without the runtime: only numbers, pointers and functions; it needs a function `kurz_stopped(line: int32)`.
 
 ## What Kurz does not have
 

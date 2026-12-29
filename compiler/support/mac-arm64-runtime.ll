@@ -1,4 +1,4 @@
-; translated from runtime.c 209712082
+; translated from runtime.c 528244819
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx13.0.0-unknown"
 
@@ -10053,6 +10053,12 @@ define internal void @rt_free(ptr noundef captures(none) %0) local_unnamed_addr 
 ; Function Attrs: mustprogress nounwind willreturn allockind("free") memory(argmem: readwrite, inaccessiblemem: readwrite)
 declare void @free(ptr allocptr noundef captures(none)) local_unnamed_addr #33
 
+; Function Attrs: nofree norecurse nounwind memory(argmem: readwrite) uwtable
+define internal void @rt_clear(ptr noundef %0, i64 noundef %1) local_unnamed_addr #34 {
+  tail call void @llvm.memset.p0.i64(ptr noundef align 1 %0, i8 noundef 0, i64 noundef %1, i1 noundef false) #52
+  ret void
+}
+
 ; Function Attrs: nofree nounwind uwtable
 define internal void @rt_move(ptr noundef %0, ptr noundef %1, i64 noundef %2) local_unnamed_addr #9 {
   tail call void @llvm.memmove.p0.p0.i64(ptr noundef align 1 %0, ptr noundef align 1 %1, i64 noundef %2, i1 noundef false) #52
@@ -10060,7 +10066,7 @@ define internal void @rt_move(ptr noundef %0, ptr noundef %1, i64 noundef %2) lo
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal i64 @rt_item(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #34 {
+define internal i64 @rt_item(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #35 {
   %3 = load ptr, ptr %0, align 8, !tbaa !195
   %4 = getelementptr inbounds i64, ptr %3, i64 %1
   %5 = load i64, ptr %4, align 8, !tbaa !23
@@ -10068,7 +10074,7 @@ define internal i64 @rt_item(ptr noundef readonly captures(none) %0, i64 noundef
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal i64 @rt_item_decimal(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #34 {
+define internal i64 @rt_item_decimal(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #35 {
   %3 = load ptr, ptr %0, align 8, !tbaa !195
   %4 = getelementptr inbounds double, ptr %3, i64 %1
   %5 = load i64, ptr %4, align 8, !tbaa !187
@@ -10076,7 +10082,7 @@ define internal i64 @rt_item_decimal(ptr noundef readonly captures(none) %0, i64
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal i64 @rt_item_int(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #34 {
+define internal i64 @rt_item_int(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #35 {
   %3 = getelementptr inbounds nuw i8, ptr %0, i64 24
   %4 = load i64, ptr %3, align 8, !tbaa !193
   %5 = load ptr, ptr %0, align 8, !tbaa !195
@@ -10108,7 +10114,7 @@ define internal i64 @rt_item_int(ptr noundef readonly captures(none) %0, i64 nou
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal range(i64 0, 256) i64 @rt_item_bool(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #34 {
+define internal range(i64 0, 256) i64 @rt_item_bool(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #35 {
   %3 = load ptr, ptr %0, align 8, !tbaa !195
   %4 = getelementptr inbounds i8, ptr %3, i64 %1
   %5 = load i8, ptr %4, align 1, !tbaa !22
@@ -10117,7 +10123,7 @@ define internal range(i64 0, 256) i64 @rt_item_bool(ptr noundef readonly capture
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal i64 @rt_item_text(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #34 {
+define internal i64 @rt_item_text(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #35 {
   %3 = getelementptr inbounds nuw i8, ptr %0, i64 24
   %4 = load i64, ptr %3, align 8, !tbaa !193
   %5 = icmp eq i64 %4, 4
@@ -10656,7 +10662,7 @@ define internal i64 @rt_kind(ptr noundef readonly captures(none) %0) local_unnam
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(write, argmem: readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal void @rt_drop(ptr noundef readonly captures(none) %0, i64 noundef %1, i64 noundef %2) local_unnamed_addr #35 {
+define internal void @rt_drop(ptr noundef readonly captures(none) %0, i64 noundef %1, i64 noundef %2) local_unnamed_addr #36 {
   %4 = load ptr, ptr %0, align 8, !tbaa !195
   %5 = getelementptr inbounds i64, ptr %4, i64 %1
   store i64 %2, ptr %5, align 8, !tbaa !23
@@ -10664,7 +10670,7 @@ define internal void @rt_drop(ptr noundef readonly captures(none) %0, i64 nounde
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(write, argmem: readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal void @rt_drop_decimal(ptr noundef readonly captures(none) %0, i64 noundef %1, i64 noundef %2) local_unnamed_addr #35 {
+define internal void @rt_drop_decimal(ptr noundef readonly captures(none) %0, i64 noundef %1, i64 noundef %2) local_unnamed_addr #36 {
   %4 = load ptr, ptr %0, align 8, !tbaa !195
   %5 = getelementptr inbounds double, ptr %4, i64 %1
   store i64 %2, ptr %5, align 8, !tbaa !187
@@ -10672,7 +10678,7 @@ define internal void @rt_drop_decimal(ptr noundef readonly captures(none) %0, i6
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(write, argmem: readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal void @rt_drop_bool(ptr noundef readonly captures(none) %0, i64 noundef %1, i64 noundef %2) local_unnamed_addr #35 {
+define internal void @rt_drop_bool(ptr noundef readonly captures(none) %0, i64 noundef %1, i64 noundef %2) local_unnamed_addr #36 {
   %4 = trunc i64 %2 to i8
   %5 = load ptr, ptr %0, align 8, !tbaa !195
   %6 = getelementptr inbounds i8, ptr %5, i64 %1
@@ -16491,7 +16497,7 @@ define internal fastcc void @sort_texts(ptr noundef readonly captures(none) %0, 
 }
 
 ; Function Attrs: nofree norecurse nosync nounwind memory(readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal fastcc ptr @sort_by_bytes(ptr noundef nonnull captures(ret: address, provenance) %0, ptr noundef nonnull captures(ret: address, provenance) %1, i64 noundef range(i64 201, -9223372036854775808) %2, i32 noundef range(i32 -1, 2) %3) unnamed_addr #36 {
+define internal fastcc ptr @sort_by_bytes(ptr noundef nonnull captures(ret: address, provenance) %0, ptr noundef nonnull captures(ret: address, provenance) %1, i64 noundef range(i64 201, -9223372036854775808) %2, i32 noundef range(i32 -1, 2) %3) unnamed_addr #37 {
   %5 = alloca [256 x i32], align 4
   %6 = add nsw i64 %2, -1
   %7 = load i64, ptr %0, align 8, !tbaa !204
@@ -19149,7 +19155,7 @@ define internal ptr @rt_list_join(ptr noundef readonly captures(none) %0, ptr no
 }
 
 ; Function Attrs: inlinehint nofree norecurse nounwind memory(argmem: readwrite) uwtable
-define internal fastcc ptr @put_short(ptr noundef %0, ptr noundef readonly captures(none) %1) unnamed_addr #37 {
+define internal fastcc ptr @put_short(ptr noundef %0, ptr noundef readonly captures(none) %1) unnamed_addr #38 {
   %3 = load i8, ptr %1, align 1, !tbaa !22
   %4 = icmp eq i8 %3, 0
   br i1 %4, label %85, label %5
@@ -23151,7 +23157,7 @@ define internal nonnull ptr @rt_seen(ptr noundef readonly captures(none) %0, i64
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable
-define internal nonnull ptr @rt_no_items(i64 noundef %0) local_unnamed_addr #38 {
+define internal nonnull ptr @rt_no_items(i64 noundef %0) local_unnamed_addr #39 {
   %2 = getelementptr inbounds %struct.List, ptr @empty_lists, i64 %0
   ret ptr %2
 }
@@ -24286,7 +24292,7 @@ define internal i64 @rt_map_find(ptr noundef readonly captures(none) %0, i64 nou
 }
 
 ; Function Attrs: nofree noinline nounwind memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal fastcc i64 @find_by_text(ptr noundef readonly captures(none) %0, i64 noundef %1) unnamed_addr #39 {
+define internal fastcc i64 @find_by_text(ptr noundef readonly captures(none) %0, i64 noundef %1) unnamed_addr #40 {
   %3 = inttoptr i64 %1 to ptr
   %4 = load i8, ptr %3, align 1, !tbaa !22
   %5 = icmp sgt i8 %4, 0
@@ -24537,7 +24543,7 @@ define internal fastcc i64 @find_by_text(ptr noundef readonly captures(none) %0,
 }
 
 ; Function Attrs: nofree noinline nounwind memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal fastcc i64 @find_by_tuple(ptr noundef readonly captures(none) %0, i64 noundef %1) unnamed_addr #39 {
+define internal fastcc i64 @find_by_tuple(ptr noundef readonly captures(none) %0, i64 noundef %1) unnamed_addr #40 {
   %3 = getelementptr inbounds nuw i8, ptr %0, i64 28
   %4 = load i32, ptr %3, align 4, !tbaa !329
   %5 = icmp ugt i32 %4, 1
@@ -25871,7 +25877,7 @@ define internal range(i64 -9223372036854775808, 9223372036854775807) i64 @rt_map
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal i64 @rt_map_key(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #34 {
+define internal i64 @rt_map_key(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #35 {
   %3 = load ptr, ptr %0, align 8, !tbaa !338
   %4 = getelementptr inbounds %struct.Entry, ptr %3, i64 %1
   %5 = load i64, ptr %4, align 8, !tbaa !339
@@ -25879,7 +25885,7 @@ define internal i64 @rt_map_key(ptr noundef readonly captures(none) %0, i64 noun
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal i64 @rt_map_value(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #34 {
+define internal i64 @rt_map_value(ptr noundef readonly captures(none) %0, i64 noundef %1) local_unnamed_addr #35 {
   %3 = load ptr, ptr %0, align 8, !tbaa !338
   %4 = getelementptr inbounds %struct.Entry, ptr %3, i64 %1
   %5 = getelementptr inbounds nuw i8, ptr %4, i64 8
@@ -29286,7 +29292,7 @@ define internal fastcc zeroext i1 @same(i64 noundef %0, i64 noundef %1, ptr noun
 }
 
 ; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(argmem: write)
-declare void @llvm.memset.p0.i64(ptr writeonly captures(none), i8, i64, i1 immarg) #40
+declare void @llvm.memset.p0.i64(ptr writeonly captures(none), i8, i64, i1 immarg) #41
 
 ; Function Attrs: nounwind uwtable
 define internal i64 @rt_list_find_same(ptr noundef readonly captures(none) %0, i64 noundef %1, ptr noundef %2) local_unnamed_addr #6 {
@@ -29588,7 +29594,7 @@ define internal void @rt_print_dec(double noundef %0) local_unnamed_addr #6 {
 }
 
 ; Function Attrs: noreturn nounwind uwtable
-define internal void @rt_exit(i64 noundef %0) local_unnamed_addr #41 {
+define internal void @rt_exit(i64 noundef %0) local_unnamed_addr #42 {
   %2 = load ptr, ptr @test_name, align 8, !tbaa !14
   %3 = icmp eq ptr %2, null
   br i1 %3, label %5, label %4
@@ -29615,7 +29621,7 @@ define internal void @rt_exit(i64 noundef %0) local_unnamed_addr #41 {
 }
 
 ; Function Attrs: noreturn nounwind uwtable
-define internal void @rt_exit_message(ptr noundef %0) local_unnamed_addr #41 {
+define internal void @rt_exit_message(ptr noundef %0) local_unnamed_addr #42 {
   %2 = load ptr, ptr @test_name, align 8, !tbaa !14
   %3 = icmp eq ptr %2, null
   br i1 %3, label %5, label %4
@@ -29728,13 +29734,13 @@ define internal ptr @rt_ask(ptr noundef %0, i32 noundef %1) local_unnamed_addr #
 }
 
 ; Function Attrs: mustprogress nofree nounwind willreturn allockind("alloc,uninitialized") allocsize(0) memory(inaccessiblemem: readwrite)
-declare noalias noundef ptr @malloc(i64 noundef) local_unnamed_addr #42
+declare noalias noundef ptr @malloc(i64 noundef) local_unnamed_addr #43
 
 ; Function Attrs: nofree nounwind
 declare noundef i32 @getchar() local_unnamed_addr #8
 
 ; Function Attrs: mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite)
-declare noalias noundef ptr @realloc(ptr allocptr noundef captures(none), i64 noundef) local_unnamed_addr #43
+declare noalias noundef ptr @realloc(ptr allocptr noundef captures(none), i64 noundef) local_unnamed_addr #44
 
 ; Function Attrs: nounwind uwtable
 define internal i64 @rt_ask_number(ptr noundef %0, i32 noundef %1) local_unnamed_addr #6 {
@@ -30899,10 +30905,10 @@ declare i32 @dirfd(ptr noundef) local_unnamed_addr #10
 declare i32 @"\01_closedir"(ptr noundef) local_unnamed_addr #10
 
 ; Function Attrs: nofree
-declare void @qsort(ptr noundef, i64 noundef, i64 noundef, ptr noundef captures(none)) local_unnamed_addr #44
+declare void @qsort(ptr noundef, i64 noundef, i64 noundef, ptr noundef captures(none)) local_unnamed_addr #45
 
 ; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal i32 @compare_names(ptr noundef readonly captures(none) %0, ptr noundef readonly captures(none) %1) #45 {
+define internal i32 @compare_names(ptr noundef readonly captures(none) %0, ptr noundef readonly captures(none) %1) #46 {
   %3 = load ptr, ptr %0, align 8, !tbaa !14
   %4 = load ptr, ptr %1, align 8, !tbaa !14
   %5 = tail call i32 @strcmp(ptr noundef nonnull dereferenceable(1) %3, ptr noundef nonnull dereferenceable(1) %4) #52
@@ -30970,7 +30976,7 @@ declare i32 @pipe(ptr noundef) local_unnamed_addr #10
 declare i32 @pthread_create(ptr noundef, ptr noundef, ptr noundef, ptr noundef) local_unnamed_addr #10
 
 ; Function Attrs: noreturn nounwind uwtable
-define internal noalias noundef nonnull ptr @start_test(ptr noundef readonly captures(none) %0) #41 {
+define internal noalias noundef nonnull ptr @start_test(ptr noundef readonly captures(none) %0) #42 {
   tail call fastcc void @find_stack()
   tail call void %0() #52
   %2 = load ptr, ptr @__stdoutp, align 8, !tbaa !18
@@ -31833,7 +31839,7 @@ declare i32 @strcmp(ptr noundef captures(none), ptr noundef captures(none)) loca
 declare ptr @"\01_fopen"(ptr noundef, ptr noundef) local_unnamed_addr #10
 
 ; Function Attrs: nofree nounwind memory(read)
-declare noundef ptr @getenv(ptr noundef captures(none)) local_unnamed_addr #46
+declare noundef ptr @getenv(ptr noundef captures(none)) local_unnamed_addr #47
 
 declare i32 @"\01_setenv"(ptr noundef, ptr noundef, i32 noundef) local_unnamed_addr #10
 
@@ -31959,7 +31965,7 @@ define internal noundef double @rt_exp(double noundef %0, i32 noundef %1) local_
 declare double @llvm.exp.f64(double) #12
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable
-define internal noundef double @rt_sin(double noundef %0) local_unnamed_addr #38 {
+define internal noundef double @rt_sin(double noundef %0) local_unnamed_addr #39 {
   %2 = tail call double @llvm.sin.f64(double %0)
   ret double %2
 }
@@ -31968,7 +31974,7 @@ define internal noundef double @rt_sin(double noundef %0) local_unnamed_addr #38
 declare double @llvm.sin.f64(double) #12
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable
-define internal noundef double @rt_cos(double noundef %0) local_unnamed_addr #38 {
+define internal noundef double @rt_cos(double noundef %0) local_unnamed_addr #39 {
   %2 = tail call double @llvm.cos.f64(double %0)
   ret double %2
 }
@@ -31977,13 +31983,13 @@ define internal noundef double @rt_cos(double noundef %0) local_unnamed_addr #38
 declare double @llvm.cos.f64(double) #12
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable
-define internal double @rt_tan(double noundef %0) local_unnamed_addr #38 {
+define internal double @rt_tan(double noundef %0) local_unnamed_addr #39 {
   %2 = tail call double @llvm.tan.f64(double %0)
   ret double %2
 }
 
 ; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare double @llvm.tan.f64(double) #47
+declare double @llvm.tan.f64(double) #48
 
 ; Function Attrs: nounwind uwtable
 define internal double @rt_round_to(double noundef %0, i64 noundef %1) local_unnamed_addr #6 {
@@ -32055,7 +32061,7 @@ define internal double @rt_round_to(double noundef %0, i64 noundef %1) local_unn
 declare double @llvm.round.f64(double) #12
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: write) uwtable
-define internal fastcc zeroext i1 @count_units(double noundef %0, i64 noundef range(i64 -1936, 870) %1, ptr noundef nonnull writeonly captures(none) %2) unnamed_addr #48 {
+define internal fastcc zeroext i1 @count_units(double noundef %0, i64 noundef range(i64 -1936, 870) %1, ptr noundef nonnull writeonly captures(none) %2) unnamed_addr #49 {
   %4 = icmp ugt i64 %1, 19
   br i1 %4, label %111, label %5
 
@@ -32561,7 +32567,7 @@ declare i32 @tcsetattr(i32 noundef, i32 noundef, ptr noundef) local_unnamed_addr
 declare ptr @signal(i32 noundef, ptr noundef) local_unnamed_addr #10
 
 ; Function Attrs: noreturn nounwind uwtable
-define internal void @screen_stopped(i32 noundef %0) #41 {
+define internal void @screen_stopped(i32 noundef %0) #42 {
   tail call void @leave_screen()
   %2 = add nsw i32 %0, 128
   tail call void @_Exit(i32 noundef %2) #68
@@ -33961,7 +33967,7 @@ define internal void @rt_screen_dot(i64 noundef %0, i64 noundef %1, ptr noundef 
 }
 
 ; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(readwrite, argmem: none, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal void @rt_screen_cursor(i64 noundef %0, i64 noundef %1) local_unnamed_addr #49 {
+define internal void @rt_screen_cursor(i64 noundef %0, i64 noundef %1) local_unnamed_addr #50 {
   %3 = or i64 %1, %0
   %4 = icmp sgt i64 %3, -1
   %5 = load i32, ptr getelementptr inbounds nuw (i8, ptr @screen, i64 16), align 8
@@ -35446,7 +35452,7 @@ define internal ptr @rt_sha256(ptr noundef readonly captures(none) %0) local_unn
 }
 
 ; Function Attrs: nofree norecurse nounwind memory(argmem: readwrite) uwtable
-define internal fastcc void @sha_end(ptr noundef nonnull %0, ptr noundef nonnull writeonly captures(none) %1) unnamed_addr #50 {
+define internal fastcc void @sha_end(ptr noundef nonnull %0, ptr noundef nonnull writeonly captures(none) %1) unnamed_addr #34 {
   %3 = alloca [72 x i8], align 1
   %4 = getelementptr inbounds nuw i8, ptr %0, i64 104
   %5 = load i64, ptr %4, align 8, !tbaa !500
@@ -35962,7 +35968,7 @@ define internal fastcc ptr @new_salt(i32 noundef %0) unnamed_addr #6 {
 }
 
 ; Function Attrs: nofree norecurse nounwind memory(argmem: readwrite) uwtable
-define internal fastcc void @pbkdf2(ptr noundef readonly captures(none) %0, ptr noundef readonly captures(none) %1, i64 noundef %2, ptr noundef %3) unnamed_addr #50 {
+define internal fastcc void @pbkdf2(ptr noundef readonly captures(none) %0, ptr noundef readonly captures(none) %1, i64 noundef %2, ptr noundef %3) unnamed_addr #34 {
   %5 = alloca %struct.Sha, align 8
   %6 = alloca %struct.Sha, align 8
   %7 = alloca %struct.Sha, align 8
@@ -38114,7 +38120,7 @@ define internal fastcc void @own(ptr noundef %0, i64 noundef %1, i64 noundef %2)
 declare i32 @"\01_mprotect"(ptr noundef, i64 noundef, i32 noundef) local_unnamed_addr #10
 
 ; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare i64 @llvm.cttz.i64(i64, i1 immarg) #47
+declare i64 @llvm.cttz.i64(i64, i1 immarg) #48
 
 ; Function Attrs: noinline nounwind uwtable
 define internal fastcc void @extend_far(ptr noundef writeonly captures(none) initializes((0, 8)) %0, ptr noundef %1, ptr noundef readonly captures(none) %2, i64 noundef %3, ptr noundef captures(none) %4, ptr noundef writeonly captures(none) initializes((0, 8)) %5) unnamed_addr #0 {
@@ -41698,7 +41704,7 @@ define internal fastcc noundef ptr @unpack(i64 noundef %0, i64 noundef %1, ptr n
 }
 
 ; Function Attrs: nofree noinline nounwind memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal fastcc noundef zeroext i1 @same_tuple(i32 noundef range(i32 2, 0) %0, ptr noundef readonly captures(none) %1, ptr noundef readonly captures(none) %2) unnamed_addr #39 {
+define internal fastcc noundef zeroext i1 @same_tuple(i32 noundef range(i32 2, 0) %0, ptr noundef readonly captures(none) %1, ptr noundef readonly captures(none) %2) unnamed_addr #40 {
   %4 = lshr i32 %0, 2
   %5 = and i32 %4, 63
   %6 = zext nneg i32 %5 to i64
@@ -41752,7 +41758,7 @@ define internal fastcc noundef zeroext i1 @same_tuple(i32 noundef range(i32 2, 0
 }
 
 ; Function Attrs: nofree noinline nounwind memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
-define internal fastcc range(i32 1, 0) i32 @hash_tuple(i32 noundef range(i32 2, 0) %0, ptr noundef readonly captures(none) %1) unnamed_addr #39 {
+define internal fastcc range(i32 1, 0) i32 @hash_tuple(i32 noundef range(i32 2, 0) %0, ptr noundef readonly captures(none) %1) unnamed_addr #40 {
   %3 = lshr i32 %0, 2
   %4 = and i32 %3, 63
   %5 = zext nneg i32 %4 to i64
@@ -42357,7 +42363,7 @@ define internal fastcc noundef nonnull ptr @fields_of(ptr noundef %0, i64 nounde
 }
 
 ; Function Attrs: noreturn nounwind uwtable
-define internal fastcc void @end_test() unnamed_addr #41 {
+define internal fastcc void @end_test() unnamed_addr #42 {
   %1 = load i32, ptr getelementptr inbounds nuw (i8, ptr @test_pipe, i64 4), align 4, !tbaa !5
   %2 = tail call i64 @"\01_write"(i32 noundef %1, ptr noundef nonnull @.str.10, i64 noundef 1) #52
   %3 = icmp eq i64 %2, 1
@@ -42387,7 +42393,7 @@ declare i32 @pthread_mutex_unlock(ptr noundef) local_unnamed_addr #10
 declare i32 @"\01_pthread_cond_wait"(ptr noundef, ptr noundef) local_unnamed_addr #10
 
 ; Function Attrs: nofree
-declare i32 @fork() local_unnamed_addr #44
+declare i32 @fork() local_unnamed_addr #45
 
 declare ptr @"\01_freopen"(ptr noundef, ptr noundef, ptr noundef) local_unnamed_addr #10
 
@@ -42397,7 +42403,7 @@ declare void @_exit(i32 noundef) local_unnamed_addr #7
 declare i32 @dup2(i32 noundef, i32 noundef) local_unnamed_addr #10
 
 ; Function Attrs: nofree
-declare i32 @execvp(ptr noundef, ptr noundef) local_unnamed_addr #44
+declare i32 @execvp(ptr noundef, ptr noundef) local_unnamed_addr #45
 
 declare i32 @"\01_waitpid"(i32 noundef, ptr noundef, i32 noundef) local_unnamed_addr #10
 
@@ -43468,7 +43474,7 @@ define internal fastcc void @sha_compress(ptr noundef nonnull captures(none) %0,
 }
 
 ; Function Attrs: nofree norecurse nounwind memory(argmem: readwrite) uwtable
-define internal fastcc void @hmac_start(ptr noundef nonnull %0, ptr noundef nonnull %1, ptr noundef readonly captures(none) %2, i64 noundef %3) unnamed_addr #50 {
+define internal fastcc void @hmac_start(ptr noundef nonnull %0, ptr noundef nonnull %1, ptr noundef readonly captures(none) %2, i64 noundef %3) unnamed_addr #34 {
   %5 = alloca [64 x i8], align 16
   %6 = alloca %struct.Sha, align 8
   call void @llvm.lifetime.start.p0(ptr nonnull %5) #52
@@ -43716,23 +43722,23 @@ attributes #30 = { nofree noinline norecurse nosync nounwind memory(read, inacce
 attributes #31 = { mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite) "alloc-family"="malloc" "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
 attributes #32 = { mustprogress nounwind willreturn memory(argmem: readwrite, inaccessiblemem: readwrite) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
 attributes #33 = { mustprogress nounwind willreturn allockind("free") memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #34 = { mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #35 = { mustprogress nofree norecurse nosync nounwind willreturn memory(write, argmem: readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #36 = { nofree norecurse nosync nounwind memory(readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #37 = { inlinehint nofree norecurse nounwind memory(argmem: readwrite) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #38 = { mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #39 = { nofree noinline nounwind memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #40 = { mustprogress nocallback nofree nounwind willreturn memory(argmem: write) }
-attributes #41 = { noreturn nounwind uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #42 = { mustprogress nofree nounwind willreturn allockind("alloc,uninitialized") allocsize(0) memory(inaccessiblemem: readwrite) "alloc-family"="malloc" "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #43 = { mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #44 = { nofree "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #45 = { mustprogress nofree norecurse nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #46 = { nofree nounwind memory(read) "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #47 = { mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none) }
-attributes #48 = { mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: write) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #49 = { mustprogress nofree norecurse nosync nounwind willreturn memory(readwrite, argmem: none, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
-attributes #50 = { nofree norecurse nounwind memory(argmem: readwrite) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #34 = { nofree norecurse nounwind memory(argmem: readwrite) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #35 = { mustprogress nofree norecurse nosync nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #36 = { mustprogress nofree norecurse nosync nounwind willreturn memory(write, argmem: readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #37 = { nofree norecurse nosync nounwind memory(readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #38 = { inlinehint nofree norecurse nounwind memory(argmem: readwrite) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #39 = { mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #40 = { nofree noinline nounwind memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #41 = { mustprogress nocallback nofree nounwind willreturn memory(argmem: write) }
+attributes #42 = { noreturn nounwind uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #43 = { mustprogress nofree nounwind willreturn allockind("alloc,uninitialized") allocsize(0) memory(inaccessiblemem: readwrite) "alloc-family"="malloc" "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #44 = { mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite) "alloc-family"="malloc" "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #45 = { nofree "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #46 = { mustprogress nofree norecurse nounwind willreturn memory(read, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #47 = { nofree nounwind memory(read) "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #48 = { mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #49 = { mustprogress nofree norecurse nosync nounwind willreturn memory(argmem: write) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
+attributes #50 = { mustprogress nofree norecurse nosync nounwind willreturn memory(readwrite, argmem: none, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
 attributes #51 = { mustprogress nocallback nofree nounwind willreturn memory(read) "no-trapping-math"="true" "stack-protector-buffer-size"="8" }
 attributes #52 = { nounwind }
 attributes #53 = { mustprogress nocallback nofree nosync nounwind willreturn memory(none) }

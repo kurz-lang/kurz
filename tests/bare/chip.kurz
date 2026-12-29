@@ -1,0 +1,44 @@
+# A program without the runtime, as for a small chip or an operating system. tests/bare.sh builds it for every
+# processor, and on Linux links it with main.c and runs it.
+GREETING :: "Hello from a bare program"
+SIZE :: 16
+calls := 0
+limit := 2.5
+
+unsafe:
+    model Port:
+        data: uint8
+        ready: uint8
+        next: pointer Port
+
+    use system:
+        put_letter(letter: uint8)
+
+    say(words) =
+        letters := pointer(words)
+        i := 0
+        while letters[i] != 0: put_letter(letters[i++])
+        put_letter(10)
+
+    start(port: pointer Port, count: int32): int32 =
+        calls++
+        say(GREETING)
+        for i in 1..count:
+            while volatile_read(pointer(port, uint8) + 1) == 0: calls++
+            port.data = 64 + i
+            put_letter(port.data)
+        put_letter(10)
+        size_of(Port)
+
+    squares(n: int): int =
+        room := stack(SIZE)
+        for i in 0..<n: room[i] = i * i
+        total := 0
+        for i in 0..<n: total += room[i] % 7 + room[i] // 3
+        total
+
+    call_twice(work: pointer squares, n: int): int = work(n) + work(n)
+    both(n: int): int = call_twice(pointer(squares), n)
+    called(): int = atomic_add(pointer(stack(1), int), 1) + calls
+    halved(x: float): float = if x > limit: x / 2 else: x
+    too_large(x: int): int = x * 1000000007

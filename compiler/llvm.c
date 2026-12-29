@@ -196,12 +196,24 @@ static const struct {
     OWN(scanf), OWN(sscanf), OWN(fscanf), OWN(strcasecmp), OWN(strncasecmp), OWN(clock_gettime), OWN(gettimeofday), OWN(usleep),
 };
 
+/* The libraries of Windows, each loaded once, the first time a name is not in the ones before it */
+static void *find_in_windows(Text name) {
+    static Text libraries[] = {"ucrtbase.dll", "kernel32.dll", "shell32.dll", "ws2_32.dll"};
+    static void *loaded[4];
+    for (int i = 0; i < 4; i++) {
+        if (!loaded[i]) loaded[i] = LoadLibraryA(libraries[i]);
+        void *found = find(loaded[i], strcmp(name, "_setjmp") ? name : "__intrinsic_setjmp");
+        if (found) return found;
+    }
+    return NULL;
+}
+
 /* Takes every system function from the same library, so that they all share one output. */
 static void add_system_functions(Text code) {
-    Text libraries[] = {"ucrtbase.dll", "kernel32.dll", "shell32.dll", "ws2_32.dll"};
-    static void *loaded[4]; /* each library is loaded once, the first time a name is not in the ones before it */
     for (Text line = code; (line = strstr(line, "\ndeclare ")); line++) {
-        Text start = strchr(line, '@') + 1, end = strpbrk(start, "(\"");
+        Text start = strchr(line, '@') + 1;
+        if (!strncmp(start, "\"\\01", 4)) start += 4; /* from use system: */
+        Text end = strpbrk(start, "(\"");
         char name[256];
         if (*start == '"' || end - start >= 256 || strncmp(start, "llvm.", 5) == 0) continue;
         memcpy(name, start, end - start);
@@ -212,19 +224,22 @@ static void add_system_functions(Text code) {
             AddSymbol(name, own);
             continue;
         }
-        for (int i = 0; i < 4; i++) {
-            if (!loaded[i]) loaded[i] = LoadLibraryA(libraries[i]);
-            void *found = find(loaded[i], strcmp(name, "_setjmp") ? name : "__intrinsic_setjmp");
-            if (found) {
-                AddSymbol(name, found);
-                break;
-            }
-        }
+        void *found = find_in_windows(name);
+        if (found) AddSymbol(name, found);
     }
     for (size_t i = 0; i < sizeof added_functions / sizeof added_functions[0]; i++) AddSymbol(added_functions[i].name, added_functions[i].address);
     AddSymbol("___chkstk_ms", find(GetModuleHandleA("ntdll.dll"), "__chkstk"));
 }
 #endif
+
+/* Whether every program can use this function of the system */
+int64_t has_function(Text name) {
+#ifdef _WIN32
+    return find_in_windows(name) != NULL;
+#else
+    return dlsym(RTLD_DEFAULT, name) != NULL;
+#endif
+}
 
 /* The parts of the support code: a function ('f'), a global ('g') or a line that always stays (' ') */
 typedef struct Part {

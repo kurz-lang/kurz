@@ -1,0 +1,60 @@
+# Low-level features that work on every system
+COUNT :: 4
+
+unsafe:
+    use system:
+        strlen(words: text): int
+        c_abs(x: int32): int32 = "abs"
+        toupper(letter: int32): int32
+        qsort(items: pointer int, count: int, size: int, order: pointer smaller_first)
+        strchr(words: text, letter: int32): text
+
+    smaller_first(a: pointer int, b: pointer int): int32 = if a[0] < b[0]: -1 else if a[0] > b[0]: 1 else: 0
+    larger_first(a: pointer int, b: pointer int): int32 = smaller_first(b, a)
+
+    sorted_by(items, order: pointer smaller_first) =
+        qsort(pointer(items), items.length, size_of(int), order)
+        items
+
+    halve(x: float, up: bool): float = if up: x / 2 + 1 else: x / 2
+    say(x: int) = print("said {x}")
+
+    sum_on_stack(n) =
+        room := stack(COUNT, int32)
+        for i in 0..<COUNT: room[i] += i * n
+        total := 0
+        for i in 0..<COUNT: total += room[i]
+        total
+
+    checksum(words) =
+        letters := pointer(words)
+        hash := 2166136261
+        i := 0
+        while letters[i] != 0: hash = cut((hash ^ letters[i++]) * 16777619, uint32)
+        hash
+
+print(strlen("hello"), c_abs(-7), char(toupper("k".code())), strchr("key=value", 61))
+unsafe:
+    print(sorted_by([5, 3, 9, -1], pointer(smaller_first)))
+    print(sorted_by([5, 3, 9, -1], pointer(larger_first)))
+    f := pointer(halve)
+    print(f(5.0, true), f(5.0, false))
+    s := pointer(say)
+    s(3)
+    again := pointer(int(f), halve)
+    print(again(8.0, false), sum_on_stack(2), sum_on_stack(3), checksum("kurz"))
+    print(assembly("", "=r,0", 77))
+    print(cut(300, uint8), cut(200, int8), cut(9223372036854775807 + 1, int), cut(0.1, float32))
+    n := reserve(3, int32)
+    print(atomic_add(n, 5), atomic_add(n, -2), atomic_read(n), atomic_swap(n, 40), n[0])
+    print(atomic_replace(n, 40, 41), atomic_replace(n, 40, 42), n[0])
+    atomic_write(n + 1, 8)
+    volatile_write(n + 2, 9)
+    print(n[1], volatile_read(n + 2))
+    free(n)
+    b := reserve(2, uint64)
+    b[0] = 9223372036854775807
+    print(b[0])
+    pointer(b, uint8)[8 + 7] = 255
+    print(try: b[1] catch: -1)
+    free(b)

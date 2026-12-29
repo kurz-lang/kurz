@@ -2139,6 +2139,7 @@ void *rt_reserve(int64_t count, int64_t size, int line) {
 }
 
 void rt_free(void *memory) { free(memory); }
+void rt_clear(void *memory, int64_t size) { memset(memory, 0, (size_t)size); }
 void rt_move(void *to, const void *from, int64_t size) { memmove(to, from, (size_t)size); }
 
 /* An empty list can be made before the type of its items is known. */

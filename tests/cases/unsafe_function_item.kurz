@@ -1,0 +1,4 @@
+unsafe:
+    f(x: int): int = x
+    p := pointer(f)
+    print(p[0])

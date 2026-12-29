@@ -1,0 +1,3 @@
+unsafe_function_item.kurz, line 4: "f" is a function; a pointer to one can only be called or passed on
+    print(p[0])
+exit 1

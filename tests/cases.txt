@@ -293,3 +293,7 @@ unsafe_c
 unsafe_outside
 unsafe_too_large
 unsafe_text
+unsafe_system
+unsafe_no_result
+unsafe_atomic
+unsafe_function_item

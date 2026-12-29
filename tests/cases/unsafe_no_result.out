@@ -1,0 +1,3 @@
+unsafe_no_result.kurz, line 2: "f" is used by its address, so write the type of what it gives back: f(...): int =
+    f(x: int) = x + 1
+exit 1

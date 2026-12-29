@@ -6,5 +6,6 @@
 *.sh text eol=lf
 /bin/* binary
 /tests/web/*.out text eol=lf
+/tests/bare/*.out text eol=lf
 /compiler/support/*.ll text eol=lf -diff
 /tests/programs/*.out text eol=lf
