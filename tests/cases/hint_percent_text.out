@@ -1,0 +1,3 @@
+hint_percent_text.kurz, line 1: "%" is only for numbers; values go straight into a text: "{name} has {points:.2f}"
+    print("%d" % 3)
+exit 1

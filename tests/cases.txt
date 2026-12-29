@@ -307,3 +307,12 @@ unsafe_text_in_own_model
 unsafe_show_vector
 unsafe_compare_vector
 unsafe_vectors_and_models
+large_decimals
+too_large_decimal
+hint_underscore
+hint_binary
+hint_test_equal
+hint_switch
+hint_percent_text
+hint_assert
+hint_not_equal

@@ -267,6 +267,8 @@ LINE_HINTS := {
     from = "write use \"file.kurz\", or use and a package name; dates, JSON, tables and the web need no use"
     lambda = "small functions are written x => x * 2"
     except = "Kurz writes catch: try: ... catch problem: ..."
+    switch = "write match x: and below it a line such as 1: print(\"one\") for each case"
+    assert = "write check(x == 1)"
 }
 NAME_HINTS := {
     None = "Kurz writes nothing"
@@ -374,6 +376,7 @@ CHARACTER_HINTS := {
     "&" = "write and"
     "|" = "write or"
     "!" = "write not, or != for \"is not equal\""
+    "?" = "to choose between two values, write: if test: a else: b; for a map without this key, write map.get(key, other)"
 }
 
 # "; " and what Kurz writes instead of word, or ""
@@ -489,6 +492,8 @@ next_after(chars: [text], start) =
     while char_at(chars, i) == " ": i++
     char_at(chars, i)
 
+LARGEST_DECIMAL := 179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0
+
 symbol_at(chars: [text], i) =
     three := chars[i..i + 2].join("")
     if three in ["..<", "//=", "<<=", ">>="]: return three
@@ -559,7 +564,19 @@ tokenize(text, first_line, inside) =
                 kind = "decimal"
                 i += 1
                 while is_digit(char_at(chars, i)): i += 1
-            tokens.add(Token(kind, chars[start..<i].join(""), line))
+            number := chars[start..<i].join("")
+            # 6.02e23 and 1e-9: always a decimal number
+            digits_at := i + (if char_at(chars, i + 1) in ["+", "-"]: 2 else: 1)
+            if char_at(chars, i) in ["e", "E"] and is_digit(char_at(chars, digits_at)):
+                exponent := i + 1
+                i = digits_at
+                while is_digit(char_at(chars, i)): i += 1
+                number = "{number}{if kind == "number": ".0" else: ""}e{chars[exponent..<i].join("")}"
+                kind = "decimal"
+                if i - digits_at > 5 or float(number) > LARGEST_DECIMAL: mistake(line, "{number} is too large; the largest decimal number is about 1.8e308")
+            if char_at(chars, i) == "_" and is_digit(char_at(chars, i + 1)): mistake(line, "a number has no _ in it: write 1000000, not 1_000_000")
+            if number == "0" and char_at(chars, i) in ["b", "o"] and is_digit(char_at(chars, i + 1)): mistake(line, "numbers are written in tens, such as 10, or with 0x in sixteens, such as 0xFF")
+            tokens.add(Token(kind, number, line))
         else if is_letter(c):
             start := i
             while is_letter(char_at(chars, i)) or is_digit(char_at(chars, i)): i += 1
@@ -570,6 +587,7 @@ tokenize(text, first_line, inside) =
             tokens.add(Token(if is_keyword: "symbol" else: "name", word, line))
         else:
             symbol := symbol_at(chars, i)
+            if c == "<" and char_at(chars, i + 1) == ">": mistake(line, "write != instead of <>")
             if c == "*" and char_at(chars, i + 1) == "*": mistake(line, "write power(x, y) instead of x ** y")
             if (c == "=" or c == "!") and char_at(chars, i + 1) == "=" and char_at(chars, i + 2) == "=":
                 mistake(line, "write {c}= instead of {c}==; Kurz compares values with == and != only")
@@ -835,7 +853,8 @@ model Parser:
 
     # For what other languages, such as Python, write in such places
     expect_hint(where, symbol) =
-        if at("if"): "; to choose between two values, write: if test: a else: b"
+        if at("=") and symbol == ":": "; to compare, write =="
+        else if at("if"): "; to choose between two values, write: if test: a else: b"
         else if at("\{") and symbol == ":": "; a block starts with : and its lines are indented, without \{ }"
         else if at("for"): "; to make a list from another, write items.map(x => x * 2) or items.where(x => x > 1)"
         else if at(":") and where == "to close the position": "; for a part, write items[1..<3]"
@@ -1473,7 +1492,7 @@ model Parser:
 
     statement() =
         line := now().line
-        if at_kind("name") and now().value in LINE_HINTS and (tokens[i + 1].kind == "name" or now().value == "except"):
+        if at_kind("name") and now().value in LINE_HINTS and (tokens[i + 1].kind == "name" or now().value == "except" or now().value in ["switch", "assert"] and tokens[i + 1].kind in ["number", "decimal", "text"]):
             mistake(line, "Kurz has no {now().value}{hint_for(LINE_HINTS, now().value)}")
         if at("//"): mistake(line, "a comment starts with #")
         joins = at("if") or at("try")
@@ -6829,6 +6848,7 @@ model Compiler:
 
     number(value: Value, at, what) =
         if not (value.type in ["int", "float", UNKNOWN]):
+            if value.type == "text" and what == "\"%\"": mistake(at, "\"%\" is only for numbers; values go straight into a text: \"\{name} has \{points:.2f}\"")
             turned := if value.type == "text" and swapped != "": ". In a loop over a list the position comes first: for {swapped}" else: ""
             mistake(at, "{what} needs a number, not {a(value.type)}{turned}")
 
@@ -7553,7 +7573,7 @@ source_lines(source: text): [SourceLine] =
                 i = if starts_long_text(chars, i): after_long_text(chars, i, 1) else: after_text(chars, i, 1)
             elif is_letter(c) or is_digit(c):
                 kind = if is_digit(c): "value" else: "word"
-                while is_letter(char_at(chars, i)) or is_digit(char_at(chars, i)) or (kind == "value" and char_at(chars, i) == "." and is_digit(char_at(chars, i + 1))): i++
+                while is_letter(char_at(chars, i)) or is_digit(char_at(chars, i)) or (kind == "value" and char_at(chars, i) == "." and is_digit(char_at(chars, i + 1))) or kind == "value" and is_power(chars, from, i): i++
                 if chars[from..<i].join("") in KEYWORDS: kind = "keyword"
             else:
                 symbol := symbol_at(chars, i)
@@ -7589,6 +7609,9 @@ needs_space(before: [Piece], piece: Piece): bool =
     if last.kind == "keyword" and a not in ["fail", "use"]: return true
     if b in ["(", "[", "\{"] and piece.kind == "sign": return piece.spaced
     true
+
+# Whether the sign at i belongs to a number such as 1.5e-7. In 0x1e-7 it does not.
+is_power(chars: [text], start, i) = char_at(chars, i) in ["+", "-"] and chars[i - 1] in ["e", "E"] and is_digit(chars[i - 2]) and is_digit(char_at(chars, i + 1)) and char_at(chars, start + 1) not in ["x", "X"]
 
 formatted(source: text): text =
     lines := source_lines(source)

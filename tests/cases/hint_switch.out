@@ -1,0 +1,3 @@
+hint_switch.kurz, line 2: Kurz has no switch; write match x: and below it a line such as 1: print("one") for each case
+    switch x:
+exit 1

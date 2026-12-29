@@ -1,0 +1,3 @@
+too_large_decimal.kurz, line 1: 1.0e400 is too large; the largest decimal number is about 1.8e308
+    print(1e400)
+exit 1
