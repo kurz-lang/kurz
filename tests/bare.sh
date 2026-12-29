@@ -38,7 +38,7 @@ interrupts() {
     if command -v $3 > /dev/null; then
         machine="-M virt -cpu cortex-a57"
         [ $kind = arm32 ] && machine="-M lm3s6965evb"
-        answer=$(timeout 60 $3 $machine -display none -monitor none -serial stdio -semihosting -kernel cache/interrupts-$kind)
+        answer=$(timeout 60 $3 $machine -nic none -display none -monitor none -serial stdio -semihosting -kernel cache/interrupts-$kind)
         [ "$answer" = Y ] || { echo "interrupts on $kind give: $answer"; exit 1; }
         echo "Interrupts work in an emulated $kind computer"
     elif [ "$NEEDS_QEMU" = 1 ]; then
