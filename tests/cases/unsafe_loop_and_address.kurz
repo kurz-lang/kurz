@@ -1,0 +1,14 @@
+# A pointer changes the variables that a loop uses
+unsafe:
+    walk(items) =
+        at := 0
+        step := 3
+        total := 0
+        place := address_of(at)
+        size := address_of(step)
+        for i in 0..<5:
+            total += items[at] * step
+            place[0] = i + 1
+            size[0] = step * 4000000000 // 3999999999 + i
+        "{total} {at} {step}"
+    print(walk([10, 20, 30, 40, 50, 60]))

@@ -2212,6 +2212,7 @@ model Value:
     over: int = 0
     bottom: text = ""                              # and one that this plus "under" is never below
     under: int = 0
+    is_guess: bool = false                         # whether least and most come from a check before the loop, see QuickLoop
 
 whole(number) = Value("int", "{number}")
 
@@ -2333,11 +2334,23 @@ model QuickList:
     items: text = ""                               # where its items are, if they stay there
     needs: {text: int} = {}                        # what the length must be above: these values plus a number
 
+# A number from outside a loop is small if it is from -SMALL to SMALL
+SMALL :: 2147483647
+
 # See quicken
 model QuickLoop:
     label: text
     lines: [text]
     facts: {text: Value}
+    expects_small: bool = false                    # whether to check before the loop that the numbers it uses are small
+    any_size: bool = false                         # whether lists of whole numbers can have large ones, with items of 64 bits
+    suffix: text = "quick"                         # of the names in this version
+    needs_short: bool = false                      # whether a list of whole numbers must have items of 32 bits
+    now: {text: Value} = {}                        # what is known about the variables at this line
+    later: {text: {text: Value}} = {}            # the same at the labels that a line before this one can jump to
+    outside: {text: Value} = {}                    # the numbers from before the loop that are checked to be small
+    sums: {text: [text]} = {}                      # numbers to work out before the loop: a sign and two numbers
+    wanted: {text: bool} = {}                      # the registers and variables whose size a check depends on
     defined: {text: text} = {}                     # by register: what it is
     stored: {text: bool} = {}                      # the variables that change
     changed: {text: bool} = {}                     # the lists that can get other room for their items
@@ -2351,7 +2364,7 @@ model QuickLoop:
 
     fresh() =
         count += 1
-        "%q{label}.{count}"
+        "%{suffix[0]}{label}.{count}"
 
     guard(code) =
         register := fresh()
@@ -2359,9 +2372,12 @@ model QuickLoop:
         register
 
     must(test) =
-        next := "ok{label}.{guards.length}"
+        next := "{suffix[0]}ok{label}.{guards.length}"
         guards.add("    br i1 {test}, label %{next}, label %{label}")
         guards.add("{next}:")
+
+    # How many checks there are before the loop
+    tests() = guards.count(it.starts_with("    br i1 "))
 
     # The name and the inputs in a line such as %t5 = call i64 @"rt_at"(ptr %t4, i64 %t3, i32 7)
     name_in(line) = if line.has("call "): line.after("@").before("(").replace("\"", "") else: ""
@@ -2393,7 +2409,236 @@ model QuickLoop:
         fact := fact_of(code)
         least_of(fact) >= -2147483648 and most_of(fact) <= 2147483647
 
-    fact_of(code) = facts.get(code, Value("int", code))
+    fact_of(code): Value =
+        if expects_small and code in wanted and code not in defined and not is_written(code): return small_outside(code)
+        facts.get(code, Value("int", code))
+
+    # Finds the numbers that a check, a division or a place in a list depends on. Only their size matters, and not that of
+    # an address in memory, for example.
+    find_wanted() =
+        for j in lines.length - 1..0 by -1:
+            line := lines[j]
+            called := name_in(line)
+            if line.starts_with("    store i64 "):
+                if line.after(", ptr ") in wanted: wanted[line.after("i64 ").before(",")] = true
+            else if called in ["rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_shift_left"] or called.has(".with.overflow."):
+                for given in inputs(line)[..1]: wanted[given] = true
+            else if called.starts_with("rt_at") or called.starts_with("rt_get") or called.starts_with("rt_put") or called.starts_with("rt_set"): wanted[inputs(line)[1]] = true
+            else if line.has(" = icmp ugt i64 "):
+                sum := defined.get(line.after("i64 ").before(","), "")
+                if is_limit(sum, line.after(", ")): wanted[sum.after("i64 ").before(",")] = true
+            else if line.has(" = "):
+                register := line.before(" = ").trim()
+                rest := defined[register]
+                is_division := rest.starts_with("srem ") or rest.starts_with("sdiv ") or rest.starts_with("urem ") or rest.starts_with("udiv ")
+                if register not in wanted and not is_division: continue
+                if rest.starts_with("load i64, ptr "): wanted[rest.after(", ptr ")] = true
+                else if rest.starts_with("select ") and rest.has(", i64 "):
+                    for part in rest.split(", i64 ")[1..]: wanted[part] = true
+                else if rest.has(" i64 ") and not rest.has("("):
+                    wanted[rest.after(" i64 ").before(",")] = true
+                    wanted[rest.after(", ")] = true
+
+    # Whether sum is v + most, and limit is most * 2: the check whether v is too large for a product
+    is_limit(sum, limit) = sum.starts_with("add i64 ") and limit.is_digit() and limit.length <= 19 and sum.ends_with(", {int(limit) // 2}")
+
+    # Whether something else than a line with its name can change this variable
+    is_open(place) = ADDRESSED.length > 0 and ADDRESSED.keys().any(place.ends_with("_{it}\""))
+
+    # Where this line starts, the variables hold what they held at every line that can jump to it
+    start_label(name) =
+        now = later.get(name, {}).copy()
+
+    jumps_to(name) =
+        if name not in later:
+            later[name] = now.copy()
+            return
+        both: {text: Value} = {}
+        for place, a in later[name]:
+            if place not in now: continue
+            b := now[place]
+            value := Value("int", "", min(least_of(a), least_of(b)), max(most_of(a), most_of(b)))
+            value.is_guess = a.is_guess or b.is_guess
+            if a.top == b.top:
+                value.top = a.top
+                value.over = max(a.over, b.over)
+            if a.bottom == b.bottom:
+                value.bottom = a.bottom
+                value.under = min(a.under, b.under)
+            both[place] = value
+        later[name] = both
+
+    # A number from before the loop, which is checked to be small if that is not known
+    small_outside(code): Value =
+        if is_written(code): return Value("int", code, int(code), int(code), top = code, bottom = code)
+        if code in outside: return outside[code]
+        fact := facts.get(code, Value("int", code))
+        value := Value("int", code, max(least_of(fact), -SMALL), min(most_of(fact), SMALL), top = code, bottom = code)
+        if least_of(fact) < -SMALL or most_of(fact) > SMALL:
+            must(guard("icmp ult i64 {guard("add i64 {code}, {SMALL}")}, {SMALL * 2 + 1}"))
+            value.is_guess = true
+        outside[code] = value
+        value
+
+    # The name for a number that is only worked out before the loop if it is needed
+    sum_of(sign, a, b) =
+        if a == "" or b == "": return ""
+        if b == "0" and sign != "mul": return a
+        name := "${sign} {a} {b}"
+        sums[name] = [sign, a, b]
+        name
+
+    worked_out(name): text =
+        if name not in sums: return name
+        if name not in numbers: numbers[name] = guard("{sums[name][0]} i64 {worked_out(sums[name][1])}, {worked_out(sums[name][2])}")
+        numbers[name]
+
+    is_factor(code) = is_written(code) and int(code) in 1..1048576
+
+    # What is known about a + b, a - b or a * b, or unknown() if it may be too large
+    after(operator, a: Value, b: Value): Value =
+        result := range_after(operator, a, b)
+        if result.type != "int" or not is_known(result.least, result.most): return unknown()
+        result.is_guess = a.is_guess or b.is_guess
+        if abs(a.over) > SMALL or abs(b.over) > SMALL or abs(a.under) > SMALL or abs(b.under) > SMALL: return result
+        a_top := if is_written(a.code): a.code else: a.top
+        a_bottom := if is_written(a.code): a.code else: a.bottom
+        b_top := if is_written(b.code): b.code else: b.top
+        b_bottom := if is_written(b.code): b.code else: b.bottom
+        if operator == "+":
+            result.top = sum_of("add", a_top, b_top)
+            result.bottom = sum_of("add", a_bottom, b_bottom)
+            result.over = a.over + b.over
+            result.under = a.under + b.under
+        else if operator == "-":
+            result.top = sum_of("sub", a_top, b_bottom)
+            result.bottom = sum_of("sub", a_bottom, b_top)
+            result.over = a.over - b.under
+            result.under = a.under - b.over
+        else if is_factor(b.code):
+            result.top = sum_of("mul", a_top, b.code)
+            result.bottom = sum_of("mul", a_bottom, b.code)
+            result.over = a.over * int(b.code)
+            result.under = a.under * int(b.code)
+        else if is_factor(a.code): return after("*", b, a)
+        result
+
+    # What is known about the number that this calculation gives
+    size_of(register): Value =
+        rest := defined[register]
+        known := fact_of(register)
+        if rest.starts_with("load i64, ptr "):
+            place := rest.after(", ptr ")
+            if place in now: return now[place]
+            if is_open(place) or place in defined: return known
+            if place not in stored:
+                if register not in wanted: return known
+                value := small_outside(guard_once(rest))
+                if least_of(known) > least_of(value): value.least = least_of(known)
+                if most_of(known) < most_of(value): value.most = most_of(known)
+                return value
+            # The counter of the loop
+            if known.top == "" or known.bottom == "" or known.top in defined or known.bottom in defined: return known
+            last := small_outside(known.top)
+            first := small_outside(known.bottom)
+            value := Value("int", register, least_of(first) + known.under, most_of(last) + known.over, top = known.top, over = known.over, bottom = known.bottom, under = known.under)
+            value.is_guess = first.is_guess or last.is_guess
+            return value
+        operator := rest.before(" ")
+        if operator in ["zext", "sext"]:
+            bits := {i1 = 1, i8 = 8, i16 = 16, i32 = 32}.get(rest.after(" ").before(" "), 0)
+            if bits == 0 or not rest.ends_with(" to i64"): return known
+            if operator == "zext": return Value("int", register, 0, (1 << bits) - 1)
+            return Value("int", register, -(1 << bits - 1), (1 << bits - 1) - 1)
+        if operator == "select" and rest.has(", i64 "):
+            parts := rest.split(", i64 ")
+            if parts.length != 3: return known
+            a := fact_of(parts[1])
+            b := fact_of(parts[2])
+            value := Value("int", register, min(least_of(a), least_of(b)), max(most_of(a), most_of(b)))
+            value.is_guess = a.is_guess or b.is_guess
+            return tighter(value, known)
+        if operator not in ["add", "sub", "mul", "and", "or", "xor", "ashr", "shl", "urem", "udiv", "srem", "sdiv"] or not rest.has(" i64 "): return known
+        a := fact_of(rest.after(" i64 ").before(","))
+        b := fact_of(rest.after(", "))
+        a_least := least_of(a)
+        a_most := most_of(a)
+        b_least := least_of(b)
+        b_most := most_of(b)
+        value := unknown()
+        if operator in ["add", "sub", "mul"]:
+            value = after({add = "+", sub = "-", mul = "*"}[operator], a, b)
+            if value.type != "int": return known
+        else:
+            value = Value("int", register, is_guess = a.is_guess or b.is_guess)
+            if operator == "and":
+                if a_least < 0 and b_least < 0: return known
+                value.least = 0
+                value.most = if a_least < 0: b_most else: if b_least < 0: a_most else: min(a_most, b_most)
+                if value.most == b_most and not b.is_guess or value.most == a_most and not a.is_guess: value.is_guess = false
+            else if operator in ["or", "xor"]:
+                if a_least < 0 or b_least < 0 or max(a_most, b_most) > WIDE: return known
+                value.least = 0
+                value.most = 1
+                while value.most < max(a_most, b_most): value.most = value.most * 2 + 1
+            else if operator in ["ashr", "shl"]:
+                if not is_written(b.code) or not (int(b.code) in 0..62): return known
+                if operator == "shl" and (a_least < -(WIDE >> int(b.code)) or a_most > WIDE >> int(b.code)): return known
+                value.least = if operator == "shl": a_least << int(b.code) else: a_least >> int(b.code)
+                value.most = if operator == "shl": a_most << int(b.code) else: a_most >> int(b.code)
+            else if b_least < 1: return known
+            else if operator in ["urem", "srem"]:
+                if operator == "urem" and a_least < 0: return known
+                value.least = if a_least < 0: max(a_least, 1 - b_most) else: 0
+                value.most = max(0, min(a_most, b_most - 1))
+                if b.is_guess == false and value.most == b_most - 1 and a_least >= 0: value.is_guess = false
+            else:
+                if operator == "udiv" and a_least < 0: return known
+                value.least = if a_least < 0: a_least // b_least else: 0
+                value.most = max(0, a_most // b_least)
+        value.code = register
+        tighter(value, known)
+
+    # value, or what the whole program told about it if that says more
+    tighter(value: Value, known: Value) =
+        if least_of(known) >= least_of(value) and most_of(known) <= most_of(value):
+            value.least = least_of(known)
+            value.most = most_of(known)
+            value.is_guess = false
+        value
+
+    # The same line before the loop, once
+    guard_once(code) =
+        if code not in numbers: numbers[code] = guard(code)
+        numbers[code]
+
+    # a // b or a % b that round down, or false if b may be below 1
+    divide(register, operator, a_code, b_code, new: [text]) =
+        a := fact_of(a_code)
+        b := fact_of(b_code)
+        if least_of(b) < 1:
+            if b.bottom == "" or b.bottom in defined or most_of(b) < 1: return false
+            must(guard("icmp sge i64 {worked_out(b.bottom)}, {1 - b.under}"))
+            b.least = 1
+            facts[b_code] = b
+        if not is_known(least_of(a), most_of(a)): return false
+        if least_of(a) >= 0: new.add("    {register} = {if operator == "//": "udiv" else: "urem"} i64 {a_code}, {b_code}")
+        else:
+            rest := fresh()
+            below := fresh()
+            other := fresh()
+            new.add("    {rest} = srem i64 {a_code}, {b_code}")
+            new.add("    {below} = ashr i64 {rest}, 63")
+            if operator == "%":
+                new.add("    {other} = and i64 {below}, {b_code}")
+                new.add("    {register} = add i64 {rest}, {other}")
+            else:
+                new.add("    {other} = sdiv i64 {a_code}, {b_code}")
+                new.add("    {register} = add i64 {other}, {below}")
+        result := Value("int", register, 0, most_of(b) - 1, is_guess = b.is_guess)
+        if operator == "//": result = Value("int", register, if least_of(a) < 0: least_of(a) else: 0, max(0, most_of(a)), is_guess = a.is_guess)
+        facts[register] = result
+        true
 
     # Says which list this is, or "" if it is not certain that it is the same one the whole time
     list_key(code): text =
@@ -2401,7 +2646,7 @@ model QuickLoop:
         rest := defined[code]
         if rest.starts_with("load ptr, ptr "):
             place := rest.after(", ptr ")
-            return if place in stored or place in defined: "" else: "in {place}"
+            return if place in stored or place in defined or is_open(place): "" else: "in {place}"
         if not rest.starts_with("inttoptr i64 "): return ""
         item := defined.get(rest.after("i64 ").before(" to "), "")
         if changes_rows or not item.starts_with("call i64 @\"rt_at\"("): return ""
@@ -2415,7 +2660,7 @@ model QuickLoop:
         rest := defined[code]
         if rest.starts_with("load i64, ptr "):
             place := rest.after(", ptr ")
-            return if place in stored or place in defined: "" else: "in {place}"
+            return if place in stored or place in defined or is_open(place): "" else: "in {place}"
         if not (rest.starts_with("add nsw i64 ") or rest.starts_with("sub nsw i64 ")): return ""
         a := number_key(rest.after("i64 ").before(","))
         b := number_key(rest.after(", "))
@@ -2452,12 +2697,13 @@ model QuickLoop:
     # Whether the place can be checked before the loop, and what the length must be above
     is_bounded(code, list_code) =
         fact := fact_of(code)
+        is_plain := most_of(fact) < 4294967296 and not fact.is_guess
         has_low := least_of(fact) >= 0 or fact.bottom != "" and fact.bottom not in defined
-        has_high := most_of(fact) < 4294967296 or fact.top != "" and fact.top not in defined
+        has_high := is_plain or fact.top != "" and fact.top not in defined
         if not has_low or not has_high: return false
         list := list_before(list_code)
-        if least_of(fact) < 0: must(guard("icmp sge i64 {fact.bottom}, {-fact.under}"))
-        from := if most_of(fact) < 4294967296: "" else: fact.top
+        if least_of(fact) < 0: must(guard("icmp sge i64 {worked_out(fact.bottom)}, {-fact.under}"))
+        from := if is_plain: "" else: worked_out(fact.top)
         over := if from == "": most_of(fact) else: fact.over
         list.needs[from] = max(list.needs.get(from, over), over)
         true
@@ -2466,7 +2712,9 @@ model QuickLoop:
         new: [text] = []
         facts = facts.copy()
         whole_lists: {text: bool} = {}             # lists of whole numbers that must have items of 32 bits
+        if expects_small: find_wanted()
         for line in lines:
+            if expects_small and sized(line, new): continue
             called_name := name_in(line)
             kind := if called_name.has("_int"): "int" else: if called_name.has("_decimal"): "decimal" else: if called_name.has("_bool"): "bool" else: if called_name.has("_text"): "text" else: ""
             is_get := called_name.starts_with("rt_at") or called_name.starts_with("rt_get") or called_name.starts_with("rt_item")
@@ -2477,7 +2725,7 @@ model QuickLoop:
                 key := list_key(given[0])
                 if key != "" and (called_name.starts_with("rt_item") or is_bounded(given[1], given[0])):
                     list := list_before(given[0])
-                    if list.items == "" or kind == "text":      # only the check is left out
+                    if list.items == "" or kind == "text" or kind == "int" and any_size:      # only the check is left out
                         if called_name.starts_with("rt_item"): new.add(line)
                         else if is_get: new.add("    {register} = call i64 @\"{for_items("rt_item", {"" = "", "int" = "int", "decimal" = "float", "bool" = "bool", "text" = "text"}[kind])}\"(ptr {list.code}, i64 {given[1]})")
                         else: new.add("    call void @\"rt_drop{if kind == "": "" else: "_{kind}"}\"(ptr {list.code}, i64 {given[1]}, i64 {given[2]})")
@@ -2528,11 +2776,109 @@ model QuickLoop:
         for key, list in lists:
             for from, over in list.needs:
                 must(if from == "": guard("icmp ugt i64 {list.length}, {over}") else: guard("icmp sgt i64 {list.length}, {if over == 0: from else: guard("add i64 {from}, {over}")}"))
+            if key in whole_lists: needs_short = true
             if key in whole_lists: must(guard("icmp eq i64 {guard("call i64 @\"rt_kind\"(ptr {list.code})")}, 2"))
             if list.items != "":
                 for other in changed.keys(): must(guard("icmp ne ptr {list.code}, {found(other)}"))
-        guards.add("    br label %{label}.quick")
+        if expects_small: new = short_divisions(new)
+        guards.add("    br label %{label}.{suffix}")
         new.map(quick_name(it))
+
+    # Follows the sizes of the numbers through this line. Gives whether the line is done: written to new without its check
+    sized(line, new: [text]): bool =
+        if line.ends_with(":"):
+            if line != lines[0]: start_label(line[..-2])
+            return false
+        if line.starts_with("    br "):
+            for part in line.split("label %")[1..]: jumps_to(part.before(","))
+            return false
+        if line.starts_with("    store "):
+            place := line.after(", ptr ")
+            if line.starts_with("    store i64 ") and not is_open(place) and place not in defined: now[place] = fact_of(line.after("i64 ").before(","))
+            return false
+        if not line.has(" = "): return false
+        register := line.before(" = ").trim()
+        rest := defined[register]
+        # A check whether v is too large for v * 3: v + most, and then whether that is above most * 2
+        if rest.starts_with("icmp ugt i64 "):
+            sum := defined.get(rest.after("i64 ").before(","), "")
+            if is_limit(sum, rest.after(", ")):
+                most := int(rest.after(", ")) // 2
+                value := fact_of(sum.after("i64 ").before(","))
+                if least_of(value) >= -most and most_of(value) <= most:
+                    new.add("    {register} = icmp ne i64 0, 0")
+                    gains += 1
+                    return true
+            return false
+        # a * b, and whether it is too large
+        if rest.starts_with("extractvalue \{i64, i1\} "):
+            both := defined.get(rest.after("\} ").before(","), "")
+            if not both.has(".with.overflow.i64("): return false
+            given := both.after("(").before(")").split(", ").map(it.after(" "))
+            sign := both.after("@llvm.s").before(".")
+            result := after({add = "+", sub = "-", mul = "*"}[sign], fact_of(given[0]), fact_of(given[1]))
+            if result.type != "int": return false
+            if rest.ends_with(", 1"): new.add("    {register} = icmp ne i64 0, 0")
+            else:
+                new.add("    {register} = {sign} nsw i64 {given[0]}, {given[1]}")
+                result.code = register
+                facts[register] = result
+                gains += 1
+            return true
+        called := name_in(line)
+        if called in ["rt_add", "rt_sub", "rt_mul"]:
+            given := inputs(line)
+            result := after({rt_add = "+", rt_sub = "-", rt_mul = "*"}[called], fact_of(given[0]), fact_of(given[1]))
+            if result.type != "int": return false
+            new.add("    {register} = {called.after("rt_")} nsw i64 {given[0]}, {given[1]}")
+            result.code = register
+            facts[register] = result
+            gains += 1
+            return true
+        if called == "rt_shift_left":
+            given := inputs(line)
+            if not is_written(given[1]) or not (int(given[1]) in 0..40): return false
+            result := after("*", fact_of(given[0]), whole(1 << int(given[1])))
+            if result.type != "int": return false
+            new.add("    {register} = shl i64 {given[0]}, {given[1]}")
+            result.code = register
+            facts[register] = result
+            gains += 1
+            return true
+        if called in ["rt_floordiv", "rt_mod"]:
+            given := inputs(line)
+            if not divide(register, if called == "rt_mod": "%" else: "//", given[0], given[1], new): return false
+            gains += 2
+            return true
+        if called == "":
+            fact := size_of(register)
+            if fact.type == "int" and is_known(least_of(fact), most_of(fact)): facts[register] = fact
+        false
+
+    # Division of numbers of at most 32 bits takes a third of the time
+    short_divisions(new: [text]) =
+        short: [text] = []
+        for line in new:
+            operator := line.after(" = ").before(" i64 ")
+            if operator not in ["udiv", "urem", "sdiv", "srem"]:
+                short.add(line)
+                continue
+            a := line.after(" i64 ").before(",")
+            b := line.after(", ")
+            low := least_of(fact_of(a))
+            high := most_of(fact_of(a))
+            is_plain := low >= 0 and high <= 4294967295
+            if least_of(fact_of(b)) < 1 or most_of(fact_of(b)) > (if is_plain: 4294967295 else: SMALL) or not is_plain and (low < -SMALL or high > SMALL):
+                short.add(line)
+                continue
+            a_short := fresh()
+            b_short := fresh()
+            result := fresh()
+            short.add("    {a_short} = trunc i64 {a} to i32")
+            short.add("    {b_short} = trunc i64 {b} to i32")
+            short.add("    {result} = {if is_plain: "u" else: "s"}{operator[1..]} i32 {a_short}, {b_short}")
+            short.add("    {line.before(" = ").trim()} = {if is_plain: "zext" else: "sext"} i32 {result} to i64")
+        short
 
     # The list with this key, for the ones that change
     found(key) =
@@ -2552,7 +2898,7 @@ model QuickLoop:
 
     # The line with new names for its registers and labels, as the first version has them too
     quick_name(line) =
-        if line.ends_with(":"): return "{line[..-2]}.quick:"
+        if line.ends_with(":"): return "{line[..-2]}.{suffix}:"
         new := ""
         rest := line
         while rest.has("%"):
@@ -2561,7 +2907,7 @@ model QuickLoop:
             while end < rest.length and rest[end] not in " ,)": end++
             word := rest[start..<end]
             new += rest[..<end]
-            if word in defined or word.starts_with("%q{label}.") and not guards.any(it.starts_with("    {word} = ")) or lines.any(it == "{word[1..]}:"): new += ".quick"
+            if word in defined or word.starts_with("%{suffix[0]}{label}.") and not guards.any(it.starts_with("    {word} = ")) or lines.any(it == "{word[1..]}:"): new += ".{suffix}"
             rest = rest[end..]
         new + rest
 
@@ -3980,6 +4326,24 @@ model Compiler:
         loop := QuickLoop(name, scope.lines[start..], FACTS)
         if not loop.can_be_quick(): return
         quick := loop.quick_lines(last)
+        # And once more, when the numbers from outside are small, which leaves out most checks for numbers that are too large
+        other := QuickLoop(name, scope.lines[start..], FACTS, expects_small = true)
+        if other.can_be_quick():
+            other_quick := other.quick_lines(last)
+            # Many loops are short, so it must leave out more checks than it makes before the loop
+            if other_quick and other.gains - loop.gains > other.tests() - loop.tests():
+                loop = other
+                quick = other_quick
+                # A list with a large number in it goes on to a third version, which only knows less about its items
+                if loop.needs_short:
+                    wide := QuickLoop(name, scope.lines[start..], FACTS, expects_small = true, any_size = true, suffix = "wide")
+                    if wide.can_be_quick():
+                        wide_quick := wide.quick_lines(last)
+                        if wide_quick and wide.gains > 2:
+                            for j, code in loop.guards: if code.ends_with("label %{name}"): loop.guards[j] = "{code}.instead"
+                            loop.guards.add("{name}.instead:")
+                            loop.guards.add_all(wide.guards)
+                            quick.add_all(wide_quick)
         if not quick: return
         scope.lines.remove_at(start - 1)
         for j, code in loop.guards: scope.lines.insert(start - 1 + j, code)

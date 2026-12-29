@@ -316,3 +316,5 @@ hint_switch
 hint_percent_text
 hint_assert
 hint_not_equal
+loops_near_the_limits
+unsafe_loop_and_address

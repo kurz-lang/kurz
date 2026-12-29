@@ -1,0 +1,45 @@
+# Loops that check before they start that the numbers from outside are small; the results must not depend on that
+shifted(items, width, row, left) =
+    total := 0
+    for column in 0..<4:
+        color := items[row * width + left + column]
+        solid := color >> 24
+        total += (color & 255) * solid + (256 - solid) * width
+    total
+
+divided(top, height, size) =
+    total := 0
+    for row in top..top + 5:
+        texture := (2 * row - size + height) * 64 // (2 * height)
+        total += texture * 3 + (row * size - 7) % height
+    total
+
+filled(count, start, step) =
+    out := [0] * 12
+    for i in 0..<count:
+        value := (i * step + start) * 5 - step
+        out[i * 2 + start] = value + start * step
+    out
+
+show(work) =
+    print(try: text(work()) catch problem: problem)
+
+small := (0..<40).map(it * 1000003 % 300)
+large := (0..<40).map(it * 1000003 % 4294967296)
+for items in [small, large]:
+    show(() => shifted(items, 8, 2, 3))
+    show(() => shifted(items, 8, 4, 5))
+    show(() => shifted(items, 8, 0, -3))
+    show(() => shifted(items, 4294967296, 0, 1))
+    show(() => shifted(items, 4611686018427387904, 1, 1))
+    show(() => shifted(items, 9223372036854775807, 0, 0))
+for height in [7, 1, 0, -3, 2147483647, 2147483648, 4611686018427387904]:
+    show(() => divided(0, height, 200))
+show(() => divided(2147483645, 5, 3))
+show(() => divided(9223372036854775800, 5, 3))
+show(() => divided(-20, 9, -200))
+show(() => "{filled(4, 1, 3)}")
+show(() => "{filled(6, 1, 3)}")
+show(() => "{filled(4, -2, 3)}")
+show(() => "{filled(4, 2, 4294967296)}")
+show(() => "{filled(4, 2, 3074457345618258602)}")
