@@ -6848,7 +6848,7 @@ model Compiler:
 
     number(value: Value, at, what) =
         if not (value.type in ["int", "float", UNKNOWN]):
-            if value.type == "text" and what == "\"%\"": mistake(at, "\"%\" is only for numbers; values go straight into a text: \"\{name} has \{points:.2f}\"")
+            if value.type == "text" and swapped == "" and what == "\"%\"": mistake(at, "\"%\" is only for numbers; values go straight into a text: \"\{name} has \{points:.2f}\"")
             turned := if value.type == "text" and swapped != "": ". In a loop over a list the position comes first: for {swapped}" else: ""
             mistake(at, "{what} needs a number, not {a(value.type)}{turned}")
 
