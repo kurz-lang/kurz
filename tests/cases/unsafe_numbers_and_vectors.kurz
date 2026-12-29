@@ -1,0 +1,72 @@
+# Addresses of variables, numbers without a sign, printf, lists in your own memory, and vectors
+total := 1
+
+unsafe:
+    use system:
+        snprintf(room: pointer uint8, size: int, format: text, ...): int32
+        strlen(words: pointer uint8): int
+
+    add_to(place: pointer int, x) = place[0] += x
+
+    shown(format, a, b, c) =
+        room := stack(100, uint8)
+        size := snprintf(room, 100, format, a, b, c)
+        letters := (0..<size).map(char(room[it])).join("")
+        "{letters} {size == strlen(room)}"
+
+    count_up(n) =
+        x := 0
+        ready := false
+        address_of(ready)[0] = true
+        for i in 1..n: add_to(address_of(x), i)
+        if ready and x > 100: "many" else: "{x} {ready}"
+
+    add_to(address_of(total), 9223372036854775000)
+    print(total, count_up(4), count_up(100))
+    print(shown("%lld|%.2f|%s", 9223372036854775807, 2.5, "words"))
+
+    big := cut(0 - 1, int)
+    print(unsigned_text(big), unsigned_compare(big, 5), unsigned_compare(5, big), unsigned_compare(big, big))
+    print(unsigned_divide(big, 10), unsigned_rest(big, 10), unsigned_shift(big, 60), unsigned_shift(big, 64))
+    print(try: unsigned_divide(5, total - total) catch: -7)
+    print(cut(cut(0.1, float32) * cut(3.0, float32), float32))
+
+    memory := reserve(20)
+    mine := list_at(memory, 20)
+    for i in 0..<20: mine[i] = i * i
+    memory[3] = -1
+    print(mine[2..4], mine.sum, memory[19])
+    mine.add(7)
+    mine[0] = 50
+    print(mine.length, memory[0], mine[0], mine[-1])
+    while mine.length > 1: ignored := mine.pop(0)
+    print(mine)
+    again := list_at(memory, 20)
+    for i in 1..18: ignored := again.pop(0)
+    for i in 1..40: again.add(i)
+    print(again.length, again[0], again[-1], memory[5])
+    letters := reserve(4, uint8)
+    small := list_at(letters, 4)
+    small[1] = 200
+    print(letters[1], small)
+    small[2] = 1000
+    print(letters[2], small)
+    free(letters)
+    free(memory)
+
+    values := [1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    p := pointer(values)
+    a := vector_read(p, 4)
+    b := vector_read(p + 4, 4)
+    c := (a + b) * 2 - 1
+    print(c[0], c[3], vector_sum(c), vector_sum(vector_max(a, vector_of(2.5, 4, float))))
+    vector_write(p, vector_pick(a, vector_of(3, 4, float), b, a))
+    print(values)
+    q := reserve(8, uint8)
+    for i in 0..<8: q[i] = i * 30
+    v := vector_read(q, 8)
+    w := v + 100
+    print(w[7], vector_sum(w), (v >> 1)[7], (v & 15)[1], vector_sum(vector_min(v, vector_of(50, 8, uint8))))
+    n := vector_of(-3, 4, int16)
+    print(n[2], vector_sum(n * n), (n >> 1)[0])
+    free(q)

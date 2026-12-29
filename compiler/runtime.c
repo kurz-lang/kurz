@@ -2058,6 +2058,9 @@ int64_t rt_length(List *list) {
     return (int64_t)list->length;
 }
 
+/* Whether this is memory that Kurz looks after, and not some that list_at was given */
+static bool is_ours(void *items) { return (uintptr_t)items - (uintptr_t)heap < top * UNIT; }
+
 /* Where the room of a list starts. Its items start further on after items were taken from the front; see rt_list_remove_at */
 static char *room_start(void *items) {
     Block *block = table[unit_of(items)];
@@ -2071,7 +2074,7 @@ static void move_items(List *list, int64_t capacity, Count kind) {
     void *old = list->items;
     size_t size = (size_t)capacity * width_of(kind);
     int64_t length = rt_length(list);
-    bool alone = old && old != (void *)(list + 1);
+    bool alone = old && old != (void *)(list + 1) && is_ours(old);
     void *start = alone ? room_start(old) : old;
     if (kind == list->kind) {
         size_t used = (size_t)length * width_of(kind);
@@ -2090,7 +2093,7 @@ static void move_items(List *list, int64_t capacity, Count kind) {
 
 __attribute__((noinline)) static void grow(List *list) {
     int64_t capacity = (int64_t)list->capacity;
-    if (capacity >= FROM_FRONT && list->items != (void *)(list + 1)) {
+    if (capacity >= FROM_FRONT && list->items != (void *)(list + 1) && is_ours(list->items)) {
         /* A queue: as much was taken from the front as there is left, so the items move there, into the room they had */
         size_t width = width_of(list->kind), used = (size_t)rt_length(list) * width;
         char *start = room_start(list->items);
@@ -2127,6 +2130,20 @@ void rt_items_for_c(List *list, int64_t kind, int line) {
 void *rt_items_of(List *list, int64_t kind, int line) {
     if (list->kind != (Count)kind) rt_fail("the same list cannot be both [byte] and [int] in one call to C", line);
     return list->items;
+}
+
+/* A list whose items are in memory that the program looks after itself. When it gets longer, they move to a new place. */
+List *rt_list_at(void *items, int64_t length, int64_t kind, int line) {
+    if (length < 0 || length > LONGEST) rt_fail("list_at needs a number of items that is not below 0", line);
+    List *list = rt_list(0, kind);
+    if (length) list->items = items;
+    list->length = list->capacity = (Count)length;
+    return list;
+}
+
+Text rt_unsigned_text(int64_t number) {
+    if (number >= 0) return rt_int_text(number);
+    return rt_join(rt_int_text((int64_t)((uint64_t)number / 10)), rt_int_text((int64_t)((uint64_t)number % 10)));
 }
 
 /* reserve, free and p[0] = q[0] of an unsafe: block. This memory is empty at first and has nothing to do with the memory that

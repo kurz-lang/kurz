@@ -1,0 +1,6 @@
+last := 0
+
+unsafe:
+    interrupt:
+        timer(saved: pointer int) = last = saved[0]
+        page_fault(saved: pointer int, code: int) = last = saved[0] + code

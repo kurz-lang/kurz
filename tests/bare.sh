@@ -11,6 +11,11 @@ done
 # a program that has kurz_stopped itself
 printf "unsafe:\n    kurz_stopped(line: int32) =\n        while true: volatile_read(pointer(4096, uint32))\n    twice(x: int): int = x * 2\n" > cache/own_stop.kurz
 $kurz build cache/own_stop.kurz bare-arm64 || exit 1
+$kurz build tests/bare/interrupts_x64.kurz bare-x64 || exit 1
+for kind in arm32 riscv32; do
+    $kurz build tests/bare/interrupts.kurz bare-$kind || exit 1
+done
+rm tests/bare/interrupts.o tests/bare/interrupts_x64.o
 zig=tools/zig/zig
 [ -e $zig.exe ] && zig=$zig.exe
 for system in x64:x86_64 arm64:aarch64; do

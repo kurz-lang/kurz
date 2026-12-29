@@ -1,0 +1,40 @@
+# Whole models that go to C and come back
+unsafe:
+    model Point:
+        x: float32
+        y: float32
+    model Large:
+        a: float
+        b: float
+        c: float
+        n: int
+    model Mixed:
+        left: int32
+        at: Point
+    model Quotient:
+        whole: int
+        rest: int
+    use "c_files/by_value.c":
+        moved(p: Point, by: float32): Point
+        grown(l: Large, times: int32): Large
+        sum_of(m: Mixed): int32
+    use system:
+        lldiv(a: int, b: int): Quotient
+    p := stack(1, Point)
+    p.x = 1.5
+    p.y = 10
+    q := moved(p, 2)
+    print(q.x, q.y, p.x)
+    l := stack(1, Large)
+    l.a = 2
+    l.b = 0.5
+    l.n = 41
+    g := grown(l, 3)
+    print(g.a, g.b, g.c, g.n, l.n)
+    m := stack(1, Mixed)
+    m.left = 5
+    m.at.x = 2.5
+    m.at.y = 4.5
+    print(sum_of(m))
+    d := lldiv(17, 5)
+    print(d.whole, d.rest)

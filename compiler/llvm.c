@@ -235,6 +235,9 @@ static void add_system_functions(Text code) {
 /* Whether every program can use this function of the system */
 int64_t has_function(Text name) {
 #ifdef _WIN32
+    for (size_t i = 0; i < sizeof added_functions / sizeof added_functions[0]; i++) {
+        if (!strcmp(added_functions[i].name, name)) return 1;
+    }
     return find_in_windows(name) != NULL;
 #else
     return dlsym(RTLD_DEFAULT, name) != NULL;

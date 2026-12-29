@@ -1511,10 +1511,13 @@ print(brightest(10))</pre>
 <tr><td><code>p.red</code></td><td>A field of the model that <code>p</code> points to; <code>p[2].red</code> of the third one</td></tr>
 <tr><td><code>free(p)</code></td><td>Gives the memory back. Kurz never does this for you</td></tr>
 <tr><td><code>stack(16, int32)</code></td><td>Memory that is there until the function ends, for a plain number of items. It needs no <code>free</code></td></tr>
+<tr><td><code>address_of(x)</code></td><td>Points to a variable with a number, true or false, or a pointer</td></tr>
+<tr><td><code>list_at(p, 20)</code></td><td>A normal list whose 20 items are in your memory: a change in one is a change in the other. When the list gets longer than that, Kurz moves it to memory of its own. For <code>int</code>, <code>float</code>, <code>int32</code> and <code>uint8</code>; free the memory only after the last use of the list</td></tr>
 <tr><td><code>pointer(items)</code></td><td>Points to the items of a list of numbers, until the list gets longer or shorter or is no longer used</td></tr>
 <tr><td><code>pointer(p, uint8)</code></td><td>The same address, read as another type. <code>int(p)</code> gives the address as a number, and <code>pointer(number, int)</code> makes a pointer of one</td></tr>
 <tr><td><code>pointer("abc")</code></td><td>Points to the letters of a text as <code>uint8</code>, with a 0 after the last one. Only for reading</td></tr>
-<tr><td><code>cut(x * y, int32)</code></td><td>Keeps only the lowest 32 bits, so a number that is too large wraps around instead of stopping the program</td></tr>
+<tr><td><code>cut(x * y, int32)</code></td><td>Keeps only the lowest 32 bits, so a number that is too large wraps around instead of stopping the program. <code>cut(a * b, float32)</code> gives what a calculation with 32-bit decimals gives</td></tr>
+<tr><td><code>unsigned_text(x)</code> <code>unsigned_divide(x, y)</code></td><td>For whole numbers up to 18446744073709551615, which an <code>int</code> shows as negative. Also <code>unsigned_rest</code>, <code>unsigned_shift</code> (to the right) and <code>unsigned_compare</code>, which gives -1, 0 or 1</td></tr>
 <tr><td><code>size_of(Pixel)</code></td><td>How many bytes one takes</td></tr>
 <tr><td><code>p: pointer Pixel = nothing</code></td><td>The type of a pointer, and one that points nowhere</td></tr>
 </table></div>
@@ -1537,6 +1540,27 @@ print(brightest(10))</pre>
 <pre class="out">[3, 5, 9] 5 4</pre>
 <p>With <code>= "abs"</code>, your program can call it by another name. What is not always there needs a line such as <code>link "-luser32"</code>, as for <a href="#c">C files</a>.</p>
 <p><code>pointer(smaller_first)</code> is a pointer to a function. All its inputs need types, and its result if it gives one. The type <code>pointer smaller_first</code> stands for every function with the same inputs and result. Call one with <code>order(a, b)</code>.</p>
+<p>A function that takes any number of inputs ends with three dots: <code>snprintf(room: pointer uint8, size: int, format: text, ...): int32</code>. Kurz gives it whole numbers with 64 bits, so write <code>%lld</code> for them.</p>
+<p>A C function, from the system or from a C file, can also take or give a whole model of an unsafe block: <code>moved(p: Point): Point</code>. You give it a pointer, and get one to memory that is there until your function ends. Where C leaves free bytes between fields, the model needs a field too; Kurz says where.</p>
+
+<h3 id="vectors">Vectors</h3>
+<p>A vector holds 2 to 64 numbers, and one instruction works on all of them. LLVM often does this by itself for simple loops; with vectors you decide.</p>
+<pre class="run">unsafe:
+    prices := [1.5, 2.0, 3.0, 4.0]
+    v := vector_read(pointer(prices), 4)
+    v = v * 2 + 1
+    vector_write(pointer(prices), v)
+    print(prices, v[0], vector_sum(v))</pre>
+<pre class="out">[4.0, 5.0, 7.0, 9.0] 4.0 25.0</pre>
+<div class="scroll"><table>
+<tr><th>Write</th><th>What it does</th></tr>
+<tr><td><code>vector_of(0, 8, float32)</code></td><td>8 times the same number</td></tr>
+<tr><td><code>vector_read(p, 8)</code> <code>vector_write(p, v)</code></td><td>From memory, and back to it</td></tr>
+<tr><td><code>a + b</code> <code>a * 2</code></td><td><code>+ - *</code>, for decimals also <code>/</code>, for whole numbers also <code>&amp; | ^ &lt;&lt; &gt;&gt;</code>. Whole numbers wrap around</td></tr>
+<tr><td><code>vector_min(a, b)</code> <code>vector_max(a, b)</code> <code>vector_sum(v)</code></td><td>The smaller or larger of each two, and all of them added up</td></tr>
+<tr><td><code>vector_pick(a, b, yes, no)</code></td><td>Takes from <code>yes</code> where <code>a</code> is less than <code>b</code>, and from <code>no</code> elsewhere</td></tr>
+</table></div>
+<p>A vector can be in a variable and go to a function, but not into a list, map or model.</p>
 
 <h3 id="threads-hardware">Threads and hardware</h3>
 <div class="scroll"><table>
@@ -1561,6 +1585,17 @@ unsafe:
         while true:
             volatile_write(pointer(LIGHT, uint32), 1)
             volatile_write(pointer(LIGHT, uint32), 0)</pre>
+<p>The processor calls the functions under <code>interrupt:</code>. <code>section ".vectors":</code> puts functions, and lists of plain numbers and pointers to functions, into that part of the file, so that your linker script can place them:</p>
+<pre class="plan">unsafe:
+    use system:
+        stack_top()                       # a name from the linker script
+
+    interrupt:
+        tick() = ticks++
+
+    section ".vectors":
+        vectors := [pointer(stack_top), pointer(start), 0, pointer(tick)]</pre>
+<p>For <code>bare-x64</code>, an interrupt function takes a pointer to what the processor saved, and for some interrupts an error code: <code>fault(saved: pointer int, code: int)</code>. For <code>bare-arm64</code>, their first instructions have to be written in assembly.</p>
 <p>Others can call every function of the unsafe blocks whose inputs have types, by its name. Such a program can use numbers, pointers and its own functions; texts, only through <code>pointer("abc")</code>. There are no lists, maps, normal models or <code>print</code>. Nothing starts by itself, so variables outside the functions need a plain first value. When a number is too large, <code>kurz_stopped</code> is called with the line and must not come back; write it in Kurz or in C. The start-up code and the linker script are up to you, and processors with 32 bits also need the helper functions of the C compiler (libgcc or compiler-rt), as C does.</p>
 
 <h2 id="errors">Errors</h2>

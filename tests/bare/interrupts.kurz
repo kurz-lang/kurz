@@ -1,0 +1,24 @@
+# A program for a small chip: what the processor calls, and a table of it at a fixed place
+ticks := 0
+
+unsafe:
+    use system:
+        stack_top()
+
+    kurz_stopped(line: int32) =
+        while true: volatile_read(pointer(address_of(ticks), uint8))
+
+    interrupt:
+        tick() = ticks++
+
+    section ".fast":
+        busy(n: int): int =
+            total := 0
+            for i in 1..n: total += volatile_read(address_of(ticks))
+            total
+
+    start() =
+        while true: ignored := busy(3)
+
+    section ".vectors":
+        vectors := [pointer(stack_top), pointer(start), 0, pointer(tick)]

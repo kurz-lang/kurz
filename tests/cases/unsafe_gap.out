@@ -1,0 +1,3 @@
+unsafe_gap.kurz, line 7: C leaves 3 bytes free before "y" of A, so it needs a field there, such as gap: uint8
+    thing(stack(1, A))
+exit 1

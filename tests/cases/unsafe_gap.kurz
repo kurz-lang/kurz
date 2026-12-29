@@ -1,0 +1,7 @@
+unsafe:
+    model A:
+        x: uint8
+        y: int32
+    use system:
+        thing(a: A)
+    thing(stack(1, A))

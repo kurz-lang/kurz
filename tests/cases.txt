@@ -297,3 +297,7 @@ unsafe_system
 unsafe_no_result
 unsafe_atomic
 unsafe_function_item
+unsafe_models_for_c
+unsafe_numbers_and_vectors
+unsafe_gap
+unsafe_vector_in_list
