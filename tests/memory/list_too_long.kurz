@@ -1,0 +1,4 @@
+unsafe:
+    p := reserve(4)
+    xs := list_at(p, 5)
+    print(xs)

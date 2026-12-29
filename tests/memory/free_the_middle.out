@@ -1,0 +1,3 @@
+memory mistake on line 3: only the start of memory can be freed, which is what reserve gave
+    it is the memory of 32 bytes that was made on line 2
+exit 1

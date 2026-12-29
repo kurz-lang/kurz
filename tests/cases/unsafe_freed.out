@@ -1,0 +1,3 @@
+unsafe_freed.kurz, line 4: "p" was already freed on line 3
+    if 1 < 2: print(p[0])
+exit 1

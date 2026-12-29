@@ -1,0 +1,6 @@
+model B:
+    v: vector 2 int
+unsafe:
+    a := B(vector_of(1, 2, int))
+    print(a)
+    print(a == a)

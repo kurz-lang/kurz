@@ -1,0 +1,23 @@
+model Player:
+    name: text
+    score: int
+total := 5
+
+grow(player, by, p) =
+    old := player.score
+    player.score += by
+    total += old
+    print(player.name, old / 2)
+    old + 1
+
+unsafe:
+    model Point:
+        x: float32
+        y: int32
+
+    p := reserve(1, Point)
+    p.x = 1.5
+    p.y = 7
+    anna := Player("Anna", 10)
+    print(grow(anna, 7, p), total)
+    free(p)

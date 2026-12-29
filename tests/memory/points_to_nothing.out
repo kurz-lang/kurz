@@ -1,0 +1,2 @@
+memory mistake on line 3: this pointer points to nothing
+exit 1

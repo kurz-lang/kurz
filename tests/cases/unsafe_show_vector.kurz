@@ -1,0 +1,3 @@
+unsafe:
+    a := [vector_of(1, 2, int)]
+    print(a)

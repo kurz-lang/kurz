@@ -1,0 +1,4 @@
+unsafe:
+    p := reserve(4)
+    free(p)
+    if 1 < 2: print(p[0])

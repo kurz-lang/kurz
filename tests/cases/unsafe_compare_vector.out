@@ -1,0 +1,3 @@
+unsafe_compare_vector.kurz, line 5: a B has vectors in it, which cannot be shown, compared or sorted; use their items, such as v[0]
+    print(a)
+exit 1

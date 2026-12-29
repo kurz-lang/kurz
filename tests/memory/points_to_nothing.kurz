@@ -1,0 +1,3 @@
+unsafe:
+    q := pointer(0, int)
+    print(q[0])

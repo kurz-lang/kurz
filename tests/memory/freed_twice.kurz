@@ -1,0 +1,5 @@
+unsafe:
+    finish(p) = free(p)
+    p := reserve(4)
+    finish(p)
+    finish(p)

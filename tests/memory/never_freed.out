@@ -1,0 +1,4 @@
+0
+never freed: 56 bytes that were made on line 3, in several pieces
+never freed: 1 byte that was made on line 6
+exit 0

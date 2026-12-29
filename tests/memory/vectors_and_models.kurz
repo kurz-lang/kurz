@@ -1,0 +1,45 @@
+# Vectors in lists, maps, models and tuples, vectors of uint64, and normal models in your own memory
+model Ball:
+    place: vector 4 float32
+    size: int
+model Player:
+    score: int
+    speed: float
+    alive: bool = true
+    better(n) = score += n
+unsafe:
+    model Sample:
+        id: int32
+        values: vector 4 float32
+    xs := [vector_of(1, 4, float32), vector_of(2, 4, float32)]
+    xs.add(xs[0] + xs[1])
+    for i in 1..20000: xs.add(vector_of(i, 4, float32))
+    print(xs.length, xs[2][3], xs[-1][0], xs.map(vector_sum(it)).sum)
+    xs[0] = xs[0] * 9
+    print(xs[0][1])
+    named := {a = xs[1], b = xs[2]}
+    named["c"] = vector_of(7, 4, float32)
+    print(named["a"][0], named["c"][3], named.length)
+    balls := (1..5000).map(Ball(vector_of(it, 4, float32), it))
+    for ball in balls: ball.place = ball.place + ball.size
+    print(balls[4999].place[2], balls.sum(vector_sum(.place)))
+    pair := (vector_of(3, 2, int), "three")
+    print(pair[0][1], pair[1])
+    s := reserve(3, Sample)
+    s[1].values = xs[2]
+    s[1].id = 5
+    print(size_of(Sample), s[1].values[3], s[1].id, s[0].values[0])
+    free(s)
+    big := vector_of(9223372036854775807, 2, uint64)
+    twice := big + big
+    print(unsigned_text(big[0]), (twice >> 1)[0], vector_max(big, vector_of(1, 2, uint64))[1])
+    memory := reserve(3 * size_of(Player), uint8)
+    first := model_at(memory, Player)
+    second := model_at(memory + size_of(Player), Player)
+    first.score = 40
+    first.better(2)
+    second.speed = 2.5
+    second.alive = true
+    team := [first, second]
+    print(first.score, pointer(memory, int)[0], pointer(memory + 32, float)[0], team[1].alive, team[0])
+    free(memory)

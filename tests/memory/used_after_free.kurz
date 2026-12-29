@@ -1,0 +1,5 @@
+unsafe:
+    p := reserve(4, uint8)
+    q := p
+    free(p)
+    print(q[2])

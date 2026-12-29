@@ -28,7 +28,10 @@ HELP := "The Kurz compiler.
     kurz run game.kurz       run straight from memory, without creating a program file
     kurz test game.kurz      run the tests in this file
     kurz check game.kurz     only look for mistakes, without running it
+    kurz memory game.kurz    run it, and stop at the first mistake with memory in an unsafe: block
     kurz build game.kurz     create game.exe (or game)
+    kurz build game.kurz debug
+                             create a slower program that a debugger such as gdb or lldb can follow line by line
     kurz build game.kurz linux-x64
                              create a program for another system: windows-x64, linux-x64, linux-arm64,
                              mac-arm64 (Apple chips) or mac-x64 (Intel)
@@ -730,13 +733,15 @@ unsafe_depth := 0                                  # how many of them are open w
 MEMORY_CALLS :: {
     reserve = 1, free = 1, stack = 1, pointer = 1, size_of = 0, cut = 1, assembly = 2, volatile_read = 1, volatile_write = 2,
     atomic_read = 1, atomic_write = 2, atomic_add = 2, atomic_swap = 2, atomic_replace = 3,
-    address_of = 1, list_at = 2, unsigned_compare = 2, unsigned_divide = 2, unsigned_rest = 2, unsigned_shift = 2, unsigned_text = 1,
+    address_of = 1, list_at = 2, model_at = 1, unsigned_compare = 2, unsigned_divide = 2, unsigned_rest = 2, unsigned_shift = 2, unsigned_text = 1,
     vector_of = 2, vector_read = 2, vector_write = 2, vector_sum = 1, vector_min = 2, vector_max = 2, vector_pick = 4
 }
 MEMORY_SIZES :: {"int8" = 1, "uint8" = 1, "int16" = 2, "uint16" = 2, "int32" = 4, "uint32" = 4, "int" = 8, "uint64" = 8, "float32" = 4, "float" = 8, "bool" = 1}
 LAYOUTS: {text: Model} = {}                        # the models of such a block: their fields stand one behind the other in memory
 is_address(type) = type.starts_with("pointer ")
 is_vector(type) = type.starts_with("vector ")
+for_debugger := false                               # kurz build ... debug: the code notes its lines and the types of variables
+watches_memory := false                             # kurz memory: every use of raw memory is checked
 ADDRESSED: {text: bool} = {}                       # the names of variables whose address is used somewhere
 # Data that has to be in a certain part of the program file: a name with a list of numbers and pointers to functions
 model Placed:
@@ -956,7 +961,7 @@ model Parser:
         if name != "size_of": parts.add(expression())
         if name == "address_of": ADDRESSED[parts[0].name] = true
         while accept(","):
-            if type == "" and (name in ["reserve", "stack", "pointer", "cut"] or name == "vector_of" and parts.length == 2): type = read_type()
+            if type == "" and (name in ["reserve", "stack", "pointer", "cut", "model_at"] or name == "vector_of" and parts.length == 2): type = read_type()
             else: parts.add(expression())
         expect(")", "after what {name} needs")
         Node("call", line, "unsafe {name}", parts, [], [], false, type)
@@ -2070,6 +2075,8 @@ is_maybe(type) = type.length > 1 and type.ends_with("?")      # Tree? is written
 is_open_type(type) = type == UNKNOWN or type.has("[?]") or type.has(": ?}") or type.has("\{?:")
 
 is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER] or is_address(type) or is_vector(type))
+# Whether an item or field with this type points to memory that Kurz looks after
+is_reference(type) = is_pointer(type) or is_vector(type)
 llvm_type(type) = LLVM_TYPES.get(type, if is_address(type): "i64" else: if is_vector(type): vector_name(type) else: "ptr")
 zero(type) = ZEROS.get(type, if is_address(type): "0" else: if is_vector(type): "zeroinitializer" else: "null")
 vector_name(type) =
@@ -3010,8 +3017,10 @@ model Compiler:
             first[node.parts[0].name] = if value.type == "float": float_bits(value.code) else: value.code
         code: [text] = []
         placed_data: [text] = []
+        in_tables: [text] = []
         for data in PLACED:
             items: [text] = []
+            steps: [text] = []                     # see below
             for item in data.items:
                 number := fixed_number(item)
                 if number.type == "int": items.add("ptr inttoptr (i64 {number.code} to ptr)")
@@ -3019,6 +3028,17 @@ model Compiler:
                     of := if item.kind == "call" and item.name == "unsafe pointer" and item.parts[0].kind == "name": item.parts[0].name else: ""
                     if of not in entries and of not in outside: mistake(item.line, "\"{data.name}\" can only hold plain numbers and pointers to functions with typed inputs, such as pointer(start)")
                     items.add(if of in entries: "ptr @\"{of}\"" else: "ptr {outside_name(of)}")
+            # The table of a 64-bit ARM processor has room for code at each place, and not the address of a function
+            called := data.items.map(x => if x.kind == "call" and x.parts[0].kind == "name": x.parts[0].name else: "")
+            if target == "bare-arm64" and called.any(it in functions and functions[it].interrupt):
+                if items.length != 16: mistake(data.items[0].line, "the table of interrupts of bare-arm64 has 16 places, and \"{data.name}\" has {items.length}; write 0 for those that are not used")
+                for j, name in called:
+                    if name == "" and fixed_number(data.items[j]).code != "0": mistake(data.items[j].line, "the table of interrupts of bare-arm64 can only hold pointers to functions, and 0")
+                    steps.add(".balign 128")
+                    steps.add(if name == "": "b ." else: "b {if name in outside and outside[name].system != "": outside[name].system else: name}")
+                for step in [".section {data.section},\\22ax\\22", ".globl {data.name}", ".balign 2048", "{data.name}:"] + steps + [".text"]: placed_data.add("module asm \"{step}\"")
+                continue
+            in_tables.add(data.name)
             placed_data.add("@\"{data.name}\" = constant [{items.length} x ptr] [{items.join(", ")}], section \"{escaped(data.section)}\", align {address_size}")
         for name, function in outside:
             if by_value(name): mistake(function.line, "a bare program can only give C pointers to models, not whole ones")
@@ -3031,7 +3051,7 @@ model Compiler:
             else if part.has(" section \""): code.add(part.replace(" section \"", " noredzone nounwind section \""))
             else: code.add("{part[..<part.length - 1]}noredzone nounwind \{")
         for data in placed_data: code.add(data)
-        if PLACED: code.add("@llvm.used = appending global [{PLACED.length} x ptr] [{PLACED.map("ptr @\"{.name}\"").join(", ")}], section \"llvm.metadata\"")
+        if in_tables: code.add("@llvm.used = appending global [{in_tables.length} x ptr] [{in_tables.map("ptr @\"{it}\"").join(", ")}], section \"llvm.metadata\"")
         code.join("\n")
 
     float_bits(number) = if number.has("."): number else: "{number}.0"
@@ -3055,7 +3075,7 @@ model Compiler:
         for name in shared.keys().sort():
             if name in main_types:
                 type := main_types[name]
-                code.add("@\"g_{name}\" = internal global {llvm_type(type)} {zero(type)}")
+                code.add("@\"g_{name}\" = internal global {llvm_type(type)} {zero(type)}{if for_debugger: " ;%{type}" else: ""}")
                 if is_pointer(type): roots.add("    call void @rt_root(ptr @\"g_{name}\")")
                 if name in grown:
                     code.add("@\"g_{name} length\" = internal global i64 -1")
@@ -3084,7 +3104,7 @@ model Compiler:
             if not (name in shared): code.add(declare(name, type))
         code.add_all(main.slots)
         code.add_all(main.lines)
-        code.add(if testing: "    %failed = call i32 @rt_tests_end()\n    ret i32 %failed\n}\n" else: "    call void @rt_end()\n    ret i32 0\n}\n")
+        code.add(if testing: "    %failed = call i32 @rt_tests_end()\n    ret i32 %failed\n}\n" else: "{if watches_memory: "    call void @rt_watched_end()\n" else: ""}    call void @rt_end()\n    ret i32 0\n}\n")
         code.join("\n")
 
     # A line for each model: its name, then for each field its name, its type and 1 if it has a default
@@ -3147,11 +3167,11 @@ model Compiler:
         if b == 0 and node.name in ["//", "%"]: return unknown()
         Value("int", text(if node.name == "+": a + b else: if node.name == "-": a - b else: if node.name == "*": a * b else: if node.name == "//": a // b else: a % b))
 
-    declare(name, type) = "    %\"v_{name}\" = alloca {llvm_type(type)}"
+    declare(name, type) = "    %\"v_{name}\" = alloca {llvm_type(type)}{if for_debugger: " ;%{type}" else: ""}"
 
     # writing code
 
-    emit(code) = scope.lines.add("    {code}")
+    emit(code) = scope.lines.add(if for_debugger: "    {code} ;@{line}" else: "    {code}")
 
     fresh() =
         count += 1
@@ -3171,8 +3191,13 @@ model Compiler:
     label(name) = scope.lines.add("{name}:")
     jump(name) = emit("br label %{name}")
     branch(test: Value, yes, no) = emit("br i1 {test.code}, label %{yes}, label %{no}")
-    keep(value: Value, address) = emit("store {llvm_type(value.type)} {value.code}, ptr {address}")
-    load(type, address) = produce(type, "load {llvm_type(type)}, ptr {address}")
+    # Only variables, whose address has a name, hold a vector itself.
+    keep(value: Value, address) =
+        if is_vector(value.type) and address.starts_with("%t"): value = boxed(value)
+        emit("store {llvm_type(value.type)} {value.code}, ptr {address}")
+    load(type, address) =
+        if is_vector(type) and address.starts_with("%t"): return unboxed(produce("text", "load ptr, ptr {address}"), type)
+        produce(type, "load {llvm_type(type)}, ptr {address}")
 
     # Nothing after this runs, but LLVM still needs a label for whatever is written there.
     leave(code) =
@@ -3219,13 +3244,22 @@ model Compiler:
 
     # Any value as the 8 bytes that lists and maps hold
     to_item(value: Value) =
-        if is_vector(value.type): mistake(line, "a vector can only be in a variable; write its numbers with vector_write(pointer, vector)")
+        if is_vector(value.type): value = boxed(value)
         if value.type == "float": produce("int", "bitcast double {value.code} to i64")
         else if value.type == "bool": produce("int", "zext i1 {value.code} to i64")
         else if is_pointer(value.type): produce("int", "ptrtoint ptr {value.code} to i64")
         else: Value("int", value.code)
 
+    # An item of a list and a field have room for 8 bytes, so a vector gets memory of its own there. It never changes.
+    boxed(value: Value) =
+        box := new_model("text", (int(vector_length(value.type)) * memory_size(vector_kind(value.type), line) + 7) // 8, false)
+        emit("store {llvm_type(value.type)} {value.code}, ptr {box.code}, align 8")
+        box
+
+    unboxed(box: Value, type) = produce(type, "load {llvm_type(type)}, ptr {box.code}, align 8")
+
     from_item(item: Value, type) =
+        if is_vector(type): return unboxed(produce("text", "inttoptr i64 {item.code} to ptr"), type)
         if type == "float": produce(type, "bitcast i64 {item.code} to double")
         else if type == "bool": produce(type, "icmp ne i64 {item.code}, 0")
         else if is_pointer(type): produce(type, "inttoptr i64 {item.code} to ptr")
@@ -3547,7 +3581,7 @@ model Compiler:
         if place.where != "map" or not is_map(place.type): return take(place, at)
         type := item_type(place.type)
         text_keys := key_code(key_type(place.type))
-        pointers := if text_keys > 0 or type == UNKNOWN or is_pointer(type): 1 else: 0
+        pointers := if text_keys > 0 or type == UNKNOWN or is_reference(type): 1 else: 0
         call(place.type, "rt_map_map", [place.owner, place.position, whole(text_keys), whole(pointers)])
 
     # The owner of something that is changed. In counts[a][b] += 1, counts[a] starts as an empty map.
@@ -4744,6 +4778,7 @@ model Compiler:
     compile_function(function: Function, types: [text], instance: Instance, full_name) =
         outer := scope
         outer_line := line
+        if for_debugger: line = function.line
         outer_facts := FACTS
         FACTS = {}
         scope = Scope(function.name, function.owner, instance.types, instance.result)
@@ -4792,6 +4827,7 @@ model Compiler:
         inputs: [text] = []
         for j, name in names: inputs.add("{llvm_type(types[j])} %\"p_{name}\"")
         if function.standard: inputs.add("i32 %kurz.line")
+        if for_debugger: output.add("; function {function.line} {function.name.split(" in ")[0]}")
         output.add("define internal {if is_empty: "void" else: llvm_type(result)} @\"{full_name}\"({inputs.join(", ")}) \{{if function.standard and file_of(function.line).name == "lib/screen.kurz": " ; library" else: ""}")
         for name, type in scope.types: output.add(declare(name, type))
         output.add_all(scope.slots)
@@ -4857,7 +4893,7 @@ model Compiler:
             source := if j < ordered.length: ordered[j] else: field.default[0]
             if source.kind in ["list", "map"] and not source.parts and starts_unused(item.name): values.add(Value(field.type, "null"))
             else: values.add(convert(value, field.type, field.name, at))
-        new := new_model(if first == 1: item.case_of else: item.name, max(fields.length, 1) + first, values.any(v => is_pointer(v.type)) or fields.any(it.open and (is_pointer(it.type) or it.type == UNKNOWN)))
+        new := new_model(if first == 1: item.case_of else: item.name, max(fields.length, 1) + first, values.any(v => is_reference(v.type)) or fields.any(it.open and (is_reference(it.type) or it.type == UNKNOWN)))
         if first == 1: keep(whole(item.number), new.code)
         for j, value in values:
             address := produce("text", "getelementptr i64, ptr {new.code}, i64 {j + first}")
@@ -4884,7 +4920,7 @@ model Compiler:
             if joined == "": mistake(node.line, "\"{field.name}\" holds {a(field.type)} in another record like this, so it cannot hold {a(value.type)}")
             field.type = joined
             values.add(convert(value, joined))
-        new := new_model(name, values.length, values.any(v => is_pointer(v.type) or v.type == UNKNOWN))
+        new := new_model(name, values.length, values.any(v => is_reference(v.type) or v.type == UNKNOWN))
         for j, value in values:
             address := produce("text", "getelementptr i64, ptr {new.code}, i64 {j}")
             keep(value, address.code)
@@ -4909,7 +4945,7 @@ model Compiler:
         if is_packed(type):
             items := values.map(to_item(it))
             return Value(type, call("text", if types.length == 2: "rt_pair" else: "rt_triple", items).code)
-        new := new_model(type, values.length, types.any(is_pointer(it) or it == UNKNOWN))
+        new := new_model(type, values.length, types.any(is_reference(it) or it == UNKNOWN))
         for j, value in values: keep(value, field_address(new, j))
         new
 
@@ -5047,7 +5083,7 @@ model Compiler:
                 type = joined
                 values.add(value)
         if type == NEVER: type = UNKNOWN
-        pointers := if key_code(key) > 0 or type == UNKNOWN or is_pointer(type): 1 else: 0
+        pointers := if key_code(key) > 0 or type == UNKNOWN or is_reference(type): 1 else: 0
         result := call("\{{key}: {type}\}", "rt_map", [whole(key_code(key)), whole(pointers)])
         for j in 0..<values.length // 2:
             call("Nothing", "rt_map_set", [result, to_item(values[j * 2]), to_item(convert(values[j * 2 + 1], type))])
@@ -5128,10 +5164,22 @@ model Compiler:
             check_address(kind, at)
             return address_size
         if kind in MEMORY_SIZES: return MEMORY_SIZES[kind]
+        if is_vector(kind):
+            same := vector_type(vector_kind(kind), Node("number", at, vector_length(kind)), at)
+            return int(vector_length(kind)) * MEMORY_SIZES[vector_kind(kind)]
+        if kind in models: return model_size(kind, at)
         if kind in outer: mistake(at, "\"{kind}\" cannot hold itself, only a pointer to one: pointer {kind}")
         if kind in LAYOUTS: return LAYOUTS[kind].fields.sum(memory_size(it.type, LAYOUTS[kind].line, outer + [kind]))
         if kind in functions: mistake(at, "\"{kind}\" is a function; a pointer to one can only be called or passed on")
         mistake(at, "raw memory cannot hold {written(kind)}, only {MEMORY_SIZES.keys().join(", ")}, pointers and the models of an unsafe block")
+
+    # A normal model in memory of your own: Kurz does not look there for what is still in use, so it can only hold numbers.
+    model_size(kind, at): int =
+        item := models[kind]
+        if item.cases or item.case_of != "": mistake(at, "{kind} has several cases, so it cannot be in raw memory")
+        for field in item.fields:
+            if field.type not in ["int", "float", "bool"]: mistake(at, "\"{field.name}\" of {kind} holds {a(field.type)}, which Kurz looks after itself, so {kind} cannot be in raw memory; only models with numbers and true or false can")
+        max(item.fields.length, 1) * 8
 
     # Whether what a pointer points to exists. pointer compare points to a function like compare.
     check_address(type, at): bool =
@@ -5185,6 +5233,10 @@ model Compiler:
 
     real_address(value: Value) = produce("text", "inttoptr i64 {value.code} to ptr")
 
+    # Before these bytes are used. See watches_memory.
+    watch(place: text, size, at) =
+        if watches_memory: emit("call void @\"rt_watched\"(ptr {place}, i64 {size}, i32 {user_line(at)})")
+
     memory_field(owner: Value, name, at) =
         in_unsafe(at)
         kind := owner.type[8..]
@@ -5199,11 +5251,18 @@ model Compiler:
     from_memory(place: Place, at) =
         kind := place.name
         if kind in LAYOUTS: return Value(place.type, produce("int", "ptrtoint ptr {place.owner.code} to i64").code)
+        watch(place.owner.code, memory_size(kind, at), at)
+        if is_vector(kind): return produce(kind, "load {llvm_type(kind)}, ptr {place.owner.code}, align 1")
         from_bits(produce("int", "load {memory_bits(kind)}, ptr {place.owner.code}, align 1").code, kind, at)
 
     to_memory(place: Place, value: Value, at) =
         kind := place.name
-        if kind in LAYOUTS: call("Nothing", "rt_move", [place.owner, real_address(value), whole(memory_size(kind, at))])
+        watch(place.owner.code, memory_size(kind, at), at)
+        if kind in LAYOUTS:
+            from := real_address(value)
+            watch(from.code, memory_size(kind, at), at)
+            call("Nothing", "rt_move", [place.owner, from, whole(memory_size(kind, at))])
+        else if is_vector(kind): emit("store {llvm_type(kind)} {value.code}, ptr {place.owner.code}, align 1")
         else: emit("store {memory_bits(kind)} {to_bits(value, kind, at)}, ptr {place.owner.code}, align 1")
 
     # p + 1 is the next item, and q - p how many items are between them
@@ -5246,7 +5305,7 @@ model Compiler:
     vector_type(kind, length: Node, at) =
         items := fixed_number(length)
         if items.code not in ["2", "4", "8", "16", "32", "64"]: mistake(at, "a vector has 2, 4, 8, 16, 32 or 64 items, written as a plain number")
-        if kind == "bool" or kind not in MEMORY_SIZES or kind == "uint64": mistake(at, "a vector cannot hold {kind}")
+        if kind == "bool" or kind not in MEMORY_SIZES: mistake(at, "a vector cannot hold {kind}")
         "vector {items.code} {kind}"
 
     # A number for every place of a vector, or a vector of this type
@@ -5298,12 +5357,16 @@ model Compiler:
             if from.type == UNKNOWN: return unknown()
             if not is_address(from.type): mistake(at, "vector_read needs a pointer, not {a(from.type)}")
             type := vector_type(from.type[8..], node.parts[1], at)
-            return produce(type, "load {llvm_type(type)}, ptr {real_address(from).code}, align 1")
+            place := real_address(from).code
+            watch(place, memory_size(vector_kind(type), at) * int(vector_length(type)), at)
+            return produce(type, "load {llvm_type(type)}, ptr {place}, align 1")
         values := node.parts.map(expression(it, UNKNOWN))
         if values.any(it.type == UNKNOWN): return if name == "vector_write": nothing() else: unknown()
         if name == "vector_write":
             if not is_address(values[0].type) or not is_vector(values[1].type) or values[0].type[8..] != vector_kind(values[1].type): mistake(at, "vector_write needs a pointer and a vector with the same type of items, not {a(values[0].type)} and {a(values[1].type)}")
-            emit("store {llvm_type(values[1].type)} {values[1].code}, ptr {real_address(values[0]).code}, align 1")
+            to := real_address(values[0]).code
+            watch(to, memory_size(vector_kind(values[1].type), at) * int(vector_length(values[1].type)), at)
+            emit("store {llvm_type(values[1].type)} {values[1].code}, ptr {to}, align 1")
             return nothing()
         types := values.where(is_vector(it.type)).map(.type)
         if not types: mistake(at, "{name} needs a vector")
@@ -5354,6 +5417,8 @@ model Compiler:
         name := node.name[7..]
         kind := node.type
         if kind != "" and not (name == "pointer" and kind in functions): ignored := memory_size(kind, at)
+        if kind in models and name not in ["size_of", "model_at"]: mistake(at, "{kind} is a normal model; reserve size_of({kind}) bytes with uint8, and get it with model_at(p, {kind})")
+        if name == "model_at" and kind not in models: mistake(at, "model_at needs a pointer and the name of a normal model, such as model_at(p, Player)")
         if name == "size_of": return whole(memory_size(kind, at))
         if name == "assembly": return assembly_value(node)
         if node.parts.length != MEMORY_CALLS[name]: mistake(at, "{name} needs {MEMORY_CALLS[name]} input{plural(MEMORY_CALLS[name])}, but got {node.parts.length}")
@@ -5375,15 +5440,21 @@ model Compiler:
         if name == "reserve":
             if kind == "": kind = "int"
             items := check_inputs_of(name, [value], ["int"], at)[0]
-            return Value("pointer {kind}", to_item(call_at("text", "rt_reserve", [items, whole(memory_size(kind, at))], at)).code)
+            return Value("pointer {kind}", to_item(call_at("text", if watches_memory: "rt_watched_reserve" else: "rt_reserve", [items, whole(memory_size(kind, at))], at)).code)
         if name == "pointer": return new_pointer(value, kind, at)
         if value.type == UNKNOWN: return if name in ["free", "volatile_write", "atomic_write"]: nothing() else: unknown()
         if not is_address(value.type): mistake(at, "{name} needs a pointer, not {a(value.type)}")
+        if name == "model_at":
+            model_place := real_address(value)
+            watch(model_place.code, memory_size(kind, at), at)
+            return Value(kind, model_place.code)
         if name == "list_at":                      # the kinds of lists that runtime.c has
             kinds := {"int" = 0, "float" = 0, "int32" = 2, "uint8" = 3}
             if value.type[8..] not in kinds: mistake(at, "list_at needs a pointer to {kinds.keys().join(", ")}, not {a(value.type)}")
             length := check_inputs_of(name, [value, expression(node.parts[1], UNKNOWN)], [value.type, "int"], at)[1]
+            if watches_memory: call_at("Nothing", "rt_watched", [real_address(value), produce("int", "mul i64 {length.code}, {memory_size(value.type[8..], at)}")], at)
             return call_at("[{kurz_type(value.type[8..])}]", "rt_list_at", [real_address(value), length, whole(kinds[value.type[8..]])], at)
+        if name == "free" and watches_memory: return call_at("Nothing", "rt_watched_free", [real_address(value)], at)
         if name == "free": return call("Nothing", "rt_free", [real_address(value)])
         kind = value.type[8..]
         if kind in LAYOUTS or name.starts_with("atomic") and kind.starts_with("float"): mistake(at, "{name} cannot be used for {if kind in LAYOUTS: "a whole {kind}, only for its fields" else: "decimal numbers"}")
@@ -5393,6 +5464,7 @@ model Compiler:
         new := check_inputs_of(name, [value] + given, [value.type] + given.map(x => memory_type(kind)), at)[1..].map(to_bits(it, kind, at))
         bits := memory_bits(kind)
         place := real_address(value).code
+        watch(place, size, at)
         if name == "volatile_read": return from_bits(produce("int", "load volatile {bits}, ptr {place}, align {size}").code, kind, at)
         if name == "atomic_read": return from_bits(produce("int", "load atomic {bits}, ptr {place} seq_cst, align {size}").code, kind, at)
         if name == "volatile_write": emit("store volatile {bits} {new[0]}, ptr {place}, align {size}")
@@ -5424,6 +5496,7 @@ model Compiler:
         if size < 1 or size > 1000000: mistake(node.line, "stack needs a plain number of items or a constant, and at most 1000000 bytes; for more, use reserve")
         place := "%s{fresh()}"
         scope.slots.add("    {place} = alloca [{size} x i8], align 16")
+        if watches_memory: return Value("pointer {kind}", to_item(call_at("text", "rt_watched_stack", [Value("text", place), whole(size)], node.line)).code)
         call("Nothing", "rt_clear", [Value("text", place), whole(size)])
         Value("pointer {kind}", produce("int", "ptrtoint ptr {place} to i64").code)
 
@@ -5506,10 +5579,9 @@ model Compiler:
         marks := ""
         if (function.interrupt or function.section != "") and not is_bare: mistake(function.line, "interrupt and section only work in a bare program: kurz build ... bare-x64")
         if function.interrupt:
-            if target == "bare-arm64": mistake(function.line, "for bare-arm64, the code that starts interrupts has to be in assembly; it can call a function of Kurz")
             is_right := if target == "bare-x64": types.length in 1..2 and is_address(types[0]) and (types.length == 1 or types[1] == "int") else: types.length == 0
             if not is_right or gives != "Nothing": mistake(function.line, "an interrupt function {if target == "bare-x64": "takes a pointer to what the processor saved, and for some interrupts an error code: {name}(saved: pointer int, code: int)" else: "has no inputs and gives nothing back"}")
-            marks = if target == "bare-x64": "" else: " \"interrupt\"=\"{if target == "bare-arm32": "IRQ" else: "machine"}\""
+            marks = if target in ["bare-x64", "bare-arm64"]: "" else: " \"interrupt\"=\"{if target == "bare-arm32": "IRQ" else: "machine"}\""
         if function.section != "": marks += " section \"{escaped(function.section)}\""
         values: [Value] = []
         for j, type in types: values.add(convert(from_c("%i{j}", type, function.line), function.inputs[j].type))
@@ -5522,6 +5594,25 @@ model Compiler:
         else: emit("ret {to_c(convert(result, function.result), gives, function.line).replace(" zeroext", "").replace(" signext", "")}")
         saved := function.interrupt and target == "bare-x64"
         shown_inputs := types.map((j, x) => "{c_type(x)}{if saved and j == 0: " byval([5 x i64])" else: ""} %i{j}").join(", ")
+        if function.interrupt and target == "bare-arm64":
+            # LLVM has nothing for this, so the registers are kept here: all that a function may change
+            pairs := (0..30 by 2).map(it)
+            saves := ["sub sp, sp, #688"]
+            loads: [text] = ["ldp x0, x1, [sp, #160]", "msr fpsr, x0", "msr fpcr, x1"]
+            for j in pairs[..8]:
+                saves.add("stp x{j}, {if j == 18: "x30" else: "x{j + 1}"}, [sp, #{j * 8}]")
+                loads.add("ldp x{j}, {if j == 18: "x30" else: "x{j + 1}"}, [sp, #{j * 8}]")
+            saves.add("stp x18, x30, [sp, #144]")
+            saves.add_all(["mrs x0, fpsr", "mrs x1, fpcr", "stp x0, x1, [sp, #160]"])
+            vectors_back: [text] = []
+            for j in pairs:
+                saves.add("stp q{j}, q{j + 1}, [sp, #{176 + j * 16}]")
+                vectors_back.add("ldp q{j}, q{j + 1}, [sp, #{176 + j * 16}]")
+            loads.add("ldp x18, x30, [sp, #144]")
+            steps := saves + ["bl kurz_in_{shown}"] + vectors_back + loads + ["add sp, sp, #688", "eret"]
+            output.add("define void @\"{shown}\"() naked{marks} \{")
+            output.add("    call void asm sideeffect \"{steps.join("\\0A")}\", \"\"()\n    unreachable\n}\n")
+            shown = "kurz_in_{shown}"
         output.add("define {kind} {if saved: "x86_intrcc " else: ""}{c_result(gives)} @\"{shown}\"({shown_inputs}){marks} \{")
         output.add_all(scope.slots)
         output.add_all(scope.lines)
@@ -5678,6 +5769,7 @@ model Compiler:
 
     # How the support code should compare two items
     order(type, at) =
+        without_vector(type, at)
         if is_tuple(type):                             # the address of a function that compares them
             for part in TUPLES[type]:
                 if part not in ["int", "float", "text", "bool", UNKNOWN]: mistake(at, "tuples can only be compared if they hold numbers, text, true or false, not {a(part)}")
@@ -5804,10 +5896,25 @@ model Compiler:
     stamp(time: Value, at) = call_function(models.Time.methods.stamp, [time], [], at)
 
     # Lists, maps and models are the same if they hold the same. Functions and tables cannot be compared.
-    can_be_same(type) = type != "" and not type.has("=>") and not type.starts_with("table ")
+    can_be_same(type) = type != "" and not (UNSAFE and has_vector(type)) and not type.has("=>") and not type.starts_with("table ")
+
+    # Whether something of this type can hold a vector. outer: the models that were already looked at
+    has_vector(type, outer: [text] = []): bool =
+        if type.has("vector "): return true
+        for name, item in models:
+            if holds(type, name) and name not in outer:
+                for field in item.fields + item.cases.map(.fields).flat():
+                    if has_vector(field.type, outer + [name]): return true
+        for name, parts in TUPLES:
+            if type.has(name) and parts.any(it.starts_with("vector ")): return true
+        false
+
+    without_vector(type, at) =
+        if UNSAFE and has_vector(type): mistake(at, "{a(type)} has vectors in it, which cannot be shown, compared or sorted; use their items, such as v[0]")
 
     # A type for rt_show and rt_same, with the fields of the models if it needs them
     described(type) =
+        without_vector(type, line)
         shown := shown_type(type)
         if shown == type: "{type}|\n" else: "{shown}{model_shapes()}"
 
@@ -6111,6 +6218,7 @@ model Compiler:
         if type.has("=>"): mistake(at, "cannot show a function as text; to call it, add brackets: (...)")
         if type == "nothing": return constant("nothing")
         if is_list(type) or is_map(type) or type in models or (is_maybe(type) and type[0..<type.length - 1] in models):
+            without_vector(type, at)
             shown := shown_type(type)
             return call("text", "rt_show", [value, constant(if shown == type: type else: "{shown}{model_shapes()}")])
         if is_vector(type): mistake(at, "cannot show a vector as text; show its items, such as v[0]")
@@ -6860,8 +6968,137 @@ define i32 @main(i32 %count, ptr %values) \{
 }
 "
 
+# Turns the notes of for_debugger into what LLVM calls metadata, from which it writes what debuggers such as gdb and lldb read.
+FIRST_NOTE :: 1000000                              # the support code has smaller numbers of its own
+model DebugNotes:
+    items: [text] = []                             # the first is !1000000
+    numbers: {text: int} = {}                      # of files, types and lines, by a name
+
+    note(content) =
+        items.add(content)
+        items.length - 1 + FIRST_NOTE
+
+    file(name) =
+        key := "file {name}"
+        if key not in numbers: numbers[key] = note("!DIFile(filename: \"{compiler.escaped(name)}\", directory: \"\")")
+        numbers[key]
+
+    fields_note(fields: [(text, int, int)]): int =         # the name, the note of its type and its number of bytes
+        parts: [text] = []
+        offset := 0
+        for (name, kind, size) in fields:
+            member := note("!DIDerivedType(tag: DW_TAG_member, name: \"{name}\", baseType: !{kind}, size: {size * 8}, offset: {offset * 8})")
+            parts.add("!{member}")
+            offset += size
+        note("!\{{parts.join(", ")}}")
+
+    type(kind: text): int =
+        key := "type {kind}"
+        if key in numbers: return numbers[key]
+        names := {"int" = "64, encoding: DW_ATE_signed", "float" = "64, encoding: DW_ATE_float", "float32" = "32, encoding: DW_ATE_float", "bool" = "8, encoding: DW_ATE_boolean", "letter" = "8, encoding: DW_ATE_signed_char"}
+        basic := if kind in names: names[kind] else: if kind in MEMORY_SIZES: "{MEMORY_SIZES[kind] * 8}, encoding: {if kind[0] == "u": "DW_ATE_unsigned" else: "DW_ATE_signed"}" else: ""
+        number := note("")
+        numbers[key] = number
+        if basic != "": items[number - FIRST_NOTE] = "!DIBasicType(name: \"{if kind == "letter": "char" else: kind}\", size: {basic})"
+        else if is_address(kind) or kind == "text":
+            inside := if kind == "text": "letter" else: kind[8..]
+            items[number - FIRST_NOTE] = "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: {if inside in parser.functions: "null" else: "!{type(inside)}"}, size: 64)"
+        else if kind in LAYOUTS:
+            fields := fields_note(LAYOUTS[kind].fields.map(x => (x.name, type(x.type), compiler.memory_size(x.type, x_line(LAYOUTS[kind])))))
+            items[number - FIRST_NOTE] = "distinct !DICompositeType(tag: DW_TAG_structure_type, name: \"{kind}\", size: {compiler.memory_size(kind, LAYOUTS[kind].line) * 8}, elements: !{fields})"
+        else if is_vector(kind):
+            length := int(kind.split(" ")[1])
+            range := note("!DISubrange(count: {length})")
+            list := note("!\{!{range}}")
+            items[number - FIRST_NOTE] = "!DICompositeType(tag: DW_TAG_array_type, baseType: !{type(kind.split(" ")[2])}, size: {length * MEMORY_SIZES[kind.split(" ")[2]] * 8}, flags: DIFlagVector, elements: !{list})"
+        else:                                      # what Kurz looks after itself is always an address
+            plain := kind.replace("?", "")
+            fields := 0
+            if plain in parser.models and parser.models[plain].cases.length == 0:
+                fields = fields_note(parser.models[plain].fields.map(x => (x.name, type(if x.type in ["", UNKNOWN]: "int" else: x.type), 8)))
+            else if is_list(plain): fields = fields_note([("items", type("int"), 8), ("length", type("int"), 8)])
+            shape_note := note(if fields > 0: "distinct !DICompositeType(tag: DW_TAG_structure_type, name: \"{compiler.escaped(plain)}\", size: {if is_list(plain): 128 else: parser.models[plain].fields.length * 64}, elements: !{fields})" else: "!DIBasicType(name: \"{compiler.escaped(plain)}\", size: 8, encoding: DW_ATE_unsigned)")
+            items[number - FIRST_NOTE] = "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{shape_note}, size: 64)"
+        number
+
+x_line(item: Model) = item.line
+
+with_debug_notes(code: text) =
+    notes := DebugNotes()
+    unit := notes.note("")                         # filled in at the end
+    main_file := notes.file(FILES[0].name)
+    kind_list := notes.note("!\{null}")
+    routine := notes.note("!DISubroutineType(types: !{kind_list})")
+    globals: [text] = []
+    lines := code.lines()
+    result: [text] = []
+    function := 0                                  # the note of the function around this line, or 0
+    at := 0
+    named := ""                                    # what the line before a function says about it
+    is_open := false                               # an instruction of several lines
+    for j, whole in lines:
+        line := whole
+        if line.starts_with("@\"g_") and line.has(" ;%"):
+            split := line.find(" ;%")
+            name := line[4..<line.find("\" = ")]
+            variable := notes.note("distinct !DIGlobalVariable(name: \"{name.split("'")[0]}\", scope: !{unit}, file: !{main_file}, line: 1, type: !{notes.type(line[split + 3..])}, isLocal: true, isDefinition: true)")
+            both := notes.note("!DIGlobalVariableExpression(var: !{variable}, expr: !DIExpression())")
+            globals.add("!{both}")
+            result.add("{line[..<split]}, !dbg !{both}")
+        else if line.starts_with("; function "): named = line[11..]
+        else if line.starts_with("define "):
+            at = if named != "": int(named.split(" ")[0]) else: 0
+            next := j + 1
+            while at == 0 and lines[next] != "}":
+                if lines[next].has(" ;@"): at = int(lines[next].split(" ;@")[-1].split(" ")[0])
+                next++
+            function = 0
+            if at == 0: result.add(line)
+            else:
+                file := file_of(at)
+                start := line.find("@")
+                full_name := line[start + 1..<line.find("(")].replace("\"", "")
+                shown := if full_name == "kurz_main": "program" else: if named != "": named.split(" ")[1] else: full_name.split(" ")[0]
+                if full_name == "main" and shown == "main": shown = "main in Kurz"
+                named = ""
+                empty_list := notes.note("!\{}")
+                function = notes.note("distinct !DISubprogram(name: \"{compiler.escaped(shown)}\", scope: !{notes.file(file.name)}, file: !{notes.file(file.name)}, line: {at - file.before}, type: !{routine}, scopeLine: {at - file.before}, spFlags: DISPFlagDefinition, unit: !{unit}, retainedNodes: !{empty_list})")
+                result.add("{line[..<line.length - 1]}!dbg !{function} \{")
+        else if line == "}" or function == 0 or not line.starts_with("    "):
+            if line == "}": function = 0
+            result.add(if line.starts_with("    ") and line.has(" ;@"): line.split(" ;@")[0] else: line)
+        else:
+            type := ""
+            if line.has(" ;@"):
+                parts := line.split(" ;@")
+                last := parts[-1].split(" ")           # a word such as noinline can come after it
+                at = int(last[0])
+                line = "{parts[..<parts.length - 1].join(" ;@")}{last[1..].map(" {it}").join("")}"
+            if line.has(" ;%"):
+                type = line.split(" ;%")[1]
+                line = line.split(" ;%")[0]
+            key := "line {function} {at}"
+            if key not in notes.numbers: notes.numbers[key] = notes.note("!DILocation(line: {max(at - file_of(at).before, 1)}, column: 1, scope: !{function})")
+            place := notes.numbers[key]
+            if line.ends_with("["): is_open = true
+            # Without a line for what puts the inputs in their places, debuggers stop at a function after it
+            if is_open and not line.trim().starts_with("]") or line.has("%\"p_") and not line.has(" call "): result.add(line)
+            else:
+                is_open = false
+                result.add("{line}, !dbg !{place}")
+            if type != "" and line.starts_with("    %\"v_") and line[8] != " ":
+                name := line[8..<line.find("\" = ")]
+                variable := notes.note("!DILocalVariable(name: \"{name.split("'")[0]}\", scope: !{function}, file: !{notes.file(file_of(at).name)}, line: {max(at - file_of(at).before, 1)}, type: !{notes.type(type)})")
+                result.add("    call void @llvm.dbg.declare(metadata ptr %\"v_{name}\", metadata !{variable}, metadata !DIExpression()), !dbg !{place}")
+    all_globals := notes.note("!\{{globals.join(", ")}}")
+    notes.items[unit - FIRST_NOTE] = "distinct !DICompileUnit(language: DW_LANG_C99, file: !{main_file}, producer: \"clang for Kurz\", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, globals: !{all_globals})"
+    result.add("declare void @llvm.dbg.declare(metadata, metadata, metadata)")
+    for j, item in notes.items: result.add("!{j + FIRST_NOTE} = {item}")
+    result.join("\n")
+
 # Settings for turning compiled code into a program file
 link_options(is_windows) =
+    if for_debugger: return if is_windows: ["-Wl,--stack,{STACK}", "-lshell32", "-lws2_32"] else: ["-lm", "-lpthread", "-ldl"]
     if is_windows: ["-s", "-Wl,--stack,{STACK}", "-lshell32", "-lws2_32"] else: ["-s", "-lm", "-lpthread", "-ldl"]
 
 # The program file for game.kurz is game.exe on Windows, and game elsewhere.
@@ -7425,10 +7662,16 @@ if inputs.length > 1 and inputs[0] == "format":
 
 if inputs.length < 2: exit(HELP)
 command := inputs[0]
+if command == "memory":
+    command = "run"
+    watches_memory = true
 if not (command in ["run", "test", "check", "build", "llvm"]): exit(HELP)
 path := inputs[1]
 target = if command == "build" and inputs.length > 2: inputs[2] else: ""
-if target != "" and not (target in TARGETS): exit("cannot build for \"{target}\"; use {TARGETS.keys().join(", ")}")
+if target == "debug":
+    for_debugger = true
+    target = "{system_name()}-{machine_name()}"
+if target != "" and not (target in TARGETS): exit("cannot build for \"{target}\"; use {TARGETS.keys().join(", ")} or debug")
 file_name := path[after_folder(path)..]
 if not file_exists(path): exit("cannot read {path}: there is no such file")
 
@@ -7882,6 +8125,86 @@ if not ("table" in parser.functions):
         for method_name, method in item.methods: add_ids(method.body)
     for test in parser.tests: add_ids(test.body)
 
+# Mistakes with pointers that are certain without running the program: using memory after free, a place past its end, and
+# giving back memory of a function that ends. Only straight on from one line to the next; kurz memory finds the others.
+model Held:
+    size: int = -1                                 # items, or -1
+    on_stack: bool = false
+    freed: int = 0                                 # the line
+
+USES_MEMORY :: ["free", "volatile_read", "volatile_write", "atomic_read", "atomic_write", "atomic_add", "atomic_swap", "atomic_replace", "vector_read", "vector_write", "list_at", "model_at"]
+
+find_changed(nodes: [Node], found: {text: bool}, only_lambdas = false) =
+    for node in nodes:
+        if node.kind in ["set", "change"] and not only_lambdas:
+            for part in node.parts[..<1]:
+                if part.kind == "name": found[part.name] = true
+        if node.kind == "for" and not only_lambdas:
+            for name in node.names: found[name] = true
+        deeper := only_lambdas and node.kind != "lambda"
+        find_changed(node.parts, found, deeper)
+        find_changed(node.body, found, deeper)
+        find_changed(node.other, found, deeper)
+
+check_use(node: Node, held: {text: Held}) =
+    if node.kind == "lambda": return
+    of := if node.parts and node.parts[0].kind == "name": node.parts[0].name else: ""
+    if of in held and (node.kind in ["index", "field"] or node.kind == "call" and node.name.starts_with("unsafe ") and node.name[7..] in USES_MEMORY):
+        memory := held[of]
+        if memory.freed > 0:
+            before := file_of(memory.freed).before
+            mistake(node.line, "\"{of}\" was already freed on line {memory.freed - before}")
+        if node.kind == "index" and memory.size >= 0 and node.parts[1].kind == "number" and node.parts[1].name.length < 10 and int(node.parts[1].name) >= memory.size: mistake(node.line, "\"{of}\" has {memory.size} item{plural(memory.size)}, so the last one is {of}[{memory.size - 1}]")
+        if node.name == "unsafe free" and memory.on_stack: mistake(node.line, "\"{of}\" is on the stack, which frees itself; only what reserve gave can be freed")
+    for part in node.parts: check_use(part, held)
+    for part in node.body: check_use(part, held)
+    for part in node.other: check_use(part, held)
+
+check_given_back(node: Node, held: {text: Held}) =
+    if node.kind == "name" and node.name in held and held[node.name].on_stack or node.kind == "call" and node.name == "unsafe stack":
+        mistake(node.line, "this gives back memory on the stack, which is gone when the function ends; use reserve, or let the caller give the memory")
+
+check_memory(nodes: [Node], given: {text: Held}, skipped_names: {text: bool}, is_end) =
+    held: {text: Held} = {}
+    for name, memory in given: held[name] = Held(memory.size, memory.on_stack, memory.freed)
+    for j, node in nodes:
+        changed: {text: bool} = {}
+        find_changed([node], changed)
+        is_new := node.kind == "set" and node.parts[0].kind == "name"
+        for name in changed.keys():
+            if name in held and not is_new: held.remove(name)
+        is_block := node.body.length > 0 and node.kind in ["if", "while", "for"]
+        for part in (if is_block: node.parts else: [node]): check_use(part, held)
+        if is_block:
+            check_memory(node.body, held, skipped_names, is_end and node.kind == "if" and j == nodes.length - 1)
+            check_memory(node.other, held, skipped_names, is_end and node.kind == "if" and j == nodes.length - 1)
+        if node.kind == "return" and node.parts: check_given_back(node.parts[0], held)
+        if is_end and j == nodes.length - 1: check_given_back(if node.kind == "do" and node.parts: node.parts[0] else: node, held)
+        freeing := if node.kind == "do" and node.parts: node.parts[0] else: node
+        if freeing.kind == "call" and freeing.name == "unsafe free" and freeing.parts[0].kind == "name" and freeing.parts[0].name not in skipped_names:
+            name := freeing.parts[0].name
+            if name in held: held[name].freed = node.line else: held[name] = Held(freed = node.line)
+        if is_new:
+            name := node.parts[0].name
+            held.remove(name)
+            value := node.parts[1]
+            if name not in skipped_names and value.kind == "call" and value.name in ["unsafe reserve", "unsafe stack"]:
+                size := if value.parts[0].kind == "number" and value.parts[0].name.length < 10 and value.type not in LAYOUTS: int(value.parts[0].name) else: -1
+                held[name] = Held(size, value.name == "unsafe stack")
+
+if UNSAFE:
+    in_functions: {text: bool} = {}
+    for name in ADDRESSED.keys(): in_functions[name] = true
+    find_changed(body, in_functions, true)
+    for name, function in parser.functions: find_changed(function.body, in_functions)
+    check_memory(body, {}, in_functions, false)
+    for name, function in parser.functions:
+        skipped_names: {text: bool} = {}
+        for each in ADDRESSED.keys(): skipped_names[each] = true
+        for each in parser.functions.keys(): skipped_names[each] = true
+        find_changed(function.body, skipped_names, true)
+        check_memory(function.body, {}, skipped_names, true)
+
 main_types: {text: text} = {}
 empty := main_scope(main_types)
 is_bare = target.starts_with("bare-")
@@ -7982,16 +8305,30 @@ support_part := if compiler.uses_models or FILES.any(x => x.name in ["lib/web.ku
 if target != "":
     all_code := "{home()}/cache/{random(1, 1000000000)}.ll"
     support := c_code(runtime, support_part, target)
+    if for_debugger:
+        code = with_debug_notes(code)
+        if support.has("!llvm.dbg.cu"): support = support.replace("!llvm.dbg.cu = !\{!0}", "!llvm.dbg.cu = !\{!0, !{FIRST_NOTE}}")
+        else:
+            code += "\n!llvm.dbg.cu = !\{!{FIRST_NOTE}}\n!{FIRST_NOTE - 1} = !\{i32 2, !\"Debug Info Version\", i32 3}"
+            support = support.replace("!llvm.module.flags = !\{", "!llvm.module.flags = !\{!{FIRST_NOTE - 1}, ")
+        support = support.replace("!\"CodeView\", i32 1}", "!\"Dwarf Version\", i32 4}")
     write(all_code, "{support}\n{code}{MAIN}")
     for_windows := target.starts_with("windows")
     other_program := "{program_file(path, for_windows)}"
-    if not for_windows: other_program += "-{target}"
-    options := ["-target", TARGETS[target], "-std=gnu17", "-O2", "-fno-sanitize=undefined", all_code]
+    if not for_windows and not for_debugger: other_program += "-{target}"
+    options := ["-target", TARGETS[target], "-std=gnu17", if for_debugger: "-O0" else: "-O2", "-fno-sanitize=undefined", all_code]
+    if for_debugger: options.add("-g")
     for library in c_files: options.add(c_path(library))
     for library in parser.libraries: options.add_all(settings_for(library, target.split("-")[0]))
+    if for_debugger:                               # apart, because Clang would first make its own libraries slow as well
+        code_file := "{all_code}.o"
+        clang(["-target", TARGETS[target], "-O0", "-g", "-fno-sanitize=undefined", "-c", all_code, "-o", code_file])
+        options = options.map(if it == all_code: code_file else: if it == "-O0": "-O2" else: it)
     options.add_all(["-o", other_program])
     options.add_all(link_options(for_windows))
     clang(options)
+    # A program for a Mac only says in which file these notes are.
+    if for_debugger and not target.starts_with("mac"): delete_file("{all_code}.o")
     delete_file(all_code)
     print("created {other_program}")
     exit(0)

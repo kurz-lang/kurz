@@ -1,0 +1,3 @@
+memory mistake on line 3: this uses 40 bytes from byte 0 on, which is past the end of the memory
+    it is the memory of 32 bytes that was made on line 2
+exit 1

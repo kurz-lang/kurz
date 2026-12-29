@@ -1,0 +1,6 @@
+unsafe:
+    f(n) =
+        p := reserve(n)
+        p[0]
+    print(f(3) + f(4))
+    q := reserve(1, uint8)

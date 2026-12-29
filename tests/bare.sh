@@ -28,4 +28,13 @@ if [ -n "$this" ]; then
     echo "exit $?" >> cache/chip.txt
     diff tests/bare/chip.out cache/chip.txt || { echo "a bare program gives something else"; exit 1; }
 fi
+# interrupts on a 64-bit ARM processor, in an emulated computer if there is one
+$kurz build tests/bare/interrupts_arm64.kurz bare-arm64 || exit 1
+$zig cc -w -target aarch64-freestanding-none -nostdlib -Wl,-T,tests/bare/arm64.ld tests/bare/arm64.S tests/bare/interrupts_arm64.o -o cache/interrupts-arm64 || exit 1
+rm tests/bare/interrupts_arm64.o
+if command -v qemu-system-aarch64 > /dev/null; then
+    answer=$(timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a57 -display none -monitor none -serial stdio -semihosting -kernel cache/interrupts-arm64)
+    [ "$answer" = Y ] || { echo "interrupts on arm64 give: $answer"; exit 1; }
+    echo "Interrupts work in an emulated ARM computer"
+fi
 echo "Bare programs work"

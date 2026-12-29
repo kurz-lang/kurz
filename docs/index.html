@@ -199,6 +199,8 @@ cd kurz
 <tr><td><code>.\kurz run game.kurz</code></td><td>Runs the program straight from memory, without creating a program file. Anything after the file name is passed to your program</td></tr>
 <tr><td><code>.\kurz build game.kurz</code></td><td>Creates <code>game.exe</code> (<code>game</code> on Linux and Mac) beside the source file. It runs without Kurz</td></tr>
 <tr><td><code>.\kurz build game.kurz linux-x64</code></td><td>Creates a program for another system: <code>windows-x64</code>, <code>linux-x64</code>, <code>linux-arm64</code>, <code>mac-arm64</code> (Apple chips) or <code>mac-x64</code> (Intel)</td></tr>
+<tr><td><code>.\kurz build game.kurz debug</code></td><td>Creates a slower program that a debugger such as <code>gdb</code> or <code>lldb</code> can follow line by line, with the names of your functions and variables</td></tr>
+<tr><td><code>.\kurz memory game.kurz</code></td><td>Runs the program and checks every use of <a href="#unsafe">raw memory</a></td></tr>
 <tr><td><code>.\kurz check game.kurz</code></td><td>Only looks for mistakes, without running the program or making a file. Good for editors, automatic tests and AI tools. It needs a Kurz newer than 0.0.21</td></tr>
 <tr><td><code>.\kurz test game.kurz</code></td><td>Runs the <a href="#tests">tests</a> in the file</td></tr>
 <tr><td><code>.\kurz format game.kurz</code></td><td>Gives the file the usual layout: 4 spaces for each block and one around signs. It never changes what a program does. A folder works too, and then every <code>.kurz</code> file in it is done</td></tr>
@@ -1513,6 +1515,7 @@ print(brightest(10))</pre>
 <tr><td><code>stack(16, int32)</code></td><td>Memory that is there until the function ends, for a plain number of items. It needs no <code>free</code></td></tr>
 <tr><td><code>address_of(x)</code></td><td>Points to a variable with a number, true or false, or a pointer</td></tr>
 <tr><td><code>list_at(p, 20)</code></td><td>A normal list whose 20 items are in your memory: a change in one is a change in the other. When the list gets longer than that, Kurz moves it to memory of its own. For <code>int</code>, <code>float</code>, <code>int32</code> and <code>uint8</code>; free the memory only after the last use of the list</td></tr>
+<tr><td><code>model_at(p, Player)</code></td><td>A normal model whose fields are in your memory, which needs <code>size_of(Player)</code> bytes. Only for models with numbers and true or false, because Kurz does not look there for texts and lists that are still in use</td></tr>
 <tr><td><code>pointer(items)</code></td><td>Points to the items of a list of numbers, until the list gets longer or shorter or is no longer used</td></tr>
 <tr><td><code>pointer(p, uint8)</code></td><td>The same address, read as another type. <code>int(p)</code> gives the address as a number, and <code>pointer(number, int)</code> makes a pointer of one</td></tr>
 <tr><td><code>pointer("abc")</code></td><td>Points to the letters of a text as <code>uint8</code>, with a 0 after the last one. Only for reading</td></tr>
@@ -1523,6 +1526,12 @@ print(brightest(10))</pre>
 </table></div>
 <p>Items and fields can be <code>int8</code>, <code>uint8</code>, <code>int16</code>, <code>uint16</code>, <code>int32</code>, <code>uint32</code>, <code>int</code>, <code>uint64</code>, <code>float32</code>, <code>float</code>, <code>bool</code>, a pointer or another model of an unsafe block. These models have their fields one right behind the other, without gaps. A number that does not fit stops the program. C functions can take and give back pointers too: <code>fill(pixels: pointer uint8, count: int)</code>.</p>
 <p>Nothing checks where a pointer points. Reading past the end, or using memory after <code>free</code>, can crash the program or damage its data without a message, as in C.</p>
+
+<h3 id="memory-mistakes">Finding mistakes with memory</h3>
+<p>Some mistakes are found before the program runs, such as using <code>p</code> on a line after <code>free(p)</code>, or giving back memory of the stack. To find the others, run the program with <code>kurz memory</code>. It stops at the first mistake:</p>
+<pre class="plan">memory mistake on line 9: this memory was already freed
+    it is the memory of 32 bytes that was made on line 2 and freed on line 7</pre>
+<p>It finds memory that is used after it was freed or after its function ended, places before or after the memory, freeing twice, pointers to nothing, and C functions that write too far. At the end, it lists what was never freed. The program is about 7 to 40 times slower, so this is for testing. It checks what <code>reserve</code> and <code>stack</code> gave. It does not check <code>address_of</code>, pointers to the items of a list, memory from C, and what a list from <code>list_at</code> does later. It also only sees what this run really does, unlike Rust, which proves such things for every run.</p>
 
 <h3 id="system-functions">Functions of the system</h3>
 <p><code>use system:</code> in an unsafe block lists functions of Windows, Linux or macOS, without a C file. Give the sizes that C has: its <code>int</code> is <code>int32</code>.</p>
@@ -1560,7 +1569,7 @@ print(brightest(10))</pre>
 <tr><td><code>vector_min(a, b)</code> <code>vector_max(a, b)</code> <code>vector_sum(v)</code></td><td>The smaller or larger of each two, and all of them added up</td></tr>
 <tr><td><code>vector_pick(a, b, yes, no)</code></td><td>Takes from <code>yes</code> where <code>a</code> is less than <code>b</code>, and from <code>no</code> elsewhere</td></tr>
 </table></div>
-<p>A vector can be in a variable and go to a function, but not into a list, map or model.</p>
+<p>A vector can also be an item of a list or map, or a field with the type <code>vector 4 float32</code>. In lists, maps and normal models, each vector has memory of its own, so for many of them, <code>reserve</code> is faster. Vectors cannot be shown, compared or sorted as a whole, and neither can what holds them.</p>
 
 <h3 id="threads-hardware">Threads and hardware</h3>
 <div class="scroll"><table>
@@ -1595,7 +1604,7 @@ unsafe:
 
     section ".vectors":
         vectors := [pointer(stack_top), pointer(start), 0, pointer(tick)]</pre>
-<p>For <code>bare-x64</code>, an interrupt function takes a pointer to what the processor saved, and for some interrupts an error code: <code>fault(saved: pointer int, code: int)</code>. For <code>bare-arm64</code>, their first instructions have to be written in assembly.</p>
+<p>For <code>bare-x64</code>, an interrupt function takes a pointer to what the processor saved, and for some interrupts an error code: <code>fault(saved: pointer int, code: int)</code>. For <code>bare-arm64</code>, a list with an interrupt function in it becomes the table of the processor: it needs 16 places, with <code>0</code> for those that are not used. One interrupt cannot interrupt another there, unless you keep <code>elr_el1</code> and <code>spsr_el1</code> yourself.</p>
 <p>Others can call every function of the unsafe blocks whose inputs have types, by its name. Such a program can use numbers, pointers and its own functions; texts, only through <code>pointer("abc")</code>. There are no lists, maps, normal models or <code>print</code>. Nothing starts by itself, so variables outside the functions need a plain first value. When a number is too large, <code>kurz_stopped</code> is called with the line and must not come back; write it in Kurz or in C. The start-up code and the linker script are up to you, and processors with 32 bits also need the helper functions of the C compiler (libgcc or compiler-rt), as C does.</p>
 
 <h2 id="errors">Errors</h2>

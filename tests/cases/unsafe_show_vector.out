@@ -1,0 +1,3 @@
+unsafe_show_vector.kurz, line 3: a list of vector 2 int values has vectors in it, which cannot be shown, compared or sorted; use their items, such as v[0]
+    print(a)
+exit 1

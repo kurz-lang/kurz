@@ -1,0 +1,4 @@
+unsafe:
+    p := reserve(4)
+    for i in 0..4: p[i] = i
+    free(p)

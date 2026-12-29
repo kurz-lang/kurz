@@ -1,0 +1,10 @@
+unsafe:
+    f(n) =
+        p := stack(4)
+        p[0] = n
+        q := stack(8)
+        q[7] = 1
+        p[0] + q[7] + (if n > 0: f(n - 1) else: 0)
+    total := 0
+    for i in 1..20000: total += f(6)
+    print(total)

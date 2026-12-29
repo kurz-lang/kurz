@@ -1,3 +1,0 @@
-unsafe_vector_in_list.kurz, line 3: a vector can only be in a variable; write its numbers with vector_write(pointer, vector)
-    xs := [v]
-exit 1

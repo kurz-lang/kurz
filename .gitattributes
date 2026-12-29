@@ -9,3 +9,4 @@
 /tests/bare/*.out text eol=lf
 /compiler/support/*.ll text eol=lf -diff
 /tests/programs/*.out text eol=lf
+/tests/memory/*.out text eol=lf

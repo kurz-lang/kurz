@@ -1,0 +1,4 @@
+unsafe:
+    p := reserve(4)
+    q := reserve(4)
+    q[-1] = 2

@@ -72,6 +72,8 @@ If you answered yes, open a new terminal, and `kurz` works in every folder. If y
 |---|---|
 | `kurz run game.kurz` | Runs the program right away |
 | `kurz build game.kurz` | Creates a program file that runs without Kurz |
+| `kurz build game.kurz debug` | Creates a slower program that a debugger such as gdb can follow |
+| `kurz memory game.kurz` | Runs the program and finds mistakes with raw memory |
 | `kurz check game.kurz` | Only looks for mistakes, without running the program |
 | `kurz test game.kurz` | Runs the tests in the file |
 | `kurz format game.kurz` | Gives the file the usual layout |

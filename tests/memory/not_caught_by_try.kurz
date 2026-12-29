@@ -1,0 +1,5 @@
+unsafe:
+    p := reserve(4)
+    far := 9
+    x := try: p[far] catch: 3
+    print(x)

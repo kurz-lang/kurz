@@ -1,0 +1,3 @@
+memory mistake on line 6: something, such as a C function, wrote past the end of this memory
+    it is the memory of 32 bytes that was made on line 4
+exit 1

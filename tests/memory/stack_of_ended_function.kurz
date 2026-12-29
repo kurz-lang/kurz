@@ -1,0 +1,7 @@
+unsafe:
+    f(n) =
+        p := stack(4)
+        for i in 0..3: p[i] = n * i
+        p + n
+    q := f(2)
+    print(q[0])

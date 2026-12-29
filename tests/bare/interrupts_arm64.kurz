@@ -1,0 +1,31 @@
+# Interrupts on a 64-bit ARM processor: a table with room for code at each of its 16 places. tests/bare.sh links it, and
+# runs it if there is an emulator (qemu-system-aarch64). It writes to the serial port of the emulated computer.
+handled := 0
+
+unsafe:
+    use system:
+        table_start()                              # from tests/bare/arm64.ld
+
+    show(letter: int) = volatile_write(pointer(0x09000000, uint8), letter)
+
+    kurz_stopped(line: int32) = show(33)
+
+    interrupt:
+        called() = handled++
+
+    section ".vectors":
+        vectors := [0, 0, 0, 0, pointer(called), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+    # Whether the interrupts change nothing that the function around them uses
+    keeps(n: int): bool =
+        total := 0
+        half := 0.5
+        for i in 1..n:
+            total += i
+            half += 1.0
+            assembly("svc #0", "")
+        total == n * (n + 1) // 2 and half == n + 0.5 and handled == n
+
+    start() =
+        assembly("msr vbar_el1, $0", "r", pointer(table_start))
+        show(if keeps(1000): 89 else: 78)          # Y or N

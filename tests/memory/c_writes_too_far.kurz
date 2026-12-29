@@ -1,0 +1,6 @@
+use "c.c":
+    spoil(p: pointer int)
+unsafe:
+    p := reserve(4)
+    spoil(p)
+    free(p)

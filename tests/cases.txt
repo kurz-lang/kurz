@@ -300,4 +300,10 @@ unsafe_function_item
 unsafe_models_for_c
 unsafe_numbers_and_vectors
 unsafe_gap
-unsafe_vector_in_list
+unsafe_freed
+unsafe_past_the_end
+unsafe_stack_given_back
+unsafe_text_in_own_model
+unsafe_show_vector
+unsafe_compare_vector
+unsafe_vectors_and_models

@@ -1,0 +1,5 @@
+unsafe:
+    p := reserve(4)
+    p[3] = 5
+    print(p[3])
+    free(p)

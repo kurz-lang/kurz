@@ -2156,6 +2156,213 @@ void *rt_reserve(int64_t count, int64_t size, int line) {
 }
 
 void rt_free(void *memory) { free(memory); }
+
+/* kurz memory: every use of raw memory is checked. What was freed is never used again, so that a pointer to it is noticed. */
+typedef struct {
+    char *start, *marker; /* marker: for stack, where it is in the function that asked for it */
+    size_t size;
+    uint64_t thread;
+    int line, freed_line; /* freed_line: -1 when the function has ended */
+} Watched;
+static Watched *watched;
+static size_t watched_count, watched_room, watched_ready;
+static char *watched_memory, *watched_end;
+static int64_t watched_used;
+static int watching;
+enum { WATCHED_GAP = 32, WATCHED_LEAST = 65536 };
+#define WATCHED_ROOM ((size_t)1 << 36)
+#define WATCHED_MOST ((int64_t)1 << 30)
+#define WATCHED_STEP ((size_t)1 << 20)
+
+static uint64_t this_thread(void) {
+#ifdef _WIN32
+    return GetCurrentThreadId();
+#else
+    return (uint64_t)(uintptr_t)pthread_self();
+#endif
+}
+static void lock_watched(void) { while (__atomic_exchange_n(&watching, 1, __ATOMIC_ACQUIRE)) {} }
+static void unlock_watched(void) { __atomic_store_n(&watching, 0, __ATOMIC_RELEASE); }
+
+/* Such a mistake cannot be caught with try, because nothing after it is certain. */
+RARE static void memory_mistake(Text message, const Watched *memory, int line) {
+    char place[300], from[300];
+    if (end_screen) end_screen();
+    fflush(stdout);
+    write_place(place, sizeof place, line);
+    fprintf(stderr, "memory mistake%s: %s", line ? place : "", message);
+    if (memory) {
+        write_place(from, sizeof from, memory->line);
+        fprintf(stderr, "\n    it is the memory of %lld bytes that was made%s", (long long)memory->size, from);
+        if (memory->freed_line > 0) {
+            write_place(from, sizeof from, memory->freed_line);
+            fprintf(stderr, " and freed%s", from);
+        }
+    }
+    fputs("\n", stderr);
+    _Exit(1);
+}
+
+/* The last memory that starts at this address or before it */
+static Watched *find_watched(char *at) {
+    size_t low = 0, high = watched_count;
+    while (low < high) {
+        size_t middle = (low + high) / 2;
+        if (watched[middle].start <= at) low = middle + 1; else high = middle;
+    }
+    return low ? &watched[low - 1] : NULL;
+}
+
+static bool gap_is_whole(const Watched *memory) {
+    for (int i = 0; i < WATCHED_GAP; i++) {
+        if ((unsigned char)memory->start[memory->size + (size_t)i] != 0xAB) return false;
+    }
+    return true;
+}
+
+static void check_gap(const Watched *memory, int line) {
+    if (!gap_is_whole(memory)) memory_mistake("something, such as a C function, wrote past the end of this memory", memory, line);
+}
+
+static void end_watched(Watched *memory, int line) {
+    check_gap(memory, line > 0 ? line : 0);
+    memory->freed_line = line;
+    size_t step = 65536;
+    uintptr_t from = ((uintptr_t)memory->start + step - 1) & ~(uintptr_t)(step - 1), to = (uintptr_t)(memory->start + memory->size) & ~(uintptr_t)(step - 1);
+    if (to <= from) return;
+#ifdef _WIN32
+    VirtualFree((void *)from, to - from, MEM_DECOMMIT);
+#else
+    mmap((void *)from, to - from, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE | MAP_FIXED, -1, 0);
+#endif
+    watched_used -= (int64_t)(to - from);
+}
+
+/* NULL if there is no room for more; then it is not checked */
+static void *new_watched(size_t size, char *marker, int line) {
+    static bool told;
+    size_t whole = (size + WATCHED_GAP + 15) & ~(size_t)15;
+    if (!watched_memory) {
+        watched_memory = watched_end = reserve(WATCHED_ROOM);
+        if (!watched_memory) out_of_memory();
+    }
+    size_t used = (size_t)(watched_end - watched_memory);
+    if (size > WATCHED_ROOM / 2 || whole > WATCHED_ROOM - WATCHED_STEP - used || watched_used + (int64_t)whole > WATCHED_MOST) {
+        if (!told) fputs("note: the program uses more memory than can be checked, so new memory is not checked from here on\n", stderr);
+        told = true;
+        return NULL;
+    }
+    if (used + whole > watched_ready) {
+        size_t more = (used + whole - watched_ready + WATCHED_STEP - 1) & ~(WATCHED_STEP - 1);
+        supply(watched_memory + watched_ready, more);
+        watched_ready += more;
+    }
+    if (watched_count == watched_room) {
+        watched_room = watched_room ? watched_room * 2 : 1024;
+        watched = realloc(watched, watched_room * sizeof *watched);
+        if (!watched) out_of_memory();
+    }
+    char *start = watched_end;
+    watched_end += whole;
+    watched_used += (int64_t)whole;
+    memset(start + size, 0xAB, whole - size);
+    watched[watched_count++] = (Watched){start, marker, size, marker ? this_thread() : 0, line, 0};
+    return start;
+}
+
+void *rt_watched_reserve(int64_t count, int64_t size, int line) {
+    if (count < 0) rt_fail("reserve needs a number of items that is not below 0", line);
+    if (size && count > INT64_MAX / size) rt_fail("there is not enough memory for this", line);
+    lock_watched();
+    void *memory = new_watched((size_t)(count * size), NULL, line);
+    unlock_watched();
+    return memory ? memory : rt_reserve(count, size, line);
+}
+
+/* Functions that have ended were below the stack that is in use now. The same place in the same function gets the same
+   memory again, as without checks. */
+__attribute__((noinline)) void *rt_watched_stack(char *marker, int64_t size, int line) {
+    static size_t first; /* before it there is no stack that is still in use */
+    uint64_t thread = this_thread();
+    char *here = __builtin_frame_address(0);
+    void *memory = NULL;
+    bool all_ended = true;
+    lock_watched();
+    for (size_t i = first; i < watched_count; i++) {
+        Watched *old = &watched[i];
+        if (old->marker && !old->freed_line) {
+            if (old->thread == thread && old->marker < here) end_watched(old, -1);
+            else if (old->thread == thread && old->marker == marker && old->size == (size_t)size) memory = old->start;
+        }
+        if (old->marker && !old->freed_line) all_ended = false;
+        else if (all_ended) first = i + 1;
+    }
+    if (!memory) memory = new_watched((size_t)size, marker, line);
+    unlock_watched();
+    if (!memory) memory = marker;
+    memset(memory, 0, (size_t)size);
+    return memory;
+}
+
+__attribute__((noinline)) void rt_watched(char *at, int64_t size, int line) {
+    if ((uintptr_t)at < WATCHED_LEAST) memory_mistake("this pointer points to nothing", NULL, line);
+    if (!watched_memory || at < watched_memory - WATCHED_GAP || at >= watched_memory + WATCHED_ROOM) return;
+    lock_watched();
+    Watched *memory = find_watched(at);
+    if (!memory) memory_mistake("this is before the start of the memory", watched_count ? watched : NULL, line);
+    if (memory->marker && !memory->freed_line && memory->thread == this_thread() && memory->marker < (char *)__builtin_frame_address(0)) memory->freed_line = -1;
+    if (at + size > memory->start + memory->size) {
+        char text[200];
+        /* close to the next memory, a place before its start is more likely */
+        size_t next = (size_t)(memory - watched) + 1;
+        if (at > memory->start + memory->size + WATCHED_GAP / 2 && next < watched_count) memory_mistake("this is before the start of the memory", memory + 1, line);
+        snprintf(text, sizeof text, "this uses %lld byte%s from byte %lld on, which is past the end of the memory", (long long)size, size == 1 ? "" : "s", (long long)(at - memory->start));
+        memory_mistake(text, memory, line);
+    }
+    if (memory->freed_line > 0) memory_mistake("this memory was already freed", memory, line);
+    if (memory->freed_line < 0) memory_mistake("the function that this stack memory belonged to has ended", memory, line);
+    unlock_watched();
+}
+
+void rt_watched_free(char *memory, int line) {
+    if (!memory) return;
+    if (!watched_memory || memory < watched_memory || memory >= watched_memory + WATCHED_ROOM) {
+        free(memory);
+        return;
+    }
+    lock_watched();
+    Watched *found = find_watched(memory);
+    if (found && found->freed_line > 0) memory_mistake("this memory was already freed", found, line);
+    if (!found || found->start != memory) memory_mistake("only the start of memory can be freed, which is what reserve gave", found, line);
+    if (found->marker) memory_mistake("stack memory frees itself; only what reserve gave can be freed", found, line);
+    end_watched(found, line);
+    unlock_watched();
+}
+
+/* At the end of the program: what was never freed */
+void rt_watched_end(void) {
+    fflush(stdout);
+    bool is_fine = true;
+    for (size_t i = 0; i < watched_count; i++) {
+        if (!watched[i].freed_line) check_gap(&watched[i], 0);
+    }
+    for (size_t i = 0; i < watched_count; i++) {
+        if (watched[i].freed_line || watched[i].marker) continue;
+        long long pieces = 0, bytes = 0;
+        for (size_t j = i; j < watched_count; j++) {
+            if (watched[j].freed_line || watched[j].marker || watched[j].line != watched[i].line) continue;
+            pieces++;
+            bytes += (long long)watched[j].size;
+            if (j > i) watched[j].freed_line = -1;
+        }
+        char place[300];
+        write_place(place, sizeof place, watched[i].line);
+        fprintf(stderr, "never freed: %lld byte%s that %s made%s%s\n", bytes, bytes == 1 ? "" : "s", bytes == 1 ? "was" : "were", place, pieces > 1 ? ", in several pieces" : "");
+        is_fine = false;
+    }
+    if (is_fine) fputs("no memory mistakes found\n", stderr);
+}
+
 void rt_clear(void *memory, int64_t size) { memset(memory, 0, (size_t)size); }
 void rt_move(void *to, const void *from, int64_t size) { memmove(to, from, (size_t)size); }
 

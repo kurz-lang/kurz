@@ -1,0 +1,5 @@
+model A:
+    name: text
+unsafe:
+    p := reserve(8, uint8)
+    print(model_at(p, A))

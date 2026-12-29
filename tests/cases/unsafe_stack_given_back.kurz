@@ -1,0 +1,6 @@
+unsafe:
+    f() =
+        p := stack(4)
+        p[0] = 1
+        p
+    print(f()[0])
