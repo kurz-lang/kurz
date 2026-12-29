@@ -707,6 +707,16 @@ PARTS_OF_IT: [Node] = []                           # the small functions it[0], 
 # The cases of all models by name, such as Circle in: model Shape: with the line Circle(radius: float)
 CASES: {text: Model} = {}
 
+# Raw memory, which only the lines of an unsafe: block can use. An address is a number for the rest of the compiler: its type
+# is "pointer int8", and the garbage collector never looks at it. Without such a block, nothing here is used.
+UNSAFE: [int] = []                                 # the first and last line of each block, one after the other
+unsafe_depth := 0                                  # how many of them are open while the program is read
+MEMORY_CALLS :: ["reserve", "free", "pointer", "size_of"]
+MEMORY_SIZES :: {"int8" = 1, "uint8" = 1, "int16" = 2, "uint16" = 2, "int32" = 4, "uint32" = 4, "int" = 8, "float32" = 4, "float" = 8, "bool" = 1}
+LAYOUTS: {text: Model} = {}                        # the models of such a block: their fields stand one behind the other in memory
+is_address(type) = type.starts_with("pointer ")
+is_unsafe(line) = (0..<UNSAFE.length // 2).any(UNSAFE[it * 2] <= line and line <= UNSAFE[it * 2 + 1])
+
 # The name of the function that a model's rules become. No program can write this name.
 RULES := "the rules"
 
@@ -831,6 +841,7 @@ model Parser:
                 read_function("")
                 end_statement()
             else if at("model"): read_model()
+            else if starts_unsafe(): read_unsafe(body)
             else if starts_test(): read_test()
             else if at("use") and tokens[i + 1].kind == "text" and tokens[i + 1].value.ends_with(".kurz"):
                 line := advance().line
@@ -844,6 +855,47 @@ model Parser:
             else:
                 add_to(body, statement_line())
         body
+
+    # unsafe: and an indented block. The word unsafe has no meaning anywhere else.
+    starts_unsafe() = at_kind("name") and now().value == "unsafe" and tokens[i + 1].is_symbol(":") and tokens[i + 2].kind == "newline"
+
+    # Its statements belong to the block around it, so its variables stay
+    read_unsafe(body: [Node]) =
+        first := advance().line
+        advance()
+        open_block()
+        unsafe_depth += 1
+        while not at_kind("dedent"):
+            if at("model") and inside_of == 0: read_layout()
+            else: add_to(body, statement_line())
+        unsafe_depth -= 1
+        last := i - 1
+        while tokens[last].kind == "dedent": last--
+        UNSAFE.add_all([first, tokens[last].line])
+        advance()
+
+    # A model in an unsafe block says how memory is divided
+    read_layout() =
+        line := now().line
+        name := tokens[i + 1].value
+        read_model()
+        item := models[name]
+        models.remove(name)
+        if item.cases or item.methods: mistake(line, "\"{name}\" is in an unsafe block, so it can only have fields")
+        for field in item.fields:
+            if field.open or field.default: mistake(line, "\"{field.name}\" is in an unsafe block, so it needs a type and cannot have a value: {field.name}: int32")
+        LAYOUTS[name] = item
+
+    # reserve(10, int8) and pointer(address, int8) take a type as their last input
+    memory_call(line, name) =
+        type := ""
+        parts: [Node] = []
+        if name != "size_of":
+            parts.add(expression())
+            if name != "free" and accept(","): type = read_type()
+        else: type = read_type()
+        expect(")", "after what {name} needs")
+        Node("call", line, "unsafe {name}", parts, [], [], false, type)
 
     # test "name": ... The word test has no meaning anywhere else.
     starts_test() = at_kind("name") and now().value == "test" and tokens[i + 1].kind == "text"
@@ -902,6 +954,7 @@ model Parser:
             if not tokens[after].is_symbol(")"): return -1
             after += 1
         else if tokens[place].kind != "name": return -1
+        else if tokens[place].value == "pointer" and tokens[after].kind == "name": return type_end(after)
         if tokens[after].is_symbol("or") and tokens[after + 1].kind == "name" and tokens[after + 1].value == "nothing": after + 2 else: after
 
     # Whether a name is a type. Models and names for types can also be made further down.
@@ -952,10 +1005,11 @@ model Parser:
             tuple_line = now().line
             return tuple_type(parts)
         name := read_name("a type")
+        if name == "pointer" and at_kind("name"): return "pointer {read_plain_type()}"
         types.get(name, name)
 
     free_name(line, name) =
-        if is_builtin(name) or name in TYPES or name in functions or name in models or name in outside or name in CASES:
+        if is_builtin(name) or name in TYPES or name in functions or name in models or name in outside or name in CASES or name in LAYOUTS:
             if in_library: mistake(line, "there is already something called \"{name}\", in the program or in another package; rename one of them")
             mistake(line, "there is already something called \"{name}\"")
 
@@ -1077,11 +1131,11 @@ model Parser:
             if inputs.any(x => x.type == ""): mistake(at_line, "the inputs of a C function need types")
             if inputs.any(x => x.default.length > 0): mistake(at_line, "the inputs of a C function cannot have values")
             for input in inputs:
-                if input.type not in C_INPUTS: mistake(at_line, "C cannot take \"{input.name}\" as {input.type}: use int, float, bool, text or a list of one of them, or [byte] for numbers from 0 to 255 as uint8_t *")
+                if input.type not in C_INPUTS and not is_address(input.type): mistake(at_line, "C cannot take \"{input.name}\" as {input.type}: use int, float, bool, text or a list of one of them, or [byte] for numbers from 0 to 255 as uint8_t *")
             result := "Nothing"
             if accept(":"):
                 result = read_type()
-                if result not in C_RESULTS: mistake(at_line, "C cannot give back {result}, only int, float, bool or text; to fill a list, give it to the function")
+                if result not in C_RESULTS and not is_address(result): mistake(at_line, "C cannot give back {result}, only int, float, bool or text; to fill a list, give it to the function")
             outside[name] = Outside(inputs, result)
             end_statement()
         advance()
@@ -1300,6 +1354,14 @@ model Parser:
             end_statement()
             return Node("nested", line)
         if starts_test(): mistake(now().line, "a test cannot be inside another block")
+        if starts_unsafe():
+            line := now().line
+            inner: [Node] = []
+            read_unsafe(inner)
+            if not inner: return Node("nested", line)
+            last := inner.remove_last()
+            earlier = inner
+            return last
         node := statement()
         if not more_statements(): end_statement()
         node
@@ -1556,6 +1618,7 @@ model Parser:
         if kind == "name":
             if token.value in ["true", "false"]: return Node("boolean", line, token.value)
             if accept("("):
+                if unsafe_depth > 0 and token.value in MEMORY_CALLS: return memory_call(line, token.value)
                 start := i - 1
                 given := arguments(false)
                 if token.value == "print" and given.any(x => x.kind == "lambda" and SMALL_FUNCTIONS[x.type].inputs[0].name == " it"):
@@ -1915,9 +1978,9 @@ is_maybe(type) = type.length > 1 and type.ends_with("?")      # Tree? is written
 # Whether it is not known yet what a list or map of this type holds
 is_open_type(type) = type == UNKNOWN or type.has("[?]") or type.has(": ?}") or type.has("\{?:")
 
-is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER])
-llvm_type(type) = LLVM_TYPES.get(type, "ptr")
-zero(type) = ZEROS.get(type, "null")
+is_pointer(type) = not (type in ["int", "float", "bool", "Nothing", UNKNOWN, NEVER] or is_address(type))
+llvm_type(type) = LLVM_TYPES.get(type, if is_address(type): "i64" else: "ptr")
+zero(type) = ZEROS.get(type, if is_address(type): "0" else: "null")
 
 # The type of a function that is stored or passed on is "=>" and the number of a small function or of a named one.
 # Functions that the same variable, input or list can hold are in one group, and any of them may be called there.
@@ -1975,11 +2038,13 @@ join_types(a, b) =
         item = join_types(item_type(a), item_type(b))
         key := join_types(key_type(a), key_type(b))
         return if item != "" and (key == UNKNOWN or can_be_key(key)): "\{{key}: {item}\}" else: ""
+    if a == "nothing" and is_address(b): return b
+    if b == "nothing" and is_address(a): return a
     if a == "int" and b == "float" or a == "float" and b == "int": "float" else: ""
 
 # Only a model can be "or nothing".
 could_be_nothing(type) =
-    not (type in TYPES or type in ["Nothing", "nothing", UNKNOWN, NEVER] or is_list(type) or is_map(type) or is_function(type) or is_maybe(type) or type.starts_with("table "))
+    not (type in TYPES or type in ["Nothing", "nothing", UNKNOWN, NEVER] or is_list(type) or is_map(type) or is_function(type) or is_maybe(type) or type.starts_with("table ") or is_address(type))
 
 # Whether the parts of two list or map types agree, apart from what is not known yet
 is_same_type(a, b) =
@@ -2002,10 +2067,10 @@ power_of_two(code: text) =
 
 # How runtime.c keeps the items of a list: decimals, addresses, whole numbers, or true and false
 FIRST_ITEMS :: 4                                   # a new list that will get items has room for these beside it; also in runtime.c
-list_kind(type) = if type == "float": 0 else: if type == "int": 2 else: if type == "bool": 3 else: 1
+list_kind(type) = if type == "float": 0 else: if type == "int" or is_address(type): 2 else: if type == "bool": 3 else: 1
 
 # The functions of runtime.c that know the type of a list's items: rt_get_int, rt_item_text ...
-for_items(name, type) = if type in ["int", "bool", "text"]: "{name}_{type}" else if type == "float": "{name}_decimal" else: name
+for_items(name, type) = if type in ["int", "bool", "text"]: "{name}_{type}" else if is_address(type): "{name}_int" else if type == "float": "{name}_decimal" else: name
 adder(type) = for_items("rt_list_add", type)
 
 is_collection(type: text) = is_list(type) or is_map(type)
@@ -2725,6 +2790,8 @@ model Compiler:
             for other, method in item.methods: check_inputs(method)
         for name, function in functions: check_inputs(function)
         for key, function in SMALL_FUNCTIONS: check_inputs(function)
+        for name, item in LAYOUTS:
+            for field in item.fields: ignored := memory_size(field.type, item.line)
 
     check_inputs(function: Function) =
         for input in function.inputs:
@@ -2736,6 +2803,9 @@ model Compiler:
             if not (type[0..-2] in models): mistake(at, "only a model can be \"or nothing\", not {a(type[0..-2])}")
             return
         if is_map(type) and not can_be_key(key_type(type)): mistake(at, "the keys of a map must be int, text or a tuple of them")
+        if is_address(type):
+            ignored := memory_size(type[8..], at)
+            return
         if type in TUPLES:
             for part in TUPLES[type]: check_type(part, at)
         else if is_list(type) or is_map(type): check_type(item_type(type), at)
@@ -2810,8 +2880,8 @@ model Compiler:
             if key in done and item.result == UNKNOWN: mistake(item.line, "cannot work out what \"{item.name}\" gives back")
         code: [text] = []
         for name, function in outside:
-            inputs := function.inputs.map(x => if x.type == "bool": "i1 zeroext" else: llvm_type(x.type))
-            code.add("declare {llvm_type(function.result)} @\"{name}\"({inputs.join(", ")})")
+            inputs := function.inputs.map(x => if x.type == "bool": "i1 zeroext" else: if is_address(x.type): "ptr" else: llvm_type(x.type))
+            code.add("declare {if is_address(function.result): "ptr" else: llvm_type(function.result)} @\"{name}\"({inputs.join(", ")})")
         for name, case in CASES:
             if not case.fields: code.add("@\"case {name}\" = private constant [2 x i64] [i64 {case.number}, i64 0]")
         for data, name in texts: code.add("{name} = private unnamed_addr constant {data}")
@@ -3343,6 +3413,7 @@ model Compiler:
             refine(target.parts[0], "\{{position.type}: {UNKNOWN}\}")
             return Place(item_type(owner.type), "map", owner, to_item(map_key(owner.type, position, target.line)))
         if is_tuple(owner.type): mistake(target.line, "a tuple cannot be changed; make a new one, or use a model")
+        if is_address(owner.type): return memory_place(owner, position, target.line)
         mistake(target.line, "{a(owner.type)} has no items that can be changed")
 
     # In m[a][b] = x, m[a] is a map if b is text. Otherwise it could be a list or a model that is put there further on,
@@ -3375,6 +3446,7 @@ model Compiler:
         place := if owner.type in models: models[owner.type].place(name) else: -1
         if place < 0 and owner.type in models:
             if models[owner.type].cases.any(it.place(name) >= 0): return case_place(owner, name, at)
+        if place < 0 and is_address(owner.type): return memory_field(owner, name, at)
         if place < 0:
             if not (owner.type in models) and (name in TAKES_FUNCTION or name in TEXT_METHODS or name in ["reverse", "join", "copy", "keys", "values", "remove_last"]):
                 mistake(at, "\"{name}\" is a function; call it with brackets: .{name}(...)")
@@ -3482,6 +3554,7 @@ model Compiler:
                 kind := if is_list(place.type): list_kind(item) else: 8 + (if has_text_keys(place.type): 1 else: 0) + (if has_text_keys(place.type) or is_pointer(key_type(place.type)) or is_pointer(item): 2 else: 0) + (if is_tuple(key_type(place.type)): key_code(key_type(place.type)) << 8 else: 0)
                 call(place.type, if only_look: "rt_seen" else: "rt_filled", [place.owner, whole(kind)])
             else: load(place.type, place.owner.code)
+        else if place.where == "memory": from_memory(place)
         else:
             name := if place.where == "map": "rt_map_get" else: for_items(if least_of(place.position) >= 0: "rt_at" else: "rt_get", place.type)
             from_item(call_at("int", name, [place.owner, place.position], at), place.type)
@@ -3502,6 +3575,7 @@ model Compiler:
         new := convert(value, place.type, if place.where == "field": target.name else: "the new item", at)
         if place.where == "list": call_at("Nothing", for_items(if least_of(place.position) >= 0: "rt_put" else: "rt_set", place.type), [place.owner, place.position, to_item(new)], at)
         if place.where == "map": call("Nothing", "rt_map_set", [place.owner, place.position, to_item(new)])
+        if place.where == "memory": to_memory(place, new, at)
         if place.where == "field":
             owner := place.position
             guarded := target.kind == "field" and has_rules(owner.type, target.parts[0])
@@ -4571,6 +4645,9 @@ model Compiler:
                     kind := whole({"[int]" = 0, "[float]" = 0, "[text]" = 1, "[bool]" = 3, "[byte]" = 3}[type])
                     if step == "rt_items_for_c": ignored := call_at("Nothing", step, [new[j], kind], at)
                     else: new[j] = call_at("text", step, [new[j], kind], at)
+        for j, type in types:
+            if is_address(type): new[j] = produce("text", "inttoptr i64 {new[j].code} to ptr")
+        if is_address(function.result): return Value(function.result, to_item(call("text", name, new)).code)
         result := call(function.result, name, new)
         if result.type == "text": call("text", "rt_copy", [result]) else: result
 
@@ -4847,6 +4924,10 @@ model Compiler:
             return take(field_place(owner, fields[j].name, node.line), node.line)
         if not_yet(owner.type): return unknown()
         if owner.type != "text" and owner.type != UNKNOWN and not is_list(owner.type) and not is_map(owner.type):
+            if is_address(owner.type):
+                items_on := expression(node.parts[1], UNKNOWN)
+                needs_value(items_on, node.line)
+                return from_memory(memory_place(owner, items_on, node.line))
             mistake(node.line, "{a(owner.type)} has no items")
         position := expression(node.parts[1], UNKNOWN)
         needs_value(position, node.line)
@@ -4859,6 +4940,110 @@ model Compiler:
             mistake(node.line, "a position in {if owner.type == "text": "text" else: "a list"} is a whole number, not {a(position.type)}")
         if owner.type == "text": call_at("text", "rt_text_get", [owner, position], node.line)
         else: take(Place(item_type(owner.type), "list", owner, position), node.line)
+
+    # raw memory: see UNSAFE
+
+    in_unsafe(at) =
+        if not is_unsafe(at): mistake(at, "pointers can only be used inside an unsafe: block")
+
+    # How many bytes one item takes. outer: the models that this is a part of
+    memory_size(kind, at, outer: [text] = []): int =
+        if is_address(kind):
+            if kind[8..] not in LAYOUTS: ignored := memory_size(kind[8..], at)
+            return 8
+        if kind in MEMORY_SIZES: return MEMORY_SIZES[kind]
+        if kind in outer: mistake(at, "\"{kind}\" cannot hold itself, only a pointer to one: pointer {kind}")
+        if kind in LAYOUTS: return LAYOUTS[kind].fields.sum(memory_size(it.type, LAYOUTS[kind].line, outer + [kind]))
+        mistake(at, "raw memory cannot hold {written(kind)}, only {MEMORY_SIZES.keys().join(", ")}, pointers and the models of an unsafe block")
+
+    # What the rest of the program sees: an int8 is an int, and a model is the pointer to it
+    memory_type(kind) = if kind in LAYOUTS: "pointer {kind}" else: if kind.starts_with("float"): "float" else: if kind == "bool" or is_address(kind): kind else: "int"
+
+    # owner: the address as LLVM wants it. name: the kind of item that is there
+    memory_place(owner: Value, position: Value, at) =
+        in_unsafe(at)
+        if not (position.type in ["int", UNKNOWN]): mistake(at, "a position behind a pointer is a whole number, not {a(position.type)}")
+        kind := owner.type[8..]
+        start := produce("text", "inttoptr i64 {owner.code} to ptr")
+        address := if position.code == "0": start else: produce("text", "getelementptr [{memory_size(kind, at)} x i8], ptr {start.code}, i64 {position.code}")
+        Place(memory_type(kind), "memory", address, whole(0), kind)
+
+    memory_field(owner: Value, name, at) =
+        in_unsafe(at)
+        kind := owner.type[8..]
+        fields := if kind in LAYOUTS: LAYOUTS[kind].fields else: []
+        offset := 0
+        for field in fields:
+            if field.name == name:
+                start := produce("text", "inttoptr i64 {owner.code} to ptr")
+                return Place(memory_type(field.type), "memory", produce("text", "getelementptr i8, ptr {start.code}, i64 {offset}"), whole(0), field.type)
+            offset += memory_size(field.type, at)
+        mistake(at, "{a(owner.type)} has nothing called \"{name}\"{hint_or_guess(METHOD_HINTS, name, fields.map(.name))}")
+
+    # The bits of a whole number that is kept in fewer than 64
+    memory_bits(kind) = "i{MEMORY_SIZES[kind] * 8}"
+
+    from_memory(place: Place) =
+        kind := place.name
+        if kind in LAYOUTS: return Value(place.type, produce("int", "ptrtoint ptr {place.owner.code} to i64").code)
+        if kind == "float32": return produce("float", "fpext float {produce("int", "load float, ptr {place.owner.code}, align 1").code} to double")
+        if kind == "bool": return produce("bool", "icmp ne i8 {produce("int", "load i8, ptr {place.owner.code}, align 1").code}, 0")
+        if kind in ["int", "float"] or is_address(kind): return produce(place.type, "load {llvm_type(place.type)}, ptr {place.owner.code}, align 1")
+        small := produce("int", "load {memory_bits(kind)}, ptr {place.owner.code}, align 1")
+        limit := 1 << MEMORY_SIZES[kind] * 8
+        if kind[0] == "u": with_range(produce("int", "zext {memory_bits(kind)} {small.code} to i64"), 0, limit - 1)
+        else: with_range(produce("int", "sext {memory_bits(kind)} {small.code} to i64"), -limit // 2, limit // 2 - 1)
+
+    # A number that does not fit stops the program, unless it is known to fit
+    to_memory(place: Place, value: Value, at) =
+        kind := place.name
+        if kind in LAYOUTS: call("Nothing", "rt_move", [place.owner, produce("text", "inttoptr i64 {value.code} to ptr"), whole(memory_size(kind, at))])
+        else if kind == "float32": emit("store float {produce("float", "fptrunc double {value.code} to float").code}, ptr {place.owner.code}, align 1")
+        else if kind == "bool": emit("store i8 {produce("int", "zext i1 {value.code} to i8").code}, ptr {place.owner.code}, align 1")
+        else if kind in ["int", "float"] or is_address(kind): emit("store {llvm_type(value.type)} {value.code}, ptr {place.owner.code}, align 1")
+        else:
+            limit := 1 << MEMORY_SIZES[kind] * 8
+            least := if kind[0] == "u": 0 else: -limit // 2
+            if least_of(value) < least or most_of(value) >= least + limit:
+                moved := produce("int", "sub i64 {value.code}, {least}")
+                stop_if_too_large(produce("bool", "icmp uge i64 {moved.code}, {limit}"), at)
+            emit("store {memory_bits(kind)} {produce("int", "trunc i64 {value.code} to {memory_bits(kind)}").code}, ptr {place.owner.code}, align 1")
+
+    # p + 1 is the next item, and q - p how many items are between them
+    moved_address(operator, first: Value, other: Value, at) =
+        in_unsafe(at)
+        size := memory_size(first.type[8..], at)
+        if operator == "-" and other.type == first.type:
+            return produce("int", "sdiv i64 {produce("int", "sub i64 {first.code}, {other.code}").code}, {size}")
+        if operator not in ["+", "-"] or other.type not in ["int", UNKNOWN]: mistake(at, "a pointer can only be moved by a whole number, as in p + 1")
+        Value(first.type, produce("int", "{if operator == "+": "add" else: "sub"} i64 {first.code}, {produce("int", "mul i64 {other.code}, {size}").code}").code)
+
+    # reserve, free, pointer and size_of
+    memory_value(node: Node) =
+        at := node.line
+        name := node.name[7..]
+        kind := node.type
+        if kind != "": ignored := memory_size(kind, at)
+        if name == "size_of": return whole(memory_size(kind, at))
+        value := expression(node.parts[0], UNKNOWN)
+        needs_value(value, at)
+        if name == "reserve":
+            if kind == "": kind = "int"
+            items := check_inputs_of(name, [value], ["int"], at)[0]
+            return Value("pointer {kind}", to_item(call_at("text", "rt_reserve", [items, whole(memory_size(kind, at))], at)).code)
+        if name == "free":
+            if value.type == UNKNOWN: return nothing()
+            if not is_address(value.type): mistake(at, "free needs a pointer, not {a(value.type)}")
+            return call("Nothing", "rt_free", [produce("text", "inttoptr i64 {value.code} to ptr")])
+        # The items of a list of numbers, for as long as the list lives and its length stays the same
+        if value.type in ["[int]", "[float]"]:
+            if kind != "": mistake(at, "a pointer to the items of a list takes no type: pointer(items)")
+            kept := call_at("Nothing", "rt_items_for_c", [value, whole(0)], at)
+            return Value("pointer {item_type(value.type)}", to_item(call_at("text", "rt_items_of", [value, whole(0)], at)).code)
+        if value.type == UNKNOWN: return if kind == "": unknown() else: Value("pointer {kind}", "0")
+        if not (value.type == "int" or is_address(value.type)): mistake(at, "a pointer is made from a list of numbers, an address or another pointer, not from {a(value.type)}")
+        if kind == "": mistake(at, "say what is at this address, such as pointer(x, int8)")
+        Value("pointer {kind}", value.code)
 
     slice_value(node: Node) =
         range := node.parts[1]
@@ -5400,7 +5585,8 @@ model Compiler:
         call("text", "rt_pad", [shown, whole(int(parts[1])), whole(["<", ">", "^", "0"].find(side))])
 
     # A type as the support code reads it, with @ before the names of models: [@Person]
-    shown_type(type) =
+    shown_type(given) =
+        type := if given.has("pointer "): given.replace_all("(pointer )+[A-Za-z_0-9]+", "int") else: given
         result := ""
         word := ""
         for letter in "{type} ".characters():
@@ -5424,7 +5610,7 @@ model Compiler:
 
     value_text(value: Value, at) =
         type := value.type
-        if type == "int": return call("text", "rt_int_text", [value])
+        if type == "int" or is_address(type): return call("text", "rt_int_text", [value])
         if type == "float": return call("text", "rt_dec_text", [value])
         if type == "bool":
             return produce("text", "select i1 {value.code}, ptr {constant("true").code}, ptr {constant("false").code}")
@@ -5661,6 +5847,7 @@ model Compiler:
                 mistake(at, "{a(first.type)} cannot be repeated with *, because each repeat would hold the very same items; write (0..<n).map(i => ...)")
             return call(first.type, "rt_list_repeat", [first, Value("int", other.code)])
         if operator == "*" and first.type == "text" and other.type in ["int", UNKNOWN]: return call("text", "rt_repeat", [first, Value("int", other.code)])
+        if is_address(first.type): return moved_address(operator, first, other, at)
         number(first, at, "\"{operator}\"")
         number(other, at, "\"{operator}\"")
         type := if operator == "/": "float" else: join_types(first.type, other.type)
@@ -5856,6 +6043,7 @@ model Compiler:
         if name == "min" or name == "max": return limit_value(node)
         if name in ["from_json", "to_json", "table"]: return extra(name, node)
         if name.starts_with("kurz_"): return internal(name, node, user_line(at))
+        if name.starts_with("unsafe "): return memory_value(node)
         is_variable := name in scope.renamed or name in scope.locals or name in main.locals or name in skipped
         if is_variable and not (name in ["int", "float", "text"]): return call_variable(node)
         values := node.parts.map(x => expression(x, UNKNOWN))
@@ -5871,6 +6059,7 @@ model Compiler:
             leave("unreachable")
             return never()
         if name in ["int", "float", "text"] and values.length == 1: return change_type(values[0], name, at)
+        if name in MEMORY_CALLS: mistake(at, "\"{name}\" can only be used inside an unsafe: block")
         known := functions.keys()
         known.add_all(FUNCTIONS.keys())
         known.add_all(["print", "check", "exit", "int", "float", "text"])
@@ -5889,6 +6078,7 @@ model Compiler:
         if value.type == "text": return call_at(wanted, if wanted == "int": "rt_text_to_int" else: "rt_text_to_dec", [value], at)
         if value.type == "float": return call_at(wanted, "rt_dec_to_int", [value], at)
         if value.type == "bool" and wanted == "int": return produce("int", "zext i1 {value.code} to i64")    # 1 or 0
+        if is_address(value.type) and wanted == "int": return Value("int", value.code)
         if value.type != "int": mistake(at, "cannot turn {a(value.type)} into {a(wanted)}")
         convert(value, wanted)
 
@@ -5994,6 +6184,7 @@ model Compiler:
             if is_same_type(value.type, type): return Value(type, value.code)
             return new_tuple(type, TUPLES[value.type].map((j, x) => tuple_part(value, j)))
         if is_maybe(type) and (value.type == "nothing" or value.type == type[0..-2]): return Value(type, value.code)
+        if value.type == "nothing" and is_address(type): return Value(type, "0")
         value
 
     # What the lists and maps in a type hold in the end
@@ -6015,6 +6206,7 @@ model Compiler:
             "a list of {if inner.has("=>"): "functions" else if is_maybe(inner): "{written(inner[0..-2])} values that can be nothing" else: MANY_NAMES.get(inner, "{written(inner)} values")}"
         else if is_map(type): "a map"
         else if type.starts_with("table "): "a table"
+        else if is_address(type): "a pointer to {type[8..]}"
         else if is_tuple(type): "a tuple ({TUPLES[type].map(written(it)).join(", ")})"
         else if type.starts_with("__"): "a record ({type[2..].split("__").join(", ")})"
         else if type in models: "a {type}"
@@ -6041,6 +6233,7 @@ model Compiler:
         if is_list(value.type): return as_test(call("int", "rt_length", [value]))
         if is_map(value.type): return as_test(call("int", "rt_map_length", [value]))
         if is_maybe(value.type) or value.type == "nothing" or value.type in models: return produce("bool", "icmp ne ptr {value.code}, null")
+        if is_address(value.type): return as_test(Value("int", value.code))
         if not (value.type in ["bool", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
         value
 

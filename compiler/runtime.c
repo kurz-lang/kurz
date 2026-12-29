@@ -2129,6 +2129,18 @@ void *rt_items_of(List *list, int64_t kind, int line) {
     return list->items;
 }
 
+/* reserve, free and p[0] = q[0] of an unsafe: block. This memory is empty at first and has nothing to do with the memory that
+   Kurz looks after itself. */
+void *rt_reserve(int64_t count, int64_t size, int line) {
+    if (count < 0) rt_fail("reserve needs a number of items that is not below 0", line);
+    void *memory = calloc(count ? (size_t)count : 1, size ? (size_t)size : 1);
+    if (!memory) rt_fail("there is not enough memory for this", line);
+    return memory;
+}
+
+void rt_free(void *memory) { free(memory); }
+void rt_move(void *to, const void *from, int64_t size) { memmove(to, from, (size_t)size); }
+
 /* An empty list can be made before the type of its items is known. */
 static inline void settle(List *list, Count kind) {
     if (list->kind == REFERENCES && !list->length) {

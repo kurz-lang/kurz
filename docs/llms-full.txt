@@ -181,6 +181,23 @@ use "tools.c":
 
 int is `int64_t`, float `double`, bool `bool`, text `const char *`, `[int]` `int64_t *`, `[float]` `double *`, `[byte]` `uint8_t *` (a `[int]` of 0 to 255 in Kurz). C can change the items; give the length too: `total(items, items.length)`. Libraries go in the same block: `link "-lSDL2"`, `link mac "-framework CoreAudio"` (also `windows`, `linux`).
 
+## Raw memory
+
+```kurz
+unsafe:
+    model Link:                       # only fields with types, one behind the other without gaps
+        value: int32
+        next: pointer Link
+
+    first := reserve(1, Link)         # all 0; reserve(10) is for 10 int
+    first.value = 7
+    bytes := pointer(first, uint8)    # the same address as another type
+    print(first.value, bytes[0], size_of(Link), first.next == nothing)
+    free(first)
+```
+
+Only for memory you manage yourself; normal programs do not need it. Pointers work only inside `unsafe:` (functions, models and statements can stand there): `p[i]`, `p[i] = x`, `p.field`, `p + 1`, `q - p`, `int(p)`, `pointer(number, int8)`, `pointer(items)` for a `[int]` or `[float]` (until its length changes). Types: `int8 uint8 int16 uint16 int32 uint32 int float32 float bool`, `pointer T`. C functions take and give `pointer T`. Bounds are not checked.
+
 ## What Kurz does not have
 
 - No running several things at once.

@@ -1,0 +1,3 @@
+unsafe:
+    p := reserve(3)
+print(p[0])

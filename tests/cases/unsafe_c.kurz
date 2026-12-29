@@ -1,0 +1,12 @@
+use "c_files/pointers.c":
+    twice(p: pointer int32, n: int)
+    make(): pointer uint8
+unsafe:
+    p := reserve(3, int32)
+    for i in 0..<3: p[i] = i - 7
+    twice(p, 3)
+    print(p[0], p[1], p[2])
+    m := make()
+    print(m[0], m[1], m[2])
+    free(m)
+    free(p)

@@ -288,3 +288,8 @@ table_queries
 query_unsafe
 growing_front
 own_and_standard_names
+unsafe_memory
+unsafe_c
+unsafe_outside
+unsafe_too_large
+unsafe_text

@@ -153,6 +153,7 @@ print("Correct! Tries: {tries}")</pre>
 <a href="#tables">Tables</a>
 <a href="#web">The web</a>
 <a href="#c">Using C code</a>
+<a href="#unsafe">Raw memory</a>
 <b>Packages</b>
 <a href="#packages">Using packages</a>
 <a href="#window">window (games)</a>
@@ -1484,6 +1485,38 @@ print(cube(3))</pre>
 
 play(samples, samples.length)</pre>
 <p><code>link</code> names what the C file needs besides itself, for one system or, without a system, for all: <code>-lNAME</code> for a library, <code>-LFOLDER</code> and <code>-IFOLDER</code> for where libraries and headers are, as seen from the C file, <code>-DNAME=1</code>, or a library file. On Linux, <code>-lm -lpthread -ldl</code> are always there. On Windows, a program needs its <code>.dll</code> files beside it.</p>
+
+<h2 id="unsafe">Raw memory</h2>
+<p>Kurz looks after memory by itself. If you want to do that yourself, for a file format, a C library or a structure of your own, write an <code>unsafe:</code> block. Pointers can only be used in there; the rest of the program stays as it is.</p>
+<pre class="run">unsafe:
+    model Pixel:
+        red: uint8
+        green: uint8
+        blue: uint8
+
+    brightest(count) =
+        pixels := reserve(count, Pixel)
+        for i in 0..&lt;count: pixels[i].red = i * 20
+        most := 0
+        for i in 0..&lt;count: most = max(most, pixels[i].red)
+        free(pixels)
+        most
+
+print(brightest(10))</pre>
+<pre class="out">180</pre>
+<div class="scroll"><table>
+<tr><th>Write</th><th>What it does</th></tr>
+<tr><td><code>p := reserve(10, int8)</code></td><td>Memory for 10 items, all 0 at first. Without a type they are <code>int</code></td></tr>
+<tr><td><code>p[0]</code>, <code>p[0] = 5</code>, <code>p + 1</code></td><td>Reads an item, changes it, and gives a pointer to the next one</td></tr>
+<tr><td><code>p.red</code></td><td>A field of the model that <code>p</code> points to; <code>p[2].red</code> of the third one</td></tr>
+<tr><td><code>free(p)</code></td><td>Gives the memory back. Kurz never does this for you</td></tr>
+<tr><td><code>pointer(items)</code></td><td>Points to the items of a list of numbers, until the list gets longer or shorter or is no longer used</td></tr>
+<tr><td><code>pointer(p, uint8)</code></td><td>The same address, read as another type. <code>int(p)</code> gives the address as a number, and <code>pointer(number, int)</code> makes a pointer of one</td></tr>
+<tr><td><code>size_of(Pixel)</code></td><td>How many bytes one takes</td></tr>
+<tr><td><code>p: pointer Pixel = nothing</code></td><td>The type of a pointer, and one that points nowhere</td></tr>
+</table></div>
+<p>Items and fields can be <code>int8</code>, <code>uint8</code>, <code>int16</code>, <code>uint16</code>, <code>int32</code>, <code>uint32</code>, <code>int</code>, <code>float32</code>, <code>float</code>, <code>bool</code>, a pointer or another model of an unsafe block. These models have their fields one right behind the other, without gaps. A number that does not fit stops the program. C functions can take and give back pointers too: <code>fill(pixels: pointer uint8, count: int)</code>.</p>
+<p>Nothing checks where a pointer points. Reading past the end, or using memory after <code>free</code>, can crash the program or damage its data without a message, as in C.</p>
 
 <h2 id="errors">Errors</h2>
 <p>Kurz finds many mistakes before the program runs, and shows the line where each was found. It also says what was probably meant: the name closest to a misspelled one, or what Kurz writes instead of a habit from Python, such as <code>items.length</code> for <code>len(items)</code> and <code>nothing</code> for <code>None</code>.</p>

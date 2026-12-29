@@ -1,0 +1,4 @@
+unsafe:
+    p := reserve(3, int8)
+    x := int("200")
+    p[0] = x

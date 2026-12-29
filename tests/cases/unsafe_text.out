@@ -1,0 +1,3 @@
+unsafe_text.kurz, line 2: raw memory cannot hold text, only int8, uint8, int16, uint16, int32, uint32, int, float32, float, bool, pointers and the models of an unsafe block
+    p := reserve(3, text)
+exit 1

@@ -1,0 +1,2 @@
+unsafe:
+    p := reserve(3, text)
