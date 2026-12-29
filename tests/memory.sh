@@ -17,7 +17,8 @@ program=tests/memory/debugged
 $program > cache/debugged.txt 2>&1 || failed=1
 $kurz run tests/memory/debugged.kurz | diff - cache/debugged.txt || { echo "FAILED debug"; failed=1; }
 if command -v gdb > /dev/null && [ "$(uname -s)" != Darwin ]; then
-    gdb -batch -ex "break grow" -ex run -ex "print by" -ex "print player->name" -ex "print *p" -ex "next" -ex "print old" $program > cache/gdb.txt 2>&1
+printf 'break grow\nrun\nprint by\nprint player->name\nprint *p\nnext\nprint old\n' > cache/gdb_steps.txt
+    gdb -batch -x cache/gdb_steps.txt $program > cache/gdb.txt 2>&1
     for words in "debugged.kurz:7" '= 7$' '"Anna"' "x = 1.5, y = 7" '= 10$'; do
         tr -d '\r' < cache/gdb.txt | grep -q -- "$words" || { echo "FAILED gdb does not show $words"; tail -20 cache/gdb.txt; failed=1; }
     done

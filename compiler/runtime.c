@@ -2281,10 +2281,9 @@ void *rt_watched_reserve(int64_t count, int64_t size, int line) {
 
 /* Functions that have ended were below the stack that is in use now. The same place in the same function gets the same
    memory again, as without checks. */
-__attribute__((noinline)) void *rt_watched_stack(char *marker, int64_t size, int line) {
+__attribute__((noinline)) void *rt_watched_stack(char *marker, int64_t size, char *here, int line) {
     static size_t first; /* before it there is no stack that is still in use */
     uint64_t thread = this_thread();
-    char *here = __builtin_frame_address(0);
     void *memory = NULL;
     bool all_ended = true;
     lock_watched();
@@ -2304,13 +2303,14 @@ __attribute__((noinline)) void *rt_watched_stack(char *marker, int64_t size, int
     return memory;
 }
 
-__attribute__((noinline)) void rt_watched(char *at, int64_t size, int line) {
+/* here: the end of the stack where the memory is used */
+__attribute__((noinline)) void rt_watched(char *at, int64_t size, char *here, int line) {
     if ((uintptr_t)at < WATCHED_LEAST) memory_mistake("this pointer points to nothing", NULL, line);
     if (!watched_memory || at < watched_memory - WATCHED_GAP || at >= watched_memory + WATCHED_ROOM) return;
     lock_watched();
     Watched *memory = find_watched(at);
     if (!memory) memory_mistake("this is before the start of the memory", watched_count ? watched : NULL, line);
-    if (memory->marker && !memory->freed_line && memory->thread == this_thread() && memory->marker < (char *)__builtin_frame_address(0)) memory->freed_line = -1;
+    if (memory->marker && !memory->freed_line && memory->thread == this_thread() && memory->marker < here) memory->freed_line = -1;
     if (at + size > memory->start + memory->size) {
         char text[200];
         /* close to the next memory, a place before its start is more likely */

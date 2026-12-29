@@ -3088,6 +3088,7 @@ model Compiler:
                 if is_pointer(type): roots.add("    call void @rt_root(ptr @\"k_{key}\")")
         code.add("")
         code.add_all(output)
+        if watches_memory: code.add("declare ptr @llvm.stacksave.p0()")
         code.add("define i32 @kurz_main(i32 %count, ptr %values) \{")
         code.add("    call void @rt_start()")
         if FILES.length > 1:
@@ -3193,10 +3194,10 @@ model Compiler:
     branch(test: Value, yes, no) = emit("br i1 {test.code}, label %{yes}, label %{no}")
     # Only variables, whose address has a name, hold a vector itself.
     keep(value: Value, address) =
-        if is_vector(value.type) and address.starts_with("%t"): value = boxed(value)
+        if UNSAFE and is_vector(value.type) and address.starts_with("%t"): value = boxed(value)
         emit("store {llvm_type(value.type)} {value.code}, ptr {address}")
     load(type, address) =
-        if is_vector(type) and address.starts_with("%t"): return unboxed(produce("text", "load ptr, ptr {address}"), type)
+        if UNSAFE and is_vector(type) and address.starts_with("%t"): return unboxed(produce("text", "load ptr, ptr {address}"), type)
         produce(type, "load {llvm_type(type)}, ptr {address}")
 
     # Nothing after this runs, but LLVM still needs a label for whatever is written there.
@@ -3244,7 +3245,7 @@ model Compiler:
 
     # Any value as the 8 bytes that lists and maps hold
     to_item(value: Value) =
-        if is_vector(value.type): value = boxed(value)
+        if UNSAFE and is_vector(value.type): value = boxed(value)
         if value.type == "float": produce("int", "bitcast double {value.code} to i64")
         else if value.type == "bool": produce("int", "zext i1 {value.code} to i64")
         else if is_pointer(value.type): produce("int", "ptrtoint ptr {value.code} to i64")
@@ -3259,7 +3260,7 @@ model Compiler:
     unboxed(box: Value, type) = produce(type, "load {llvm_type(type)}, ptr {box.code}, align 8")
 
     from_item(item: Value, type) =
-        if is_vector(type): return unboxed(produce("text", "inttoptr i64 {item.code} to ptr"), type)
+        if UNSAFE and is_vector(type): return unboxed(produce("text", "inttoptr i64 {item.code} to ptr"), type)
         if type == "float": produce(type, "bitcast i64 {item.code} to double")
         else if type == "bool": produce(type, "icmp ne i64 {item.code}, 0")
         else if is_pointer(type): produce(type, "inttoptr i64 {item.code} to ptr")
@@ -4828,7 +4829,7 @@ model Compiler:
         for j, name in names: inputs.add("{llvm_type(types[j])} %\"p_{name}\"")
         if function.standard: inputs.add("i32 %kurz.line")
         if for_debugger: output.add("; function {function.line} {function.name.split(" in ")[0]}")
-        output.add("define internal {if is_empty: "void" else: llvm_type(result)} @\"{full_name}\"({inputs.join(", ")}) \{{if function.standard and file_of(function.line).name == "lib/screen.kurz": " ; library" else: ""}")
+        output.add("define internal {if is_empty: "void" else: llvm_type(result)} @\"{full_name}\"({inputs.join(", ")}){if watches_memory: " noinline" else: ""} \{{if function.standard and file_of(function.line).name == "lib/screen.kurz": " ; library" else: ""}")
         for name, type in scope.types: output.add(declare(name, type))
         output.add_all(scope.slots)
         output.add_all(scope.lines)
@@ -5235,7 +5236,9 @@ model Compiler:
 
     # Before these bytes are used. See watches_memory.
     watch(place: text, size, at) =
-        if watches_memory: emit("call void @\"rt_watched\"(ptr {place}, i64 {size}, i32 {user_line(at)})")
+        if watches_memory: call_at("Nothing", "rt_watched", [Value("text", place), whole(size), stack_end()], at)
+
+    stack_end() = produce("text", "call ptr @llvm.stacksave.p0()")
 
     memory_field(owner: Value, name, at) =
         in_unsafe(at)
@@ -5452,7 +5455,7 @@ model Compiler:
             kinds := {"int" = 0, "float" = 0, "int32" = 2, "uint8" = 3}
             if value.type[8..] not in kinds: mistake(at, "list_at needs a pointer to {kinds.keys().join(", ")}, not {a(value.type)}")
             length := check_inputs_of(name, [value, expression(node.parts[1], UNKNOWN)], [value.type, "int"], at)[1]
-            if watches_memory: call_at("Nothing", "rt_watched", [real_address(value), produce("int", "mul i64 {length.code}, {memory_size(value.type[8..], at)}")], at)
+            if watches_memory: call_at("Nothing", "rt_watched", [real_address(value), produce("int", "mul i64 {length.code}, {memory_size(value.type[8..], at)}"), stack_end()], at)
             return call_at("[{kurz_type(value.type[8..])}]", "rt_list_at", [real_address(value), length, whole(kinds[value.type[8..]])], at)
         if name == "free" and watches_memory: return call_at("Nothing", "rt_watched_free", [real_address(value)], at)
         if name == "free": return call("Nothing", "rt_free", [real_address(value)])
@@ -5496,7 +5499,7 @@ model Compiler:
         if size < 1 or size > 1000000: mistake(node.line, "stack needs a plain number of items or a constant, and at most 1000000 bytes; for more, use reserve")
         place := "%s{fresh()}"
         scope.slots.add("    {place} = alloca [{size} x i8], align 16")
-        if watches_memory: return Value("pointer {kind}", to_item(call_at("text", "rt_watched_stack", [Value("text", place), whole(size)], node.line)).code)
+        if watches_memory: return Value("pointer {kind}", to_item(call_at("text", "rt_watched_stack", [Value("text", place), whole(size), stack_end()], node.line)).code)
         call("Nothing", "rt_clear", [Value("text", place), whole(size)])
         Value("pointer {kind}", produce("int", "ptrtoint ptr {place} to i64").code)
 
