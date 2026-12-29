@@ -1707,7 +1707,7 @@ no: "2.5" is not a whole number</pre>
 <p>Kurz is free to use, change and share under the MIT licence.</p>
 
 <h2 id="results">Comparison</h2>
-<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything except the web servers was measured on one Windows computer between 24 and 28 December 2026, and you can repeat it with the programs in the repository <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a>. The newest test comes first; the <a href="#older-tests">older ones</a> are at the end.</p>
+<p>How Kurz compares with other languages: how much code you write, how fast it runs, how much memory it needs and which mistakes it finds. Everything except the web servers was measured on one Windows computer between 24 and 29 December 2026, and you can repeat it with the programs in the repository <a href="https://github.com/kurz-lang/benchmarks">benchmarks</a>. The newest test comes first; the <a href="#older-tests">older ones</a> are at the end.</p>
 <h3 id="strange">The newest test: ten strange tasks</h3>
 <p>Nine new AI agents wrote ten programs on strange subjects, such as bell ringing, knitting patterns, dice that beat each other in a ring, and the pedigree of a herd. Three wrote them in Kurz, three in Python and three in Rust. The tasks were made by another agent and stayed sealed until this version of Kurz was finished, so Kurz could not be prepared for them.</p>
 <div class="scroll"><table>
@@ -1758,6 +1758,23 @@ no: "2.5" is not a whole number</pre>
 <p>After Kurz 0.0.21, <code>kurz build</code> of the small program went from 1.9 s to 1.1 s: long support functions are now made ready once and then kept.</p>
 <p>Capitals take longer because letters with accents are now changed as well; before, they stayed small. In 0.0.21, Kurz was slower than Python in three of the 46: adding to the front of a text again and again, turning a text around, and counting a short part in a text. The first two are faster than in Python since 28 December: 10 ms instead of 113 (Python 17), and 8 ms instead of 37 (Python 16).</p>
 <p><code>kurz run</code> starts sooner because the support code is made ready once and then kept. The price: that code is no longer improved together with your program, so a program that calculates for long can take up to 45% longer with <code>kurz run</code> than when it is built. For the full speed, use <code>kurz build</code>.</p>
+<h3 id="nine">After Kurz 0.0.21: speed beside C, Rust and Go</h3>
+<p>Since 29 December, loops check once before they start that their numbers are small, instead of at every calculation. Sorting and searching short lists, and walking through trees of models, got faster too. This is in the newest code, not yet in a release. For each item, measured in lists of that length:</p>
+<div class="scroll"><table>
+<tr><th>What changed</th><th>Before</th><th>Now</th></tr>
+<tr><td>Sorting 200 numbers</td><td>99 ns</td><td>24 ns</td></tr>
+<tr><td>Sorting 200 pairs of numbers</td><td>218 ns</td><td>27 ns</td></tr>
+<tr><td>Finding a number in a list of 120, for the whole search</td><td>134 ns</td><td>27 ns</td></tr>
+</table></div>
+<p>Nine programs drawn by chance, three normal ones, three low-level ones and three games, against the same programs in C, Rust and Go. The numbers are averages with C as 1:</p>
+<div class="scroll"><table>
+<tr><th>Fastest time of nine runs</th><th>First run</th><th>Now</th></tr>
+<tr><td>Kurz, with <code>unsafe:</code> in five of the nine</td><td>1.13</td><td>0.99</td></tr>
+<tr><td>Rust</td><td>1.09</td><td>1.06</td></tr>
+<tr><td>Kurz, only normal</td><td>1.45</td><td>1.16</td></tr>
+<tr><td>Go</td><td>1.56</td><td>1.53</td></tr>
+</table></div>
+<p><strong>The first run was the fairer test,</strong> because Kurz was then improved partly by looking at where these programs were slow. On 28 older programs, normal Kurz takes 0.79 times as long as Rust, and that was already 0.80 before. Kurz is weakest with matrices, because normal Kurz has only 64-bit decimals, and in packing data. Every time, the memory and the programs are in <a href="https://github.com/kurz-lang/benchmarks#nine-programs-drawn-by-chance-normal-low-level-and-games">benchmarks</a>.</p>
 <h3 id="web-servers">Web servers</h3>
 <p>The same small shop, as a web server with a SQLite database of 10,000 products, in four languages: Kurz, Go with its own web server, Node with its own web server, and Python with FastAPI. All four gave the same answers before they were measured. 64 visitors asked at the same time, on a Linux computer of GitHub, on 28 December 2026.</p>
 <p>Requests answered in a second, with one processor (more is better):</p>

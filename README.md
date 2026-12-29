@@ -29,7 +29,7 @@ Sum: 16.00
 
 - **Easy to read:** plain words, few symbols, and types that are worked out for you.
 - **Few tokens:** in the [newest test](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-strange-tasks), nine new AI agents wrote ten programs that Kurz had not been prepared for. The Kurz ones were 12% shorter than the Python ones and 46% shorter than the Rust ones, though the Kurz agents wrote more in total to get there.
-- **Fast:** programs become machine code through LLVM. In that test, Kurz 0.0.21 is 12 times as fast as Python and takes 1.2 times as long as Rust.
+- **Fast:** programs become machine code through LLVM. In that test, Kurz 0.0.21 is 12 times as fast as Python and takes 1.2 times as long as Rust. In [nine programs drawn by chance](https://github.com/kurz-lang/benchmarks/blob/main/README.md#nine-programs-drawn-by-chance-normal-low-level-and-games), the newest code takes 1.16 times as long as C, and with `unsafe:` about as long as C and Rust.
 - **Small in memory:** the middle one of the ten needs 7 MB, against 16 to 20 MB in Python and 6 MB in Rust. Memory is freed for you.
 - **Fast on the web:** the same small shop answered [more requests a second](https://github.com/kurz-lang/benchmarks/blob/main/README.md#web-servers) in Kurz than in Go, Node and Python with FastAPI, and needed 6 MB of memory. Kurz uses one processor, so Go can overtake it on a computer with many.
 - **Compared openly:** a [test in eight languages](https://github.com/kurz-lang/benchmarks/blob/main/README.md#ten-programs-in-eight-languages) also has C, Go, Nim, JavaScript and Lua, and shows where Kurz is behind; without the guide, its programs were 8% longer than the Python ones.
