@@ -2208,6 +2208,7 @@ model Value:
     of: text = ""                                  # the variable that this is, with at most small steps added to it
     is_up: bool = false                            # whether steps were added, such as in n + 1
     is_down: bool = false                          # and taken away
+    is_far: bool = false                           # whether such a step can be large, as in n + length
     top: text = ""                                 # a value that this plus "over" is never above, such as the end of a loop
     over: int = 0
     bottom: text = ""                              # and one that this plus "under" is never below
@@ -2231,13 +2232,34 @@ most_of(value: Value) = if is_written(value.code): int(value.code) else: value.m
 is_written(code) = code.length < 19 and code != "" and (code[0] >= "0" and code[0] <= "9" or code.length > 1 and code[0] == "-")
 is_known(least, most) = least >= -WIDE and most <= WIDE
 
-# value, now that it is from least to most
+# value, now that it is from least to most. One of them can be unknown: a position is often at least 0, and nothing is
+# known about how large it gets.
 with_range(value: Value, least, most) =
-    if value.type == "int" and is_known(least, most):
-        value.least = least
-        value.most = most
+    if value.type == "int" and (least >= -WIDE or most <= WIDE):
+        value.least = if least >= -WIDE: least else: NO_LEAST
+        value.most = if most <= WIDE: most else: NO_MOST
         if value.code.starts_with("%"): FACTS[value.code] = value
     value
+
+# value, which is a + b and so on with a check that stops the program if it is too large
+with_checked(value: Value, operator, a: Value, b: Value) =
+    a_least := least_of(a)
+    a_most := most_of(a)
+    b_least := least_of(b)
+    b_most := most_of(b)
+    least := NO_LEAST
+    most := NO_MOST
+    if operator == "-":
+        b_least = if b_most > WIDE: NO_LEAST else: -b_most
+        b_most = if least_of(b) < -WIDE: NO_MOST else: -least_of(b)
+    if operator in ["+", "-"]:
+        if a_least >= -WIDE and b_least >= -WIDE: least = a_least + b_least
+        if a_most <= WIDE and b_most <= WIDE: most = a_most + b_most
+    else if a_least >= 0 and b_least >= 0:         # the rest is known to be at least 0 as well
+        least = 0
+        if operator == "//": most = a_most
+        if operator == "%" and b_most <= WIDE: most = b_most
+    with_range(value, least, most)
 
 # What is known about the whole numbers of the function being compiled, by register; see quicken
 FACTS: {text: Value} = {}
@@ -2258,6 +2280,7 @@ with_either(value: Value, a: Value, b: Value) =
         value.of = a.of
         value.is_up = a.is_up or b.is_up
         value.is_down = a.is_down or b.is_down
+        value.is_far = a.is_far or b.is_far
     with_range(value, min(least_of(a), least_of(b)), max(most_of(a), most_of(b)))
 
 # value, which is a + b or a - b. If b is small, it is still the variable that a is, a step further.
@@ -2267,6 +2290,13 @@ with_step(value: Value, operator, a: Value, b: Value) =
             value.of = a.of
             value.is_up = a.is_up or operator == "+"
             value.is_down = a.is_down or operator == "-"
+            value.is_far = a.is_far
+    # A variable that only grows never gets below its first value, however large the steps are
+    if a.of != "" and value.of == "" and operator in ["+", "-"] and least_of(b) >= 0:
+        value.of = a.of
+        value.is_up = a.is_up or operator == "+"
+        value.is_down = a.is_down or operator == "-"
+        value.is_far = true
     if operator in ["+", "-"] and is_written(b.code) and (a.top != "" or a.bottom != ""):
         if least_of(b) >= 0 and most_of(b) < 1000000 and abs(a.over) < 1000000000 and abs(a.under) < 1000000000:
             step := if operator == "+": least_of(b) else: -least_of(b)
@@ -2298,20 +2328,22 @@ model Range:
     most: int = NO_LEAST
     is_up: bool = false
     is_down: bool = false
+    is_far: bool = false
 
     include(value: Value, name) =
         if value.of == name:
             if value.is_up: is_up = true
             if value.is_down: is_down = true
+            if value.is_far: is_far = true
         else:
             least = min(least, least_of(value))
             most = max(most, most_of(value))
 
     # A range that is known, or one of which nothing is known
     settled() =
-        low := if least < -COUNTED // 2 and is_down: NO_LEAST else: if is_down: -COUNTED else: least
-        high := if most > COUNTED // 2 and is_up: NO_MOST else: if is_up: COUNTED else: most
-        if low > high or not is_known(low, high): Range(NO_LEAST, NO_MOST) else: Range(low, high)
+        low := if is_down and (is_far or least < -COUNTED // 2): NO_LEAST else: if is_down: -COUNTED else: least
+        high := if is_up and (is_far or most > COUNTED // 2): NO_MOST else: if is_up: COUNTED else: most
+        if low > high: Range(NO_LEAST, NO_MOST) else: Range(low, high)
 nothing() = Value("Nothing")
 unknown() = Value(UNKNOWN, "0")
 never() = Value(NEVER, "0")
@@ -2332,6 +2364,7 @@ model QuickList:
     code: text                                     # where the list is
     length: text                                   # its length before the loop
     items: text = ""                               # where its items are, if they stay there
+    kind: text = ""                                # how wide its items are, if that is not known
     needs: {text: int} = {}                        # what the length must be above: these values plus a number
 
 # A number from outside a loop is small if it is from -SMALL to SMALL
@@ -2351,6 +2384,7 @@ model QuickLoop:
     outside: {text: Value} = {}                    # the numbers from before the loop that are checked to be small
     sums: {text: [text]} = {}                      # numbers to work out before the loop: a sign and two numbers
     wanted: {text: bool} = {}                      # the registers and variables whose size a check depends on
+    read_from: {text: text} = {}                   # the register that holds each variable, until it changes
     defined: {text: text} = {}                     # by register: what it is
     stored: {text: bool} = {}                      # the variables that change
     changed: {text: bool} = {}                     # the lists that can get other room for their items
@@ -2361,6 +2395,8 @@ model QuickLoop:
     numbers: {text: text} = {}
     count: int = 0
     gains: int = 0
+    tests: int = 0                                 # how many checks there are before the loop
+    asked: text = ""                               # those that have no jump yet
 
     fresh() =
         count += 1
@@ -2372,12 +2408,17 @@ model QuickLoop:
         register
 
     must(test) =
+        tests += 1
+        asked = if asked == "": test else: guard("and i1 {asked}, {test}")
+
+    # The jump for all tests so far, which is one instead of one for each. What comes next can rely on them.
+    ask() =
+        if asked == "": return
+        test := asked
+        asked = ""
         next := "{suffix[0]}ok{label}.{guards.length}"
         guards.add("    br i1 {test}, label %{next}, label %{label}")
         guards.add("{next}:")
-
-    # How many checks there are before the loop
-    tests() = guards.count(it.starts_with("    br i1 "))
 
     # The name and the inputs in a line such as %t5 = call i64 @"rt_at"(ptr %t4, i64 %t3, i32 7)
     name_in(line) = if line.has("call "): line.after("@").before("(").replace("\"", "") else: ""
@@ -2448,6 +2489,39 @@ model QuickLoop:
     # Where this line starts, the variables hold what they held at every line that can jump to it
     start_label(name) =
         now = later.get(name, {}).copy()
+        read_from = {}
+
+    # After a jump that is only made if a < b, a is below b
+    learn(test, is_true) =
+        rest := defined.get(test, "")
+        if rest.starts_with("load i1, ptr ") or not rest.starts_with("icmp s"): return
+        sign := rest.after("icmp ").before(" ")
+        a := rest.after("i64 ").before(",")
+        b := rest.after(", ")
+        if not rest.has(" i64 "): return
+        if not is_true: sign = {slt = "sge", sle = "sgt", sgt = "sle", sge = "slt"}[sign]
+        if sign in ["slt", "sle"]: is_below(a, b, if sign == "slt": -1 else: 0)
+        else: is_below(b, a, if sign == "sgt": -1 else: 0)
+
+    # Remembers that a is at most b + over, for the variables that they were read from
+    is_below(a, b, over) =
+        low := fact_of(a)
+        high := fact_of(b)
+        for place, register in read_from:
+            if register == a and place in stored:
+                value := Value("int", a, least_of(low), least_of(low), top = low.top, over = low.over, bottom = low.bottom, under = low.under)
+                value.most = if most_of(high) < most_of(low): most_of(high) + over else: most_of(low)
+                value.is_guess = low.is_guess or high.is_guess
+                top := if is_written(b): b else: high.top
+                if value.top == "" and top != "" and top not in defined:
+                    value.top = top
+                    value.over = high.over + over
+                now[place] = value
+            if register == b and place in stored:
+                value := Value("int", b, least_of(high), most_of(high), top = high.top, over = high.over, bottom = high.bottom, under = high.under)
+                if least_of(low) > least_of(high): value.least = least_of(low) - over
+                value.is_guess = low.is_guess or high.is_guess
+                now[place] = value
 
     jumps_to(name) =
         if name not in later:
@@ -2688,6 +2762,7 @@ model QuickLoop:
                 owner := list_before(given[0])
                 at := number_before(given[1])
                 must(guard("icmp ult i64 {at}, {owner.length}"))
+                ask()
                 place = guard("inttoptr i64 {guard("call i64 @\"rt_item\"(ptr {owner.code}, i64 {at})")} to ptr")
         list := QuickList(place, guard("call i64 @\"rt_length\"(ptr {place})"))
         if not changes_any and key not in changed: list.items = guard("call ptr @\"rt_items\"(ptr {place})")
@@ -2725,7 +2800,13 @@ model QuickLoop:
                 key := list_key(given[0])
                 if key != "" and (called_name.starts_with("rt_item") or is_bounded(given[1], given[0])):
                     list := list_before(given[0])
-                    if list.items == "" or kind == "text" or kind == "int" and any_size:      # only the check is left out
+                    if kind == "int" and any_size and list.items != "" and (is_get or is_small(given[2])):
+                        if list.kind == "":
+                            list.kind = guard("call i64 @\"rt_kind\"(ptr {list.code})")
+                            must(guard("icmp eq i64 {guard("and i64 {list.kind}, -3")}, 0"))
+                        if is_get: new.add("    {register} = call i64 @\"rt_item_either\"(ptr {list.items}, i64 {list.kind}, i64 {given[1]})")
+                        else: new.add("    call void @\"rt_put_either\"(ptr {list.items}, i64 {list.kind}, i64 {given[1]}, i64 {given[2]})")
+                    else if list.items == "" or kind == "text" or kind == "int" and any_size:      # only the check is left out
                         if called_name.starts_with("rt_item"): new.add(line)
                         else if is_get: new.add("    {register} = call i64 @\"{for_items("rt_item", {"" = "", "int" = "int", "decimal" = "float", "bool" = "bool", "text" = "text"}[kind])}\"(ptr {list.code}, i64 {given[1]})")
                         else: new.add("    call void @\"rt_drop{if kind == "": "" else: "_{kind}"}\"(ptr {list.code}, i64 {given[1]}, i64 {given[2]})")
@@ -2780,6 +2861,7 @@ model QuickLoop:
             if key in whole_lists: must(guard("icmp eq i64 {guard("call i64 @\"rt_kind\"(ptr {list.code})")}, 2"))
             if list.items != "":
                 for other in changed.keys(): must(guard("icmp ne ptr {list.code}, {found(other)}"))
+        ask()
         if expects_small: new = short_divisions(new)
         guards.add("    br label %{label}.{suffix}")
         new.map(quick_name(it))
@@ -2790,11 +2872,19 @@ model QuickLoop:
             if line != lines[0]: start_label(line[..-2])
             return false
         if line.starts_with("    br "):
-            for part in line.split("label %")[1..]: jumps_to(part.before(","))
+            ways := line.split("label %")[1..].map(it.before(","))
+            before := now
+            for j, way in ways:
+                if ways.length == 2 and ways[0] != ways[1]:
+                    now = before.copy()
+                    learn(line.after("br i1 ").before(","), j == 0)
+                jumps_to(way)
             return false
         if line.starts_with("    store "):
             place := line.after(", ptr ")
-            if line.starts_with("    store i64 ") and not is_open(place) and place not in defined: now[place] = fact_of(line.after("i64 ").before(","))
+            if line.starts_with("    store i64 ") and not is_open(place) and place not in defined:
+                now[place] = fact_of(line.after("i64 ").before(","))
+                read_from[place] = line.after("i64 ").before(",")
             return false
         if not line.has(" = "): return false
         register := line.before(" = ").trim()
@@ -2852,6 +2942,7 @@ model QuickLoop:
             return true
         if called == "":
             fact := size_of(register)
+            if rest.starts_with("load i64, ptr ") and not is_open(rest.after(", ptr ")): read_from[rest.after(", ptr ")] = register
             if fact.type == "int" and is_known(least_of(fact), most_of(fact)): facts[register] = fact
         false
 
@@ -4331,7 +4422,7 @@ model Compiler:
         if other.can_be_quick():
             other_quick := other.quick_lines(last)
             # Many loops are short, so it must leave out more checks than it makes before the loop
-            if other_quick and other.gains - loop.gains > other.tests() - loop.tests():
+            if other_quick and (other.gains - loop.gains) * 2 > other.tests - loop.tests:
                 loop = other
                 quick = other_quick
                 # A list with a large number in it goes on to a third version, which only knows less about its items
@@ -6100,6 +6191,8 @@ model Compiler:
                 return if name == "count": summary(name, letters, given, at, source) else: with_each(if is_measured: "where length" else: if joins: "join" else: name, letters, given, at, source)
         else if is_list(type):
             # sort(-.total, .name): equal items keep their order, so sorting by the last key first gives the right one
+            if name == "sort" and given.length == 0 and is_packed(item_type(type)):
+                return call(type, "rt_list_sort", [owner, owner, order(item_type(type), at)])
             if name == "sort" and given.length == 0 and is_tuple(item_type(type)):
                 for j in TUPLES[item_type(type)].length - 1..0 by -1: owner = with_each(name, owner, [part_of_it(j, at)], at, UNKNOWN_NODE)
                 return owner
@@ -6794,7 +6887,7 @@ model Compiler:
             power := int(b.code)
             if operator == ">>":
                 value := produce("int", "ashr i64 {a.code}, {power}")
-                return if is_known(a_least, a_most): with_range(value, a_least >> power, a_most >> power) else: value
+                return with_range(value, a_least >> power, a_most >> power)
             if a_least < 0 or a_most > WIDE >> power: return unknown()
             return with_range(produce("int", "shl i64 {a.code}, {power}"), a_least << power, a_most << power)
         value := produce("int", "{{"|" = "or", "^" = "xor", "&" = "and"}[operator]} i64 {a.code}, {b.code}")
@@ -6849,7 +6942,7 @@ model Compiler:
             if type != "int": mistake(at, "\"{operator}\" needs whole numbers")
             known := bit_values(operator, left, right)
             if known.type != UNKNOWN: return known
-            if operator == "<<": return call_at(type, "rt_shift_left", [left, right], at)
+            if operator == "<<": return with_checked(call_at(type, "rt_shift_left", [left, right], at), operator, left, right)
             return call_at(type, "rt_shift_right", [left, right], at)
         if type == "int":
             fitting := whole_values(operator, left, right)
@@ -6864,14 +6957,14 @@ model Compiler:
                 too_large := produce("bool", "icmp ugt i64 {moved.code}, {most * 2}")
                 if is_quiet: overflows.add(too_large.code)
                 else: stop_if_too_large(too_large, at)
-                return produce(type, "mul i64 {value}, {factor}")
+                return with_checked(produce(type, "mul i64 {value}, {factor}"), operator, left, right)
             if is_quiet:
                 both := "%t{fresh()}"
                 emit("{both} = call \{i64, i1\} @llvm.{{"+" = "sadd", "-" = "ssub", "*" = "smul"}[operator]}.with.overflow.i64(i64 {left.code}, i64 {right.code})")
                 overflows.add(produce("bool", "extractvalue \{i64, i1\} {both}, 1").code)
-                return with_step(produce(type, "extractvalue \{i64, i1\} {both}, 0"), operator, left, right)
+                return with_checked(with_step(produce(type, "extractvalue \{i64, i1\} {both}, 0"), operator, left, right), operator, left, right)
             name := {"+" = "rt_add", "-" = "rt_sub", "*" = "rt_mul", "//" = "rt_floordiv", "%" = "rt_mod"}[operator]
-            return with_step(call_at(type, name, [left, right], at), operator, left, right)
+            return with_checked(with_step(call_at(type, name, [left, right], at), operator, left, right), operator, left, right)
         if operator == "//" or operator == "%": mistake(at, "\"{operator}\" needs whole numbers")
         if operator == "/": return call_at(type, "rt_div", [left, right], at)
         produce(type, "{{"+" = "fadd", "-" = "fsub", "*" = "fmul"}[operator]} double {left.code}, {right.code}")

@@ -2495,6 +2495,17 @@ int64_t rt_kind(List *list) {
     return (int64_t)list->kind;
 }
 
+/* The items of a list of whole numbers whose kind was read before the loop: NUMBERS or WIDE_NUMBERS */
+int64_t rt_item_either(void *items, int64_t kind, int64_t i) {
+    return __builtin_expect(kind == NUMBERS, true) ? ((int *)items)[i] : ((int64_t *)items)[i];
+}
+
+/* item fits in 32 bits */
+void rt_put_either(void *items, int64_t kind, int64_t i, int64_t item) {
+    if (__builtin_expect(kind == NUMBERS, true)) ((int *)items)[i] = (int)item;
+    else ((int64_t *)items)[i] = item;
+}
+
 void rt_drop(List *list, int64_t i, int64_t item) {
     addresses(list)[i] = item;
 }
@@ -2739,6 +2750,79 @@ typedef struct Sorted {
 MERGE_SORT(merge_sort, Sorted, KEY_OF)
 MERGE_SORT(merge_items, int64_t, ITSELF)
 
+/* The same for whole-number keys, without a jump that depends on them, as the processor cannot guess those. Two parts of
+   the same length are merged from both ends at once, so that no end has to be looked for. */
+#define EITHER(test, one, other) (__builtin_unpredictable(test) ? (one) : (other))
+#define WHOLE_SORT(name, Item, KEY)                                                                                      \
+    __attribute__((always_inline)) static inline Item *name(Item *a, Item *b, int64_t length, int sign) {                \
+        for (int64_t start = 0; start < length; start += 4) {                                                            \
+            Item *part = a + start;                                                                                      \
+            int64_t many = length - start < 4 ? length - start : 4;                                                      \
+            for (int64_t round = many; round > 1; round--) /* each round takes the last one to its place */              \
+                for (int64_t i = 1; i < round; i++) {                                                                    \
+                    Item one = part[i - 1], two = part[i];                                                               \
+                    bool turn = sign > 0 ? KEY(one) > KEY(two) : KEY(one) < KEY(two);                                    \
+                    Item *first = EITHER(turn, &two, &one), *second = EITHER(turn, &one, &two);                          \
+                    part[i - 1] = *first, part[i] = *second;                                                             \
+                }                                                                                                        \
+        }                                                                                                                \
+        for (int64_t width = 4; width < length; width *= 2) {                                                            \
+            int64_t start = 0;                                                                                           \
+            for (; start + 2 * width <= length; start += 2 * width) {                                                    \
+                Item *left = a + start, *right = left + width, *to = b + start;                                          \
+                if (sign > 0 ? KEY(right[-1]) <= KEY(right[0]) : KEY(right[-1]) >= KEY(right[0])) {                      \
+                    memcpy(to, left, (size_t)(2 * width) * sizeof *to);                                                  \
+                    continue;                                                                                            \
+                }                                                                                                        \
+                Item *left_end = right - 1, *right_end = right + width - 1, *to_end = to + 2 * width - 1;                \
+                for (int64_t i = 0; i < width; i++) {                                                                    \
+                    bool second = sign > 0 ? KEY(*left) > KEY(*right) : KEY(*left) < KEY(*right);                        \
+                    Item *from = EITHER(second, right, left);                                                            \
+                    *to++ = *from;                                                                                       \
+                    right += second, left += !second;                                                                    \
+                    bool first = sign > 0 ? KEY(*left_end) > KEY(*right_end) : KEY(*left_end) < KEY(*right_end);         \
+                    from = EITHER(first, left_end, right_end);                                                           \
+                    *to_end-- = *from;                                                                                   \
+                    left_end -= first, right_end -= !first;                                                              \
+                }                                                                                                        \
+            }                                                                                                            \
+            int64_t middle = start + width < length ? start + width : length;                                            \
+            int64_t i = start, j = middle, to = start;                                                                   \
+            while (i < middle && j < length) {                                                                           \
+                bool second = sign > 0 ? KEY(a[i]) > KEY(a[j]) : KEY(a[i]) < KEY(a[j]);                                  \
+                Item *from = EITHER(second, a + j, a + i);                                                               \
+                b[to++] = *from;                                                                                         \
+                j += second, i += !second;                                                                               \
+            }                                                                                                            \
+            while (i < middle) b[to++] = a[i++];                                                                         \
+            while (j < length) b[to++] = a[j++];                                                                         \
+            Item *swap = a;                                                                                              \
+            a = b, b = swap;                                                                                             \
+        }                                                                                                                \
+        return a;                                                                                                        \
+    }
+WHOLE_SORT(whole_pairs_by, Sorted, KEY_OF)
+WHOLE_SORT(whole_items, int64_t, ITSELF)
+WHOLE_SORT(whole_numbers, int, ITSELF)
+
+/* Up and down are apart, so that neither asks which it is at each comparison. */
+static __attribute__((noinline)) Sorted *whole_pairs(Sorted *a, Sorted *b, int64_t length, int sign) {
+    return sign > 0 ? whole_pairs_by(a, b, length, 1) : whole_pairs_by(a, b, length, -1);
+}
+
+/* Whether all of these are tuples of small whole numbers, which are in order when the values themselves are */
+static bool all_packed(List *keys) {
+    int64_t *items = addresses(keys), all = 1;
+    if (keys->kind != REFERENCES) return false;
+    for (int64_t i = 0, length = rt_length(keys); i < length; i++) all &= items[i];
+    return all;
+}
+#define TOP_BIT ((int64_t)1 << 63)
+
+/* Lists longer than this are faster to sort by the bytes of their numbers. */
+#define SOME_NUMBERS 200
+#define SOME_KEYS 200
+
 static void *room_for(int64_t count, size_t size) {
     void *room = malloc((size_t)count * size);
     if (!room) out_of_memory();
@@ -2911,9 +2995,13 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
         else sort_few(result, keys, length, kind, sign);
         return result;
     }
-    if (list == keys && (list->kind > NUMBERS || (list->kind == NUMBERS && length > 256))) {
-        if (list->kind == NUMBERS) sort_numbers(result->items, length);
-        else sort_bytes(result->items, length);
+    if (list == keys && list->kind >= NUMBERS) {
+        if (list->kind == NUMBERS && length > SOME_NUMBERS) sort_numbers(result->items, length);
+        else if (list->kind == NUMBERS) {
+            int *room = room_for(length, sizeof *room), *sorted = whole_numbers(result->items, room, length, 1);
+            if (sorted != result->items) memcpy(result->items, sorted, (size_t)length * sizeof *sorted);
+            free(room);
+        } else sort_bytes(result->items, length);
         if (backwards) turn_around(result);
         return result;
     }
@@ -2921,11 +3009,20 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
         sort_texts(result, list, keys, length, sign);
         return result;
     }
-    if (list == keys && list->kind != NUMBERS) {
+    bool is_packed_kind = kind > TEXT_ITEMS && all_packed(keys);
+    if (list == keys && (kind == WHOLE_ITEMS || is_packed_kind)) {
+        int64_t *items = addresses(result), *room = room_for(length, sizeof *room), change = is_packed_kind ? TOP_BIT : 0;
+        for (int64_t i = 0; i < length; i++) items[i] ^= change;
+        int64_t *sorted = whole_items(items, room, length, 1);
+        for (int64_t i = 0; i < length; i++) items[i] = sorted[i] ^ change;
+        free(room);
+        if (backwards) turn_around(result);
+        return result;
+    }
+    if (list == keys) {
         int64_t *items = addresses(result), *room = room_for(length, sizeof *room);
         int64_t *sorted = kind == DECIMAL_ITEMS ? merge_items(items, room, length, DECIMAL_ITEMS, sign)
-                        : kind > TEXT_ITEMS ? merge_items(items, room, length, kind, sign)
-                                                : merge_items(items, room, length, WHOLE_ITEMS, sign);
+                                                : merge_items(items, room, length, kind, sign);
         if (sorted != items) memcpy(items, sorted, (size_t)length * sizeof *items);
         free(room);
         return result;
@@ -2933,11 +3030,15 @@ List *rt_list_sort(List *list, List *keys, int64_t kind) {
     Sorted *room = room_for(length, 2 * sizeof *room); /* the lists still refer to everything that is in it */
     for (int64_t i = 0; i < length; i++) room[i] = (Sorted){item_at(keys, i), item_at(list, i)};
     Sorted *sorted = NULL;
+    if (is_packed_kind) {
+        for (int64_t i = 0; i < length; i++) room[i].key ^= TOP_BIT;
+        kind = WHOLE_ITEMS;
+    }
     if (in_order(room, length, kind, sign)) sorted = room;
-    else if (kind == WHOLE_ITEMS && length > 200) sorted = sort_by_bytes(room, room + length, length, sign);
+    else if (kind == WHOLE_ITEMS && length > SOME_KEYS) sorted = sort_by_bytes(room, room + length, length, sign);
     if (!sorted) sorted = kind == DECIMAL_ITEMS ? merge_sort(room, room + length, length, DECIMAL_ITEMS, sign)
                    : kind > TEXT_ITEMS ? merge_sort(room, room + length, length, kind, sign)
-                                           : merge_sort(room, room + length, length, WHOLE_ITEMS, sign);
+                                           : whole_pairs(room, room + length, length, sign);
     for (int64_t i = 0; i < length; i++) put_at(result, i, sorted[i].item);
     free(room);
     return result;

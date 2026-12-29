@@ -1,0 +1,35 @@
+# Sorting lists of every length up to 70 and some longer ones: the order must be right, and equal items must keep theirs
+seed := 7
+next(limit) =
+    seed = seed * 16807 % 2147483647
+    seed % limit
+
+is_right(count, limit, far) =
+    numbers := (0..<count).map(_ => (next(limit) - limit // 2) * far)
+    up := numbers.sort()
+    down := numbers.sort(-it)
+    if (1..<count).any(up[it - 1] > up[it] or down[it - 1] < down[it]): return false
+    if up.sum() != numbers.sum() or up != down.reverse(): return false
+    # each number comes with its place, which must still go up among equal ones
+    pairs := (0..<count).map((numbers[it], it))
+    by_number := pairs.sort(it[0])
+    if by_number != pairs.sort() or by_number.map(it[0]) != up: return false
+    backwards := pairs.sort(-it[0])
+    for i in 1..<count:
+        before, now := backwards[i - 1], backwards[i]
+        if before[0] < now[0] or before[0] == now[0] and before[1] > now[1]: return false
+    triples := pairs.map((it[0] % 5, it[0], it[1]))
+    ordered := triples.sort()
+    if ordered != pairs.sort(it[1]).sort(it[0]).sort(it[0] % 5).map((it[0] % 5, it[0], it[1])): return false
+    ordered == triples.sort((it[0], it[1])) and ordered.map(it[2]).sort() == (0..<count).map(it)
+
+for limit in [2, 10, 60000, 2000000000]:
+    for far in [1, 1000000]:
+        wrong := []
+        for count in 0..70:
+            if not is_right(count, limit, far): wrong.add(count)
+        for count in [127, 128, 129, 255, 256, 257, 399, 400, 401, 1000, 3001]:
+            if not is_right(count, limit, far): wrong.add(count)
+        print(limit, far, if wrong: "wrong: {wrong}" else: "right")
+print([(3, 1), (-3, 2), (3, -1), (9000000000, 0), (-9000000000, 5), (3, 0)].sort())
+print([9223372036854775807, -9223372036854775807, 0, 5, -1].sort(), [(2, "b"), (1, "z"), (2, "a")].sort())
