@@ -28,13 +28,24 @@ if [ -n "$this" ]; then
     echo "exit $?" >> cache/chip.txt
     diff tests/bare/chip.out cache/chip.txt || { echo "a bare program gives something else"; exit 1; }
 fi
-# interrupts on a 64-bit ARM processor, in an emulated computer if there is one
-$kurz build tests/bare/interrupts_arm64.kurz bare-arm64 || exit 1
-$zig cc -w -target aarch64-freestanding-none -nostdlib -Wl,-T,tests/bare/arm64.ld tests/bare/arm64.S tests/bare/interrupts_arm64.o -o cache/interrupts-arm64 || exit 1
-rm tests/bare/interrupts_arm64.o
-if command -v qemu-system-aarch64 > /dev/null; then
-    answer=$(timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a57 -display none -monitor none -serial stdio -semihosting -kernel cache/interrupts-arm64)
-    [ "$answer" = Y ] || { echo "interrupts on arm64 give: $answer"; exit 1; }
-    echo "Interrupts work in an emulated ARM computer"
-fi
+# interrupts on ARM processors, in emulated computers if there is QEMU. With NEEDS_QEMU=1 there has to be.
+# $1: the processor, $2: the target of Clang, $3 and further: how QEMU imitates it
+interrupts() {
+    kind=$1
+    $kurz build tests/bare/interrupts_$kind.kurz bare-$kind || exit 1
+    $zig cc -w -target $2 -nostdlib -Wl,-T,tests/bare/$kind.ld tests/bare/$kind.S tests/bare/interrupts_$kind.o $4 -o cache/interrupts-$kind || exit 1
+    rm tests/bare/interrupts_$kind.o
+    if command -v $3 > /dev/null; then
+        machine="-M virt -cpu cortex-a57"
+        [ $kind = arm32 ] && machine="-M lm3s6965evb"
+        answer=$(timeout 60 $3 $machine -display none -monitor none -serial stdio -semihosting -kernel cache/interrupts-$kind)
+        [ "$answer" = Y ] || { echo "interrupts on $kind give: $answer"; exit 1; }
+        echo "Interrupts work in an emulated $kind computer"
+    elif [ "$NEEDS_QEMU" = 1 ]; then
+        echo "there is no $3"
+        exit 1
+    fi
+}
+interrupts arm64 aarch64-freestanding-none qemu-system-aarch64
+interrupts arm32 thumb-freestanding-eabi qemu-system-arm "-mcpu=cortex_m3 -lcompiler_rt -Wl,-e,first"
 echo "Bare programs work"

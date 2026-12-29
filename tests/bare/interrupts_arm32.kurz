@@ -1,0 +1,38 @@
+# Interrupts on a small 32-bit ARM chip (Cortex-M3), whose table holds the addresses of functions. tests/bare.sh links it, and
+# runs it if there is an emulator (qemu-system-arm). It writes to the serial port of the emulated chip.
+handled := 0
+ticks := 0
+
+unsafe:
+    use system:
+        stack_top()                                # from tests/bare/arm32.ld
+        first()                                    # from tests/bare/arm32.S
+
+    show(letter: int) = volatile_write(pointer(0x4000C000, uint32), letter)
+
+    kurz_stopped(line: int32) = show(33)
+
+    interrupt:
+        called() = handled++
+        tick() = ticks++
+
+    section ".vectors":
+        vectors := [pointer(stack_top), pointer(first), 0, 0, 0, 0, 0, 0, 0, 0, 0, pointer(called), 0, 0, 0, pointer(tick)]
+
+    # Whether the interrupts change nothing that the function around them uses
+    keeps(n: int): bool =
+        total := 0
+        half := 0.5
+        for i in 1..n:
+            total += i
+            half += 1.0
+            assembly("svc #0", "")
+        total == n * (n + 1) // 2 and half == n + 0.5 and volatile_read(address_of(handled)) == n
+
+    start() =
+        # the clock of the chip calls tick every 1000 steps
+        volatile_write(pointer(0xE000E014, uint32), 1000)
+        volatile_write(pointer(0xE000E018, uint32), 0)
+        volatile_write(pointer(0xE000E010, uint32), 7)
+        while volatile_read(address_of(ticks)) < 5: assembly("nop", "")
+        show(if keeps(1000): 89 else: 78)          # Y or N
