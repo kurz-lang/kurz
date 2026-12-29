@@ -2701,8 +2701,26 @@ List *rt_list_slice(List *list, int64_t from, int64_t to) {
     return result;
 }
 
+/* The place of a number, for each width: 16 are compared at once, without a jump, until one of them is the same. */
+#define FIND(name, Item)                                                             \
+    static __attribute__((noinline)) int64_t name(Item *items, int64_t length, Item item) { \
+        int64_t i = 0;                                                               \
+        for (; i + 16 <= length; i += 16) {                                          \
+            Item same = 0;                                                           \
+            for (int j = 0; j < 16; j++) same |= items[i + j] == item;               \
+            if (same) break;                                                         \
+        }                                                                            \
+        for (; i < length; i++)                                                      \
+            if (items[i] == item) return i;                                          \
+        return -1;                                                                   \
+    }
+FIND(find_number, int)
+FIND(find_wide, int64_t)
+
 int64_t rt_list_find(List *list, int64_t item, int64_t kind) {
     int64_t length = rt_length(list);
+    if (kind == WHOLE_ITEMS && list->kind == NUMBERS) return item == (int)item ? find_number(list->items, length, (int)item) : -1;
+    if (kind == WHOLE_ITEMS && list->kind == WIDE_NUMBERS) return find_wide(addresses(list), length, item);
     for (int64_t i = 0; i < length; i++) {
         if (compare_items(item_at(list, i), item, kind) == 0) return i;
     }

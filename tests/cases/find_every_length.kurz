@@ -1,0 +1,15 @@
+# Looking for a number in lists of every length: the first place counts, and what is not there is -1
+wrong := []
+for far in [1, 10000000000]:
+    for length in 0..70:
+        list := (0..<length).map(it * 3 * far)
+        twice := list.copy()
+        twice.add_all(list)
+        for i in 0..<length:
+            if list.find(i * 3 * far) != i or twice.find(i * 3 * far) != i or (i * 3 * far) not in twice: wrong.add((length, i))
+            if list.find((i * 3 + 1) * far) != -1 or (i * 3 - 1) * far in twice: wrong.add((length, i))
+print(if wrong: "wrong: {wrong}" else: "right")
+small := [5, -1, 2147483647, -2147483648]
+print(small.find(-2147483648), small.find(2147483648), small.find(4294967301), small.find(-1), 4294967295 in small)
+small.add(4294967301)
+print(small.find(4294967301), small.find(5), small.find(-1), [true, false].find(false), "banana".find("n"))
