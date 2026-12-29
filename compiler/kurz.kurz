@@ -7062,6 +7062,43 @@ model Compiler:
         kind := llvm_type(type)
         with_either(produce(type, "select i1 {test.code}, {kind} {convert(yes, type).code}, {kind} {convert(no, type).code}"), yes, no)
 
+    # The lines that read a field of a variable: the variable, the registers of the model and of the place, the kind of
+    # the value, and whether nothing is checked. Empty if these lines do something else.
+    field_read(lines: [text], value: Value): [text] =
+        has_check := lines.length == 4 and lines[1].starts_with("    call void @\"rt_not_nothing\"(ptr ")
+        if lines.length != 3 and not has_check: return []
+        owner := lines[0].before(" = ").trim()
+        place := lines[-2].before(" = ").trim()
+        if not lines[0].has(" = load ptr, ptr ") or not lines[-2].has(" = getelementptr i64, ptr {owner}, i64 "): return []
+        if has_check and not lines[1].has("(ptr {owner}, "): return []
+        rest := lines[-1].after(" = load ")
+        if lines[-1].before(" = ").trim() != value.code or rest.after(", ptr ") != place or rest.before(",") not in ["ptr", "i64", "double"]: return []
+        [lines[0].after(", ptr "), owner, place, rest.before(","), if has_check: "check" else: ""]
+
+    # Whether the lines since the last label already made sure that this variable is not nothing
+    is_checked(variable) =
+        found := ""
+        for code in scope.lines[..<scope.lines.length - 1].reverse():
+            if code.ends_with(":"): return false
+            if code.has("rt_not_nothing"): found += code.after("(ptr ").before(",") + " "
+            else if code.has("call ") or code.starts_with("    store "): return false
+            else if code.ends_with(" = load ptr, ptr {variable}") and found.has(code.before(" = ").trim() + " "): return true
+        false
+
+    # node = if key < node.key: node.left else: node.right. Both fields are read before one is chosen. They are beside
+    # each other in memory, so that takes no longer than one, and the processor need not wait for the test before it reads.
+    # "unordered" only keeps LLVM from turning this back into one read at a chosen place.
+    both_fields(test: Value, yes: Value, no: Value, yes_lines: [text], no_lines: [text]) =
+        a := field_read(yes_lines, yes)
+        b := field_read(no_lines, no)
+        if not a or not b or yes.type != no.type or a[0] != b[0] or a[3] != b[3]: return unknown()
+        if a[4] + b[4] != "" and not is_checked(a[0]): return unknown()
+        scope.lines.remove_last()                  # the jump
+        for lines in [yes_lines, no_lines]:
+            for code in lines[..<lines.length - 1]: scope.lines.add(code)
+            scope.lines.add("{lines[-1].replace(" = load ", " = load atomic ")} unordered, align 8")
+        with_either(produce(yes.type, "select i1 {test.code}, {a[3]} {yes.code}, {a[3]} {no.code}"), yes, no)
+
     if_value(node: Node, wanted) =
         at := node.line
         given := node.body.where(it.kind == "set" and it.parts[1].kind == "part")      # the names in a case
@@ -7086,6 +7123,9 @@ model Compiler:
         needs_value(no, at)
         type := join_types(yes.type, no.type)
         if type == "": mistake(at, "this if gives {a(yes.type)} or {a(no.type)}; both must be the same type")
+        if not given:
+            chosen := both_fields(test, yes, no, yes_lines, no_lines)
+            if chosen.type != UNKNOWN: return chosen
         answer := slot(type)
         label("yes{n}")
         scope.lines.add_all(yes_lines)

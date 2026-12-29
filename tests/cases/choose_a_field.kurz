@@ -1,0 +1,45 @@
+# Choosing between two fields of the same model, also when there is no model
+model Node(key, weight, is_red, name):
+    left = nothing
+    right = nothing
+
+a := Node(5, 1.5, true, "a")
+a.left = Node(3, 0.25, false, "b")
+a.right = Node(8, 9.75, true, "c")
+a.left.right = Node(4, -1.0, false, "d")
+
+path(key) =
+    node := a
+    names := []
+    while node and names.length < 9:
+        names.add(node.name)
+        if key == node.key: return names
+        node = if key < node.key: node.left else: node.right
+    names
+print(path(4), path(8), path(9), path(1))
+
+# the test does not look at the model, so the message must name the field that was chosen
+pick(node, first) = if first: node.left else: node.right
+print(pick(a, true).name, pick(a, false).name)
+for first in [true, false]: print(try: pick(a.right.left, first).name catch problem: problem)
+
+# the variable changes between the test and the choice, or the fields are of two models
+other(node) =
+    key := node.key
+    node = node.left
+    if key > 3: node.left else: node.right
+print(if other(a): "some" else: "none", try: (if other(a.left): "some" else: "none") catch problem: problem)
+two(one, another) = if one.key < another.key: one.left else: another.left
+print(if two(a, a.right): "some" else: "none", if two(a.right, a): "some" else: "none")
+
+number(node) = if node.key > 4: node.key else: node.key
+decimal(node) = if node.key > 4: node.weight else: node.weight
+mixed(node) = if node.key > 4: node.weight else: node.key
+word(node) = if node.key > 4: node.name else: node.name
+flag(node) = if node.key > 4: node.is_red else: node.is_red
+for node in [a, a.left]: print(number(node), decimal(node), mixed(node), word(node), flag(node))
+
+model Pair(low, high):
+    larger() = if low > high: low else: high
+    ends(up) = if up: high else: low
+print(Pair(3, 9).larger(), Pair(9, 3).larger(), Pair(3, 9).ends(true), Pair(3, 9).ends(false))

@@ -1,0 +1,9 @@
+["a", "b", "d"] ["a", "c"] ["a", "c"] ["a", "b"]
+b c
+this is nothing, so it has no "left"
+this is nothing, so it has no "right"
+none this is nothing, so it has no "right"
+some some
+5 1.5 1.5 a true
+3 0.25 3.0 b false
+9 9 9 3
