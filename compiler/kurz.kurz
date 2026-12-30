@@ -7419,6 +7419,8 @@ model Compiler:
         truth(glance(node), at, what)
 
     truth(value: Value, at, what) =
+        # A field of a model that the program never makes, such as is_open = false: nothing can get here
+        if value.type == UNKNOWN: return Value("bool", "false")
         if value.type == "text":
             first := produce("int", "load i8, ptr {value.code}")
             return produce("bool", "icmp ne i8 {first.code}, 0")
@@ -7426,12 +7428,13 @@ model Compiler:
         if is_map(value.type): return as_test(call("int", "rt_map_length", [value]))
         if is_maybe(value.type) or value.type == "nothing" or value.type in models: return produce("bool", "icmp ne ptr {value.code}, null")
         if is_address(value.type): return as_test(Value("int", value.code))
-        if not (value.type in ["bool", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
+        if value.type != "bool": mistake(at, "{what} needs true or false, not {a(value.type)}")
         value
 
     boolean(node: Node, at, what) =
         value := expression(node, UNKNOWN)
-        if not (value.type in ["bool", UNKNOWN]): mistake(at, "{what} needs true or false, not {a(value.type)}")
+        if value.type == UNKNOWN: return Value("bool", "false")
+        if value.type != "bool": mistake(at, "{what} needs true or false, not {a(value.type)}")
         value
 
 # ---------------------------------------------------------------- from code to a running program

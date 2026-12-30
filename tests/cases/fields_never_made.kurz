@@ -1,0 +1,35 @@
+# The fields of a model that is never made have no types, and code that uses them still has to compile
+model Never:
+    repeats = false
+    count = 3
+    name = "a"
+    size = 1.5
+    list = []
+    names = {}
+
+    change() =
+        repeats = not repeats
+        count += 1
+        if repeats and count > 3: name += "b"
+
+model Holder:
+    all: [Never] = []
+    spare: Never or nothing = nothing
+
+    count_open() = all.count(it.repeats) + all.sum(it.count)
+
+show(x: Never) =
+    if x.repeats: print("yes")
+    if not x.repeats and x.count > 2 or x.name == "b": print(x.count + 1, x.name + "c", x.size * 2)
+    while x.repeats: print("again")
+    print(if x.repeats: 1 else: 2, x.repeats or x.repeats, "{x.size:.2f}", x.list.length, x.names.length)
+    for item in x.list: print(item)
+    for i in 0..<x.count: print(i, -x.size, x.name[i], x.name.upper())
+    both := if x.repeats and x.size > 1: x.count else: 0
+    check(x.repeats, x.name)
+    x.change()
+
+holder := Holder()
+for x in holder.all: show(x)
+if holder.spare: show(holder.spare)
+print(holder.count_open(), holder.all.where(it.repeats).length, holder.all.any(it.repeats and it.count > 1), holder.all.all(not it.repeats))
