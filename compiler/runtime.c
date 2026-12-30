@@ -5496,6 +5496,7 @@ double rt_exp(double x, int line) {
 double rt_sin(double x) { return sin(x); }
 double rt_cos(double x) { return cos(x); }
 double rt_tan(double x) { return tan(x); }
+double rt_atan2(double y, double x) { return atan2(y, x); }
 
 /* A decimal as a whole number, after round, floor or ceil */
 static int64_t whole_number(double x, int line) {

@@ -24,6 +24,9 @@ sin(x) = kurz_sin(float(x))
 cos(x) = kurz_cos(float(x))
 tan(x) = kurz_tan(float(x))
 
+# The angle from (0, 0) to a point, from -PI to PI. y comes first, as in other languages: atan2(1, 0) is PI / 2
+atan2(y, x) = kurz_atan2(float(y), float(x))
+
 # The natural logarithm, and e to the power x
 log(x) = kurz_log(float(x))
 exp(x) = kurz_exp(float(x))

@@ -1,4 +1,4 @@
-; translated from runtime.c 101528232
+; translated from runtime.c 789931852
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-apple-macosx13.0.0-unknown"
 
@@ -38172,6 +38172,15 @@ define internal double @rt_tan(double noundef %0) local_unnamed_addr #44 {
 
 ; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
 declare double @llvm.tan.f64(double) #52
+
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none) uwtable
+define internal double @rt_atan2(double noundef %0, double noundef %1) local_unnamed_addr #44 {
+  %3 = tail call double @llvm.atan2.f64(double %0, double %1)
+  ret double %3
+}
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare double @llvm.atan2.f64(double, double) #52
 
 ; Function Attrs: nounwind uwtable
 define internal double @rt_round_to(double noundef %0, i64 noundef %1) local_unnamed_addr #6 {

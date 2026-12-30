@@ -1,4 +1,4 @@
-; translated from runtime.c 101528232
+; translated from runtime.c 789931852
 target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-unknown-windows-gnu"
 
@@ -37611,6 +37611,15 @@ define internal double @rt_tan(double noundef %0) local_unnamed_addr #50 {
 
 ; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(errnomem: write)
 declare dso_local double @tan(double noundef) local_unnamed_addr #49
+
+; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(errnomem: write) uwtable
+define internal double @rt_atan2(double noundef %0, double noundef %1) local_unnamed_addr #50 {
+  %3 = tail call double @atan2(double noundef %0, double noundef %1) #55, !tbaa !9
+  ret double %3
+}
+
+; Function Attrs: mustprogress nocallback nofree nounwind willreturn memory(errnomem: write)
+declare dso_local double @atan2(double noundef, double noundef) local_unnamed_addr #49
 
 ; Function Attrs: nounwind uwtable
 define internal double @rt_round_to(double noundef %0, i64 noundef %1) local_unnamed_addr #6 {

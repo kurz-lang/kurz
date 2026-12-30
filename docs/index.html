@@ -843,7 +843,7 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <div class="scroll"><table>
 <tr><th>Part</th><th>What it gives</th><th>Like Python's</th></tr>
 <tr><td><a href="#time">Dates and times</a></td><td><code>now()</code> <code>today()</code> <code>parse_time(text)</code> and a <code>Time</code> to add to and compare</td><td><code>datetime</code></td></tr>
-<tr><td><a href="#math">Maths</a></td><td><code>sqrt</code> <code>power</code> <code>abs</code> <code>round</code> <code>floor</code> <code>ceil</code> <code>sin</code> <code>cos</code> <code>log</code> <code>PI</code></td><td><code>math</code></td></tr>
+<tr><td><a href="#math">Maths</a></td><td><code>sqrt</code> <code>power</code> <code>abs</code> <code>round</code> <code>floor</code> <code>ceil</code> <code>sin</code> <code>cos</code> <code>atan2</code> <code>log</code> <code>PI</code></td><td><code>math</code></td></tr>
 <tr><td><a href="#screen">The terminal</a></td><td><code>screen()</code> <code>read_key()</code> and areas with boxes, lists, tables and charts</td><td><code>curses</code>, or Textual</td></tr>
 <tr><td><a href="#json">JSON</a></td><td><code>to_json(value)</code> <code>from_json(text, Type)</code></td><td><code>json</code></td></tr>
 <tr><td><a href="#tables">Tables</a></td><td>A database in a file: <code>table("app.db", Model)</code></td><td><code>sqlite3</code></td></tr>
@@ -1081,6 +1081,7 @@ print(round(area(2)), sin(PI / 2))</pre>
 <tr><td><code>round(x)</code> <code>floor(x)</code> <code>ceil(x)</code></td><td>A whole number: the nearest (halves away from zero), the one at or below, or the one at or above. To show 2 decimals, write <code>{x:.2f}</code> in text</td></tr>
 <tr><td><code>round(x, 2)</code></td><td>A decimal number, rounded to 2 places as <code>{x:.2f}</code> does. With <code>-2</code>, to whole hundreds</td></tr>
 <tr><td><code>sin(x)</code> <code>cos(x)</code> <code>tan(x)</code></td><td>With the angle in radians</td></tr>
+<tr><td><code>atan2(y, x)</code></td><td>The angle from (0, 0) to a point, from <code>-PI</code> to <code>PI</code>, with <code>y</code> first: <code>atan2(1, 1)</code> is a quarter of <code>PI</code>. In degrees: <code>atan2(y, x) * 180 / PI</code></td></tr>
 <tr><td><code>log(x)</code> <code>exp(x)</code></td><td>The natural logarithm, and e to the power x</td></tr>
 <tr><td><code>PI</code></td><td>3.141592653589793</td></tr>
 </table></div>
