@@ -1,0 +1,43 @@
+# Loops that read letters and add to a list have a version for long texts and one for short texts
+distance(a, b) =
+    previous := (0..b.length).map(it)
+    for i in 1..a.length:
+        current := [i]
+        for j in 1..b.length:
+            replaced := previous[j - 1]
+            if a[i - 1] != b[j - 1]: replaced += 1
+            current.add(min(replaced, min(previous[j], current[j - 1]) + 1))
+        previous = current
+    previous[-1]
+
+for size in [0, 1, 2, 23, 24, 25, 26, 60]:
+    a := (0..<size).map("abcd"[it % 4]).join("")
+    b := (0..<size).map("abdc"[it % 4]).join("")
+    print(size, distance(a, b), distance(a, a), distance(a, "ab"), distance("ab", b), distance("", b))
+
+# Letters of more than one byte
+print(distance("äöü", "äoü"), distance("ä" * 30, "ö" * 31), distance("a" * 30 + "ß", "a" * 31))
+
+# From another start, and up to the last number or below it
+found(line, from, to) =
+    places: [int] := []
+    for i in from..<to:
+        if line[i] == "x": places.add(i)
+    places
+print(found("x.x", 0, 3), found("." * 20 + "x" + "." * 20 + "x", 0, 42), found("x" * 30, 28, 30), found("xx", 2, 0))
+
+# A place that is not there, in a short and in a long text: the list has what came before it
+for size in [3, 40]:
+    line := "ab" * size
+    seen: [text] := []
+    try:
+        for i in 0..line.length: seen.add(line[i])
+    catch problem: print(seen.length, problem)
+
+# The text grows in the loop, and so does the list
+grown := "ab"
+parts: [text] := []
+for i in 0..30:
+    parts.add(grown[i])
+    grown += "cd"
+print(parts.join(""), grown.length)

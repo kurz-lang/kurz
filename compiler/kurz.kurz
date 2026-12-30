@@ -4537,6 +4537,12 @@ model Compiler:
                             loop.guards.add_all(wide.guards)
                             quick.add_all(wide_quick)
         if not quick: return
+        # A loop that also adds to a list gains little from reading letters sooner: with fewer than about 24 letters,
+        # looking at the texts before it takes longer than that. So then it stays as it is.
+        first := scope.lines[start + 1]
+        if last != "" and loop.texts and loop.lines.any(it.has("@\"rt_list_add_")) and first.has(" = load i64, ptr "):
+            long := "long{name}"
+            loop.guards = ["    %{long}.1 = load i64, ptr {first.after(", ptr ")}", "    %{long}.2 = sub i64 {last}, %{long}.1", "    %{long}.3 = icmp sge i64 %{long}.2, 24", "    br i1 %{long}.3, label %{long}, label %{name}", "{long}:"] + loop.guards
         scope.lines.remove_at(start - 1)
         for j, code in loop.guards: scope.lines.insert(start - 1 + j, code)
         scope.lines.add_all(quick)
