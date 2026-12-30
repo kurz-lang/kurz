@@ -1,0 +1,88 @@
+# Loops that read letters look the text up once; that must not change what they give, also when the text changes, has
+# letters of several bytes, or a place is not there. And the rest of a sum is found without a division.
+count(s: text, c: text): int =
+    n := 0
+    for i in 0..<s.length: if s[i] == c: n += 1
+    n
+print(count("banana", "a"), count("", "a"), count("äöäü€ä", "ä"), count("a".repeat(5000) + "é", "a"), count("a".repeat(5000), "a"))
+
+# the text grows, shrinks and is replaced while it is read
+grow(s: text): text =
+    r := s
+    i := 0
+    while i < r.length and r.length < 40:
+        r += if r[i] == "a": "bc" else: "a"
+        i += 1
+    r
+print(grow("a"), grow("é"), grow(""))
+t := "abc"
+seen := ""
+for i in 0..5:
+    seen += t[i % t.length]
+    if i == 2: t = "é€x"
+    if i == 4: t += "yz"
+print(seen, t)
+n := 0
+while n < 3:
+    n += 1
+    t = t[1..]
+    seen += t[0]
+print(seen, t)
+
+# places from the end, and missing ones
+word := "kurz"
+print((1..4).map(word[-it]).join(""))
+for i in 1..4: seen += word[-i]
+print(seen)
+for (s, last) in [("abc", 3), ("äbc", 3), ("abc", 2)]:
+    try:
+        x := ""
+        for i in 0..last: x += s[i]
+        print(x)
+    catch problem: print(problem)
+
+model Reader:
+    source: text
+    at: int = 0
+    word(): text =
+        start := at
+        while at < source.length and source[at] != " ": at += 1
+        found := source[start..<at]
+        at += 1
+        found
+    numbers(): [int] =
+        found: [int] = []
+        while at < source.length:
+            if source[at].is_digit(): found.add(int(source[at]))
+            else: source += "7"[0..<min(1, max(0, 14 - source.length))]
+            at += 1
+        found
+r := Reader("one zwölf 3x4 y")
+print(r.word(), r.word(), r.numbers(), r.source)
+print(Reader("a1b2c").numbers())
+
+compare(a: text, b: text): [int] =
+    result: [int] = []
+    for i in 0..<a.length:
+        if a[i] < b[i]: result.add(-1)
+        else if a[i] == b[i]: result.add(0)
+        else: result.add(a[i].code() - b[i].code())
+    result
+print(compare("hello", "hexen"), compare("zoë", "zoo"), compare("~ a", " ~A"))
+
+# the rest of a sum: below 0, large, and with a limit below 0
+rest(a: int, b: int, n: int): [int] = [(a + b) % n, (a - b) % n, (b - a) % n]
+for (a, b, n) in [(3, 4, 5), (1, 2, 10), (0, 9, 9), (9, 9, 9), (-3, 1, 5), (7, 8, -4), (-7, -8, -4), (5, 0, 1), (4611686018427387904, 4611686018427387903, 9223372036854775807), (9223372036854775806, 1, 9223372036854775807), (-9223372036854775807, 0, 4611686018427387905), (12, 12, 7)]:
+    print(rest(a, b, n))
+print(seen)
+around := 0
+for size in 1..6:
+    ring := [0] * size
+    for i in 0..30:
+        ring[(i + 1) % size] += i
+        ring[(i - 5) % size] += 1
+        ring[(i * 2 + size) % ring.length] += 1
+    for x in ring: around = around * 31 % 1000003 + x
+print(around)
+try: print((n + 1) % (n - n))
+catch problem: print(problem)

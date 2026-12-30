@@ -237,6 +237,23 @@ int64_t rt_mod(int64_t a, int64_t b, int line) {
     return rest != 0 && (rest < 0) != (b < 0) ? rest + b : rest;
 }
 
+/* The rest of a sum, as in (x + 1) % width: mostly it is below 2 * b, and then no division is needed, which takes many
+   times as long. The compiler puts these in for rt_mod, srem with b above 0, and urem. */
+int64_t rt_near_mod(int64_t a, int64_t b, int line) {
+    if (b > 0 && a >= 0 && (uint64_t)a < 2 * (uint64_t)b) return a < b ? a : a - b;
+    return rt_mod(a, b, line);
+}
+
+int64_t rt_near_srem(int64_t a, int64_t b) {
+    if (a >= 0 && (uint64_t)a < 2 * (uint64_t)b) return a < b ? a : a - b;
+    return a % b;
+}
+
+uint64_t rt_near_urem(uint64_t a, uint64_t b) {      /* 2 * b may be too large; then a < b is certain */
+    if (a < 2 * b) return a < b ? a : a - b;
+    return a % b;
+}
+
 double rt_div(double a, double b, int line) {
     if (b == 0) rt_fail("cannot divide by zero", line);
     return a / b;
@@ -1584,6 +1601,19 @@ Text rt_text_get(Text text, int64_t i, int line) {
     Known *all = known_for(text);
     if (__builtin_expect(all->text == text && all->plain && (uint64_t)i < (uint64_t)all->length, true)) return rt_single[(unsigned char)text[i]];
     return other_letter(text, i, line);
+}
+
+/* The length of a text whose letters all take one byte, or -1. The quick version of a loop asks this once, and then reads
+   the letters of the text without looking for what is known about it. */
+int64_t rt_plain_length(Text text) {
+    if (!text) return -1;
+    Known all = about(text);
+    return all.plain ? all.length : -1;
+}
+
+Text rt_plain_letter(Text text, int64_t i, int64_t length, int line) {
+    if (__builtin_expect((uint64_t)i < (uint64_t)length, true)) return rt_single[text[i] & 127];
+    return rt_text_get(text, i, line);
 }
 
 /* A copy whose letters need no counting, so that s = s[1..], again and again, does not count all of them each time */

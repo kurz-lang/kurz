@@ -2361,7 +2361,35 @@ model Place:
     name: text = ""                                # of a field
 
 # Support code that changes no list and keeps nothing
-PLAIN_CALLS := ["rt_next_piece", "rt_grow_text", "rt_grow_front", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
+PLAIN_CALLS := ["rt_text_get", "rt_text_length", "rt_equal", "rt_compare", "rt_code", "rt_is_digit", "rt_next_piece", "rt_grow_text", "rt_grow_front", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
+
+# Whether this line of LLVM adds or subtracts numbers that are no products, as in x + 1
+SUMS :: ["add ", "sub ", "call i64 @\"rt_add\"(", "call i64 @\"rt_sub\"("]
+PRODUCTS :: ["mul ", "shl ", "call i64 @\"rt_mul\"("]
+is_sum(rest: text, defined: {text: text}): bool =
+    if not SUMS.any(rest.starts_with(it)): return false
+    parts := (if rest.starts_with("call "): rest.after("(") else: rest).after("i64 ").split(", ")
+    not parts[..1].any(x => PRODUCTS.any(defined.get(x.replace("i64 ", ""), "").starts_with(it)))
+
+# (x + 1) % width needs no division most of the time: the runtime has functions that look first
+near_rests(lines: [text]): [text] =
+    defined: {text: text} = {}
+    result: [text] = []
+    for line in lines:
+        new := line
+        if line.starts_with("define "): defined = {}
+        else if line.starts_with("    %") and line.has(" = "):
+            rest := line.after(" = ")
+            is_mod := rest.starts_with("call i64 @\"rt_mod\"(i64 ")
+            if is_mod or rest.starts_with("srem i64 ") or rest.starts_with("urem i64 "):
+                values := (if is_mod: rest.after("(") else: rest).after("i64 ")
+                a := values.before(", ")
+                b := values.after(", ").replace("i64 ", "").before(",")
+                if not is_written(b) and is_sum(defined.get(a, ""), defined):
+                    new = if is_mod: line.replace("rt_mod", "rt_near_mod") else: "{line.before(" = ")} = call i64 @\"rt_near_{rest[..3]}\"(i64 {a}, i64 {b})"
+            else if rest[..2] in ["add", "sub", "mul", "shl", "cal"]: defined[line.before(" = ").trim()] = rest
+        result.add(new)
+    result
 
 # What a loop does with one list, which is the same one the whole time
 model QuickList:
@@ -2396,6 +2424,7 @@ model QuickLoop:
     changes_rows: bool = false                     # whether a list or model in a list is replaced by another
     guards: [text] = []
     lists: {text: QuickList} = {}
+    texts: {text: [text]} = {}                     # the texts whose letters are read: where each is, and its length
     numbers: {text: text} = {}
     count: int = 0
     gains: int = 0
@@ -2754,6 +2783,19 @@ model QuickLoop:
         numbers[key]
 
     # The same list, found before the loop
+    # A text that stays the same during the loop, and its length, or [] if it can change
+    text_before(code): [text] =
+        rest := defined.get(code, "")
+        if rest != "" and not rest.starts_with("load ptr, ptr "): return []
+        place := if rest == "": code else: rest.after(", ptr ")
+        if place in texts: return texts[place]
+        if rest != "" and (place in stored or place in defined or is_open(place) or lines.any(self.name_in(it).starts_with("rt_grow") and it.has("ptr {place},"))): return []
+        at := if rest == "": code else: guard(rest)
+        length := guard("call i64 @\"rt_plain_length\"(ptr {at})")
+        must(guard("icmp sge i64 {length}, 0"))
+        texts[place] = [at, length]
+        texts[place]
+
     list_before(code): QuickList =
         key := list_key(code)
         if key in lists: return lists[key]
@@ -2839,6 +2881,14 @@ model QuickLoop:
                                 new.add("    {wider} = bitcast i64 {given[2]} to double")
                                 new.add("    {item} = fptrunc double {wider} to float")
                             new.add("    store {type} {item}, ptr {place}")
+                    gains += 1
+                    continue
+            if called_name in ["rt_text_get", "rt_text_length"] and not line.has("getelementptr"):
+                given := inputs(line)
+                source := text_before(given[0])
+                if source:
+                    if called_name == "rt_text_length": new.add("    {register} = add i64 {source[1]}, 0")
+                    else: new.add("    {register} = call ptr @\"rt_plain_letter\"(ptr {source[0]}, i64 {given[1]}, i64 {source[1]}, i32 {given[2]})")
                     gains += 1
                     continue
             if called_name == "rt_length":
@@ -2968,6 +3018,9 @@ model QuickLoop:
                 continue
             a := line.after(" i64 ").before(",")
             b := line.after(", ")
+            if not is_bare and operator in ["urem", "srem"] and not is_written(b) and is_sum(defined.get(a, ""), defined):
+                short.add(line)                    # for near_rests
+                continue
             low := least_of(fact_of(a))
             high := most_of(fact_of(a))
             is_plain := low >= 0 and high <= 4294967295
@@ -3576,7 +3629,7 @@ model Compiler:
         code.add_all(main.slots)
         code.add_all(main.lines)
         code.add(if testing: "    %failed = call i32 @rt_tests_end()\n    ret i32 %failed\n}\n" else: "{if watches_memory: "    call void @rt_watched_end()\n" else: ""}    call void @rt_end()\n    ret i32 0\n}\n")
-        code.join("\n")
+        near_rests(code).join("\n")
 
     # A line for each model: its name, then for each field its name, its type and 1 if it has a default
     describe_models() =
