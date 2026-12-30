@@ -2391,6 +2391,33 @@ near_rests(lines: [text]): [text] =
         result.add(new)
     result
 
+# A number that is written in the program, or NO_LEAST
+written_number(node: Node): int =
+    if node.kind == "number" and node.name.is_digit() and node.name.length < 10: return int(node.name)
+    if node.kind == "negative" and node.parts[0].kind == "number": -max(written_number(node.parts[0]), -NO_MOST) else: NO_LEAST
+
+# How often the block of a loop such as "for dx in -1..1" runs, if that is written and at most 4 times, or else 0
+short_loop(node: Node): int =
+    if node.kind != "for" or node.names.length != 1 or node.parts[0].kind != "range" or node.parts[0].parts.length != 2: return 0
+    low, high := written_number(node.parts[0].parts[0]), written_number(node.parts[0].parts[1])
+    if low == NO_LEAST or high == NO_LEAST: return 0
+    count := high - low + (if node.parts[0].flag: 1 else: 0)
+    if count in 1..4: count else: 0
+
+# How much code these lines are when their short loops are written out, or a large number if they cannot be
+written_out(nodes: [Node]): int =
+    total := 0
+    for node in nodes:
+        if node.kind in ["leave", "lambda", "try", "keep", "while", "function", "match"]: return 100000
+        size := 1 + written_out(node.parts) + written_out(node.other)
+        block := written_out(node.body)
+        if node.kind == "for":
+            if short_loop(node) == 0: return 100000
+            block *= short_loop(node)
+        total += size + block
+        if total > 1000: return 100000
+    total
+
 # What a loop does with one list, which is the same one the whole time
 model QuickList:
     code: text                                     # where the list is
@@ -4487,7 +4514,7 @@ model Compiler:
         if not quickens: return
         start := scope.lines.length - 1
         while start > 0 and scope.lines[start] != "{name}:": start -= 1
-        if start < 1 or scope.lines.length - start > 300 or scope.lines[start - 1] != "    br label %{name}": return
+        if start < 1 or scope.lines.length - start > 600 or scope.lines[start - 1] != "    br label %{name}": return
         loop := QuickLoop(name, scope.lines[start..], FACTS)
         if not loop.can_be_quick(): return
         quick := loop.quick_lines(last)
@@ -4529,6 +4556,24 @@ model Compiler:
         leave("br label %{if node.name == "break": "end{way_out.loop}" else: way_out.again}")
         true
 
+    # A short loop inside another one, such as "for dx in -1..1", as its block several times. The loop around it can then
+    # have a quick version, which checks its lists only once.
+    write_out(node: Node): bool =
+        name := node.names[0]
+        set_inside: {text: bool} = {}
+        find_assigned(node.body, set_inside)
+        if name in scope.defined or name in set_inside or name in scope.kept or is_main(name) or scope.function == "" and name in read_by_functions: return false
+        before, renamed, loops := scope.defined.copy(), scope.renamed, scope.loops
+        for i in 0..<short_loop(node):
+            scope.renamed = renamed.copy()
+            scope.renamed[name] = whole(written_number(node.parts[0].parts[0]) + i)
+            scope.loops[name] = true
+            block(node.body, false)
+            scope.defined = before.copy()
+        scope.renamed = renamed
+        scope.loops = loops
+        true
+
     for_loop(node: Node) =
         at := node.line
         items := node.parts[0]
@@ -4537,6 +4582,7 @@ model Compiler:
         before := scope.defined.copy()
         loops := scope.loops
         is_range := items.kind == "range"
+        if is_range and scope.exits and not for_debugger and short_loop(node) > 0 and written_out([node]) <= 450 and self.write_out(node): return
         if is_range and node.names.length > 1: mistake(at, "a range gives one number at a time")
         # for line in data.lines(): one line at a time, so that no list of them is needed
         # and the same for the matches of a pattern
@@ -4545,7 +4591,9 @@ model Compiler:
         given := if is_range: unknown() else: look(items)
         if is_list(given.type) and node.names.length == 2 and is_tuple(item_type(given.type)) and not node.names[1].starts_with(" "):
             mistake(at, "each item here is {a(item_type(given.type))}: write for ({node.names[0]}, {node.names[1]}) in ... to take it apart, or for {node.names[0]}, (a, b) in ... to count as well")
-        loop := if is_range: start_count(items, at) else: start_each(given, node.names.length, at)
+        # If the text grows during the loop, it goes on in a copy, and the loop still has the text from before
+        if given.type == "text" and items.kind == "name" and not is_field(items.name): not_alone(items.name)
+        loop := if is_range: start_count(items, at) else: start_each(given, node.names.length, at, in_place = true)
         if (is_list(given.type) or given.type == "lines") and node.names.length == 2 and node.names[1] in ["i", "j", "index", "idx"] and node.names[0] not in ["i", "j", "index", "idx"]:
             swapped = "{node.names[1]}, {node.names[0]} in ..."
         scope.loops = loops.copy()
@@ -4623,6 +4671,14 @@ model Compiler:
         jump("for{n}")
         label("for{n}")
         now := with_range(load("int", counter), min(least_of(inputs[0]), least_of(inputs[1])), max(most_of(inputs[0]), most_of(inputs[1])))
+        # A step that is written tells which of the two ends is the lowest number
+        if is_written(inputs[2].code) and inputs[2].code != "0":
+            is_up := int(inputs[2].code) > 0
+            now.bottom = (if is_up: inputs[0] else: inputs[1]).code
+            now.top = (if is_up: inputs[1] else: inputs[0]).code
+            if not range.flag and is_up: now.over = -1
+            if not range.flag and not is_up: now.under = 1
+            FACTS[now.code] = now
         Loop(n, [now, Value("text", left), Value("text", counter), inputs[2]])
 
     # The start, the end, the step, and whether the end is included
@@ -4646,6 +4702,7 @@ model Compiler:
             label("next{n}")
             keep(produce("int", "add i64 {load("int", counter).code}, {loop.values[3].code}"), counter)
             jump("for{n}")
+            quicken("for{n}", "")
             label("end{n}")
             return
         now := load("int", counter)
@@ -4657,9 +4714,15 @@ model Compiler:
         label("end{n}")
 
     # Goes through a list, a map or the characters of a text. Two names get the position and item, or the key and value.
-    start_each(source: Value, names, at) =
+    # in_place: whether the letters of a text can be read where they are
+    start_each(source: Value, names, at, in_place = false) =
         needs_value(source, at)
-        items := if source.type == "text": call("[text]", "rt_characters", [source]) else: source
+        items := source
+        if source.type == "text":
+            if in_place:
+                scope.slots.add("    %l{fresh()} = alloca [4 x i64]")
+                items = call("[text]", "rt_letters", [Value("text", scope.slots[-1].trim().before(" ")), source])
+            else: items = call("[text]", "rt_characters", [source])
         if items.type == UNKNOWN: return Loop("", [items, items])
         if items.type.starts_with("matches "):
             n := fresh()

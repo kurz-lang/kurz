@@ -1,0 +1,72 @@
+# A loop over the letters of a text reads them where they are; what happens to the text meanwhile must not matter
+r := ""
+for i in 0..<3: r += "ab"
+for c in r: r += c
+print(r)
+for c in r[0..<4]: r = c + r
+print(r)
+for c in r: r = "x"
+print(r)
+
+grow(): text =
+    s := "k"
+    for i in 1..5:
+        for c in s: s += if c == "k": "z" else: "k"
+    s
+print(grow(), grow().length)
+
+front(): text =
+    s := "1"
+    for i in 1..3: s += "2"
+    for c in s: s = "{c}{s}"
+    s
+print(front())
+
+shared_text := "s"
+add(c: text) =
+    shared_text += c
+    shared_text = c + shared_text
+for i in 1..3: for c in shared_text: add(c)
+print(shared_text.length, shared_text[0..<9])
+
+model Page:
+    html: text = ""
+    write(t: text) = html += t
+    twice() =
+        for c in html: self.write(c)
+        for c in html: html += c.upper()
+p := Page()
+p.write("ab")
+p.write("cd")
+p.twice()
+p.twice()
+print(p.html.length, p.html[0..<20])
+
+keep: [text] = []
+other := r
+for i in 1..4:
+    other += "é{i}"
+    for j, c in other:
+        if j % 3 == 0: keep.add(c)
+        other = other.replace(c, c + c)
+        if other.length > 60: break
+print(keep.join(""), other.length)
+
+deep(t: text, n: int): int =
+    if n == 0: return t.length
+    total := 0
+    for c in t: total += deep(t[1..] + c, n - 1)
+    total
+print(deep("abcd", 4), deep("", 2), deep("äb", 3))
+
+# memory gets cleaned up while the loop goes on
+total := 0
+for c in "abc".repeat(300):
+    waste := (0..<200).map("{it}{c}").join(",")
+    for d in waste + c: if d == c: total += 1
+print(total)
+found := ""
+for c in "first,second".split(",")[1]:
+    if c == "o": break
+    found += c
+print(found, "a-b".split("-").map(x => x + "!").join(""))

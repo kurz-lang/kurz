@@ -3336,6 +3336,14 @@ List *rt_characters(Text text) {
     return list;
 }
 
+/* for c in text: a list for the time of the loop, in room on the stack, whose items are the letters of the text itself */
+List *rt_letters(List *room, Text text) {
+    int64_t length = rt_plain_length(text);
+    if (length < 0 || length > INT32_MAX) return rt_characters(text);
+    *room = (List){(void *)text, (Count)length, (Count)length, LETTERS};
+    return room;
+}
+
 List *rt_bytes(Text text) {
     size_t length = strlen(text);
     List *list = rt_list((int64_t)length, BYTES);
