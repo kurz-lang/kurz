@@ -266,9 +266,9 @@ double rt_div(double a, double b, int line) {
    units of their own. After a collection, new objects go into the cells that were not marked, in the order of their
    addresses, so nothing has to be done for the free cells in advance. */
 #define UNIT 65536
-#define SMALL 8256
+#define SMALL 32760
 #define FIRST_COLLECTION (256 * 1024) /* little enough to stay in the processor's cache */
-#define MOST_EXTRA (2 * 1024 * 1024)
+#define MOST_EXTRA (1024 * 1024)
 
 typedef struct Block {
     struct Block *next;   /* the next one of this size with free cells */
@@ -296,7 +296,7 @@ typedef struct Run {
 /* The larger sizes are a little above a power of two. That keeps neighbouring lists out of the same few places of the
    processor's cache. */
 static const uint16_t class_sizes[] = {16,  24,  32,  40,  48,  56,  64,  72,  80,   96,   112,  128,  144,  168,  200, 240,
-                                       272, 336, 400, 528, 656, 784, 936, 1088, 1536, 2112, 3072, 4160, 6144, SMALL};
+                                       272, 336, 400, 528, 656, 784, 936, 1088, 1536, 2112, 3072, 4160, 6144, 8256, 10920, 13104, 16376, 21840, SMALL};
 #define CLASSES (sizeof class_sizes / sizeof *class_sizes)
 
 static Run runs[CLASSES][2];
@@ -519,7 +519,7 @@ static void sweep(void) {
             free_units(block, true);
             continue;
         }
-        live += used * block->size;
+        live += block->inverse ? used * block->size : block->units * UNIT;
         block->tried = 0;
         if (block->inverse && used < block->count) {
             Run *run = &runs[class_of[block->size / 8]][block->pointers];
@@ -650,6 +650,7 @@ static void *large_object(size_t size, bool pointers) {
     *block = (Block){.size = size, .count = 1, .units = units, .pointers = pointers};
     *marks_of(block) = 0;
     block->start = heap + unit * UNIT + unit * 5 % 32 * 64;
+    allocated += units * UNIT; /* what it really takes: nothing else can use the rest of its last unit */
     if (pointers && !is_new) memset(block->start, 0, size);
     return block->start;
 }
@@ -665,41 +666,6 @@ static inline size_t next_marked(uint64_t *words, size_t i, size_t count, bool m
         i = (i / 64 + 1) * 64;
     }
     return count;
-}
-
-/* Finds the next free cells beside each other, for when a run is used up. */
-__attribute__((noinline)) static void *next_cell(Run *run, size_t size, bool pointers) {
-    if (run->returned) {
-        Cell *cell = run->returned;
-        run->returned = cell->next;
-        return cell;
-    }
-    while (true) {
-        Block *block = run->block;
-        if (block) {
-            size_t from = next_marked(marks_of(block), block->tried, block->count, false);
-            if (from < block->count) {
-                block->tried = next_marked(marks_of(block), from, block->count, true);
-                run->at = block->start + from * size;
-                run->end = block->start + block->tried * size;
-                break;
-            }
-        }
-        if (run->others) {
-            run->block = run->others;
-            run->others = run->others->next;
-            continue;
-        }
-        bool is_new;
-        block = take_units(1, &is_new);
-        *block = (Block){.size = size, .count = UNIT / size, .units = 1, .pointers = pointers, .inverse = ((1ull << 32) + size - 1) / size};
-        memset(marks_of(block), 0, MARK_WORDS * sizeof *marks);
-        block->start = heap + (size_t)(block - blocks) * UNIT;
-        run->block = block;
-    }
-    void *object = run->at;
-    run->at += size;
-    return object;
 }
 
 /* Most objects and texts are small. For those, a few moves here are faster than calling memset or memcpy: the last one
@@ -747,24 +713,69 @@ static inline void copy_short(char *to, const char *from, size_t size) {
     }
 }
 
+/* Finds the next free cells beside each other, for when a run is used up. Only here is counted how much was given out, and
+   looked whether it is time for a collection. That is why a run is short: its cells count before they are used. */
+#define RUN_BYTES 4096
+__attribute__((noinline)) static void *next_cell(size_t class, bool pointers) {
+    if (allocated > next_collection) collect();
+    size_t size = class_sizes[class];
+    Run *run = &runs[class][pointers];
+    char *object;
+    if (run->returned) {
+        Cell *cell = run->returned;
+        run->returned = cell->next;
+        allocated += size;
+        object = (char *)cell;
+    } else {
+        while (true) {
+            Block *block = run->block;
+            if (block) {
+                size_t from = next_marked(marks_of(block), block->tried, block->count, false);
+                if (from < block->count) {
+                    size_t to = next_marked(marks_of(block), from, block->count, true), most = size < RUN_BYTES ? RUN_BYTES / size : 1;
+                    block->tried = to - from > most ? from + most : to;
+                    run->at = block->start + from * size;
+                    run->end = block->start + block->tried * size;
+                    allocated += (block->tried - from) * size;
+                    break;
+                }
+            }
+            if (run->others) {
+                run->block = run->others;
+                run->others = run->others->next;
+                continue;
+            }
+            bool is_new;
+            block = take_units(1, &is_new);
+            *block = (Block){.size = size, .count = UNIT / size, .units = 1, .pointers = pointers, .inverse = ((1ull << 32) + size - 1) / size};
+            memset(marks_of(block), 0, MARK_WORDS * sizeof *marks);
+            block->start = heap + (size_t)(block - blocks) * UNIT;
+            run->block = block;
+        }
+        object = run->at;
+        run->at += size;
+    }
+    if (pointers) clear_cell(object, size);
+    return object;
+}
+
+__attribute__((noinline)) static void *new_large(size_t size, bool pointers) {
+    /* A large object counts before it is there, so that it can take the place of one that is not used any more. Not if
+       there is little to find yet: then a program with a few very large objects would only search. */
+    if (allocated > next_collection || (allocated + size > next_collection && allocated > next_collection / 2)) collect();
+    return large_object(size, pointers);
+}
+
 /* An object that no address just past its end is used for, such as a model. Memory that can refer to other objects
    starts out as zeros. */
 __attribute__((always_inline)) static inline void *exact_object(size_t size, bool pointers) {
-    if (allocated > next_collection) collect();
-    if (size > SMALL) {
-        /* A large object counts before it is there, so that it can take the place of one that is not used any more. Not if
-           there is little to find yet: then a program with a few very large objects would only search. */
-        if (allocated + size > next_collection && allocated > next_collection / 2) collect();
-        allocated += size;
-        return large_object(size, pointers);
-    }
+    if (__builtin_expect(size > SMALL, false)) return new_large(size, pointers);
     size_t class = class_of[(size + 7) / 8];
-    size = class_sizes[class]; /* the whole cell is searched for references, so none may be left over */
-    allocated += size;
     Run *run = &runs[class][pointers];
-    void *object = run->at;
-    if (run->at < run->end) run->at += size;
-    else object = next_cell(run, size, pointers);
+    char *object = run->at;
+    if (__builtin_expect(object >= run->end, false)) return next_cell(class, pointers);
+    size = class_sizes[class]; /* the whole cell is searched for references, so none may be left over */
+    run->at = object + size;
     if (pointers) clear_cell(object, size);
     return object;
 }
@@ -786,7 +797,7 @@ __attribute__((noinline)) static void give_back(void *object) {
     if (!object) return;
     Block *block = table[unit_of(object)];
     if (!block->inverse) {
-        allocated -= block->size < allocated ? block->size : allocated;
+        allocated -= block->units * UNIT < allocated ? block->units * UNIT : allocated;
         free_units(block, false);
         return;
     }
@@ -809,7 +820,7 @@ __attribute__((noinline)) static void *enlarge(void *object, size_t used, size_t
             char *end = heap + (unit + block->units) * UNIT;
             if (pointers && !is_new) memset(end, 0, more * UNIT);
             if (pointers) memset(block->start + block->size, 0, (size_t)(end - block->start) - block->size);
-            allocated += size + 1 - block->size;
+            allocated += more * UNIT;
             block->units = units;
             block->size = size + 1;
             return object;
@@ -1252,7 +1263,7 @@ __attribute__((noinline)) Text rt_join_pieces(Text *variable, int64_t *length, i
     if (*length < 0) return text;
     size_t size = (size_t)*length;
     if (!size) return "";
-    if (size > SMALL) {
+    if (size > 8192) {
         *length = -1;
         return text;
     }
@@ -2111,6 +2122,11 @@ static void move_items(List *list, int64_t capacity, Count kind) {
     if (capacity > LONGEST) out_of_memory();
     void *old = list->items;
     size_t size = (size_t)capacity * width_of(kind);
+    if (size > 8192 && size < SMALL) { /* all of the cell that it gets, less the byte that rt_alloc adds */
+        size = class_sizes[class_of[(size + 8) / 8]] - 1u;
+        capacity = (int64_t)(size / width_of(kind));
+        size = (size_t)capacity * width_of(kind);
+    }
     int64_t length = rt_length(list);
     bool alone = old && old != (void *)(list + 1) && is_ours(old);
     void *start = alone ? room_start(old) : old;
@@ -2145,6 +2161,14 @@ __attribute__((noinline)) static void grow(List *list) {
         }
     }
     move_items(list, capacity < 4 ? 4 : capacity < 65536 ? capacity * 2 : capacity + capacity / 2, list->kind);
+}
+
+/* Makes room for about as many more items, which a loop is about to add. Only if that at least doubles the list, so that
+   a function that adds a few to a long list again and again does not move it every time. */
+void rt_list_room(List *list, int64_t count) {
+    int64_t length = rt_length(list);
+    if (count < length || count < 4 || length + count < (int64_t)list->capacity || count > LONGEST / 2) return;
+    move_items(list, length + count + 1, list->kind);
 }
 
 /* Makes the items wide enough for this one. */
@@ -4454,6 +4478,26 @@ Map *rt_list_count(List *keys, int64_t text_keys) {
     return map;
 }
 
+/* Gives back the memory of a list or a map that only the runtime had */
+static void drop_list(List *list) {
+    if (list->items && list->items != (void *)(list + 1)) give_back(room_start(list->items));
+    give_back(list);
+}
+
+static void drop_map(Map *map) {
+    give_back(map->entries);
+    give_back(map->hashes);
+    give_back(map);
+}
+
+/* Each item once */
+List *rt_list_unique(List *list, int64_t text_keys) {
+    Map *map = rt_list_count(list, text_keys);
+    List *result = rt_map_keys(map);
+    drop_map(map);
+    return result;
+}
+
 /* The items of all the lists in one */
 List *rt_list_flat(List *lists, int64_t kind) {
     List *result = rt_list(0, kind);
@@ -4499,12 +4543,15 @@ Map *rt_map_with(Map *map, List *values) {
 
 /* A copy in the order of its keys, or with the largest values first */
 Map *rt_map_sort(Map *map, int64_t by_value, int64_t kind, int64_t count) {
-    List *keys = rt_map_keys(map);
-    keys = rt_list_sort(keys, by_value ? rt_map_values(map, REFERENCES) : keys, by_value ? kind | BACKWARDS : kind);
+    List *all = rt_map_keys(map), *values = by_value ? rt_map_values(map, REFERENCES) : all;
+    List *keys = rt_list_sort(all, values, by_value ? kind | BACKWARDS : kind);
+    if (values != all) drop_list(values);
+    if (keys != all) drop_list(all);
     Map *result = rt_map(map->text_keys, map->pointers);
     for (int64_t i = 0; i < keys->length && i < count; i++) {
         rt_map_set(result, item_at(keys, i), map->entries[rt_map_find(map, item_at(keys, i))].value);
     }
+    drop_list(keys);
     return result;
 }
 

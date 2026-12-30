@@ -1,0 +1,14 @@
+products 36
+too short there is no item 3; there are 3
+large 12000000020
+large other 12000000020
+empty 0
+steps 7.0
+beyond 44
+beyond too far there is no item 9; there are 9
+both [2, 6, 12, 16, 25, 36, 49, 64, 81]
+same [4, 12, 24, 32, 50, 72, 98, 128, 162]
+growing [1, 2, 3, 2, 4, 6, 4, 8, 12, 8, 16, 24]
+growing the same 24
+growing other 7
+shrinking [2, 3, 4]

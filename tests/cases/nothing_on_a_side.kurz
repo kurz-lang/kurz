@@ -1,0 +1,15 @@
+model Node(name):
+    left: Node or nothing = nothing
+    right: Node or nothing = nothing
+walk(node: Node or nothing, way) =
+    for step in way:
+        node = if step == "l": node.left else:
+            node.right
+    node
+top := Node("top")
+top.left = Node("a")
+top.left.right = Node("b")
+print(walk(top, "lr").name)
+for way in ["rl", "rr", "lll"]:
+    try: print(walk(top, way) == nothing)
+    catch problem: print(problem)

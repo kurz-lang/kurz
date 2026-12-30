@@ -328,3 +328,7 @@ letters_of_growing_texts
 short_loops
 loops_with_steps
 letters_and_lists
+product_limits
+places_in_two_lists
+nothing_on_a_side
+calls_itself

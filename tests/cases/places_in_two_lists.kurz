@@ -1,0 +1,49 @@
+# for i, x in list, where i is also a place in other lists: longer, shorter, the same, and changing ones
+products(a, b) =
+    total := 0
+    for i, x in a: total += x * b[i]
+    total
+steps(a: [float]) =
+    total := 0.0
+    for i, x in a:
+        if i + 1 < a.length: total += a[i + 1] - x
+    total
+beyond(a, b) =
+    total := 0
+    for i, x in a: total += b[i + 2] - x
+    total
+both(a, b) =
+    for i, x in a: b[i] += x
+    b
+growing(a: [int]) =
+    for i, x in a:
+        if a.length < 12: a.add(x + a[i])
+    a
+growing_other(a: [int], b: [int]) =
+    for i, x in a:
+        if b.length < 12: b.add(x + a[i])
+    a.length + b.length
+shrinking(a: [int]) =
+    for i, x in a:
+        if a.length > 3: ignored := a.pop()
+        a[i] = x + 1
+    a
+tried(name, work) =
+    try: print(name, work())
+    catch problem: print(name, problem)
+short, long := (1..3).map(it), (1..9).map(it * it)
+tried("products", () => products(short, long))
+tried("too short", () => products(long, short))
+tried("large", () => products([4000000000, 5], [3, 4]))
+tried("large other", () => products([3, 4], [4000000000, 5]))
+tried("empty", () => products([], short))
+tried("steps", () => steps([1.0, 4.5, 2.25, 8.0]))
+tried("beyond", () => beyond(short, long))
+tried("beyond too far", () => beyond(long, long))
+tried("both", () => both(short, long))
+tried("same", () => both(long, long))
+tried("growing", () => growing([1, 2, 3]))
+same := [1, 2, 3]
+tried("growing the same", () => growing_other(same, same))
+tried("growing other", () => growing_other([1, 2, 3], [5]))
+tried("shrinking", () => shrinking([1, 2, 3, 4, 5, 6]))

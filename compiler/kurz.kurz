@@ -2391,6 +2391,49 @@ near_rests(lines: [text]): [text] =
         result.add(new)
     result
 
+# A short function that calls itself, such as fib, is written into itself a few times. It then does the work of several
+# calls in one, as LLVM only does with functions that call others. One with a loop that does not call it, such as a
+# quicksort, spends its time there and stays as it is. MOST_LINES: how long the copies can make a function
+MOST_LINES :: 400
+with_copies(lines: [text]): [text] =
+    result: [text] = []
+    start := 0
+    while start < lines.length:
+        first := lines[start]
+        if not first.starts_with("define internal ") or first.has(" noinline"):
+            result.add(first)
+            start++
+            continue
+        end := start
+        while not (lines[end].starts_with("}") or lines[end].has("\n}")): end++
+        name := "@{first.after(" @").before("(")}"
+        calls := 0
+        calls_before: {text: int} = {}             # at each label
+        has_other_loop := false
+        for j in start + 1..<end:
+            each := lines[j]
+            if each.has("{name}("): calls++
+            else if each.ends_with(":"): calls_before[each[..<each.length - 1]] = calls
+            else if each.starts_with("    br "):
+                for part in each.split("label %")[1..]:
+                    if calls_before.get(part.before(","), -1) == calls: has_other_loop = true
+        if has_other_loop: calls = 0
+        length := end - start
+        depth := 0
+        total := length
+        added := length
+        while calls > 0 and depth < 3 and total + added * calls <= MOST_LINES:
+            added *= calls
+            total += added
+            depth++
+        for copy in 0..depth:
+            own := if copy == 0: name else: "{name[..<name.length - 1]} copy {copy}\""
+            next := if copy == depth: name else: "{name[..<name.length - 1]} copy {copy + 1}\""
+            result.add(if copy == 0: first else: first.replace("{name}(", "{own}(").replace(") \{", ") alwaysinline \{"))
+            for j in start + 1..end: result.add(if depth > 0: lines[j].replace("{name}(", "{next}(") else: lines[j])
+        start = end + 1
+    result
+
 # A number that is written in the program, or NO_LEAST
 written_number(node: Node): int =
     if node.kind == "number" and node.name.is_digit() and node.name.length < 10: return int(node.name)
@@ -2505,6 +2548,31 @@ model QuickLoop:
                 else: changed[key] = true
         true
 
+    # for i, x in list: i and i + 1 are below the length that the list had before the loop, if the loop does not change it
+    know_places() =
+        if lines.length < 4 or not label.starts_with("each"): return
+        counter, length, test := lines[1], lines[2], lines[3]
+        if not counter.has(" = load i64, ptr ") or name_in(length) != "rt_length" or not test.has(" = icmp slt i64 "): return
+        place := counter.before(" = ").trim()
+        if not test.ends_with(" = icmp slt i64 {place}, {length.before(" = ").trim()}"): return
+        list := inputs(length)[0]
+        key := list_key(list)
+        if key == "" or changes_any or key in changed: return
+        facts = facts.copy()
+        top := list_before(list).length
+        facts[place] = Value("int", place, 0, 4294967295, top = top, over = -1, bottom = "0")
+        for line in lines[4..]:
+            if not line.has(" = "): continue
+            rest := line.after(" = ")
+            is_call := rest.starts_with("call i64 @\"rt_add\"(i64 ")
+            if not is_call and not rest.starts_with("add nsw i64 "): continue
+            a := (if is_call: rest.after("(") else: rest).after("i64 ").before(",")
+            step := rest.after(", ").replace("i64 ", "").before(",")
+            if not step.is_digit() or step.length > 6 or a not in facts or facts[a].top != top: continue
+            register := line.before(" = ").trim()
+            over := facts[a].over + int(step)
+            facts[register] = Value("int", register, least_of(facts[a]) + int(step), most_of(facts[a]) + int(step), top = top, over = over, bottom = "0", under = facts[a].under + int(step))
+
     # Whether a number always fits in 32 bits, like the items of most lists of whole numbers
     is_small(code) =
         fact := fact_of(code)
@@ -2540,8 +2608,10 @@ model QuickLoop:
                     wanted[rest.after(" i64 ").before(",")] = true
                     wanted[rest.after(", ")] = true
 
-    # Whether sum is v + most, and limit is most * 2: the check whether v is too large for a product
-    is_limit(sum, limit) = sum.starts_with("add i64 ") and limit.is_digit() and limit.length <= 19 and sum.ends_with(", {int(limit) // 2}")
+    # Whether sum is v + low, and limit is low + high: the check whether v is too large for a product. low is far from 0
+    is_limit(sum, limit) =
+        low := sum.after(", ")
+        sum.starts_with("add i64 ") and limit.is_digit() and limit.length <= 19 and low.is_digit() and low.length in 9..19 and int(limit) >= int(low)
 
     # Whether something else than a line with its name can change this variable
     is_open(place) = ADDRESSED.length > 0 and ADDRESSED.keys().any(place.ends_with("_{it}\""))
@@ -2845,12 +2915,14 @@ model QuickLoop:
     # Whether the place can be checked before the loop, and what the length must be above
     is_bounded(code, list_code) =
         fact := fact_of(code)
-        is_plain := most_of(fact) < 4294967296 and not fact.is_guess
+        is_plain := most_of(fact) < 4294967296 and not fact.is_guess and not (most_of(fact) == 4294967295 and fact.top != "" and fact.top not in defined)
         has_low := least_of(fact) >= 0 or fact.bottom != "" and fact.bottom not in defined
         has_high := is_plain or fact.top != "" and fact.top not in defined
         if not has_low or not has_high: return false
         list := list_before(list_code)
         if least_of(fact) < 0: must(guard("icmp sge i64 {worked_out(fact.bottom)}, {-fact.under}"))
+        # A list that the loop adds to is rarely as long as that before it, so its places are checked one by one
+        if not is_plain and list_key(list_code) in changed: return false
         from := if is_plain: "" else: worked_out(fact.top)
         over := if from == "": most_of(fact) else: fact.over
         list.needs[from] = max(list.needs.get(from, over), over)
@@ -2978,13 +3050,13 @@ model QuickLoop:
         if not line.has(" = "): return false
         register := line.before(" = ").trim()
         rest := defined[register]
-        # A check whether v is too large for v * 3: v + most, and then whether that is above most * 2
+        # A check whether v is too large for v * 3: v + low, and then whether that is above low + high
         if rest.starts_with("icmp ugt i64 "):
             sum := defined.get(rest.after("i64 ").before(","), "")
             if is_limit(sum, rest.after(", ")):
-                most := int(rest.after(", ")) // 2
+                low := int(sum.after(", "))
                 value := fact_of(sum.after("i64 ").before(","))
-                if least_of(value) >= -most and most_of(value) <= most:
+                if least_of(value) >= -low and most_of(value) <= int(rest.after(", ")) - low:
                     new.add("    {register} = icmp ne i64 0, 0")
                     gains += 1
                     return true
@@ -3438,6 +3510,7 @@ model Compiler:
     quickens: bool = false                      # see quicken
     is_quiet: bool = false                      # see both_ways
     overflows: [text] = []
+    last_product: [text] = []                      # the last n * 3 that was written out, see after_product
     by_values: {text: bool} = {}                   # the functions of C that take or give whole models
     entries: {text: bool} = {}                     # the functions that C can call, made in this pass
 
@@ -3656,7 +3729,7 @@ model Compiler:
         code.add_all(main.slots)
         code.add_all(main.lines)
         code.add(if testing: "    %failed = call i32 @rt_tests_end()\n    ret i32 %failed\n}\n" else: "{if watches_memory: "    call void @rt_watched_end()\n" else: ""}    call void @rt_end()\n    ret i32 0\n}\n")
-        near_rests(code).join("\n")
+        with_copies(near_rests(code)).join("\n")
 
     # A line for each model: its name, then for each field its name, its type and 1 if it has a default
     describe_models() =
@@ -4515,12 +4588,17 @@ model Compiler:
         start := scope.lines.length - 1
         while start > 0 and scope.lines[start] != "{name}:": start -= 1
         if start < 1 or scope.lines.length - start > 600 or scope.lines[start - 1] != "    br label %{name}": return
+        room := room_before(name, scope.lines[start..], last)
+        for j, code in room: scope.lines.insert(start - 1 + j, code)
+        start += room.length
         loop := QuickLoop(name, scope.lines[start..], FACTS)
         if not loop.can_be_quick(): return
+        loop.know_places()
         quick := loop.quick_lines(last)
         # And once more, when the numbers from outside are small, which leaves out most checks for numbers that are too large
         other := QuickLoop(name, scope.lines[start..], FACTS, expects_small = true)
         if other.can_be_quick():
+            other.know_places()
             other_quick := other.quick_lines(last)
             # Many loops are short, so it must leave out more checks than it makes before the loop
             if other_quick and (other.gains - loop.gains) * 2 > other.tests - loop.tests:
@@ -4530,6 +4608,7 @@ model Compiler:
                 if loop.needs_short:
                     wide := QuickLoop(name, scope.lines[start..], FACTS, expects_small = true, any_size = true, suffix = "wide")
                     if wide.can_be_quick():
+                        wide.know_places()
                         wide_quick := wide.quick_lines(last)
                         if wide_quick and wide.gains > 2:
                             for j, code in loop.guards: if code.ends_with("label %{name}"): loop.guards[j] = "{code}.instead"
@@ -4546,6 +4625,38 @@ model Compiler:
         scope.lines.remove_at(start - 1)
         for j, code in loop.guards: scope.lines.insert(start - 1 + j, code)
         scope.lines.add_all(quick)
+
+    # A loop that adds one item each time to a list makes room for all of them before it starts. That is only for a loop
+    # that always goes on until its end, and adds before anything else is decided.
+    room_before(name, lines: [text], last): [text] =
+        is_each := name.starts_with("each")
+        number := name.after(if is_each: "each" else: "for")
+        if name.starts_with("while") or lines.length < 6 or not is_each and last == "" or not lines[1].has(" = load i64, ptr "): return []
+        if lines.count(it.has("label %end{number}")) != 1 or lines.any(it.starts_with("    ret ")): return []
+        first := 1
+        if is_each:
+            if not lines[2].has(" = call i64 @\"rt_length\"(ptr ") or lines[5] != "item{number}:": return []
+            first = 6
+        result: [text] = []
+        found: {text: text} = {}
+        for j in first..<lines.length:
+            code := lines[j]
+            if code.starts_with("    br ") or code.ends_with(":"): break
+            if code.has(" = load ptr, ptr %\"v_"): found[code.before(" = ").trim()] = code.after(", ptr ")
+            if not code.starts_with("    call void @\"rt_list_add") or code.has("rt_list_add_all"): continue
+            list := code.after("(ptr ").before(",")
+            if list in found and lines.any(it.starts_with("    store ptr ") and it.ends_with(", ptr {found[list]}")): continue
+            if list not in found and lines.any(it.starts_with("    {list} = ")): continue
+            register := "%room{name}.{result.length}"
+            if list in found:
+                result.add("    {register}.list = load ptr, ptr {found[list]}")
+                list = "{register}.list"
+            if is_each: result.add("    {register} = call i64 @\"rt_length\"(ptr {lines[2].after("(ptr ").before(")")})")
+            else:
+                result.add("    {register}.first = load i64, ptr {lines[1].after(", ptr ")}")
+                result.add("    {register} = sub i64 {last}, {register}.first")
+            result.add("    call void @\"rt_list_room\"(ptr {list}, i64 {register})")
+        result
 
     loop_block(body: [Node], way_out: Exit) =
         scope.exits.add(way_out)
@@ -6506,7 +6617,7 @@ model Compiler:
         if name == "unique":
             if type == UNKNOWN: return unknown()
             if not can_be_key(type): mistake(at, "unique needs whole numbers, text or tuples of them, not {a(type)}; .by(.name) keeps one item for each name")
-            return call(owner.type, "rt_map_keys", [call("\{{type}: int\}", "rt_list_count", [owner, whole(key_code(type))])])
+            return call(owner.type, "rt_list_unique", [owner, whole(key_code(type))])
         if name == "flat":
             if type == UNKNOWN: return unknown()
             if not is_list(type): mistake(at, "flat needs a list of lists, not {a(owner.type)}")
@@ -7129,6 +7240,9 @@ model Compiler:
             if fitting.type != UNKNOWN: return fitting
             # 3 * n: n is checked against the largest number that this can be done with, beside the multiplication, which is
             # then as fast as without a check
+            if operator in ["+", "-"]:
+                sum := after_product(operator, left, right, at)
+                if sum.type != UNKNOWN: return with_checked(with_step(sum, operator, left, right), operator, left, right)
             if operator == "*" and (is_small_number(left.code) or is_small_number(right.code)):
                 factor := if is_small_number(left.code): left.code else: right.code
                 value := if is_small_number(left.code): right.code else: left.code
@@ -7137,7 +7251,9 @@ model Compiler:
                 too_large := produce("bool", "icmp ugt i64 {moved.code}, {most * 2}")
                 if is_quiet: overflows.add(too_large.code)
                 else: stop_if_too_large(too_large, at)
-                return with_checked(produce(type, "mul i64 {value}, {factor}"), operator, left, right)
+                product := produce(type, "mul i64 {value}, {factor}")
+                last_product = [product.code, moved.code, too_large.code, value, factor, "{at}"]
+                return with_checked(product, operator, left, right)
             if is_quiet:
                 both := "%t{fresh()}"
                 emit("{both} = call \{i64, i1\} @llvm.{{"+" = "sadd", "-" = "ssub", "*" = "smul"}[operator]}.with.overflow.i64(i64 {left.code}, i64 {right.code})")
@@ -7148,6 +7264,25 @@ model Compiler:
         if operator == "//" or operator == "%": mistake(at, "\"{operator}\" needs whole numbers")
         if operator == "/": return call_at(type, "rt_div", [left, right], at)
         produce(type, "{{"+" = "fadd", "-" = "fsub", "*" = "fmul"}[operator]} double {left.code}, {right.code}")
+
+    # 3 * n + 1, right after 3 * n: the check of n is changed, so that it is enough for both. Or else unknown()
+    after_product(operator, left: Value, right: Value, at): Value =
+        if not last_product or not scope.lines: return unknown()
+        product, moved, too_large, value, factor, line_of := last_product
+        number := if left.code == product: right.code else: left.code
+        if not (left.code == product or (operator == "+" and right.code == product)): return unknown()
+        if not number.is_digit() or number.length > 18 or line_of != "{at}": return unknown()
+        if scope.lines[-1] != "    {product} = mul i64 {value}, {factor}": return unknown()
+        most := 9223372036854775807 // int(factor)
+        low := if operator == "+": most else: min(most, (9223372036854775807 - max(int(number) - 1, 0)) // int(factor))
+        high := if operator == "+": (9223372036854775807 - int(number)) // int(factor) else: most
+        for j in scope.lines.length - 2..max(scope.lines.length - 9, 0) by -1:
+            if scope.lines[j] == "    {too_large} = icmp ugt i64 {moved}, {most * 2}":
+                if j == 0 or scope.lines[j - 1] != "    {moved} = add i64 {value}, {most}": return unknown()
+                scope.lines[j - 1] = "    {moved} = add i64 {value}, {low}"
+                scope.lines[j] = "    {too_large} = icmp ugt i64 {moved}, {low + high}"
+                return produce("int", "{if operator == "+": "add" else: "sub"} nsw i64 {left.code}, {right.code}")
+        unknown()
 
     # a + b and so on for whole numbers of which enough is known to leave out the checks, or else unknown()
     whole_values(operator, a: Value, b: Value) =
@@ -7272,10 +7407,18 @@ model Compiler:
         a := field_read(yes_lines, yes)
         b := field_read(no_lines, no)
         if not a or not b or yes.type != no.type or a[0] != b[0] or a[3] != b[3]: return unknown()
-        if a[4] + b[4] != "" and not is_checked(a[0]): return unknown()
+        needs_check := a[4] + b[4] != "" and not is_checked(a[0])
+        if needs_check and a[4] != b[4]: return unknown()
         scope.lines.remove_last()                  # the jump
+        if needs_check:                            # once, before the choice; the message names the field that was asked for
+            scope.lines.add(yes_lines[0])
+            shown := [yes_lines, no_lines].map(it[1].after(", ").before(")").split(", "))
+            name := produce("text", "select i1 {test.code}, {shown[0][0]}, {shown[1][0]}")
+            at := produce("int", "select i1 {test.code}, {shown[0][1]}, {shown[1][1]}")
+            scope.lines.add("    call void @\"rt_not_nothing\"(ptr {a[1]}, ptr {name.code}, i32 {at.code})")
         for lines in [yes_lines, no_lines]:
-            for code in lines[..<lines.length - 1]: scope.lines.add(code)
+            for code in lines[..<lines.length - 1]:
+                if not (needs_check and (code == yes_lines[0] or code.has("rt_not_nothing"))): scope.lines.add(code)
             scope.lines.add("{lines[-1].replace(" = load ", " = load atomic ")} unordered, align 8")
         with_either(produce(yes.type, "select i1 {test.code}, {a[3]} {yes.code}, {a[3]} {no.code}"), yes, no)
 

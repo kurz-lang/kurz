@@ -1,0 +1,24 @@
+# 3 * n + 1 near the largest and the smallest number
+MOST :: 9223372036854775807
+f(n) = 3 * n + 1
+g(n) = 3 * n - 7
+h(n) = 2 + n * 5
+k(n) = n * 2 - 1
+m(n) = n * 1000 + 807
+shown(name, n, work) =
+    try: print(name, n, work(n))
+    catch problem: print(name, n, problem)
+for d in -4..4:
+    for sign in [1, -1]:
+        shown("f", sign * (MOST // 3) + d, f)
+        shown("g", sign * (MOST // 3) + d, g)
+        shown("h", sign * (MOST // 5) + d, h)
+        shown("k", sign * (MOST // 2) + d, k)
+        shown("m", sign * (MOST // 1000) + d, m)
+total := 0
+for start in 1..300:
+    n := start
+    while n != 1:
+        n = if n % 2 == 0: n // 2 else: 3 * n + 1
+        total++
+print(total)

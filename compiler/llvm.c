@@ -156,6 +156,10 @@ int64_t llvm_start(Text path) {
 #define LOAD(result, name, inputs) \
     if (!(name = (result(*) inputs)find(library, "LLVMPY_" #name))) return 0;
     LLVM_FUNCTIONS(LOAD)
+    /* Many Intel processors are slow at jumps that cross a boundary of 32 bytes, so that the speed of a loop would depend
+       on where it happens to be. With this, LLVM moves such jumps a little. It changes nothing for other processors. */
+    void (*set_option)(Text, Text) = (void (*)(Text, Text))find(library, "LLVMPY_SetCommandLine");
+    if (set_option) set_option("kurz", "-x86-branches-within-32B-boundaries");
     InitializeNativeTarget();
     InitializeNativeAsmPrinter();
     InitializeNativeAsmParser();
