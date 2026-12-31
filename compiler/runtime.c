@@ -266,7 +266,7 @@ double rt_div(double a, double b, int line) {
    units of their own. After a collection, new objects go into the cells that were not marked, in the order of their
    addresses, so nothing has to be done for the free cells in advance. */
 #define UNIT 65536
-#define SMALL 32760
+#define SMALL 16376
 #define FIRST_COLLECTION (256 * 1024) /* little enough to stay in the processor's cache */
 #define MOST_EXTRA (2 * 1024 * 1024)
 
@@ -296,7 +296,7 @@ typedef struct Run {
 /* The sizes from 1088 to 8256 are an odd number of cache lines of 64 bytes. That keeps neighbouring lists out of the same
    few places of the processor's cache. */
 static const uint16_t class_sizes[] = {16,  24,  32,  40,  48,  56,  64,  72,  80,   96,   112,  128,  144,  168,  200, 240,
-                                       272, 336, 400, 528, 656, 784, 936, 1088, 1344, 1600, 1856, 2112, 2624, 3264, 4160, 4928, 6464, 8256, 10920, 13104, 16376, 21840, SMALL};
+                                       272, 336, 400, 528, 656, 784, 936, 1088, 1344, 1600, 1856, 2112, 2624, 3264, 4160, 4928, 6464, 8256, 10920, 13104, SMALL};
 #define CLASSES (sizeof class_sizes / sizeof *class_sizes)
 
 static Run runs[CLASSES][2];
@@ -2140,8 +2140,8 @@ static void move_items(List *list, int64_t capacity, Count kind) {
     if (capacity > LONGEST) out_of_memory();
     void *old = list->items;
     size_t size = (size_t)capacity * width_of(kind);
-    if (size > 8192 && size < SMALL) { /* all of the cell that it gets, less the byte that rt_alloc adds */
-        size = class_sizes[class_of[(size + 8) / 8]] - 1u;
+    if (size > 8192 && size < 32760) { /* all of the cell that it gets, less the byte that rt_alloc adds */
+        size = (size < SMALL ? class_sizes[class_of[(size + 8) / 8]] : size < 21840 ? 21840 : 32760) - 1u;
         capacity = (int64_t)(size / width_of(kind));
         size = (size_t)capacity * width_of(kind);
     }
