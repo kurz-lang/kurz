@@ -307,6 +307,9 @@ A plain bracket: { and a quote: "</pre>
 <tr><td><code>{x:+.2f}</code></td><td>The same, always showing + or -</td></tr>
 <tr><td><code>{name:&lt;10}</code> <code>{x:&gt;5}</code> <code>{x:^7}</code></td><td>At least 10, 5 or 7 characters wide, on the left, right or in the middle, as for a table. Without <code>&lt;</code> or <code>&gt;</code>, numbers go to the right and text to the left. It works with decimals too: <code>{price:&gt;8.2f}</code></td></tr>
 <tr><td><code>{n:02}</code> <code>{x:06.2f}</code></td><td>A number with zeros in front, at least 2 or 6 characters wide, such as <code>05</code> and <code>003.50</code>; for a clock, <code>{t // 60}:{t % 60:02}</code></td></tr>
+<tr><td><code>{n:,}</code> <code>{x:,.2f}</code></td><td>Commas between thousands: <code>1,234,567</code> and <code>1,234.50</code></td></tr>
+<tr><td><code>{x:.1%}</code></td><td>Percent: <code>0.256</code> becomes <code>25.6%</code></td></tr>
+<tr><td><code>{n:x}</code> <code>{n:08b}</code></td><td>A whole number with 16 digits (<code>255</code> becomes <code>ff</code>) or with 2, here with zeros in front (<code>11111111</code>); <code>int("ff", 16)</code> reads one back</td></tr>
 <tr><td><code>\n</code>, <code>\t</code> and <code>\r</code></td><td>A new line, a tab and a carriage return</td></tr>
 <tr><td><code>\"</code> <code>\\</code> <code>\{</code> <code>\}</code></td><td>The character itself</td></tr>
 </table></div>

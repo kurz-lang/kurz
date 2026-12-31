@@ -1309,6 +1309,32 @@ Text rt_format(Text format, double x) {
     return result;
 }
 
+/* "{x:,}": a number with commas between thousands, 1,234,567.89 */
+Text rt_groups(Text number) {
+    size_t length = strlen(number), first = strspn(number, "+-"), digits = strspn(number + first, "0123456789");
+    if (digits < 4) return number;
+    size_t commas = (digits - 1) / 3;
+    char *result = text_memory(length + commas + 1), *to = result;
+    memcpy(to, number, first);
+    to += first;
+    for (size_t i = 0; i < digits; i++) {
+        if (i && (digits - i) % 3 == 0) *to++ = ',';
+        *to++ = number[first + i];
+    }
+    memcpy(to, number + first + digits, length - first - digits + 1);
+    return result;
+}
+
+/* "{x:x}" and "{x:b}": a whole number with 16 or 2 digits */
+Text rt_in_base(int64_t x, int64_t base) {
+    char buffer[66], *start = buffer + sizeof buffer;
+    uint64_t rest = x < 0 ? -(uint64_t)x : (uint64_t)x;
+    do *--start = "0123456789abcdef"[rest % (uint64_t)base];
+    while (rest /= (uint64_t)base);
+    if (x < 0) *--start = '-';
+    return copy_part(start, (size_t)(buffer + sizeof buffer - start));
+}
+
 /* "{x:>5}": text made as wide as width, with spaces on the left (side 1), right (0) or both (2), or with zeros after
    the sign of a number (3). Letters are counted, not bytes, so that é takes one place. */
 Text rt_pad(Text text, int64_t width, int64_t side) {
@@ -1921,6 +1947,25 @@ int64_t rt_text_to_int(Text text, int line) {
         rt_fail(rt_join(rt_join("\"", text), "\" is not a whole number"), line);
     }
     return number;
+}
+
+/* int("ff", 16). 0x, 0b and 0o can be in front for 16, 2 and 8. */
+int64_t rt_text_in_base(Text text, int64_t base, int line) {
+    if (base < 2 || base > 36) rt_fail("int can only read numbers with 2 to 36 digits", line);
+    Text digit = text + (*text == '-');
+    char mark = base == 16 ? 'x' : base == 2 ? 'b' : base == 8 ? 'o' : 0;
+    if (mark && *digit == '0' && (digit[1] | 32) == mark) digit += 2;
+    uint64_t value = 0;
+    bool fits = true, is_right = *digit != 0;
+    for (; *digit; digit++) {
+        int64_t what = *digit >= '0' && *digit <= '9' ? *digit - '0' : (*digit | 32) >= 'a' && (*digit | 32) <= 'z' ? (*digit | 32) - 'a' + 10 : 99;
+        is_right &= what < base;
+        fits &= value <= ((uint64_t)INT64_MAX - (uint64_t)(what & 63)) / (uint64_t)base;
+        value = value * (uint64_t)base + (uint64_t)what;
+    }
+    if (!is_right) rt_fail(rt_join(rt_join(rt_join("\"", text), "\" is not a whole number in base "), rt_int_text(base)), line);
+    if (!fits) rt_fail("the number is too large", line);
+    return *text == '-' ? -(int64_t)value : (int64_t)value;
 }
 
 double rt_text_to_dec(Text text, int line) {

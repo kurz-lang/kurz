@@ -1,0 +1,17 @@
+# Commas between thousands, percent, and whole numbers with 16 or 2 digits
+for n in [0, 7, 999, 1000, 123456, 1234567, -999, -1000, -1234567, 9223372036854775807]: print("{n:,}|{n:>12,}|{n:<12,}|{n:x}|{n:b}")
+for x in [0.0, 999.994, 999.995, 1234.5, -1234567.891, 1e15, 1e300 * 1e300]: print("{x:,.2f}|{x:+,.1f}|{x:,}|{x:>16,.2f}")
+share := 0.2568
+print("{share:.1%} {share:.0%} {share:+.2%} {-share:.1%} {1:.0%} {share:>8.1%}|{share:07.1%}")
+code := 255
+print("{code:x} {code:04x} {code:b} {code:08b} {code:>6x}| {(if code > 9: 10 else: 5):x} {code * 2:,}")
+items := [1500, 2500000]
+print("{items[1]:,} {items.map("{it:,}").join(" and ")} {items.sum():,}")
+flag := true
+x := 3
+print("{if flag: 1 else:x} {if flag: 1 else: 2}")
+print(int("ff", 16), int("0xFF", 16), int("-1010", 2), int("0b11", 2), int("777", 8), int("zz", 36), int("7fffffffffffffff", 16))
+print(int("{code:x}", 16) == code, int("{code:b}", 2) == code)
+for (written, base) in [("fg", 16), ("", 10), ("12", 2), ("8000000000000000", 16), ("5", 1), ("-", 10), ("0x", 16), ("1 ", 10)]:
+    try: print(int(written, base))
+    catch problem: print(problem)

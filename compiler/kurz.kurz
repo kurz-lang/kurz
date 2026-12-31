@@ -2044,18 +2044,25 @@ model Parser:
 # The .2f in "price:.2f", or ""
 # The format after the last : in "{price:>8.2f}": an optional < > or ^ (left, right, middle), a width, and .2f or +.2f
 # for decimals. A width that starts with 0 fills up with zeros. {if ok: 1 else:5} ends with a value, not with a format.
+# In front of that a comma separates thousands, as in ,.2f, and instead of f there can be % for percent. x and b write whole
+# numbers with 16 or 2 digits.
 number_format(text) =
     if not text.has(":"): return ""
     style := text.split(":")[-1]
     if style == "": return ""
     parts := format_parts(style)
-    decimals := parts[2].replace("+", "")
-    if decimals != "":
+    plus := if parts[2].starts_with("+"): "+" else: ""
+    decimals := parts[2][plus.length..]
+    if decimals.starts_with(","): decimals = decimals[1..]
+    if decimals in ["x", "b"]:
+        if parts[2] != decimals: return ""
+        decimals = ""
+    else if decimals != "":
         places := decimals[1..<decimals.length - 1]
-        if not (decimals.starts_with(".") and decimals.ends_with("f") and places.length in 1..2 and places.characters().all(c => is_digit(c))):
+        if not (decimals.starts_with(".") and (decimals.ends_with("f") or decimals.ends_with("%")) and places.length in 1..2 and places.characters().all(c => is_digit(c))):
             return ""
-        if parts[2].replace(decimals, "") not in ["", "+"]: return ""
-    if parts[1].length > 3 or (parts[1] == "" and decimals == ""): return ""
+    else if plus != "": return ""
+    if parts[1].length > 3 or (parts[1] == "" and parts[2] == ""): return ""
     value := " {text[0..<text.length - style.length - 1]}"
     is_whole := value.ends_with(")") or value.ends_with("]")      # as in {(if ok: 1 else: 2):05}
     if parts[0] == "" and decimals == "" and not is_whole and [" if ", " else", " try", " catch"].any(value.has(it)): return ""
@@ -6918,12 +6925,23 @@ model Compiler:
         if parts[2] == "": shown = value_text(value, node.line)
         else:
             number(value, node.line, "a number format")
-            shown = call("text", "rt_format", [constant("%{parts[2]}"), convert(value, "float")])
+            form := parts[2].replace(",", "")
+            if form in ["x", "b"]:
+                if value.type == "float": mistake(node.line, "the format :{node.name} needs a whole number, not a decimal")
+                shown = call("text", "rt_in_base", [value, whole(if form == "x": 16 else: 2)])
+            else if form == "": shown = value_text(value, node.line)
+            else:
+                exact := convert(value, "float")
+                if form.ends_with("%"): exact = produce("float", "fmul double {exact.code}, 100.0")
+                shown = call("text", "rt_format", [constant("%{form.replace("%", "f")}"), exact])
+                if form.ends_with("%"): shown = call("text", "rt_join", [shown, constant("%")])
+            if parts[2].has(","): shown = call("text", "rt_groups", [shown])
         if parts[1] == "": return shown
         # numbers go to the right and text to the left, unless the format says
         side := if parts[0] == "": (if is_number: ">" else: "<") else: parts[0]
         if parts[1].length > 1 and parts[1].starts_with("0"):
             number(value, node.line, "a width with zeros, such as :02,")
+            if parts[2].has(","): mistake(node.line, "zeros in front and , between thousands do not go together in :{node.name}")
             if parts[0] in ["<", "^"]: mistake(node.line, "zeros go in front of a number; leave out the {parts[0]} in :{node.name}")
             side = "0"
         call("text", "rt_pad", [shown, whole(int(parts[1])), whole(["<", ">", "^", "0"].find(side))])
@@ -7509,6 +7527,9 @@ model Compiler:
             leave("unreachable")
             return never()
         if name in ["int", "float", "text"] and values.length == 1: return change_type(values[0], name, at)
+        if name == "int" and values.length == 2:
+            given := check_inputs_of(name, values, ["text", "int"], at)
+            return call_at("int", "rt_text_in_base", given, at)
         if name == "float32" and values.length == 1:
             items := values[0]
             if items.type == UNKNOWN: return unknown()
