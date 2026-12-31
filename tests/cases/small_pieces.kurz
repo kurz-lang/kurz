@@ -1,0 +1,10 @@
+# Texts made of short pieces and small numbers, around the lengths where the way of writing them changes
+for n in [0, 1, 9, 10, 11, 99, 100, 101, -1, -9, -10, -99, -100, 9223372036854775807, -9223372036854775807]: print("{n}|{n}{n}|", n)
+wrong := 0
+for size in 0..40:
+    a := "é" * (size % 3) + "x" * size
+    b := "yz" * (size // 2)
+    if "{a}{size}{b}{a}" != a + text(size) + b + a: wrong++
+    if "{size}{a}" != [text(size), a].join(""): wrong++
+    if "{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}{a}" != a * 16: wrong++
+print(wrong, "{""}{""}|{"a"}{""}{"b"}", "{1.5}{2}{"c"}{true}")

@@ -268,7 +268,7 @@ double rt_div(double a, double b, int line) {
 #define UNIT 65536
 #define SMALL 32760
 #define FIRST_COLLECTION (256 * 1024) /* little enough to stay in the processor's cache */
-#define MOST_EXTRA (1024 * 1024)
+#define MOST_EXTRA (2 * 1024 * 1024)
 
 typedef struct Block {
     struct Block *next;   /* the next one of this size with free cells */
@@ -1059,6 +1059,13 @@ Text rt_copy(Text text) {
 
 /* Writes a whole number without an end mark. Gives back its length. */
 static size_t write_int(char *buffer, int64_t x) {
+    if ((uint64_t)x < 100) { /* most numbers in a text are small */
+        char tens_digit = (char)('0' + (uint32_t)x / 10), last = (char)('0' + (uint32_t)x % 10);
+        size_t two = x > 9;
+        buffer[0] = two ? tens_digit : last;
+        buffer[two] = last;
+        return 1 + two;
+    }
     char digits[20];
     size_t count = 0, length = 0;
     uint64_t rest = x < 0 ? -(uint64_t)x : (uint64_t)x;
@@ -1358,7 +1365,13 @@ Text rt_build(int64_t count, Text kinds, int64_t *pieces) {
             end += strlen(end);
         } else {
             Text piece = (Text)pieces[i];
-            size_t size = 0;
+            Beginning start = start_of(piece);
+            memcpy(end, &start.bytes, 8);
+            size_t size = start.length;
+            if (size < 8) {
+                end += size;
+                continue;
+            }
             for (; size < 16 && piece[size]; size++) end[size] = piece[size];
             if (size == 16) {
                 size_t rest = strlen(piece + 16);

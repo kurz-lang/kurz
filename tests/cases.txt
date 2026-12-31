@@ -334,3 +334,4 @@ nothing_on_a_side
 calls_itself
 loops_that_call
 exact_room
+small_pieces
