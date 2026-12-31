@@ -2490,6 +2490,7 @@ model QuickLoop:
     defined: {text: text} = {}                     # by register: what it is
     stored: {text: bool} = {}                      # the variables that change
     changed: {text: bool} = {}                     # the lists that can get other room for their items
+    added: {text: bool} = {}                       # the lists that get more items
     changes_any: bool = false                      # the same for a list that is not known
     changes_rows: bool = false                     # whether a list or model in a list is replaced by another
     guards: [text] = []
@@ -2545,7 +2546,9 @@ model QuickLoop:
             if is_wide:
                 key := list_key(inputs(line)[0])
                 if key == "": changes_any = true
-                else: changed[key] = true
+                else:
+                    changed[key] = true
+                    if called_name.starts_with("rt_list_add"): added[key] = true
         true
 
     # for i, x in list: i and i + 1 are below the length that the list had before the loop, if the loop does not change it
@@ -2922,7 +2925,7 @@ model QuickLoop:
         list := list_before(list_code)
         if least_of(fact) < 0: must(guard("icmp sge i64 {worked_out(fact.bottom)}, {-fact.under}"))
         # A list that the loop adds to is rarely as long as that before it, so its places are checked one by one
-        if not is_plain and list_key(list_code) in changed: return false
+        if not is_plain and list_key(list_code) in added: return false
         from := if is_plain: "" else: worked_out(fact.top)
         over := if from == "": most_of(fact) else: fact.over
         list.needs[from] = max(list.needs.get(from, over), over)

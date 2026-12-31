@@ -1,0 +1,43 @@
+# Texts and lists that exactly fill their memory, with many others beside them, so that a byte too many would show
+kept: [text] = []
+for size in 1..70:
+    a := "x" * size
+    b := a + "y"
+    c := b.upper()
+    d := "{a}{b}"
+    kept.add_all([a, b, c, d, b.reverse(), d.replace("y", "zz"), d[1..]])
+grown: [text] = []
+for size in 1..70:
+    t := "q" * size
+    for j in 1..size: t += "ab"[j % 2]
+    t = "<" + t
+    t += ">>"
+    grown.add(t)
+junk := 0
+for i in 1..200000: junk += "{i} is a text".length
+wrong := 0
+for size in 1..70:
+    a, b, c, d, e, f, g := kept[(size - 1) * 7..<size * 7]
+    if a != "x" * size or b != a + "y" or c != "X" * size + "Y" or d != a + b or e != "y" + a or f != a + a + "zz" or g != (a + b)[1..]: wrong++
+    if grown[size - 1].length != size * 2 + 3 or grown[size - 1].count("q") != size: wrong++
+print(junk, kept.length, wrong)
+
+filled(count) =
+    list := []
+    i := 0
+    while i < count:
+        list.add(i * i % 1009)
+        i++
+    list
+lists := (0..130).map(filled(it * 25))
+decimals := (0..60).map(n => (0..n * 20).map(it / 4))
+for i in 1..200000: junk += "{i}".length
+bad := 0
+for n, list in lists:
+    if list.length != n * 25: bad++
+    for i, x in list: if x != i * i % 1009: bad++
+for n, list in decimals: if list.length != n * 20 + 1 or list[-1] != n * 5.0: bad++
+long := filled(3000)
+long.insert(0, 5000000000)
+long.add(7)
+print(bad, long.length, long[0], long[-1], long.sum())

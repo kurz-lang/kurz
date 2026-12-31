@@ -1,0 +1,89 @@
+# Loops that call functions which only look at things, and functions that seem to but change something
+model Point:
+    x: int
+    y: int
+    before(other: Point): bool = x < other.x or (x == other.x and y < other.y)
+    moved(): int =
+        x += 1
+        x
+near(a, b) = abs(a.x - b.x) + abs(a.y - b.y)
+seen := 0
+counted(p: Point): bool =
+    seen += 1
+    p.x > 2
+shorter(list: [int]): int =
+    if list.length > 2: ignored := list.pop()
+    list.length
+longer(list: [int], x): int =
+    list.add(x)
+    x
+first(list: [int]): int = list[list.length - 1]
+swap(points: [Point], j) =
+    points[j] = Point(9, 9)
+    points[j].x
+smallest(points: [Point]) =
+    best := points[0]
+    for i in 1..<points.length: if points[i].before(best): best = points[i]
+    best
+sort(points: [Point]) =
+    for i in 1..<points.length:
+        j := i
+        while j > 0 and points[j].before(points[j - 1]):
+            points[j], points[j - 1] = points[j - 1], points[j]
+            j -= 1
+    points
+total(points: [Point]) =
+    sum := 0
+    for i, p in points: sum += near(p, points[i]) + near(p, points[0])
+    sum
+tried(name, work) =
+    try: print(name, work())
+    catch problem: print(name, problem)
+make() = (0..<12).map(Point(it * 7 % 5, it * 11 % 13))
+tried("smallest", () => smallest(make()))
+tried("sort", () => sort(make()))
+tried("total", () => total(make()))
+test_counted() =
+    points := make()
+    n := 0
+    for i in 0..<points.length: if counted(points[i]): n++
+    (n, seen)
+tried("counted", test_counted)
+test_moved() =
+    points := make()
+    sum := 0
+    for i in 0..<points.length: sum += points[i].moved() + points[i].x
+    sum
+tried("moved", test_moved)
+test_shrinks() =
+    list := (1..9).map(it)
+    sum := 0
+    for i in 0..<9: sum += list[i] + shorter(list)
+    sum
+tried("shrinks", test_shrinks)
+test_grows() =
+    list := [1, 2, 3]
+    sum := 0
+    for i in 0..<40: sum += list[i] + longer(list, i)
+    sum
+tried("grows", test_grows)
+test_looks() =
+    list := [1, 2, 3]
+    sum := 0
+    for i in 0..<3:
+        list[i] = sum
+        sum += first(list)
+    sum
+tried("looks", test_looks)
+test_too_far() =
+    points := make()
+    n := 0
+    for i in 0..<13: n += near(points[i], points[0])
+    n
+tried("too far", test_too_far)
+test_replaced() =
+    points := make()
+    sum := 0
+    for i in 0..<points.length - 1: sum += swap(points, i + 1) + points[i + 1].x
+    sum
+tried("replaced", test_replaced)

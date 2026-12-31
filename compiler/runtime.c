@@ -293,10 +293,10 @@ typedef struct Run {
     Cell *returned; /* single cells that were given back before a collection */
 } Run;
 
-/* The larger sizes are a little above a power of two. That keeps neighbouring lists out of the same few places of the
-   processor's cache. */
+/* The sizes from 1088 to 8256 are an odd number of cache lines of 64 bytes. That keeps neighbouring lists out of the same
+   few places of the processor's cache. */
 static const uint16_t class_sizes[] = {16,  24,  32,  40,  48,  56,  64,  72,  80,   96,   112,  128,  144,  168,  200, 240,
-                                       272, 336, 400, 528, 656, 784, 936, 1088, 1536, 2112, 3072, 4160, 6144, 8256, 10920, 13104, 16376, 21840, SMALL};
+                                       272, 336, 400, 528, 656, 784, 936, 1088, 1344, 1600, 1856, 2112, 2624, 3264, 4160, 4928, 6464, 8256, 10920, 13104, 16376, 21840, SMALL};
 #define CLASSES (sizeof class_sizes / sizeof *class_sizes)
 
 static Run runs[CLASSES][2];
@@ -785,6 +785,11 @@ __attribute__((noinline)) static void *rt_alloc(size_t size, bool pointers) {
     return exact_object(size + 1, pointers);
 }
 
+/* Memory for a text. size counts its end mark too, so an address at its end already belongs to it. */
+__attribute__((noinline)) static char *text_memory(size_t size) {
+    return exact_object(size, false);
+}
+
 
 /* A new model. The compiler tells LLVM that this gives new memory and changes nothing else, so that LLVM can leave out a
    model that is only used where it is made. That needs this function to stay one call. */
@@ -898,23 +903,23 @@ static inline char *put_short(char *to, Text text) {
 
 Text rt_join(Text a, Text b) {
     size_t first = short_length(a), second = short_length(b);
-    char *result = rt_alloc(first + second + 1, false);
+    char *result = text_memory(first + second + 1);
     copy_short(result, a, first);
     copy_short(result + first, b, second);
     result[first + second] = '\0';
     return result;
 }
 
-/* The bytes that a text can have without moving. Its end mark and the address after that stay inside the object. */
+/* The bytes that a text can have without moving. Its end mark is inside the object as well. */
 static inline int64_t room_of(Text text) {
-    return (int64_t)table[unit_of((void *)text)]->size - 2;
+    return (int64_t)table[unit_of((void *)text)]->size - 1;
 }
 
 __attribute__((noinline)) static void extend_far(Text *variable, Text text, Text more, size_t added, int64_t *length, int64_t *room) {
     size_t used = *length < 0 ? strlen(text) : (size_t)*length, all = used + added;
     char *result = (char *)text;
     if (*length < 0) {
-        result = rt_alloc(all + 1, false);
+        result = text_memory(all + 1);
         memcpy(result, text, used);
     } else {
         result = enlarge(result, used, all + all / 2 + 16, false);
@@ -1042,7 +1047,7 @@ void rt_release_field(Text *place, Text before, Growing *state, int64_t known) {
 /* The result may not be changed: a single letter is the one that all share. */
 static Text copy_part(Text text, size_t length) {
     if (length == 1 && (unsigned char)*text < 128) return rt_single[(unsigned char)*text];
-    char *result = rt_alloc(length + 1, false);
+    char *result = text_memory(length + 1);
     copy_short(result, text, length);
     result[length] = '\0';
     return result;
@@ -1305,7 +1310,7 @@ Text rt_pad(Text text, int64_t width, int64_t side) {
     if (letters >= width) return text;
     int64_t space = width - letters, before = side == 1 || side == 3 ? space : side == 2 ? space / 2 : 0;
     size_t length = strlen(text);
-    char *result = rt_alloc(length + (size_t)space + 1, false);
+    char *result = text_memory(length + (size_t)space + 1);
     memset(result, side == 3 ? '0' : ' ', (size_t)before);
     memcpy(result + before, text, length);
     if (side == 3 && (*text == '-' || *text == '+')) {
@@ -1372,7 +1377,7 @@ Text rt_repeat(Text text, int64_t times) {
     size_t length = strlen(text);
     if (times <= 0 || !length) return "";
     if ((uint64_t)times > (uint64_t)PTRDIFF_MAX / length) out_of_memory();
-    char *result = rt_alloc(length * (size_t)times + 1, false);
+    char *result = text_memory(length * (size_t)times + 1);
     for (int64_t i = 0; i < times; i++) memcpy(result + i * length, text, length);
     result[length * (size_t)times] = '\0';
     return result;
@@ -1740,7 +1745,7 @@ int64_t rt_text_count(Text text, Text part, int line) {
 /* The letters from the last to the first */
 Text rt_text_reverse(Text text) {
     size_t length = strlen(text);
-    char *result = rt_alloc(length + 1, false), *end = result + length;
+    char *result = text_memory(length + 1), *end = result + length;
     *end = '\0';
     if (letters_in(text, length) == (int64_t)length) {
         size_t i = 0;
@@ -1788,7 +1793,7 @@ Text rt_replace(Text text, Text old, Text new) {
     if (!old_length) return text;
     for (Text found = text; (found = next_part(found, old, old_length)); found += old_length) count++;
     if (!count) return text;
-    char *result = rt_alloc(strlen(text) + count * new_length - count * old_length + 1, false), *end = result;
+    char *result = text_memory(strlen(text) + count * new_length - count * old_length + 1), *end = result;
     for (Text found; (found = next_part(text, old, old_length)); text = found + old_length) {
         memcpy(end, text, found - text);
         end += found - text;
@@ -1852,7 +1857,7 @@ static size_t change_letter(char *c, bool capital) {
 
 static Text change_case(Text text, char first, char last, int change) {
     size_t length = strlen(text);
-    char *result = rt_alloc(length + 1, false), all = 0;
+    char *result = text_memory(length + 1), all = 0;
     for (size_t i = 0; i < length; i++) {
         char c = text[i];
         all |= c;
@@ -2160,7 +2165,14 @@ __attribute__((noinline)) static void grow(List *list) {
             return;
         }
     }
-    move_items(list, capacity < 4 ? 4 : capacity < 65536 ? capacity * 2 : capacity + capacity / 2, list->kind);
+    int64_t larger = capacity < 4 ? 4 : capacity < 65536 ? capacity * 2 : capacity + capacity / 2;
+    if (capacity >= 128 && capacity * (int64_t)width_of(list->kind) < 8192) {
+        /* Up to 8 KB there is a step between two powers of two, which leaves less room unused */
+        int64_t power = 128;
+        while (power * 2 <= capacity) power *= 2;
+        larger = capacity < power + power / 2 && (power + power / 2) * (int64_t)width_of(list->kind) < 8192 ? power + power / 2 : power * 2;
+    }
+    move_items(list, larger, list->kind);
 }
 
 /* Makes room for about as many more items, which a loop is about to add. Only if that at least doubles the list, so that
@@ -2168,7 +2180,15 @@ __attribute__((noinline)) static void grow(List *list) {
 void rt_list_room(List *list, int64_t count) {
     int64_t length = rt_length(list);
     if (count < length || count < 4 || length + count < (int64_t)list->capacity || count > LONGEST / 2) return;
-    move_items(list, length + count + 1, list->kind);
+    int64_t capacity = length + count + 1, width = (int64_t)width_of(list->kind);
+    /* Rows of a table that are 2 to 8 KB long keep the distance that they would have if they had grown. Closer together,
+       going down a column was 10% slower. */
+    if (capacity * width > 2048 && capacity * width <= 8192) {
+        int64_t larger = 256;
+        while (larger < capacity) larger *= 2;
+        capacity = larger;
+    }
+    move_items(list, capacity, list->kind);
 }
 
 /* Makes the items wide enough for this one. */
@@ -4575,7 +4595,7 @@ static int model_depth;
 static int64_t model_stack[9];                    /* the items being shown, outside in */
 
 static Text text_part(Text start, size_t length) {
-    char *part = rt_alloc(length + 1, false);
+    char *part = text_memory(length + 1);
     memcpy(part, start, length);
     part[length] = '\0';
     return part;
@@ -4939,7 +4959,7 @@ Text rt_read(Text path, int line) {
     long known_size = fseek(file, 0, SEEK_END) ? -1 : ftell(file);
     if (known_size > 0) {
         rewind(file);
-        char *text = rt_alloc((size_t)known_size + 1, false);
+        char *text = text_memory((size_t)known_size + 1);
         length = fread(text, 1, (size_t)known_size, file);
         text[length] = '\0';
         if (length == (size_t)known_size && fgetc(file) == EOF) {
@@ -4981,7 +5001,7 @@ static Text csv_cell(Text *text) {
     }
     Text close = ++from;
     while (*close && (*close != '"' || close[1] == '"')) close += *close == '"' ? 2 : 1;
-    char *cell = rt_alloc(close - from + 1, false), *end = cell;
+    char *cell = text_memory((size_t)(close - from) + 1), *end = cell;
     for (; from < close; from += *from == '"' ? 2 : 1) *end++ = *from;
     *end = '\0';
     *text = close + strcspn(close, ",\n");
@@ -6581,7 +6601,7 @@ static void hmac(const unsigned char *key, size_t key_length, const unsigned cha
 }
 
 static Text hex_text(const unsigned char *data, size_t count) {
-    char *text = rt_alloc(count * 2 + 1, false);
+    char *text = text_memory(count * 2 + 1);
     for (size_t i = 0; i < count; i++) {
         text[i * 2] = "0123456789abcdef"[data[i] >> 4];
         text[i * 2 + 1] = "0123456789abcdef"[data[i] & 15];
@@ -7092,7 +7112,7 @@ static Text json_text(Reader *from) {
         return plain;
     }
     while (*end && *end != '"') end += *end == '\\' && end[1] ? 2 : 1;
-    char *result = rt_alloc(end - from->at + 1, false), *to = result;
+    char *result = text_memory((size_t)(end - from->at) + 1), *to = result;
     while (*from->at != '"') {
         if ((unsigned char)*from->at < ' ') json_broken(from);
         if (*from->at != '\\') {
@@ -8802,7 +8822,7 @@ static void refuse(Connection *to, int status) {
 
 /* Takes out %20 and the like. Gives back NULL if that does not give text. */
 static Text decoded(Text text, size_t length, bool plus_is_space) {
-    char *result = rt_alloc(length + 1, false), *to = result;
+    char *result = text_memory(length + 1), *to = result;
     for (Text c = text; c < text + length; c++) {
         if (*c != '%') {
             *to++ = *c == '+' && plus_is_space ? ' ' : *c;
