@@ -398,6 +398,10 @@ PACKAGE_NAMES := {
 package_hint(name) = if name in PACKAGE_NAMES: "; the package for this is called {PACKAGE_NAMES[name]}, get it with: kurz install {PACKAGE_NAMES[name]}" else: ""
 
 METHOD_HINTS := {
+    trim_end = "write .trim(), or .replace_all(\" +$\", \"\") for the end only"
+    trimEnd = "write .trim(), or .replace_all(\" +$\", \"\") for the end only"
+    trim_start = "write .trim(), or .replace_all(\"^ +\", \"\") for the start only"
+    trimStart = "write .trim(), or .replace_all(\"^ +\", \"\") for the start only"
     randint = "write random(1, 6)"
     randrange = "write random(0, n - 1)"
     uniform = "write random(0, 1000000) / 1000000.0 for a decimal number from 0 to 1"
@@ -564,6 +568,16 @@ model Token:
     is_symbol(symbol) = kind == "symbol" and value == symbol
 
 is_digit(c) = c >= "0" and c <= "9"
+
+# 0b101 as 5
+binary_number(written, line) =
+    digits := written[2..]
+    if digits == "": mistake(line, "{written} needs digits after it, such as 0b101")
+    if digits.any(it not in "01"): mistake(line, "{written} is not a number: after 0b come only the digits 0 and 1")
+    if digits.length > 63: mistake(line, "the number {written} is too large; the largest has 63 digits")
+    result := 0
+    for c in digits: result = result * 2 + (if c == "1": 1 else: 0)
+    "{result}"
 
 # 0xFF as 255
 hex_number(written, line) =
@@ -742,11 +756,12 @@ tokenize(text, first_line, inside) =
             tokens.add(Token("text", raw.join(""), line))
             line += raw.where(x => x == "\n").length
             i = end
-        else if c == "0" and char_at(chars, i + 1) in ["x", "X"]:
+        else if c == "0" and char_at(chars, i + 1) in ["x", "X", "b", "B"]:
             start := i
             i += 2
             while is_letter(char_at(chars, i)) or is_digit(char_at(chars, i)): i += 1
-            tokens.add(Token("number", hex_number(chars[start..<i].join(""), line), line))
+            written := chars[start..<i].join("")
+            tokens.add(Token("number", if chars[start + 1].lower() == "x": hex_number(written, line) else: binary_number(written, line), line))
         else if is_digit(c):
             start := i
             while is_digit(char_at(chars, i)): i += 1
@@ -766,7 +781,7 @@ tokenize(text, first_line, inside) =
                 kind = "decimal"
                 if i - digits_at > 5 or float(number) > LARGEST_DECIMAL: mistake(line, "{number} is too large; the largest decimal number is about 1.8e308")
             if char_at(chars, i) == "_" and is_digit(char_at(chars, i + 1)): mistake(line, "a number has no _ in it: write 1000000, not 1_000_000")
-            if number == "0" and char_at(chars, i) in ["b", "o"] and is_digit(char_at(chars, i + 1)): mistake(line, "numbers are written in tens, such as 10, or with 0x in sixteens, such as 0xFF")
+            if number == "0" and char_at(chars, i) == "o" and is_digit(char_at(chars, i + 1)): mistake(line, "numbers are written in tens, such as 10, with 0x in sixteens, such as 0xFF, or with 0b in twos, such as 0b101")
             tokens.add(Token(kind, number, line))
         else if is_letter(c):
             start := i
@@ -1866,7 +1881,7 @@ model Parser:
             # 0 <= x < 10 is short for 0 <= x and x < 10
             while at_any(signs):
                 next := advance().value
-                if not (operator[0] in "<>" and next[0] == operator[0]): mistake(line, "only comparisons in the same direction can follow each other, as in 0 <= x < 10; write \"and\" between other ones")
+                if not (operator == "==" and next == "==" or operator[0] in "<>" and next[0] == operator[0]): mistake(line, "only comparisons in the same direction can follow each other, as in 0 <= x < 10 or a == b == c; write \"and\" between other ones")
                 if calls_something(middle): mistake(line, "give the value in the middle a name first, so that it is only worked out once")
                 last := bits(0)
                 left = Node("logic", line, "and", [left, Node("compare", line, next, [middle, last])])
@@ -2023,7 +2038,7 @@ model Parser:
         if at(".") and is_open:
             is_short = true
             return Node("name", line, " it")
-        hint := if at(">") and tokens[i - 1].is_symbol("-") or at("|"): "; small functions are written x => x * 2" else if at("..") or at("..."): "; Kurz has no ...rest: items[1..] is the rest of a list, and a + b joins two lists" else: ""
+        hint := if at(">") and tokens[i - 1].is_symbol("-") or at("|"): "; small functions are written x => x * 2" else if at("..") or at("..."): "; Kurz has no ...rest: items[1..] is the rest of a list, and a + b joins two lists" else if at("*"): "; *items is only for print(*items): give the values one by one, as in a, b := items and then f(a, b)" else: ""
         mistake(line, "expected a value, but found {describe()}{hint}")
 
     # The source of the first input of a call whose "(" is at this position, on one line
@@ -7052,7 +7067,7 @@ model Compiler:
             outer := scope.lines
             scope.lines = []
             held = expression(arguments[0], UNKNOWN)
-            is_each = name in ["map", "join", "count", "where", "any", "all", "sum"] and arguments[0].kind not in ["name", "field", "lambda"] and held.type not in [UNKNOWN, NEVER, "Nothing"] and not is_function(held.type)
+            is_each = (name in ["map", "join", "count", "where", "any", "all", "sum"] or name == "sort" and arguments[0].kind == "call") and arguments[0].kind not in ["name", "field", "lambda"] and held.type not in [UNKNOWN, NEVER, "Nothing"] and not is_function(held.type)
             if not is_each: outer.add_all(scope.lines)
             scope.lines = outer
         if arguments.length == 1 and not is_simple and not is_each:
@@ -7257,6 +7272,18 @@ model Compiler:
                 lines.add("\n@{name}#{j}\t{case.name}{shown}")
         "|{lines.join("")}\n"
 
+    # text() of a model says how it is shown, as plus() says what + does
+    has_own_text(type) =
+        if type not in models or "text" not in models[type].methods: return false
+        models[type].methods["text"].inputs.length == 0
+
+    own_text(value: Value, at) =
+        if scope.owner == value.type and scope.function == "text" and scope.lines and scope.lines[-1].trim() == "{value.code} = load ptr, ptr %\"v_self\"":
+            mistake(at, "text() says how {value.type} is shown, so it cannot show self, which would never end; use its fields here")
+        result := call_function(models[value.type].methods["text"], [value], [], at)
+        if result.type not in ["text", UNKNOWN, NEVER]: mistake(at, "\"text\" of {value.type} must give text, because it says how that is shown, but it gives {a(result.type)}")
+        if result.type == "text": result else: constant("")
+
     value_text(value: Value, at) =
         type := value.type
         if type == "int" or is_address(type): return call("text", "rt_int_text", [value])
@@ -7265,6 +7292,18 @@ model Compiler:
             return produce("text", "select i1 {value.code}, ptr {constant("true").code}, ptr {constant("false").code}")
         if type.has("=>"): mistake(at, "cannot show a function as text; to call it, add brackets: (...)")
         if type == "nothing": return constant("nothing")
+        plain := if is_maybe(type): type[0..<type.length - 1] else: type
+        if has_own_text(plain):
+            if plain == type: return own_text(value, at)
+            n := fresh()
+            place := slot("text")
+            keep(constant("nothing"), place)
+            branch(produce("bool", "icmp ne ptr {value.code}, null"), "some{n}", "shown{n}")
+            label("some{n}")
+            keep(own_text(Value(plain, value.code), at), place)
+            jump("shown{n}")
+            label("shown{n}")
+            return load("text", place)
         if is_list(type) or is_map(type) or type in models or (is_maybe(type) and type[0..<type.length - 1] in models):
             without_vector(type, at)
             shown := shown_type(type)
@@ -7787,7 +7826,7 @@ model Compiler:
         # takes, it is that one: area() = area(self)
         if scope.owner != "":
             methods := models[scope.owner].methods
-            if name in methods and (name not in functions or takes(methods[name], node.parts.length) or not takes(functions[name], node.parts.length)):
+            if name in methods and not (name == "text" and not takes(methods[name], node.parts.length)) and (name not in functions or takes(methods[name], node.parts.length) or not takes(functions[name], node.parts.length)):
                 return call_function(methods[name], [name_value(Node("name", at, "self"))], node.parts, at)
         if name in functions: return call_function(functions[name], [], node.parts, at)
         if name in models: return new_item(models[name], node.parts, at)

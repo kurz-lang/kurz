@@ -362,3 +362,11 @@ names_not_needed
 same_dice
 sort_a_map
 sort_with_two
+all_the_same
+binary_mistake
+binary_numbers
+shown_as_text
+sort_by_dice
+spread_in_a_call
+text_gives_number
+text_shows_itself

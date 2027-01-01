@@ -1,0 +1,3 @@
+text_gives_number.kurz, line 3: "text" of A must give text, because it says how that is shown, but it gives a whole number
+    print(A(1))
+exit 1

@@ -1,0 +1,3 @@
+model A(x):
+    text() = "{self}"
+print(A(1))

@@ -1,0 +1,23 @@
+# text() of a model says how it is shown
+model Money(cents: int):
+    text() = "${cents // 100}.{cents % 100:02}"
+    plus(other: Money) = Money(cents + other.cents)
+    words() = "{self} is {text(cents)} cents"
+model Plain(a, b)
+model Shape:
+    Circle(r: int)
+    Dot
+    text() =
+        match self:
+            Circle(r): "circle of {r}"
+            Dot: "dot"
+a := Money(1250)
+print(a, a + Money(5), "{a} and {a:>8}|", text(a), a.text(), a.words())
+print([a], {"x" = a}, Plain(1, a))
+print(Circle(3), Dot, parse_time("2027-01-02 10:30"))
+cheap(m: Money) = if m.cents < 500: m else: nothing
+print(cheap(a), cheap(Money(5)))
+print("total " + text(a), [a, Money(99)].map("{it}").join(", "), to_json(a))
+model Tree(name, parts: [Tree] = []):
+    text(): text = if parts: "{name}({parts.map("{it}").join(" ")})" else: name
+print(Tree("a", [Tree("b"), Tree("c", [Tree("d")])]))

@@ -1,0 +1,3 @@
+spread_in_a_call.kurz, line 3: expected a value, but found "*"; *items is only for print(*items): give the values one by one, as in a, b := items and then f(a, b)
+    print(f(*xs))
+exit 1

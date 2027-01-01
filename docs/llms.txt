@@ -6,7 +6,7 @@ For the newest Kurz from GitHub, which has more than release 0.0.21. With that r
 
 ```kurz
 model Item(name, price, count = 1):              # types are worked out; no functions: no colon
-    total() = price * count                      # fields by name, no self
+    total() = price * count                      # fields by name, no self; text() would say how print shows it
 
 items := [Item("tea", 2.5, 4), Item("cake", 6)]
 for i, item in items: print("{i + 1}. {item.name:<8}{item.total():>7.2f}")

@@ -1,0 +1,6 @@
+$12.50 $12.55 $12.50 and   $12.50| $12.50 $12.50 $12.50 is 1250 cents
+[Money(cents = 1250)] {x = Money(cents = 1250)} Plain(a = 1, b = Money(cents = 1250))
+circle of 3 dot 2027-01-02 10:30:00
+nothing $0.05
+total $12.50 $12.50, $0.99 {"cents":1250}
+a(b c(d))

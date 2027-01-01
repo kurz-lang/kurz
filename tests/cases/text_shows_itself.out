@@ -1,0 +1,3 @@
+text_shows_itself.kurz, line 2: text() says how A is shown, so it cannot show self, which would never end; use its fields here
+    text() = "{self}"
+exit 1

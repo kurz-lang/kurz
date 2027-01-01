@@ -1,0 +1,3 @@
+model A(x):
+    text() = x
+print(A(1))

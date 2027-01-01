@@ -1,0 +1,6 @@
+# a == b == c: all of them are the same
+a := 3
+b := [3, 4]
+print(a == b[0] == 3, a == b[1] == 4, "x" == "x" == "x" == "x", "x" == "x" == "x" == "y")
+row := "XXO"
+print(row[0] == row[1] == row[2], row[0] == row[1], 1 < 2 < 3)
