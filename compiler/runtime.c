@@ -1333,6 +1333,11 @@ Text rt_groups(Text number) {
     return result;
 }
 
+/* "{x:+}": a number that always shows its sign */
+Text rt_with_sign(Text number) {
+    return *number == '-' ? number : rt_join("+", number);
+}
+
 /* "{x:x}" and "{x:b}": a whole number with 16 or 2 digits */
 Text rt_in_base(int64_t x, int64_t base) {
     char buffer[66], *start = buffer + sizeof buffer;

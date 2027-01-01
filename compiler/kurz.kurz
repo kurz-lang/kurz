@@ -438,6 +438,11 @@ METHOD_HINTS := {
     lstrip = "write .trim()"
     rstrip = "write .trim()"
     chars = "write .characters()"
+    matches_all = "write .find_all(pattern)"
+    findall = "write .find_all(pattern)"
+    split_any = "write .replace_all(\"[.;]\", \"\\n\").lines()"
+    sort_by_value = "write ages.top(3) for the largest values"
+    most_common = "write counts.top(3)"
     sqrt = "write sqrt(x)"
     abs = "write abs(x)"
     round = "write round(x, 2)"
@@ -2160,7 +2165,7 @@ model Parser:
 # The format after the last : in "{price:>8.2f}": an optional < > or ^ (left, right, middle), a width, and .2f or +.2f
 # for decimals. A width that starts with 0 fills up with zeros. {if ok: 1 else:5} ends with a value, not with a format.
 # In front of that a comma separates thousands, as in ,.2f, and instead of f there can be % for percent. x and b write whole
-# numbers with 16 or 2 digits.
+# numbers with 16 or 2 digits. A + in front of the width shows the sign of every number.
 number_format(text) =
     if not text.has(":"): return ""
     style := text.split(":")[-1]
@@ -2176,22 +2181,23 @@ number_format(text) =
         places := decimals[1..<decimals.length - 1]
         if not (decimals.starts_with(".") and (decimals.ends_with("f") or decimals.ends_with("%")) and places.length in 1..2 and places.characters().all(c => is_digit(c))):
             return ""
-    else if plus != "": return ""
     if parts[1].length > 3 or (parts[1] == "" and parts[2] == ""): return ""
     value := " {text[0..<text.length - style.length - 1]}"
     is_whole := value.ends_with(")") or value.ends_with("]")      # as in {(if ok: 1 else: 2):05}
     if parts[0] == "" and decimals == "" and not is_whole and [" if ", " else", " try", " catch"].any(value.has(it)): return ""
     style
 
-# "<", "12", ".2f" for "<12.2f"
+# "<", "12", ".2f" for "<12.2f", and ">", "8", "+.1f" for ">+8.1f"
 format_parts(style) =
     align := if style[0] in ["<", ">", "^"]: style[0] else: ""
     rest := style[align.length..]
+    plus := if rest.starts_with("+"): "+" else: ""
+    rest = rest[plus.length..]
     width := ""
     while rest != "" and is_digit(rest[0]):
         width += rest[0]
         rest = rest[1..]
-    [align, width, rest]
+    [align, width, plus + rest]
 
 # ---------------------------------------------------------------- types and LLVM code
 
@@ -7044,7 +7050,9 @@ model Compiler:
             if form in ["x", "b"]:
                 if value.type == "float": mistake(node.line, "the format :{node.name} needs a whole number, not a decimal")
                 shown = call("text", "rt_in_base", [value, whole(if form == "x": 16 else: 2)])
-            else if form == "": shown = value_text(value, node.line)
+            else if form in ["", "+"]:
+                shown = value_text(value, node.line)
+                if form == "+": shown = call("text", "rt_with_sign", [shown])
             else:
                 exact := convert(value, "float")
                 if form.ends_with("%"): exact = produce("float", "fmul double {exact.code}, 100.0")

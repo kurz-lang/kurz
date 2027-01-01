@@ -304,7 +304,7 @@ A plain bracket: { and a quote: "</pre>
 <div class="scroll"><table>
 <tr><th>Write</th><th>To get</th></tr>
 <tr><td><code>{x:.2f}</code></td><td>A number with 2 decimal places (any number of digits works)</td></tr>
-<tr><td><code>{x:+.2f}</code></td><td>The same, always showing + or -</td></tr>
+<tr><td><code>{x:+.2f}</code> <code>{n:+}</code> <code>{n:&gt;+5}</code></td><td>Always showing + or -</td></tr>
 <tr><td><code>{name:&lt;10}</code> <code>{x:&gt;5}</code> <code>{x:^7}</code></td><td>At least 10, 5 or 7 characters wide, on the left, right or in the middle, as for a table. Without <code>&lt;</code> or <code>&gt;</code>, numbers go to the right and text to the left. It works with decimals too: <code>{price:&gt;8.2f}</code></td></tr>
 <tr><td><code>{n:02}</code> <code>{x:06.2f}</code></td><td>A number with zeros in front, at least 2 or 6 characters wide, such as <code>05</code> and <code>003.50</code>; for a clock, <code>{t // 60}:{t % 60:02}</code></td></tr>
 <tr><td><code>{n:,}</code> <code>{x:,.2f}</code></td><td>Commas between thousands: <code>1,234,567</code> and <code>1,234.50</code></td></tr>
