@@ -786,7 +786,7 @@ print(Point(3, 4) in [Point(1, 2), Point(3, 4)])</pre>
 <pre class="out">true false true
 true</pre>
 <h3 id="records">Tuples and records</h3>
-<p>For two or three values that belong together, write them in brackets: a tuple. A function can give several values back this way. Tuples compare by their first value, then by the next, and cannot be changed. They can be the keys of a map: <code>cells[(row, column)] = 5</code>, <code>if (row, column) in cells:</code>.</p>
+<p>For two or three values that belong together, write them in brackets: a tuple. A function can give several values back this way. Tuples compare by their first value, then by the next (as lists do), and cannot be changed. They can be the keys of a map: <code>cells[(row, column)] = 5</code>, <code>if (row, column) in cells:</code>.</p>
 <pre class="run">bounds(numbers) = (numbers.min(), numbers.max())
 
 low, high := bounds([4, 9, 2])
@@ -866,6 +866,7 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <tr><td><code>ask_number("Age? ")</code></td><td>Gives back a whole number, asking again until it gets one</td></tr>
 <tr><td><code>min(a, b)</code> <code>max(a, b)</code></td><td>The smallest or largest of two or more values</td></tr>
 <tr><td><code>random(1, 6)</code></td><td>Gives a random whole number from 1 to 6, both included. Not suitable for passwords or security</td></tr>
+<tr><td><code>random_seed(5)</code></td><td>From here on, <code>random</code> gives the same numbers in every run of the program, for tests and for worlds that can be made again</td></tr>
 <tr><td><code>check(test, "message")</code></td><td>Stops the program with the message if the test is false. Without a message, it shows the code that was checked and the values it compared</td></tr>
 <tr><td><code>fail("message")</code></td><td>Stops the program with the message and the line number</td></tr>
 <tr><td><code>fail(404, "message")</code></td><td>The same, and a web server answers with this status (400 to 599) and the message</td></tr>

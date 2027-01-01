@@ -86,6 +86,7 @@ FUNCTIONS := {
     "ask" = Standard(["text"], "text", "rt_ask", true),
     "ask_number" = Standard(["text"], "int", "rt_ask_number", true),
     "random" = Standard(["int", "int"], "int", "rt_random", true),
+    "random_seed" = Standard(["int"], "Nothing", "rt_random_seed"),
     "read" = Standard(["text"], "text", "rt_read", true),
     "read_csv" = Standard(["text"], "[\{text: text}]", "rt_read_csv", true),
     "write" = Standard(["text", "text"], "Nothing", "rt_write", true),
@@ -331,6 +332,11 @@ NAME_HINTS := {
     math = "the maths functions need no math.: sqrt(x), abs(x), round(x), power(x, y), PI"
 }
 FUNCTION_HINTS := {
+    randint = "write random(1, 6)"
+    randrange = "write random(0, n - 1)"
+    uniform = "write random(0, 1000000) / 1000000.0 for a decimal number from 0 to 1"
+    choice = "write items[random(0, items.length - 1)]"
+    seed = "write random_seed(5)"
     len = "write items.length"
     str = "write text(x), or put it in a text: \"\{x}\""
     range = "write 0..<n or 1..n instead of range(n)"
@@ -392,6 +398,11 @@ PACKAGE_NAMES := {
 package_hint(name) = if name in PACKAGE_NAMES: "; the package for this is called {PACKAGE_NAMES[name]}, get it with: kurz install {PACKAGE_NAMES[name]}" else: ""
 
 METHOD_HINTS := {
+    randint = "write random(1, 6)"
+    randrange = "write random(0, n - 1)"
+    uniform = "write random(0, 1000000) / 1000000.0 for a decimal number from 0 to 1"
+    choice = "write items[random(0, items.length - 1)]"
+    seed = "write random_seed(5)"
     count_by = "write .group(it.city) and then .length of each group, or counts[x] += 1 in a loop"
     countBy = "write .group(it.city) and then .length of each group, or counts[x] += 1 in a loop"
     value_counts = "write .group(it.city) and then .length of each group, or counts[x] += 1 in a loop"
@@ -614,6 +625,18 @@ ends_with_bracket(chars: [text], start) =
         i += 1
     true
 
+# In a pattern such as "\d\{4}" or "[a-z]\{2,}", the position after the count in brackets that starts here; 0 for a value
+count_end(chars: [text], start) =
+    i := start + 1
+    while is_digit(char_at(chars, i)): i += 1
+    if i == start + 1: return 0
+    is_range := char_at(chars, i) == ","
+    if is_range:
+        i += 1
+        while is_digit(char_at(chars, i)): i += 1
+    before := char_at(chars, start - 1)
+    if char_at(chars, i) == "}" and (is_range or start > 0 and (is_letter(before) or is_digit(before) or before in [".", "]", ")"])): i + 1 else: 0
+
 # The position after the closing quote. Quotes inside a { } belong to the inner expression.
 after_text(chars: [text], start, line, inside = false) =
     has_value := inside
@@ -690,6 +713,11 @@ tokenize(text, first_line, inside) =
                 line += 1
             else:
                 if "\t" in chars[start..<i]: mistake(line, "use spaces, not tabs, at the start of a line")
+                # size := if a: 1, and below it, set in, else if b: 2 and else: 3
+                goes_on := width > indents[-1] and tokens.length > 1 and not tokens[-2].is_symbol(":") and (chars[i..<i + 4].join("") == "else" or chars[i..<i + 4].join("") == "elif") and not is_letter(char_at(chars, i + 4)) and not is_digit(char_at(chars, i + 4))
+                if goes_on:
+                    tokens.remove_last()
+                    width = indents[-1]
                 if width > indents[-1]:
                     indents.add(width)
                     tokens.add(Token("indent", "", line))
@@ -776,6 +804,8 @@ tokenize(text, first_line, inside) =
     tokens
 
 # ---------------------------------------------------------------- structure (parser)
+
+unneeded := 0                                      # how many names were _
 
 # One piece of the program. What parts, body and other hold depends on the kind.
 model Node:
@@ -1598,7 +1628,8 @@ model Parser:
     target_parts(place: Node): [Node] = if place.kind == "tuple": place.parts.map(target_parts(it)).flat() else: [place]
 
     add_parts(steps: [Node], place: Node, value: Node, sign) =
-        if place.kind != "tuple": steps.add(Node("set", place.line, sign, [place, value]))
+        if place.kind == "name" and place.name == "_": steps.add(Node("set", place.line, ":=", [new_name(place), value]))
+        else if place.kind != "tuple": steps.add(Node("set", place.line, sign, [place, value]))
         else:
             whole := Node("name", place.line, " {i} {steps.length} parts")
             steps.add(Node("set", place.line, ":=", [whole, value]))
@@ -1619,7 +1650,7 @@ model Parser:
         while j == 0 or accept(","):
             inner: [Node] = []                     # ((a, b), c): the names in the inner brackets come after it
             part := Node("name", line, loop_name(inner))
-            unpacked.add(Node("set", line, ":=", [checked_target(part), Node("index", line, "", [Node("name", line, whole), Node("number", line, text(j))])], [], [], true))
+            unpacked.add(Node("set", line, ":=", [new_name(part), Node("index", line, "", [Node("name", line, whole), Node("number", line, text(j))])], [], [], true))
             unpacked.add_all(inner)
             j += 1
         expect(close, "after the names")
@@ -1673,7 +1704,7 @@ model Parser:
             if names.length > 2:
                 whole := " {i}"
                 parts: [Node] = []
-                for j, name in names: parts.add(Node("set", line, ":=", [checked_target(Node("name", line, name)), Node("index", line, "", [Node("name", line, whole), Node("number", line, text(j))])], [], [], true))
+                for j, name in names: parts.add(Node("set", line, ":=", [new_name(Node("name", line, name)), Node("index", line, "", [Node("name", line, whole), Node("number", line, text(j))])], [], [], true))
                 unpacked = parts + unpacked
                 names = [whole]
             expect("in", "in this loop")
@@ -1711,7 +1742,7 @@ model Parser:
             sign := if accept(":"): "::" else: ":="
             if sign == ":=" and not accept(":="): expect("=", "after the type")
             value := expression()
-            return Node("set", line, sign, [checked_target(place), value], [], [], false, with_nothing(type, value))
+            return Node("set", line, sign, [if sign == ":=": new_name(place) else: checked_target(place), value], [], [], false, with_nothing(type, value))
         if starts_many(): return set_many(line)
         if starts_match():
             joins = true
@@ -1727,6 +1758,14 @@ model Parser:
             Node("set", line, operator, [place, expression()])
         else if operator in ["++", "--"]: Node("change", line, operator[0], [place, Node("number", line, "1")])
         else: Node("change", line, operator[0..<operator.length - 1], [place, expression()])
+
+    # _ stands for a value that is not needed, each time for another one
+    new_name(node: Node) =
+        target := checked_target(node)
+        if node.kind == "name" and node.name == "_":
+            unneeded += 1
+            return Node("name", node.line, " _{unneeded}")
+        target
 
     checked_target(node: Node) =
         if node.kind == "name" and node.name == "it": mistake(node.line, IT_KEPT)
@@ -2182,6 +2221,9 @@ model Parser:
             else if j == chars.length - 1:
                 plain.add(chars[j])
                 j += 1
+            else if chars[j] == "\{" and count_end(chars, j) > 0:
+                plain.add_all(chars[j..<count_end(chars, j)])
+                j = count_end(chars, j)
             else if chars[j] == "\{":
                 start := j + 1
                 depth := 1
@@ -6727,12 +6769,25 @@ model Compiler:
         new
 
     # How the support code should compare two items
+    # Lists and tuples are compared by the first value that differs. Lists that start the same: the shorter one is first.
+    can_order(type): bool =
+        if is_list(type): return can_order(item_type(type))
+        if is_tuple(type): return TUPLES[type].all(can_order(it))
+        type in ["int", "float", "text", "bool", UNKNOWN]
+
+    need_order(type, at) =
+        if not can_order(type): mistake(at, "{if is_list(type): "lists" else: "tuples"} can only be compared if they hold numbers, text, true or false, or lists of those, and this is {a(type)}")
+        comparers[type] = true
+        for part in if is_list(type): [item_type(type)] else: TUPLES[type]:
+            if is_list(part) or is_tuple(part): need_order(part, at)
+
+    # How rt_order compares values of a type
+    order_kind(type) = if is_list(type) or is_tuple(type): "ptrtoint (ptr @\"order {type}\" to i64)" else if type == "float": "1" else if type == "text": "2" else: "0"
+
     order(type, at) =
         without_vector(type, at)
-        if is_tuple(type):                             # the address of a function that compares them
-            for part in TUPLES[type]:
-                if part not in ["int", "float", "text", "bool", UNKNOWN]: mistake(at, "tuples can only be compared if they hold numbers, text, true or false, not {a(part)}")
-            comparers[type] = true
+        if is_tuple(type) or is_list(type):            # the address of a function that compares them
+            need_order(type, at)
             return produce("int", "ptrtoint ptr @\"order {type}\" to i64")
         if is_pointer(type) and type != "text": mistake(at, "cannot compare {a(type)} here")
         whole(if type in ["float", "float32"]: 1 else: if type == "text": 2 else: 0)
@@ -6743,6 +6798,9 @@ model Compiler:
         type := if given == "float32": "float" else: given
         name := "@\"order {type}\""
         if type == UNKNOWN: return Value("text", "null")
+        if is_list(type) or is_tuple(type) and can_order(type):
+            need_order(type, at)
+            return Value("text", name)
         if not (type in models or type in ["int", "float", "text"]): mistake(at, "a heap needs numbers, text, records or models, not {a(type)}")
         if type in models:
             if not models[type].fields[..<1].any(x => x.type in ["int", "float", "text", "bool", UNKNOWN]):
@@ -6757,11 +6815,15 @@ model Compiler:
             if is_packed(type):
                 output.add("    %order = call i64 @rt_order_packed(i64 %a, i64 %b, i64 {TUPLES[type].length})\n    ret i64 %order\n}\n")
                 continue
+            if is_list(type):
+                output.add("    %order = call i64 @rt_order_lists(i64 %a, i64 %b, i64 {order_kind(item_type(type))})\n    ret i64 %order\n}\n")
+                continue
             if type in models:
                 output.add("    %one = inttoptr i64 %a to ptr")
                 output.add("    %two = inttoptr i64 %b to ptr")
             for j, kind in fields:
-                if not (kind in ["int", "float", "text", "bool"]): break       # a list or a model: only the fields before it count
+                # a model, or a list in a model: only the fields before it count
+                if kind not in ["int", "float", "text", "bool"] and not (is_tuple(type) and kind != UNKNOWN and can_order(type)): break
                 names := ["%a", "%b"]
                 if type in models:
                     for k, side in ["%one", "%two"]:
@@ -6771,7 +6833,7 @@ model Compiler:
                             output.add("    %item{j}.{k} = zext i8 %bit{j}.{k} to i64")
                         else: output.add("    %item{j}.{k} = load i64, ptr %at{j}.{k}")
                     names = ["%item{j}.0", "%item{j}.1"]
-                output.add("    %same{j} = call i64 @rt_order(i64 {names[0]}, i64 {names[1]}, i64 {if kind == "float": 1 else: if kind == "text": 2 else: 0})")
+                output.add("    %same{j} = call i64 @rt_order(i64 {names[0]}, i64 {names[1]}, i64 {order_kind(kind)})")
                 output.add("    %is{j} = icmp ne i64 %same{j}, 0")
                 output.add("    br i1 %is{j}, label %done{j}, label %next{j}")
                 output.add("done{j}:")
@@ -6927,14 +6989,14 @@ model Compiler:
         type := UNKNOWN
         for value in values:
             joined := join_types(type, value.type)
-            if not (joined in ["int", "float", "text", UNKNOWN] or is_clock(joined) or is_tuple(joined)): mistake(at, "{node.name} cannot compare {a(type)} with {a(value.type)}")
+            if not (joined in ["int", "float", "text", UNKNOWN] or is_clock(joined) or is_tuple(joined) or is_list(joined)): mistake(at, "{node.name} cannot compare {a(type)} with {a(value.type)}")
             type = joined
         if type == UNKNOWN: return unknown()
         result := convert(values[0], type)
         for value in values[1..]:
             other := convert(value, type)
             sides := if is_clock(type): [stamp(other, at), stamp(result, at)] else: [other, result]
-            if is_tuple(type):
+            if is_tuple(type) or is_list(type):
                 ignored := order(type, at)
                 sides = [call("int", "order {type}", sides.map(to_item(it))), whole(0)]
             test := compare(if node.name == "min": "<" else: ">", sides[0], sides[1])
@@ -6944,6 +7006,7 @@ model Compiler:
     map_method(name, owner: Value, arguments: [Node], at, source: Node) =
         type := item_type(owner.type)
         wanted := MAP_METHODS[name]
+        if name == "sort" and arguments: mistake(at, "a map is sorted by its keys, with .sort(), or by its values, the largest first, with .top(10); for another order write for key in ages.keys().sort(-ages[it], it):")
         if arguments.length != wanted and name != "top": mistake(at, "{name} needs {wanted} input{plural(wanted)}, but got {arguments.length}")
         if name == "keys": return call("[{key_type(owner.type)}]", "rt_map_keys", [owner])
         if name == "values": return call("[{type}]", "rt_map_values", [owner, whole(list_kind(type))])
@@ -6997,6 +7060,8 @@ model Compiler:
         # items.map((i, item) => ...): the position comes first, as in a loop
         number_of := if is_function(held.type): held.type[2..] else: ""
         with_position := number_of in closures and closures[number_of].key != "" and closures[number_of].inputs == 2
+        if with_position and name == "sort" and not is_map(owner.type) and (not is_tuple(item_type(owner.type)) or TUPLES[item_type(owner.type)].length != 2):
+            mistake(at, "sort needs what to sort by, worked out from one item: .sort(it.age), .sort(-it.age, it.name) or .sort(x => rank(x))")
         if with_position and source.kind == "range": mistake(at, "a range gives one number at a time")
         type := item_type(owner.type)
         # pairs.map((x, y) => ...) takes each pair apart, as for (x, y) in pairs: does
@@ -7250,10 +7315,9 @@ model Compiler:
             same := as_test(call("int", "rt_same", [to_item(convert(left, type)), to_item(convert(right, type)), constant(described(type))]))
             return if node.name == "==": same else: produce("bool", "xor i1 {same.code}, true")
         # (kind, value) > (other_kind, other_value): by the first value, then by the second
-        if is_tuple(type) and not is_equal:
-            for part in TUPLES[type]:
-                if part not in ["int", "float", "text", "bool", UNKNOWN]: mistake(node.line, "tuples can only be compared with {node.name} if they hold numbers, text, true or false, not {a(part)}")
-            comparers[type] = true
+        if (is_tuple(type) or is_list(type)) and not is_equal:
+            if type == "[?]": return Value("bool", "false")
+            need_order(type, node.line)
             return compare(node.name, call("int", "order {type}", [to_item(convert(left, type)), to_item(convert(right, type))]), whole(0))
         if is_vector(type): mistake(node.line, "vectors cannot be compared with {node.name}; vector_pick(a, b, yes, no) takes from yes where a is less than b")
         if type == "" or type == "bool" and not is_equal or is_pointer(type) and type != "text" and not with_nothing:

@@ -1,0 +1,10 @@
+# random_seed(5): the same numbers again
+random_seed(5)
+first := (1..8).map(random(1, 6))
+later := random(-9223372036854775807, 9223372036854775807)
+random_seed(5)
+print(first == (1..8).map(random(1, 6)), later == random(-9223372036854775807, 9223372036854775807), first)
+random_seed(0)
+a := random(1, 1000000000)
+random_seed(0)
+print(a == random(1, 1000000000), a != random(1, 1000000000))

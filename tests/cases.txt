@@ -355,3 +355,10 @@ only_a_bracket
 pair_minus_pair
 pairs_taken_apart
 standard_after_sign
+counts_in_patterns
+if_over_lines
+lists_in_order
+names_not_needed
+same_dice
+sort_a_map
+sort_with_two

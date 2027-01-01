@@ -2188,6 +2188,17 @@ int64_t rt_length(List *list) {
     return (int64_t)list->length;
 }
 
+/* By the first items that differ, and by their length if there are none. kind is that of the items. */
+int64_t rt_order_lists(int64_t a, int64_t b, int64_t kind) {
+    List *one = (List *)a, *two = (List *)b;
+    int64_t length = rt_length(one), other = rt_length(two);
+    for (int64_t i = 0; i < length && i < other; i++) {
+        int order = compare_items(item_at(one, i), item_at(two, i), kind);
+        if (order) return order;
+    }
+    return (length > other) - (length < other);
+}
+
 /* Whether this is memory that Kurz looks after, and not some that list_at was given */
 static bool is_ours(void *items) { return (uintptr_t)items - (uintptr_t)heap < top * UNIT; }
 
@@ -5535,25 +5546,41 @@ int64_t rt_run_with_files(List *command, Text input, Text output) {
 }
 
 /* Random numbers for games, not for passwords or security. */
-uint64_t rt_random_bits(void) {
-    static uint64_t state;
-    if (!state) {
+typedef struct Dice {
+    uint64_t state;
+    bool is_ready;
+} Dice;
+static Dice dice; /* of the program, which can choose how it starts with random_seed(5) */
+
+static uint64_t next_bits(Dice *from) {
+    if (!from->is_ready) {
         struct timespec now;
         timespec_get(&now, TIME_UTC);
-        state = ((uint64_t)now.tv_sec << 30) ^ (uint64_t)now.tv_nsec ^ (uint64_t)(uintptr_t)&now;
+        from->state = ((uint64_t)now.tv_sec << 30) ^ (uint64_t)now.tv_nsec ^ (uint64_t)(uintptr_t)&now;
+        from->is_ready = true;
     }
-    uint64_t z = (state += 0x9E3779B97F4A7C15u);
+    uint64_t z = (from->state += 0x9E3779B97F4A7C15u);
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9u;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBu;
     return z ^ (z >> 31);
 }
 
+/* For names of files, which do not repeat after random_seed */
+uint64_t rt_random_bits(void) {
+    static Dice own;
+    return next_bits(&own);
+}
+
+void rt_random_seed(int64_t start) {
+    dice = (Dice){(uint64_t)start, true};
+}
+
 int64_t rt_random(int64_t low, int64_t high, int line) {
     if (low > high) rt_fail("random needs the smaller number first", line);
     uint64_t count = (uint64_t)high - (uint64_t)low + 1;
-    if (count == 0) return (int64_t)rt_random_bits();
+    if (count == 0) return (int64_t)next_bits(&dice);
     uint64_t limit = UINT64_MAX - UINT64_MAX % count, bits;
-    do bits = rt_random_bits(); while (bits >= limit);
+    do bits = next_bits(&dice); while (bits >= limit);
     return (int64_t)((uint64_t)low + bits % count);
 }
 

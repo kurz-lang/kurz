@@ -1,0 +1,7 @@
+# "\d{4}" in a pattern is a count, as in other languages, and not the number 4 in a text
+print("2027-01-15".matches("\d{4}-\d{2}-\d{2}"), "127-01-15".matches("\d{4}-\d{2}-\d{2}"), "\d{4}")
+print("a bb ccc dddd".find_all("\b\w{2,3}\b"), "a bb ccc dddd".find_all("\b\w{3,}\b"), "xaaay".find_all("a{2}"))
+print("abab ab".find_all("(?:ab){2}"), "12:30".matches("[0-2][0-9]:[0-5]\d{1}"), "x.y".matches(".{3}"), "é1".matches("\S{2}"))
+print("2027".matches("\d\{4}"), "\d\{4}" == "\d{4}")
+n := 3
+print("{n}{4}", "{5}", "({6})", "a {7}", "{n}b{n}", "aaa".matches("a\{{n}}"))

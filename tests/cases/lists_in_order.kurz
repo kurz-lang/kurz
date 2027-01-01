@@ -1,0 +1,16 @@
+# Lists and tuples with lists are compared by the first value that differs, as in Python
+print([1, 2] < [1, 3], [1, 2] < [1, 2, 0], [2] > [1, 9], ["a", "b"] <= ["a", "b"], [1.5] >= [1.5, 2.0], [] < [1])
+versions := ["1.10.2", "1.2", "1.9.11", "1.2.0"]
+print(versions.sort(it.split(".").map(int(it))), versions.max(it.split(".").map(int(it))))
+print([[2, 1], [1, 5], [1], [], [1, 5, 0]].sort(), [["b"], ["a", "z"], ["a"]].max(), [[3, 1], [2, 9]].min())
+hands := [(1, [9, 4]), (7, [2]), (1, [9, 5])]
+print(hands.sort(), hands.max(), (1, [2]) < (1, [3]), ((1, "b"), 2) > ((1, "a"), 3))
+heap := []
+for item in [[3, 1], [1, 2], [1, 1]]: heap.heap_push(item)
+print(heap.heap_pop(), heap.heap_pop())
+ways: [(int, (int, int))] = []
+for way in [(5, (2, 1)), (5, (1, 9)), (4, (7, 7)), (5, (1, 2))]: ways.heap_push(way)
+print((1..4).map(ways.heap_pop()))
+print([[true, false], [false, true]].sort(), [[[2], [1]], [[1], [3]]].sort(), max([1, 2], [1, 3]))
+long := (1..40).map(n => [n * 7 % 11, n * 5 % 13])
+print(long.sort()[..<4], long.sort(it)[-1], long.top(2))

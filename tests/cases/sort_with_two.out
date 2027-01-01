@@ -1,0 +1,3 @@
+sort_with_two.kurz, line 2: sort needs what to sort by, worked out from one item: .sort(it.age), .sort(-it.age, it.name) or .sort(x => rank(x))
+    print(words.sort((a, b) => a > b))
+exit 1

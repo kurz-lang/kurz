@@ -1,0 +1,3 @@
+sort_a_map.kurz, line 2: a map is sorted by its keys, with .sort(), or by its values, the largest first, with .top(10); for another order write for key in ages.keys().sort(-ages[it], it):
+    print(ages.sort(ages[it]))
+exit 1
