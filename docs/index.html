@@ -548,7 +548,7 @@ print(user.name, user)</pre>
 <tr><td><code>seen.add(key)</code></td><td>Uses the map as a set: it holds only keys. Test with <code>key in seen</code></td></tr>
 <tr><td><code>.keys()</code> <code>.values()</code></td><td>A list of the keys or values</td></tr>
 <tr><td><code>.length</code> <code>.copy()</code></td><td>The number of keys, and a separate copy</td></tr>
-<tr><td><code>.map(x =&gt; ...)</code></td><td>The same keys, with each value changed</td></tr>
+<tr><td><code>.map(x =&gt; ...)</code></td><td>The same keys, with each value changed. With two names you also get the key: <code>ages.map((name, age) =&gt; "{name} is {age}")</code></td></tr>
 <tr><td><code>.sort()</code> <code>.top(3)</code> <code>.top()</code></td><td>A copy in the order of its keys, or with the largest values first</td></tr>
 </table></div>
 <pre class="run">counts := {}
@@ -715,7 +715,7 @@ milk
 cake
 true</pre>
 
-<p>Kurz can also work out the types of the fields, from how the model is used. Then the fields fit on one line, and the functions, if there are any, follow in a block. Models that are read from JSON or saved in a table need their types written.</p>
+<p>Kurz can also work out the types of the fields, from how the model is used. Then the fields fit on one line, and the functions, if there are any, follow in a block. Models that are read from JSON or saved in a table need the types of their fields written, or a value that shows them: <code>done = false</code>.</p>
 <pre class="run">model Point(x, y = 0)
 
 model Route(points = []):
@@ -893,7 +893,7 @@ true false</pre>
 <tr><td><code>read_bytes(path, start, count)</code></td><td>Only a part of a file, such as <code>read_bytes("game.iso", sector * 2352, 2352)</code>. The rest is not read, so the file can be larger than the memory. Near the end of the file it gives fewer bytes, and after it none</td></tr>
 <tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/kurz-lang/examples/blob/main/picture.kurz">picture.kurz</a> makes a picture</td></tr>
 <tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
-<tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked</td></tr>
+<tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked. <code>delete_file</code> also deletes an empty folder</td></tr>
 <tr><td><code>list_files(folder)</code></td><td>The names in a folder, in the order of the alphabet; those of folders end with <code>/</code></td></tr>
 <tr><td><code>arguments()</code></td><td>A list of what was typed after the program's name</td></tr>
 <tr><td><code>run_program(["git", "status"])</code></td><td>Runs another program and gives back its exit code, or -1 if it cannot start</td></tr>

@@ -1,0 +1,9 @@
+# groups.get(key, []) that is only looked at, and one that is kept and changed
+groups := {"a" = [3, 1, 2]}
+for key in ["a", "b"]:
+    print(key, 1 in groups.get(key, []), 9 not in groups.get(key, []), groups.get(key, []).find(2))
+kept := groups.get("b", [])
+kept.add(5)
+other := groups.get("c", [])
+print(kept, other, 5 in groups.get("b", []), groups)
+print(groups.get("a", []).min(), groups.get("a", []).max())

@@ -1,0 +1,3 @@
+a := [1, 2, 3]
+print(a.indices())
+print(a.count_by(it))

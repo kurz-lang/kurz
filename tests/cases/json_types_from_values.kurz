@@ -1,0 +1,12 @@
+# Fields whose value shows the type need no written type for JSON
+model Window(width = 800, height = 600, title = "Kurz")
+model Settings(window: Window = Window(), colors: {text: text} = {}, recent: [text] = [], volume = 0.5, full = false)
+a := from_json("\{\"window\": \{\"width\": 5}, \"full\": true}", Settings)
+print(a.window.width + 1, a.window.title, a.volume, a.full)
+print(to_json(a))
+print(from_json(to_json(a), Settings) == a)
+b := from_json("[\{\"width\": 7}, \{}]", [Window])
+print(b.map(.width), b[1].height)
+for bad in ["\{\"volume\": \"loud\"}", "\{\"window\": \{\"width\": 2.5}}", "\{\"full\": 1}"]:
+    try: print(from_json(bad, Settings))
+    catch problem: print(problem)

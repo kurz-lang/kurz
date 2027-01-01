@@ -1,0 +1,3 @@
+rest_of_a_list.kurz, line 2: expected a value, but found ".."; Kurz has no ...rest: items[1..] is the rest of a list, and a + b joins two lists
+    [x, ...rest] := a
+exit 1

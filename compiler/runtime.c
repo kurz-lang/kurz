@@ -4633,7 +4633,8 @@ Map *rt_list_group(List *list, List *keys, int64_t text_keys) {
 /* The same keys with other values */
 Map *rt_map_with(Map *map, List *values) {
     Map *result = rt_map(map->text_keys, map->text_keys || values->kind == REFERENCES);
-    for (int64_t i = -1, j = 0; (i = rt_map_next(map, i + 1)) >= 0;) rt_map_set(result, map->entries[i].key, item_at(values, j++));
+    /* The function that gave the values could have added to the map */
+    for (int64_t i = -1, j = 0; j < values->length && (i = rt_map_next(map, i + 1)) >= 0;) rt_map_set(result, map->entries[i].key, item_at(values, j++));
     return result;
 }
 
@@ -5192,12 +5193,13 @@ void rt_write_bytes(Text path, List *bytes, int line) {
     if (!written) rt_fail(rt_join("cannot write ", path), line);
 }
 
-/* These give back whether they worked. */
+/* These give back whether they worked. Deleting is for files and empty folders. */
 int64_t rt_delete_file(Text path) {
 #ifdef _WIN32
-    return DeleteFileW(wide(path)) != 0;
+    const wchar_t *name = wide(path);
+    return DeleteFileW(name) || RemoveDirectoryW(name);
 #else
-    return unlink(path) == 0;
+    return remove(path) == 0;
 #endif
 }
 

@@ -1,0 +1,5 @@
+# delete_file also deletes an empty folder, but never one that holds something
+print(make_folder("folder_for_test"))
+write("folder_for_test/a.txt", "x")
+print(delete_file("folder_for_test"), file_exists("folder_for_test/a.txt"))
+print(delete_file("folder_for_test/a.txt"), delete_file("folder_for_test"), delete_file("folder_for_test"))

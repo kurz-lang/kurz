@@ -1,0 +1,7 @@
+6 Kurz 0.5 true
+{"window":{"width":5,"height":600,"title":"Kurz"},"colors":{},"recent":[],"volume":0.5,"full":true}
+true
+[7, 800] 600
+"volume" needs a number (line 1 of the JSON)
+"width" needs a whole number (line 1 of the JSON)
+"full" needs true or false (line 1 of the JSON)

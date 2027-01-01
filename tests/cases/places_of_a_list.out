@@ -1,0 +1,5 @@
+places_of_a_list.kurz, line 3: it and .name only work inside a call that takes a function, such as items.where(it > 0)
+    print(a.count_by(it))
+    also on line 2, .indices: write for i in 0..<items.length, or (0..<items.length).map(i => ...)
+    also on line 3, .count_by: write .group(it.city) and then .length of each group, or counts[x] += 1 in a loop
+exit 1

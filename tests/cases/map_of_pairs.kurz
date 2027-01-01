@@ -1,0 +1,20 @@
+# ages.map((name, age) => ...) gets the key and the value, as a loop does
+ages := {"Ana" = 30, "Bo" = 25}
+print(ages.map((name, age) => "{name} is {age}"))
+print(ages.map((name, age) => "{name} {age}").values().join(", "), ages.map(it + 1), ages.map(age => age * 2))
+groups := {2 = ["x", "y"], 1 = ["z"]}
+print(groups.map((n, words) => n * words.length), groups.map(.length))
+empty: {text: int} = {}
+print(empty.map((name, n) => "{name}{n}"))
+cells := {(1, 2) = "a"}
+print(cells.map((place, letter) => "{place[0]}{letter}"))
+print([5, 6].map((i, x) => i * x))
+
+# A function that changes the map on the way
+big := {1 = "a", 2 = "b"}
+more(k, word) =
+    if big.length < 5: big[k + 10] = "new"
+    word + "!"
+print(big.map((k, word) => more(k, word)))
+big = {1 = "a", 2 = "b"}
+print(big.map(more(7, it)), big.length)

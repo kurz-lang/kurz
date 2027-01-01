@@ -1,0 +1,3 @@
+a := now()
+b := now()
+print(b - a)

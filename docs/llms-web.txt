@@ -7,7 +7,7 @@ For the newest Kurz from GitHub, which has more than release 0.0.21. With that r
 ```kurz
 model User:
     name: text
-    age: int = 0                          # a Time field is text in JSON: "2026-12-21"
+    age = 0                               # a type, or a value that shows it; a Time is text in JSON: "2026-12-21"
 
 people := from_json(read("people.json"), [User])
 write("copy.json", to_json(people))
@@ -35,6 +35,6 @@ A route takes the `request`, the JSON with its type, or both: `(request, user: U
 - `answer_later(start_fetch(url), found => page(found.text))` as the answer of a route: the server answers others meanwhile. Also with `start_send`, `start_check_password(given, saved)` and `start_hash_password(text)`.
 - Live pages: `"GET /news" = request => listen("news")` keeps the connection open for `new EventSource("/news")`; `publish("news", text)` sends to all who listen now.
 - `read_csv(path)` gives maps of text; `read(path, "")` if a file can be missing; `delete_file make_folder`.
-- Times: `now("Asia/Tokyo") t.convert("Europe/Oslo", "UTC") .weekday()` ("Monday") `.month .day .hour`, compared with `<`.
+- Times: `now("Asia/Tokyo") t.convert("Europe/Oslo", "UTC") .weekday()` ("Monday") `.month .day .hour .add_days(3)`, compared with `<`; `early.seconds_until(late)`.
 - `check(price >= 0)` as a line in a model is a rule: it stops anything that would break it.
 - `use "bank.kurz"` uses another file.

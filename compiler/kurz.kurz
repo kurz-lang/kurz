@@ -268,7 +268,7 @@ other_habits(file: SourceFile, wrong, message) =
             if not is_text: code += if i > 0: "\"{part}" else: part
             if not is_text and part.has("#"): break
         codes[number] = code.before("#")
-        for name in code.find_all("^ *\w+\("): own.add(name.trim()[..<-1])
+        for name in code.find_all("^ *(\w+)\(.*\).* =(?: |$)"): own.add(name)
         for name in code.find_all("\w+ :?[:=]"): own.add(name.before(" "))
     found := {}
     for number, code in codes:
@@ -351,6 +351,11 @@ FUNCTION_HINTS := {
     hex = "write \"\{x:x}\""
     bin = "write \"\{x:b}\""
     time = "write now()"
+    delete_folder = "write delete_file(path), which also deletes an empty folder"
+    remove_folder = "write delete_file(path), which also deletes an empty folder"
+    create_folder = "write make_folder(path)"
+    read_json = "write from_json(read(path), Settings)"
+    write_json = "write write(path, to_json(value))"
     clock = "write now()"
     readline = "write ask(\"\")"
     read_line = "write ask(\"\")"
@@ -386,6 +391,10 @@ PACKAGE_NAMES := {
 package_hint(name) = if name in PACKAGE_NAMES: "; the package for this is called {PACKAGE_NAMES[name]}, get it with: kurz install {PACKAGE_NAMES[name]}" else: ""
 
 METHOD_HINTS := {
+    count_by = "write .group(it.city) and then .length of each group, or counts[x] += 1 in a loop"
+    countBy = "write .group(it.city) and then .length of each group, or counts[x] += 1 in a loop"
+    value_counts = "write .group(it.city) and then .length of each group, or counts[x] += 1 in a loop"
+    indices = "write for i in 0..<items.length, or (0..<items.length).map(i => ...)"
     append = "write .add(x)"
     sorted = "write .sort()"
     sort_by = "write .sort(it.age), or .sort(-it.age) for the largest first"
@@ -1939,7 +1948,7 @@ model Parser:
         if at(".") and is_open:
             is_short = true
             return Node("name", line, " it")
-        hint := if at(">") and tokens[i - 1].is_symbol("-") or at("|"): "; small functions are written x => x * 2" else: ""
+        hint := if at(">") and tokens[i - 1].is_symbol("-") or at("|"): "; small functions are written x => x * 2" else if at("..") or at("..."): "; Kurz has no ...rest: items[1..] is the rest of a list, and a + b joins two lists" else: ""
         mistake(line, "expected a value, but found {describe()}{hint}")
 
     # The source of the first input of a call whose "(" is at this position, on one line
@@ -2154,7 +2163,7 @@ model Parser:
                 parser.is_open = is_open
                 parts.add(Node("show", line, style, [parser.expression()]))
                 if parser.is_short: is_short = true
-                if not parser.at_kind("end"): mistake(line, "did not expect {parser.describe()} inside \{...}")
+                if not parser.at_kind("end"): mistake(line, "did not expect {parser.describe()} inside \{...}{if parser.at(":") and parser.tokens[0].kind == "text": "; for a plain bracket, as in JSON, write \\\{ instead" else: ""}")
             else:
                 plain.add(chars[j])
                 j += 1
@@ -5504,13 +5513,24 @@ model Compiler:
         uses_models = true
         call_at("text", "rt_to_json", [to_item(value), constant(value.type)], at)
 
+    # The types of fields that only have a value, such as width = 800
+    types_from_values(word, at) =
+        for field in models[word].fields:
+            if not field.open or not field.default or field.type != UNKNOWN: continue
+            given := field.default[0]
+            shown := if given.kind == "call" and given.name in models: given.name else: {number = "int", decimal = "float", text = "text", boolean = "bool"}.get(given.kind, "")
+            if shown: widen(field, shown, word, at)
+
     # JSON has no way to say which case a value is.
     no_cases(type, at, seen: {text: bool}) =
         for word in type.replace("[", " ").replace("]", " ").replace("\{", " ").replace("}", " ").replace(":", " ").replace("?", " ").split():
             if not (word in models) or word in seen: continue
             seen[word] = true
             if is_tuple(word): mistake(at, "a tuple cannot be JSON; use a model or a record, whose values have names")
-            if models[word].fields.any(.open) and not word.starts_with("__"): mistake(at, "write the types of the fields of {word}, so that JSON can be checked: {word}({models[word].fields[0].name}: text)")
+            # A value such as width = 800 says enough about the type
+            types_from_values(word, at)
+            unclear := models[word].fields.where(it.open and (not it.default or it.type in [UNKNOWN, "[?]", "\{\}"]))
+            if unclear and not word.starts_with("__"): mistake(at, "write the type of \"{unclear[0].name}\" in {word}, so that JSON can be checked, such as {unclear[0].name}: text")
             if models[word].cases: mistake(at, "{word} has cases, so it cannot be JSON; use a model with fields for that")
             for field in models[word].fields: no_cases(field.type, at, seen)
 
@@ -5550,6 +5570,7 @@ model Compiler:
             mistake(at, "\"{type}\" needs a field for its number in the table: id: int = 0")
 
     check_table_fields(type, at) =
+        types_from_values(type, at)
         for field in models[type].fields:
             if field.open and field.type == UNKNOWN: mistake(at, "\"{field.name}\" of {type} needs a type for a table, such as {field.name}: text")
             if not (field.type in TYPES or is_clock(field.type)):
@@ -6552,7 +6573,7 @@ model Compiler:
         source := node.parts[0]
         is_measured := only_length
         only_length = false
-        if name in ["map", "where", "any", "all", "sum", "count", "join"]: only_looks(source)
+        if name in ["map", "where", "any", "all", "sum", "count", "join", "find", "min", "max", "average"]: only_looks(source)
         # items.map(...).join(", ") needs no list: map is then asked for a "joined" text
         joins := joining and name == "map"
         joining = false
@@ -6889,7 +6910,7 @@ model Compiler:
         if name == "values": return call("[{type}]", "rt_map_values", [owner, whole(list_kind(type))])
         if name == "copy": return call(owner.type, "rt_map_copy", [owner])
         if name == "map":
-            new := with_each("map", call("[{type}]", "rt_map_values", [owner, whole(list_kind(type))]), arguments, at, source)
+            new := with_each("map", owner, arguments, at, source)
             return call("\{{key_type(owner.type)}: {item_type(new.type)}\}", "rt_map_with", [owner, new])
         if name == "sort" or name == "top":
             many := how_many(if name == "top": arguments else: [], at)
@@ -6939,6 +6960,8 @@ model Compiler:
         with_position := number_of in closures and closures[number_of].key != "" and closures[number_of].inputs == 2
         if with_position and source.kind == "range": mistake(at, "a range gives one number at a time")
         type := item_type(owner.type)
+        # ages.map((name, age) => ...) goes through the map as a loop does, and ages.map(age => ...) through its values
+        if is_map(owner.type) and not with_position: owner = call("[{type}]", "rt_map_values", [owner, whole(list_kind(type))])
         if name == "sort" and arguments.length == 0 and type != UNKNOWN and not is_clock(type):
             return call(owner.type, "rt_list_sort", [owner, owner, order(type, at)])
         spot := scope.lines.length                  # the first line depends on a type that is only known after the loop
@@ -7257,6 +7280,7 @@ model Compiler:
         items := node.parts[1]
         at := node.line
         value := expression(node.parts[0], UNKNOWN)
+        only_looks(items)
         if items.kind != "range" or items.parts.length == 3: return inside(value, glance(items), at)
         low := expression(items.parts[0], UNKNOWN)
         high := expression(items.parts[1], UNKNOWN)
@@ -7384,6 +7408,7 @@ model Compiler:
                 values := [first, fit(method.inputs[0], other, at)]
                 if values[1].type in [UNKNOWN, NEVER]: return unknown()
                 return call_version(version(method, word, values), values, at)
+            if first.type == "Time" and operator in ["+", "-"]: mistake(at, "a Time has no {operator}: write early.seconds_until(late) for the seconds between two times, and t.add_days(3) or t.add_minutes(-5) for another time")
             if word != "": mistake(at, "\"{operator}\" needs a function called \"{word}\" in {first.type}")
         if operator == "+" and first.type == "text" and other.type == "text": return call("text", "rt_join", [first, other])
         # A function that calls itself, as in binary(n // 2) + text(n % 2), has no type yet the first time

@@ -341,3 +341,12 @@ map_habits
 short_pieces_added
 number_signs
 texts_in_nested_loops
+delete_empty_folder
+empty_list_only_read
+json_in_text
+json_types_from_values
+map_of_pairs
+places_of_a_list
+rest_of_a_list
+table_types_from_values
+time_minus_time

@@ -1,0 +1,3 @@
+Task(title = "Paint", done = true, hours = 3.0, place = 0, note = "-", id = 1)
+Task(title = "Sweep", done = false, hours = 1.5, place = 3, note = "é", id = 2)
+["Sweep"] {"title":"Paint","done":true,"hours":3.0,"place":0,"note":"-","id":1}

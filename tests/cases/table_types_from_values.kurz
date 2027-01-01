@@ -1,0 +1,17 @@
+# A value that shows the type is enough for a table too
+model Task:
+    title: text
+    done = false
+    hours = 1.5
+    place = 0
+    note = "-"
+delete_file("cache/types_from_values.db")
+tasks := table("cache/types_from_values.db", Task)
+id := tasks.add(Task("Paint"))
+task := tasks.get(id)
+task.done = true
+task.hours *= 2
+tasks.save(task)
+tasks.add(Task("Sweep", place = 3, note = "é"))
+for found in tasks.all(): print(found)
+print(tasks.where("done = 0").map(.title), to_json(tasks.get(id)))
