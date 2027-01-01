@@ -1,0 +1,5 @@
+ages := {Ana = 30, Bo = 20}
+if ages.any(it > 20): print(ages.max())
+ages.add("Cy", 3)
+for name, age in ages.items():
+    if age < 0: raise "no"

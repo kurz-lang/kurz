@@ -1,0 +1,11 @@
+other_habits.kurz, line 3: Kurz has no let; make a variable with x := 5
+    let total = 0
+    also on line 5, .append: write .add(x)
+    also on line 7, range: write 0..<n or 1..n instead of range(n)
+    also on line 7, len: write items.length
+    also on line 8, str: write text(x), or put it in a text: "{x}"
+    also on line 12, .filter: write .where(x => ...)
+    also on line 13, .is_empty: write if not items:
+    also on line 13, raise: write fail("why")
+    also on line 15, None: Kurz writes nothing
+exit 1

@@ -336,3 +336,6 @@ loops_that_call
 exact_room
 small_pieces
 number_formats
+other_habits
+map_habits
+short_pieces_added

@@ -1,0 +1,15 @@
+# None of this str( matters
+text_of = 5
+let total = 0
+items := []
+items.append(3)
+items.append("a # b .push(")
+for i in range(len(items)):
+    print(str(items[i]))
+note := "
+def x
+"
+adults := items.filter(it > 2)
+if items.is_empty(): raise "no"
+take(n) = n
+print(take(2), None)

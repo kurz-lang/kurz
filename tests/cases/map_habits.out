@@ -1,0 +1,4 @@
+map_habits.kurz, line 5: Kurz has no raise; write fail("why")
+    if age < 0: raise "no"
+    also on line 4, .items: write for key, value in ages:
+exit 1

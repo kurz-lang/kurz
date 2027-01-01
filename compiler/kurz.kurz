@@ -251,7 +251,45 @@ mistake(place, message) =
         rest := part
         while rest and rest[..<1] in "0123456789": rest = rest[1..]
         clear += if rest.length < part.length: rest else: "'{part}"
-    exit("{file.name}, line {line - file.before}: {clear}\n    {shown}")
+    exit("{file.name}, line {line - file.before}: {clear}\n    {shown}{other_habits(file, line, clear)}")
+
+# After a mistake: what else in this file is written as in other languages, so that all of it can be changed at once.
+# It looks at the letters only, without what is inside texts, and leaves out what the program itself defines.
+other_habits(file: SourceFile, wrong, message) =
+    if file.name.starts_with("lib/"): return ""
+    codes := {}
+    own := {}
+    is_text := false
+    for number in file.before + 1..LINES.length:
+        if file_of(number).name != file.name: continue
+        code := ""
+        for i, part in LINES[number - 1].replace("\\\"", "").split("\""):
+            if i > 0: is_text = not is_text
+            if not is_text: code += if i > 0: "\"{part}" else: part
+            if not is_text and part.has("#"): break
+        codes[number] = code.before("#")
+        for name in code.find_all("^ *\w+\("): own.add(name.trim()[..<-1])
+        for name in code.find_all("\w+ :?[:=]"): own.add(name.before(" "))
+    found := {}
+    for number, code in codes:
+        if found.length == 8: break
+        words := code.find_all("\.?\w+\(").map(it[..<-1])
+        for start in code.find_all("^ *(\w+) +[\w\"]") + code.find_all(": (\w+) +[\w\"]"): if start in LINE_HINTS: words.add("{start} ")
+        words.add_all(code.find_all("\w+").where(it in ["None", "null", "nil", "True", "False"]))
+        for word in words:
+            name := word.replace(".", "").trim()
+            if name in own or word in found or message.has(name): continue
+            hint := ""
+            if word.starts_with("."):
+                if not is_known_method(name): hint = METHOD_HINTS.get(name, "")
+            elif word.ends_with(" "): hint = LINE_HINTS[name]
+            elif word in NAME_HINTS: hint = NAME_HINTS[word]
+            elif name not in FUNCTIONS: hint = FUNCTION_HINTS.get(name, "")
+            if hint: found[word] = "\n    also on line {number - file.before}, {word.trim()}: {hint}"
+    found.values().join("")
+
+LIST_METHODS :: "map where any all sum sort count group by min max average top add insert add_all pop remove_last remove_at first last find join reverse copy unique flat chunks heap_push heap_pop".split(" ")
+is_known_method(name) = name in TEXT_METHODS or name in MAP_METHODS or name in TABLE_METHODS or name in LIST_METHODS
 
 # What Kurz writes instead of words that other languages, such as Python, have. Each is added to a mistake.
 LINE_HINTS := {
@@ -270,6 +308,11 @@ LINE_HINTS := {
     except = "Kurz writes catch: try: ... catch problem: ..."
     switch = "write match x: and below it a line such as 1: print(\"one\") for each case"
     assert = "write check(x == 1)"
+    raise = "write fail(\"why\")"
+    throw = "write fail(\"why\")"
+    enum = "write model Color: Red, Green"
+    global = "functions change the main program's variables with =, without it"
+    unless = "write if not ready:"
 }
 NAME_HINTS := {
     None = "Kurz writes nothing"
@@ -301,6 +344,20 @@ FUNCTION_HINTS := {
     any = "write items.any(x => ...)"
     all = "write items.all(x => ...)"
     pow = "write power(x, y)"
+    divmod = "write a // b and a % b"
+    set = "write seen := \{} and seen.add(x), or items.unique()"
+    ord = "write letter.code()"
+    chr = "write char(x)"
+    hex = "write \"\{x:x}\""
+    bin = "write \"\{x:b}\""
+    time = "write now()"
+    clock = "write now()"
+    readline = "write ask(\"\")"
+    read_line = "write ask(\"\")"
+    isinstance = "write shape is Circle"
+    panic = "write fail(\"why\")"
+    error = "write fail(\"why\")"
+    assert = "write check(x == 1)"
     list = "write [] for a new list, with a type when it starts empty: names: [text] = []"
     dict = "write \{} for a new map, with a type when it starts empty: ages: \{text: int} = \{}"
     println = "write print(...)"
@@ -330,6 +387,61 @@ package_hint(name) = if name in PACKAGE_NAMES: "; the package for this is called
 
 METHOD_HINTS := {
     append = "write .add(x)"
+    sorted = "write .sort()"
+    sort_by = "write .sort(it.age), or .sort(-it.age) for the largest first"
+    sortBy = "write .sort(it.age), or .sort(-it.age) for the largest first"
+    min_by = "write .min(it.age)"
+    max_by = "write .max(it.age)"
+    group_by = "write .group(it.city)"
+    groupBy = "write .group(it.city)"
+    flat_map = "write .map(...).flat()"
+    flatMap = "write .map(...).flat()"
+    find_first = "write .where(it > 2)[0]"
+    first_where = "write .where(it > 2)[0]"
+    find_index = "write a for loop, or .find(x) for a value"
+    findIndex = "write a for loop, or .find(x) for a value"
+    none = "write not items.any(it > 2)"
+    each = "write for item in items:"
+    partition = "write .where(...) twice"
+    fold = "write .sum(x => ...), or a for loop"
+    product = "write a for loop"
+    enumerate = "write for i, item in items:"
+    entries = "write for key, value in ages:"
+    take = "write items[..<3]"
+    skip = "write items[3..]"
+    drop = "write items[3..]"
+    clear = "write items = [], or ages = \{} for a map"
+    is_empty = "write if not items:"
+    empty = "write if not items:"
+    index_of = "write .find(x), which gives -1 if it is missing"
+    update = "write for key, value in other: ages[key] = value"
+    delete = "write .remove(key) for a map, .remove_at(position) for a list"
+    setdefault = "ages[key] starts at 0 or empty by itself"
+    shuffle = "write .sort(x => random(1, 1000000))"
+    to_text = "write text(x), or put it in a text: \"\{x}\""
+    to_string = "write text(x), or put it in a text: \"\{x}\""
+    to_int = "write int(x)"
+    to_float = "write float(x)"
+    parse = "write int(x) or float(x)"
+    ord = "write .code()"
+    repeat = "write s * 3"
+    ljust = "write \"\{x:<9}\""
+    rjust = "write \"\{x:>9}\""
+    center = "write \"\{x:^9}\""
+    zfill = "write \"\{x:05}\""
+    pad_left = "write \"\{x:>9}\""
+    pad_right = "write \"\{x:<9}\""
+    pad_start = "write \"\{x:>9}\""
+    pad_end = "write \"\{x:<9}\""
+    padStart = "write \"\{x:>9}\""
+    padEnd = "write \"\{x:<9}\""
+    lstrip = "write .trim()"
+    rstrip = "write .trim()"
+    chars = "write .characters()"
+    sqrt = "write sqrt(x)"
+    abs = "write abs(x)"
+    round = "write round(x, 2)"
+    floor = "write floor(x)"
     heappush = "write .heap_push(x)"
     heappop = "write .heap_pop()"
     push = "write .add(x)"
@@ -855,6 +967,7 @@ model Parser:
     # For what other languages, such as Python, write in such places
     expect_hint(where, symbol) =
         if at("=") and symbol == ":": "; to compare, write =="
+        else if at_kind("name") and now().value == "then": "; write if test: and no then"
         else if at("if"): "; to choose between two values, write: if test: a else: b"
         else if at("\{") and symbol == ":": "; a block starts with : and its lines are indented, without \{ }"
         else if at("for"): "; to make a list from another, write items.map(x => x * 2) or items.where(x => x > 1)"
@@ -1493,7 +1606,7 @@ model Parser:
 
     statement() =
         line := now().line
-        if at_kind("name") and now().value in LINE_HINTS and (tokens[i + 1].kind == "name" or now().value == "except" or now().value in ["switch", "assert"] and tokens[i + 1].kind in ["number", "decimal", "text"]):
+        if at_kind("name") and now().value in LINE_HINTS and (tokens[i + 1].kind == "name" or now().value == "except" or now().value in ["switch", "assert", "raise", "throw"] and tokens[i + 1].kind in ["number", "decimal", "text"]):
             mistake(line, "Kurz has no {now().value}{hint_for(LINE_HINTS, now().value)}")
         if at("//"): mistake(line, "a comment starts with #")
         joins = at("if") or at("try")
@@ -1733,6 +1846,7 @@ model Parser:
         if kind == "text": return Node("text", line, "", text_parts(token.value, line))
         if kind == "name":
             if token.value in ["true", "false"]: return Node("boolean", line, token.value)
+            if token.value == "lambda" and at_kind("name"): mistake(line, "Kurz has no lambda; {LINE_HINTS["lambda"]}")
             if accept("("):
                 if unsafe_depth > 0 and token.value in MEMORY_CALLS: return memory_call(line, token.value)
                 start := i - 1
@@ -1820,7 +1934,8 @@ model Parser:
         if at(".") and is_open:
             is_short = true
             return Node("name", line, " it")
-        mistake(line, "expected a value, but found {describe()}")
+        hint := if at(">") and tokens[i - 1].is_symbol("-") or at("|"): "; small functions are written x => x * 2" else: ""
+        mistake(line, "expected a value, but found {describe()}{hint}")
 
     # The source of the first input of a call whose "(" is at this position, on one line
     first_input(start) =
@@ -6481,15 +6596,15 @@ model Compiler:
                 return call("Nothing", "rt_map_set", [owner, to_item(added_key), whole(1)])
             if name in MAP_METHODS: return map_method(name, owner, given, at, source)
             # actions.triple(5) calls the function kept under the key "triple"
-            if has_text_keys(type): return call_held(take(key_place(owner, name, at), at), given.map(x => expression(x, UNKNOWN)), given, at)
+            if has_text_keys(type) and (is_function(item_type(type)) or item_type(type) == UNKNOWN): return call_held(take(key_place(owner, name, at), at), given.map(x => expression(x, UNKNOWN)), given, at)
         known: [text] = []
         if type in models:
             known = models[type].fields.map(.name)
             known.add_all(models[type].methods.keys().where(x => not x.has(" ")))
         else if type == "text": known = TEXT_METHODS.keys()
-        else if is_list(type): known = "map where any all sum sort count group by min max average top add insert add_all pop remove_last remove_at first last find join reverse copy unique flat chunks heap_push heap_pop".split(" ")
+        else if is_list(type): known = LIST_METHODS
         else if is_map(type): known = MAP_METHODS.keys()
-        mistake(at, "{a(type)} has no function called \"{name}\"{hint_or_guess(METHOD_HINTS, name, known)}")
+        mistake(at, "{a(type)} has no function called \"{name}\"{if is_map(type) and name == "add": "; write ages[key] = value" else: if is_map(type) and name in LIST_METHODS: "; write it after .values() or .keys(), as in ages.values().{name}(...)" else: hint_or_guess(METHOD_HINTS, name, known)}")
 
     standard(name, details: Standard, owner: [Value], arguments: [Node], at) =
         values: [Value] = []

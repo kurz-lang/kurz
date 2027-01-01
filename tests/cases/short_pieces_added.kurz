@@ -1,0 +1,19 @@
+# Pieces of 0 to 20 letters behind a text that grows, also letters that take several bytes, and a copy that stays as it is
+words := ["", "a", "ab", "abc", "abcd", "abcdef", "abcdefg", "abcdefgh", "abcdefghi", "é", "日本", "ünïcödé", "a longer piece of text"]
+for rounds in [1, 2, 7, 40]:
+    s := ""
+    wanted := []
+    for i in 0..<rounds * words.length:
+        s += words[i * 5 % words.length]
+        s += ", "
+        wanted.add(words[i * 5 % words.length])
+    print(s.length, s == wanted.map("{it}, ").join(""))
+before := ""
+now := ""
+for i in 1..30:
+    if i == 15: before = now
+    now += "xyz"[..<i % 4]
+print(before, before.length, now.length)
+twice := "ab"
+for i in 1..5: twice += twice
+print(twice.length, twice.count("ab"))

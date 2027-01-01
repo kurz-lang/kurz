@@ -942,6 +942,14 @@ static inline void forget(Text text) {
    loops there slower that have nothing to do with text. */
 __attribute__((noinline)) static void grow_far(Text *variable, Text text, Text more, int64_t *length, int64_t *room) {
     int64_t used = *length;
+    if (__builtin_expect(used >= 0 && used + 8 <= *room, true)) { /* fewer than 8 letters, with their end mark */
+        Beginning start = start_of(more);
+        if (start.length < 8) {
+            memcpy((char *)text + used, &start.bytes, 8);
+            *length = used + (int64_t)start.length;
+            return;
+        }
+    }
     size_t added = short_length(more);
     if (__builtin_expect(used < 0 || used + (int64_t)added > *room, false)) {
         extend_far(variable, text, more, added, length, room);
