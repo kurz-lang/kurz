@@ -1,0 +1,4 @@
+x := 3
+f(a) =
+    return a if a > 2 else 0
+print(f(x))

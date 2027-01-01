@@ -901,7 +901,7 @@ true false</pre>
 <tr><td><code>read_bytes(path, start, count)</code></td><td>Only a part of a file, such as <code>read_bytes("game.iso", sector * 2352, 2352)</code>. The rest is not read, so the file can be larger than the memory. Near the end of the file it gives fewer bytes, and after it none</td></tr>
 <tr><td><code>read_bytes(path)</code> <code>write_bytes(path, bytes)</code></td><td>For files that are not text, such as pictures and sounds: a list of numbers from 0 to 255. <a href="https://github.com/kurz-lang/examples/blob/main/picture.kurz">picture.kurz</a> makes a picture</td></tr>
 <tr><td><code>file_exists(path)</code></td><td>Whether the file is there</td></tr>
-<tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked. <code>delete_file</code> also deletes an empty folder</td></tr>
+<tr><td><code>delete_file(path)</code> <code>move_file(from, to)</code> <code>make_folder(path)</code></td><td>Gives back whether it worked. <code>delete_file</code> also deletes an empty folder, and <code>make_folder</code> also makes the folders around it</td></tr>
 <tr><td><code>list_files(folder)</code></td><td>The names in a folder, in the order of the alphabet; those of folders end with <code>/</code></td></tr>
 <tr><td><code>arguments()</code></td><td>A list of what was typed after the program's name</td></tr>
 <tr><td><code>run_program(["git", "status"])</code></td><td>Runs another program and gives back its exit code, or -1 if it cannot start</td></tr>

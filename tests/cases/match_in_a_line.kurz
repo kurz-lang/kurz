@@ -1,0 +1,2 @@
+f(x) = match x: 1: "a", else: "b"
+print(f(1))

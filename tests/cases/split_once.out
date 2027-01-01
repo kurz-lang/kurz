@@ -1,0 +1,3 @@
+split_once.kurz, line 1: split needs 1 input, but got 2; to split only once, write a.before(b) and a.after(b)
+    a, b := "x=1=2".split("=", 2)
+exit 1

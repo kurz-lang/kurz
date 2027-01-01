@@ -1,0 +1,3 @@
+hint_is_folder.kurz, line 1: there is no function called "is_folder"; list_files(folder) gives the names of folders with a / at the end: name.ends_with("/")
+    print(is_folder("a"))
+exit 1

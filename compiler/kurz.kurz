@@ -363,6 +363,8 @@ FUNCTION_HINTS := {
     remove_folder = "write delete_file(path), which also deletes an empty folder"
     create_folder = "write make_folder(path)"
     clamp = "write min(max(x, low), high)"
+    is_folder = "list_files(folder) gives the names of folders with a / at the end: name.ends_with(\"/\")"
+    is_dir = "list_files(folder) gives the names of folders with a / at the end: name.ends_with(\"/\")"
     read_json = "write from_json(read(path), Settings)"
     parse_csv = "write from_csv(text), which gives a list of maps: row.name"
     to_csv = "write rows.map(it.join(\",\")).join(\"\\n\")"
@@ -403,6 +405,7 @@ PACKAGE_NAMES := {
 package_hint(name) = if name in PACKAGE_NAMES: "; the package for this is called {PACKAGE_NAMES[name]}, get it with: kurz install {PACKAGE_NAMES[name]}" else: ""
 
 METHOD_HINTS := {
+    parallel = "write items.map(f); a program does one thing at a time"
     minutes_until = "write early.seconds_until(late) / 60"
     hours_until = "write early.seconds_until(late) / 3600"
     to_set = "write .unique(), or seen := \{} and seen.add(x)"
@@ -1707,7 +1710,7 @@ model Parser:
         else if not at_kind("end") and not at_kind("dedent") and tokens[i - 1].kind != "dedent":
             # print "hi": a name on its own, then a value
             alone := i >= 1 and tokens[i - 1].kind == "name" and (i == 1 or tokens[i - 2].kind in ["newline", "indent", "dedent"] or tokens[i - 2].is_symbol(":"))
-            hint := if alone: "; to call {tokens[i - 1].value}, write {tokens[i - 1].value}(...)" elif now().is_symbol(".."): "; for a list of these numbers, write (1..7).map(it)" else: ""
+            hint := if alone: "; to call {tokens[i - 1].value}, write {tokens[i - 1].value}(...)" elif now().is_symbol(".."): "; for a list of these numbers, write (1..7).map(it)" elif at("if"): "; to choose between two values, write: if test: a else: b" else: ""
             mistake(now().line, "did not expect {describe()} here{hint}")
 
     statement() =
@@ -2169,7 +2172,7 @@ model Parser:
         line := advance().line
         subject := bits(0)
         expect(":", "after the \"match\" value")
-        if not at_kind("newline"): mistake(line, "each case of a match needs a line of its own, which is not possible inside ( ) or [ ]; put the match in a function")
+        if not at_kind("newline"): mistake(line, "each case of a match needs an indented line of its own below it; inside ( ) or [ ] that is not possible, so put the match in a function")
         many := joins
         joins = true
         is_plain := subject.kind == "name" or subject.kind == "field" and subject.parts[0].kind == "name"
@@ -6802,7 +6805,7 @@ model Compiler:
     # Checks the inputs of a function that is not written in Kurz, and converts them.
     check_inputs_of(name, values: [Value], wanted: [text], at) =
         if values.length != wanted.length:
-            mistake(at, "{name} needs {wanted.length} input{plural(wanted.length)}, but got {values.length}")
+            mistake(at, "{name} needs {wanted.length} input{plural(wanted.length)}, but got {values.length}{if name == "split" and values.length == 2: "; to split only once, write a.before(b) and a.after(b)" else: ""}")
         new: [Value] = []
         for j, value in values:
             if not accepts(wanted[j], value.type):

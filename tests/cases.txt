@@ -383,3 +383,9 @@ type_of_a_function
 width_is_text
 width_worked_out
 wrong_format
+folders_in_folders
+hint_is_folder
+hint_parallel
+if_after_a_value
+match_in_a_line
+split_once

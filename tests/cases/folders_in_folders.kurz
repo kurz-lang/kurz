@@ -1,0 +1,6 @@
+# make_folder also makes the folders that it is in
+print(make_folder("outer_test/middle/inner/"), make_folder("outer_test/middle/inner"), make_folder("outer_test"))
+write("outer_test/file", "x")
+print(list_files("outer_test"), list_files("outer_test/middle"), make_folder("outer_test/file/a/b"), make_folder(""))
+print(delete_file("outer_test/file"), delete_file("outer_test/middle/inner"), delete_file("outer_test/middle"), delete_file("outer_test"))
+print(make_folder("outer_test"), delete_file("outer_test"))

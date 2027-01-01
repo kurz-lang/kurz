@@ -5230,7 +5230,22 @@ int64_t rt_move_file(Text from, Text to) {
 #endif
 }
 
+/* Also makes the folders that path is in, if they are missing */
 int64_t rt_make_folder(Text path) {
+#ifdef _WIN32
+    if (CreateDirectoryW(wide(path), NULL) || GetLastError() == ERROR_ALREADY_EXISTS) return true;
+    if (GetLastError() != ERROR_PATH_NOT_FOUND) return false;
+    Text separators = "/\\";
+#else
+    if (mkdir(path, 0777) == 0 || errno == EEXIST) return true;
+    if (errno != ENOENT) return false;
+    Text separators = "/";
+#endif
+    size_t end = strlen(path);
+    while (end && strchr(separators, path[end - 1])) end--;
+    while (end && !strchr(separators, path[end - 1])) end--;
+    while (end && strchr(separators, path[end - 1])) end--;
+    if (!end || !rt_make_folder(copy_part(path, end))) return false;
 #ifdef _WIN32
     return CreateDirectoryW(wide(path), NULL) || GetLastError() == ERROR_ALREADY_EXISTS;
 #else
