@@ -340,3 +340,4 @@ other_habits
 map_habits
 short_pieces_added
 number_signs
+texts_in_nested_loops

@@ -1,0 +1,73 @@
+# Loops with other loops in them that read a text: with letters of one or several bytes, empty, and changed on the way
+runs(s: text) =
+    found := []
+    i := 0
+    while i < s.length:
+        j := i
+        while j < s.length and s[j] == s[i]: j++
+        found.add("{j - i}{s[i]}")
+        i = j
+    found.join(" ")
+for s in ["", "a", "aabbbc", "ééaé日日", "x" * 300 + "é", "ab" * 3]: print(runs(s)[..<40])
+
+# The text gets shorter in the inner loop, or is replaced
+eaten(s: text) =
+    steps := 0
+    rest := s
+    while rest.length > 0:
+        for i in 1..2:
+            if rest.length > 0 and rest[0] != "-": rest = rest[1..]
+            steps++
+        if rest.length > 0 and rest[0] == "-": rest = "ü" + rest[2..]
+    steps
+print(eaten("abcdef"), eaten("ab-cd-e"), eaten(""))
+
+# It grows while it is read
+grown(s: text) =
+    out := s
+    i := 0
+    while i < out.length and out.length < 40:
+        for k in 0..1: if out[i] == "a": out += "ab{k}"
+        i++
+    out
+print(grown("a"), grown("éa"), grown("b"))
+
+# A variable of the main program, which a function changes inside the loop
+line := "one two"
+shorten() =
+    line = line[..<-1] + (if line.length % 2 == 0: "é" else: "")
+    line.length
+count := 0
+at := 0
+while at < line.length and count < 30:
+    for n in 1..2: if line[at] != " ": count += shorten()
+    at++
+print(line, count, at)
+
+# Places outside the text
+look(s: text, far) =
+    total := 0
+    for i in 0..1:
+        for j in 0..1: total += s[i].code()
+        try: total += s[far + i].code()
+        catch problem: print(problem)
+    total
+print(look("abc", 1), look("abc", 2), look("éb", 0), look("ab", -1))
+
+# Words and numbers, as a program reads them
+words(s: text) =
+    found := []
+    i := 0
+    while i < s.length:
+        if s[i] == " ":
+            i++
+            continue
+        start := i
+        if s[i].is_digit():
+            while i < s.length and s[i].is_digit(): i++
+            found.add("#{s[start..<i]}")
+        else:
+            while i < s.length and s[i] != " " and not s[i].is_digit(): i++
+            found.add(s[start..<i])
+    found
+print(words("let x1 = 42 + größe7  end"), words("12ab"), words("   "))

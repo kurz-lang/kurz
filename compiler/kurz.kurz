@@ -4723,7 +4723,9 @@ model Compiler:
         for j, code in room: scope.lines.insert(start - 1 + j, code)
         start += room.length
         loop := QuickLoop(name, scope.lines[start..], FACTS)
-        if not loop.can_be_quick(): return
+        if not loop.can_be_quick():
+            ask_texts_once(name, start)
+            return
         loop.know_places()
         quick := loop.quick_lines(last)
         # And once more, when the numbers from outside are small, which leaves out most checks for numbers that are too large
@@ -4756,6 +4758,38 @@ model Compiler:
         scope.lines.remove_at(start - 1)
         for j, code in loop.guards: scope.lines.insert(start - 1 + j, code)
         scope.lines.add_all(quick)
+
+    # A loop without a quick version, such as one with other loops in it, still asks only once for the length of a text
+    # that it does not change, and whether all letters take one byte. Then reading a letter needs no search for that.
+    ask_texts_once(name, start) =
+        loaded := {}                               # the variable that each register was read from
+        for code in scope.lines[start..]:
+            if code.has(" = load ptr, ptr %\"v_"): loaded[code.before(" = ").trim()] = code.after(", ptr ")
+        changes: {text: bool} = {}
+        for place in loaded.values().unique():
+            changes[place] = scope.lines[start..].any(it.has("ptr {place}") and not it.has(" = load ptr, ptr {place}"))
+        known: {text: text} = {}
+        before := []
+        for j in start..<scope.lines.length:
+            code := scope.lines[j]
+            if not code.has("(ptr %"): continue
+            called := code.after("@\"").before("\"")
+            if called not in ["rt_text_length", "rt_text_get", "rt_plain_length"]: continue
+            given := code.after("(ptr ").before(")")
+            source := given.before(",")
+            if source not in loaded or changes[loaded[source]]: continue
+            place := loaded[source]
+            if place not in known:
+                length := "%t{fresh()}"
+                known[place] = length
+                before.add_all(["    {length}.text = load ptr, ptr {place}", "    {length} = call i64 @\"rt_plain_length\"(ptr {length}.text)", "    {length}.none = icmp slt i64 {length}, 0", "    {length}.safe = select i1 {length}.none, i64 0, i64 {length}"])
+            length := known[place]
+            start_of_line := code.before("call ")
+            scope.lines[j] = match called:
+                "rt_text_length": "{start_of_line}call i64 @\"rt_length_or\"(ptr {source}, i64 {length})"
+                "rt_plain_length": "{start_of_line}add i64 {length}, 0"
+                else: "{start_of_line}call ptr @\"rt_plain_letter\"(ptr {source}, {given.after(", ").before(",")}, i64 {length}.safe, {given.after(", ").after(", ")})"
+        for j, code in before: scope.lines.insert(start - 1 + j, code)
 
     # A loop that adds one item each time to a list makes room for all of them before it starts. That is only for a loop
     # that always goes on until its end, and adds before anything else is decided.

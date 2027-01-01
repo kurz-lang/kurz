@@ -1,4 +1,4 @@
-; translated from runtime.c 571002340
+; translated from runtime.c 545567879
 target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-unknown-windows-gnu"
 
@@ -373,7 +373,7 @@ target triple = "x86_64-unknown-windows-gnu"
 @.str.223 = private unnamed_addr constant [2 x i8] c"\09\00", align 1
 @.str.224 = private unnamed_addr constant [20 x i8] c" in %.*s on line %d\00", align 1
 @.str.225 = private unnamed_addr constant [12 x i8] c" on line %d\00", align 1
-@class_sizes = internal unnamed_addr constant [37 x i16] [i16 16, i16 24, i16 32, i16 40, i16 48, i16 56, i16 64, i16 72, i16 80, i16 96, i16 112, i16 128, i16 144, i16 168, i16 200, i16 240, i16 272, i16 336, i16 400, i16 528, i16 656, i16 784, i16 936, i16 1088, i16 1344, i16 1600, i16 1856, i16 2112, i16 2624, i16 3264, i16 4160, i16 4928, i16 6464, i16 8256, i16 10920, i16 13104, i16 16376], align 16
+@class_sizes = internal unnamed_addr constant [32 x i16] [i16 16, i16 24, i16 32, i16 40, i16 48, i16 56, i16 64, i16 72, i16 80, i16 96, i16 112, i16 128, i16 144, i16 168, i16 200, i16 240, i16 272, i16 336, i16 400, i16 528, i16 656, i16 784, i16 936, i16 1088, i16 1600, i16 2112, i16 3264, i16 4160, i16 6464, i16 8256, i16 10920, i16 16376], align 16
 @class_of = internal unnamed_addr global [2048 x i8] zeroinitializer, align 16
 @watch_stack.watching = internal unnamed_addr global i1 false, align 1
 @.str.226 = private unnamed_addr constant [60 x i8] c"a function calls itself too many times; check that it stops\00", align 1
@@ -384,7 +384,7 @@ target triple = "x86_64-unknown-windows-gnu"
 @blocks = internal unnamed_addr global ptr null, align 8
 @table = internal unnamed_addr global ptr null, align 8
 @usable = internal unnamed_addr global ptr null, align 8
-@runs = internal unnamed_addr global [37 x [2 x %struct.Run]] zeroinitializer, align 16
+@runs = internal unnamed_addr global [32 x [2 x %struct.Run]] zeroinitializer, align 16
 @allocated = internal unnamed_addr global i64 0, align 8
 @next_collection = internal unnamed_addr global i64 262144, align 8
 @top = internal unnamed_addr global i64 0, align 8
@@ -1989,7 +1989,7 @@ define internal ptr @rt_new(i64 noundef %0, i64 noundef %1) local_unnamed_addr #
 
 6:                                                ; preds = %2
   %7 = tail call fastcc ptr @new_large(i64 noundef %3, i1 noundef zeroext %4)
-  br label %47
+  br label %46
 
 8:                                                ; preds = %2
   %9 = and i64 %0, 2305843009213693951
@@ -2007,7 +2007,7 @@ define internal ptr @rt_new(i64 noundef %0, i64 noundef %1) local_unnamed_addr #
 
 20:                                               ; preds = %8
   %21 = tail call fastcc ptr @next_cell(i64 noundef %12, i1 noundef zeroext %4)
-  br label %47
+  br label %46
 
 22:                                               ; preds = %8
   %23 = getelementptr inbounds nuw i16, ptr @class_sizes, i64 %12
@@ -2015,52 +2015,51 @@ define internal ptr @rt_new(i64 noundef %0, i64 noundef %1) local_unnamed_addr #
   %25 = zext i16 %24 to i64
   %26 = getelementptr inbounds nuw i8, ptr %16, i64 %25
   store ptr %26, ptr %15, align 8, !tbaa !58
-  br i1 %4, label %27, label %47
+  br i1 %4, label %27, label %46
 
 27:                                               ; preds = %22
   %28 = add i8 %11, -7
-  %29 = icmp ult i8 %28, 30
-  br i1 %29, label %30, label %39
+  %29 = icmp ult i8 %28, 25
+  br i1 %29, label %30, label %38
 
 30:                                               ; preds = %27
-  %31 = add nsw i8 %11, -16
-  %32 = icmp ult i8 %31, 21
-  br i1 %32, label %33, label %34
+  %31 = icmp samesign ult i8 %11, 16
+  br i1 %31, label %33, label %32
+
+32:                                               ; preds = %30
+  tail call void @llvm.memset.p0.i64(ptr align 1 %16, i8 0, i64 range(i64 0, 65536) %25, i1 false)
+  br label %46
 
 33:                                               ; preds = %30
-  tail call void @llvm.memset.p0.i64(ptr align 1 %16, i8 0, i64 range(i64 0, 65536) %25, i1 false)
-  br label %47
+  %34 = add nsw i64 %25, -33
+  %35 = and i64 %34, -32
+  %36 = add nuw nsw i64 %35, 32
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(1) %16, i8 0, i64 %36, i1 false)
+  %37 = getelementptr inbounds i8, ptr %26, i64 -32
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(32) %37, i8 0, i64 32, i1 false)
+  br label %46
 
-34:                                               ; preds = %30
-  %35 = add nsw i64 %25, -33
-  %36 = and i64 %35, -32
-  %37 = add nuw nsw i64 %36, 32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(1) %16, i8 0, i64 %37, i1 false)
-  %38 = getelementptr inbounds i8, ptr %26, i64 -32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(32) %38, i8 0, i64 32, i1 false)
-  br label %47
-
-39:                                               ; preds = %27
+38:                                               ; preds = %27
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %16, i8 0, i64 16, i1 false)
-  %40 = add i8 %11, -3
-  %41 = icmp ult i8 %40, 34
-  br i1 %41, label %42, label %45
+  %39 = add i8 %11, -3
+  %40 = icmp ult i8 %39, 29
+  br i1 %40, label %41, label %44
 
-42:                                               ; preds = %39
-  %43 = getelementptr inbounds nuw i8, ptr %16, i64 16
+41:                                               ; preds = %38
+  %42 = getelementptr inbounds nuw i8, ptr %16, i64 16
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %42, i8 0, i64 16, i1 false)
+  %43 = getelementptr inbounds i8, ptr %26, i64 -32
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %43, i8 0, i64 16, i1 false)
-  %44 = getelementptr inbounds i8, ptr %26, i64 -32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %44, i8 0, i64 16, i1 false)
-  br label %45
+  br label %44
 
-45:                                               ; preds = %42, %39
-  %46 = getelementptr inbounds i8, ptr %26, i64 -16
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %46, i8 0, i64 16, i1 false)
-  br label %47
+44:                                               ; preds = %41, %38
+  %45 = getelementptr inbounds i8, ptr %26, i64 -16
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %45, i8 0, i64 16, i1 false)
+  br label %46
 
-47:                                               ; preds = %45, %34, %33, %6, %20, %22
-  %48 = phi ptr [ %7, %6 ], [ %21, %20 ], [ %16, %22 ], [ %16, %33 ], [ %16, %34 ], [ %16, %45 ]
-  ret ptr %48
+46:                                               ; preds = %44, %33, %32, %6, %20, %22
+  %47 = phi ptr [ %7, %6 ], [ %21, %20 ], [ %16, %22 ], [ %16, %32 ], [ %16, %33 ], [ %16, %44 ]
+  ret ptr %47
 }
 
 ; Function Attrs: cold noinline noreturn nounwind optsize uwtable
@@ -3143,7 +3142,7 @@ define internal fastcc ptr @rt_alloc(i64 noundef %0, i1 noundef zeroext %1) unna
 
 5:                                                ; preds = %2
   %6 = tail call fastcc ptr @new_large(i64 noundef %3, i1 noundef zeroext %1)
-  br label %47
+  br label %46
 
 7:                                                ; preds = %2
   %8 = add nsw i64 %0, 8
@@ -3162,7 +3161,7 @@ define internal fastcc ptr @rt_alloc(i64 noundef %0, i1 noundef zeroext %1) unna
 
 20:                                               ; preds = %7
   %21 = tail call fastcc ptr @next_cell(i64 noundef %12, i1 noundef zeroext %1)
-  br label %47
+  br label %46
 
 22:                                               ; preds = %7
   %23 = getelementptr inbounds nuw i16, ptr @class_sizes, i64 %12
@@ -3170,52 +3169,51 @@ define internal fastcc ptr @rt_alloc(i64 noundef %0, i1 noundef zeroext %1) unna
   %25 = zext i16 %24 to i64
   %26 = getelementptr inbounds nuw i8, ptr %16, i64 %25
   store ptr %26, ptr %15, align 8, !tbaa !58
-  br i1 %1, label %27, label %47
+  br i1 %1, label %27, label %46
 
 27:                                               ; preds = %22
   %28 = add i8 %11, -7
-  %29 = icmp ult i8 %28, 30
-  br i1 %29, label %30, label %39
+  %29 = icmp ult i8 %28, 25
+  br i1 %29, label %30, label %38
 
 30:                                               ; preds = %27
-  %31 = add nsw i8 %11, -16
-  %32 = icmp ult i8 %31, 21
-  br i1 %32, label %33, label %34
+  %31 = icmp samesign ult i8 %11, 16
+  br i1 %31, label %33, label %32
+
+32:                                               ; preds = %30
+  tail call void @llvm.memset.p0.i64(ptr align 1 %16, i8 0, i64 range(i64 0, 65536) %25, i1 false)
+  br label %46
 
 33:                                               ; preds = %30
-  tail call void @llvm.memset.p0.i64(ptr align 1 %16, i8 0, i64 range(i64 0, 65536) %25, i1 false)
-  br label %47
+  %34 = add nsw i64 %25, -33
+  %35 = and i64 %34, -32
+  %36 = add nuw nsw i64 %35, 32
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(1) %16, i8 0, i64 %36, i1 false)
+  %37 = getelementptr inbounds i8, ptr %26, i64 -32
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(32) %37, i8 0, i64 32, i1 false)
+  br label %46
 
-34:                                               ; preds = %30
-  %35 = add nsw i64 %25, -33
-  %36 = and i64 %35, -32
-  %37 = add nuw nsw i64 %36, 32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(1) %16, i8 0, i64 %37, i1 false)
-  %38 = getelementptr inbounds i8, ptr %26, i64 -32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(32) %38, i8 0, i64 32, i1 false)
-  br label %47
-
-39:                                               ; preds = %27
+38:                                               ; preds = %27
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %16, i8 0, i64 16, i1 false)
-  %40 = add i8 %11, -3
-  %41 = icmp ult i8 %40, 34
-  br i1 %41, label %42, label %45
+  %39 = add i8 %11, -3
+  %40 = icmp ult i8 %39, 29
+  br i1 %40, label %41, label %44
 
-42:                                               ; preds = %39
-  %43 = getelementptr inbounds nuw i8, ptr %16, i64 16
+41:                                               ; preds = %38
+  %42 = getelementptr inbounds nuw i8, ptr %16, i64 16
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %42, i8 0, i64 16, i1 false)
+  %43 = getelementptr inbounds i8, ptr %26, i64 -32
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %43, i8 0, i64 16, i1 false)
-  %44 = getelementptr inbounds i8, ptr %26, i64 -32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %44, i8 0, i64 16, i1 false)
-  br label %45
+  br label %44
 
-45:                                               ; preds = %42, %39
-  %46 = getelementptr inbounds i8, ptr %26, i64 -16
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %46, i8 0, i64 16, i1 false)
-  br label %47
+44:                                               ; preds = %41, %38
+  %45 = getelementptr inbounds i8, ptr %26, i64 -16
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %45, i8 0, i64 16, i1 false)
+  br label %46
 
-47:                                               ; preds = %45, %34, %33, %5, %20, %22
-  %48 = phi ptr [ %6, %5 ], [ %21, %20 ], [ %16, %22 ], [ %16, %33 ], [ %16, %34 ], [ %16, %45 ]
-  ret ptr %48
+46:                                               ; preds = %44, %33, %32, %5, %20, %22
+  %47 = phi ptr [ %6, %5 ], [ %21, %20 ], [ %16, %22 ], [ %16, %32 ], [ %16, %33 ], [ %16, %44 ]
+  ret ptr %47
 }
 
 ; Function Attrs: noinline nounwind uwtable
@@ -7439,6 +7437,20 @@ define internal i64 @rt_plain_length(ptr noundef %0) local_unnamed_addr #24 {
 22:                                               ; preds = %1, %15
   %23 = phi i64 [ %21, %15 ], [ -1, %1 ]
   ret i64 %23
+}
+
+; Function Attrs: nounwind memory(readwrite, inaccessiblemem: none, target_mem0: none, target_mem1: none) uwtable
+define internal i64 @rt_length_or(ptr noundef %0, i64 noundef %1) local_unnamed_addr #24 {
+  %3 = icmp sgt i64 %1, -1
+  br i1 %3, label %6, label %4, !prof !62
+
+4:                                                ; preds = %2
+  %5 = tail call i64 @rt_text_length(ptr noundef %0)
+  br label %6
+
+6:                                                ; preds = %2, %4
+  %7 = phi i64 [ %5, %4 ], [ %1, %2 ]
+  ret i64 %7
 }
 
 ; Function Attrs: nounwind uwtable
@@ -52363,7 +52375,7 @@ define internal fastcc ptr @next_cell(i64 noundef range(i64 0, 256) %0, i1 nound
 
 78:                                               ; preds = %74, %70
   %79 = phi i64 [ %73, %70 ], [ %41, %74 ]
-  %80 = icmp samesign ult i64 %0, 30
+  %80 = icmp samesign ult i64 %0, 27
   br i1 %80, label %81, label %83
 
 81:                                               ; preds = %78
@@ -52446,53 +52458,52 @@ define internal fastcc ptr @next_cell(i64 noundef range(i64 0, 256) %0, i1 nound
 
 129:                                              ; preds = %83, %24
   %130 = phi ptr [ %17, %24 ], [ %92, %83 ]
-  br i1 %1, label %131, label %154
+  br i1 %1, label %131, label %153
 
 131:                                              ; preds = %129
   %132 = add nsw i64 %0, -7
-  %133 = icmp ult i64 %132, 30
-  br i1 %133, label %134, label %144
+  %133 = icmp ult i64 %132, 25
+  br i1 %133, label %134, label %143
 
 134:                                              ; preds = %131
-  %135 = add nsw i64 %0, -16
-  %136 = icmp ult i64 %135, 21
-  br i1 %136, label %137, label %138
+  %135 = icmp samesign ult i64 %0, 16
+  br i1 %135, label %137, label %136
+
+136:                                              ; preds = %134
+  tail call void @llvm.memset.p0.i64(ptr align 1 %130, i8 0, i64 range(i64 0, 65536) %12, i1 false)
+  br label %153
 
 137:                                              ; preds = %134
-  tail call void @llvm.memset.p0.i64(ptr align 1 %130, i8 0, i64 range(i64 0, 65536) %12, i1 false)
-  br label %154
+  %138 = add nsw i64 %12, -33
+  %139 = and i64 %138, -32
+  %140 = add nuw nsw i64 %139, 32
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(1) %130, i8 0, i64 %140, i1 false)
+  %141 = getelementptr inbounds nuw i8, ptr %130, i64 %12
+  %142 = getelementptr inbounds i8, ptr %141, i64 -32
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(32) %142, i8 0, i64 32, i1 false)
+  br label %153
 
-138:                                              ; preds = %134
-  %139 = add nsw i64 %12, -33
-  %140 = and i64 %139, -32
-  %141 = add nuw nsw i64 %140, 32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(1) %130, i8 0, i64 %141, i1 false)
-  %142 = getelementptr inbounds nuw i8, ptr %130, i64 %12
-  %143 = getelementptr inbounds i8, ptr %142, i64 -32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(32) %143, i8 0, i64 32, i1 false)
-  br label %154
-
-144:                                              ; preds = %131
+143:                                              ; preds = %131
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %130, i8 0, i64 16, i1 false)
-  %145 = add nsw i64 %0, -3
-  %146 = icmp ult i64 %145, 34
-  br i1 %146, label %147, label %151
+  %144 = add nsw i64 %0, -3
+  %145 = icmp ult i64 %144, 29
+  br i1 %145, label %146, label %150
 
-147:                                              ; preds = %144
-  %148 = getelementptr inbounds nuw i8, ptr %130, i64 16
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %148, i8 0, i64 16, i1 false)
-  %149 = getelementptr inbounds nuw i8, ptr %130, i64 %12
-  %150 = getelementptr inbounds i8, ptr %149, i64 -32
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %150, i8 0, i64 16, i1 false)
-  br label %151
+146:                                              ; preds = %143
+  %147 = getelementptr inbounds nuw i8, ptr %130, i64 16
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %147, i8 0, i64 16, i1 false)
+  %148 = getelementptr inbounds nuw i8, ptr %130, i64 %12
+  %149 = getelementptr inbounds i8, ptr %148, i64 -32
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %149, i8 0, i64 16, i1 false)
+  br label %150
 
-151:                                              ; preds = %147, %144
-  %152 = getelementptr inbounds nuw i8, ptr %130, i64 %12
-  %153 = getelementptr inbounds i8, ptr %152, i64 -16
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %153, i8 0, i64 16, i1 false)
-  br label %154
+150:                                              ; preds = %146, %143
+  %151 = getelementptr inbounds nuw i8, ptr %130, i64 %12
+  %152 = getelementptr inbounds i8, ptr %151, i64 -16
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 1 dereferenceable(16) %152, i8 0, i64 16, i1 false)
+  br label %153
 
-154:                                              ; preds = %151, %138, %137, %129
+153:                                              ; preds = %150, %137, %136, %129
   ret ptr %130
 }
 
@@ -52724,7 +52735,7 @@ define internal fastcc void @collect_from(ptr noundef %0) unnamed_addr #0 {
 
 136:                                              ; preds = %131, %99
   store i64 0, ptr @left_end, align 8, !tbaa !29
-  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 16 dereferenceable(2960) @runs, i8 0, i64 2960, i1 false)
+  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 16 dereferenceable(2560) @runs, i8 0, i64 2560, i1 false)
   tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 16 dereferenceable(512) @known, i8 0, i64 512, i1 false)
   %137 = load i64, ptr @top, align 8, !tbaa !29
   %138 = icmp eq i64 %137, 0
@@ -60486,7 +60497,7 @@ attributes #93 = { allocsize(0) }
 !63 = !{!64}
 !64 = distinct !{!64, !65, !"start_of: argument 0"}
 !65 = distinct !{!65, !"start_of"}
-!66 = !{i64 34525}
+!66 = !{i64 34494}
 !67 = !{!68}
 !68 = distinct !{!68, !69, !"start_of: argument 0"}
 !69 = distinct !{!69, !"start_of"}
@@ -60593,7 +60604,7 @@ attributes #93 = { allocsize(0) }
 !170 = distinct !{!170, !26, !98, !97}
 !171 = !{!71, !10, i64 20}
 !172 = !{!50, !50, i64 0}
-!173 = !{i64 67155}
+!173 = !{i64 67124}
 !174 = !{!175}
 !175 = distinct !{!175, !176, !"about: argument 0"}
 !176 = distinct !{!176, !"about"}

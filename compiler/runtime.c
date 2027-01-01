@@ -296,7 +296,7 @@ typedef struct Run {
 /* The sizes from 1088 to 8256 are an odd number of cache lines of 64 bytes. That keeps neighbouring lists out of the same
    few places of the processor's cache. */
 static const uint16_t class_sizes[] = {16,  24,  32,  40,  48,  56,  64,  72,  80,   96,   112,  128,  144,  168,  200, 240,
-                                       272, 336, 400, 528, 656, 784, 936, 1088, 1344, 1600, 1856, 2112, 2624, 3264, 4160, 4928, 6464, 8256, 10920, 13104, SMALL};
+                                       272, 336, 400, 528, 656, 784, 936, 1088, 1600, 2112, 3264, 4160, 6464, 8256, 10920, SMALL};
 #define CLASSES (sizeof class_sizes / sizeof *class_sizes)
 
 static Run runs[CLASSES][2];
@@ -1677,6 +1677,11 @@ int64_t rt_plain_length(Text text) {
     if (!text) return -1;
     Known all = about(text);
     return all.plain ? all.length : -1;
+}
+
+/* The length of a text, which is known if it is not below 0 */
+int64_t rt_length_or(Text text, int64_t known_length) {
+    return __builtin_expect(known_length >= 0, true) ? known_length : rt_text_length(text);
 }
 
 Text rt_plain_letter(Text text, int64_t i, int64_t length, int line) {
