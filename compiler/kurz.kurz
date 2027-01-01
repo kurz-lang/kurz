@@ -270,6 +270,7 @@ other_habits(file: SourceFile, wrong, message) =
         codes[number] = code.before("#")
         for name in code.find_all("^ *(\w+)\(.*\).* =(?: |$)"): own.add(name)
         for name in code.find_all("\w+ :?[:=]"): own.add(name.before(" "))
+        for name in code.find_all("^ +([A-Z]\w*)(?:\(.*\))?$"): own.add(name)             # a kind of a model
     found := {}
     for number, code in codes:
         if found.length == 8: break
@@ -579,6 +580,40 @@ starts_use(tokens: [Token], chars: [text], after) =
         i += 1
     word != "" and word not in ["in", "is", "and", "or", "not", "if"]
 
+# The place of the quote that ends a text on this line, or -1
+closing_quote(chars: [text], start) =
+    i := start
+    while i < chars.length and chars[i] != "\n":
+        if chars[i] == "\"": return i
+        i += if chars[i] == "\\": 2 else: 1
+    -1
+
+# Whether the bracket here, before a quote, is the last letter of a text, as in if c == "{": and not the start of a value,
+# as in "{"=" * 20}". That has something after the inner text which can follow a text, and ends on the same line.
+ends_with_bracket(chars: [text], start) =
+    i := closing_quote(chars, start + 2) + 1
+    if i == 0: return true
+    next := i
+    while char_at(chars, next) == " ": next += 1
+    c := char_at(chars, next)
+    if c == "}" and next == i:
+        # ["{", "}"] has program text between the brackets, and "{"a"}" has only a text as its value
+        between := chars[start + 2..<i - 1].join("").trim()
+        if char_at(chars, next + 1) != "\"" or between == "": return false
+        return not is_letter(between[0]) and not is_digit(between[0]) or between.split()[0] in ["or", "and", "in", "not", "if", "else"]
+    if c in ["", "\n", "\"", "(", ")", "]", "\{", "}", ",", "#"] or is_digit(c) or is_letter(c) and next == i: return true
+    if c == "[" and char_at(chars, next + 1) == "\"": return true
+    depth := 1
+    while i < chars.length and chars[i] != "\n":
+        if chars[i] == "\"":
+            i = closing_quote(chars, i + 1)
+            if i < 0: return true
+        else if chars[i] == "\{": depth += 1
+        else if chars[i] == "}": depth -= 1
+        if depth == 0: return false
+        i += 1
+    true
+
 # The position after the closing quote. Quotes inside a { } belong to the inner expression.
 after_text(chars: [text], start, line, inside = false) =
     has_value := inside
@@ -588,6 +623,7 @@ after_text(chars: [text], start, line, inside = false) =
         c := chars[i]
         if c == "\\" and depth == 0: i += 1
         else if c == "\{":
+            if depth == 0 and char_at(chars, i + 1) == "\"" and ends_with_bracket(chars, i): return i + 2
             depth += 1
             has_value = true
         else if c == "}" and depth > 0: depth -= 1
@@ -2143,6 +2179,9 @@ model Parser:
                 else if not (chars[j + 1] in ESCAPES): mistake(line, "unknown escape \"\\{chars[j + 1]}\" in text{if is_letter(chars[j + 1]): "" else: "; write {chars[j + 1]} without the \\"}")
                 else: plain.add(ESCAPES[chars[j + 1]])
                 j += 2
+            else if j == chars.length - 1:
+                plain.add(chars[j])
+                j += 1
             else if chars[j] == "\{":
                 start := j + 1
                 depth := 1
@@ -2163,7 +2202,7 @@ model Parser:
                 parser.is_open = is_open
                 parts.add(Node("show", line, style, [parser.expression()]))
                 if parser.is_short: is_short = true
-                if not parser.at_kind("end"): mistake(line, "did not expect {parser.describe()} inside \{...}{if parser.at(":") and parser.tokens[0].kind == "text": "; for a plain bracket, as in JSON, write \\\{ instead" else: ""}")
+                if not parser.at_kind("end"): mistake(line, "did not expect {parser.describe()} inside \{...}; for a plain bracket, as in JSON or code, write \\\{ instead")
             else:
                 plain.add(chars[j])
                 j += 1
@@ -6960,6 +6999,9 @@ model Compiler:
         with_position := number_of in closures and closures[number_of].key != "" and closures[number_of].inputs == 2
         if with_position and source.kind == "range": mistake(at, "a range gives one number at a time")
         type := item_type(owner.type)
+        # pairs.map((x, y) => ...) takes each pair apart, as for (x, y) in pairs: does
+        is_apart := is_tuple(type) and not is_map(owner.type) and number_of in closures and closures[number_of].key != "" and closures[number_of].inputs == TUPLES[type].length
+        if is_apart: with_position = false
         # ages.map((name, age) => ...) goes through the map as a loop does, and ages.map(age => ...) through its values
         if is_map(owner.type) and not with_position: owner = call("[{type}]", "rt_map_values", [owner, whole(list_kind(type))])
         if name == "sort" and arguments.length == 0 and type != UNKNOWN and not is_clock(type):
@@ -6987,7 +7029,7 @@ model Compiler:
             value = if is_join: (if pieces.length == 1: pieces[0] else: Value("text")) else: expression(arguments[0], UNKNOWN)
             needs_value(value, at)
         else if arguments.length == 1:
-            value = call_held(held, if with_position: loop.values else: [item], [], at)
+            value = call_held(held, if with_position: loop.values else: if is_apart: (0..<TUPLES[type].length).map(j => tuple_part(item, j)) else: [item], [], at)
             needs_value(value, at)
         if name in ["where", "any", "all"]:
             if not (value.type in ["bool", UNKNOWN]):
@@ -7409,6 +7451,7 @@ model Compiler:
                 if values[1].type in [UNKNOWN, NEVER]: return unknown()
                 return call_version(version(method, word, values), values, at)
             if first.type == "Time" and operator in ["+", "-"]: mistake(at, "a Time has no {operator}: write early.seconds_until(late) for the seconds between two times, and t.add_days(3) or t.add_minutes(-5) for another time")
+            if is_tuple(first.type): mistake(at, "\"{operator}\" needs a number, not {a(first.type)}; its values are p[0], p[1] and so on")
             if word != "": mistake(at, "\"{operator}\" needs a function called \"{word}\" in {first.type}")
         if operator == "+" and first.type == "text" and other.type == "text": return call("text", "rt_join", [first, other])
         # A function that calls itself, as in binary(n // 2) + text(n % 2), has no type yet the first time
@@ -8837,7 +8880,8 @@ code_only(source) =
     in_comment := false
     depth := 0                                      # of { } inside text
     escaped := false
-    for letter in source.characters():
+    letters := source.characters()
+    for i, letter in letters:
         if in_comment:
             if letter == "\n":
                 in_comment = false
@@ -8847,13 +8891,15 @@ code_only(source) =
             if escaped: escaped = false
             else if letter == "\\": escaped = true
             else if letter == "\"": in_text = false
-            else if letter == "\{": depth = 1
+            else if letter == "\{" and not (char_at(letters, i + 1) == "\"" and ends_with_bracket(letters, i)): depth = 1
             kept.add(if letter == "\n": letter else: " ")
             continue
         if in_text:
-            if letter == "\{": depth += 1
+            if escaped: escaped = false                 # in a text inside a value
+            else if letter == "\\": escaped = true
+            else if letter == "\{": depth += 1
             else if letter == "}": depth -= 1
-            kept.add(if letter == "\"": " " else: letter)
+            kept.add(if letter == "\"" or letter == "#": " " else: letter)             # this text can come here again
             continue
         if letter == "\"": in_text = true
         else if letter == "#": in_comment = true

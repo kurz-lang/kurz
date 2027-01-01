@@ -350,3 +350,8 @@ places_of_a_list
 rest_of_a_list
 table_types_from_values
 time_minus_time
+bracket_not_closed
+only_a_bracket
+pair_minus_pair
+pairs_taken_apart
+standard_after_sign

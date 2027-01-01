@@ -1,0 +1,22 @@
+# "{" alone is the bracket itself, and "{"=" * 3}" is still a value in a text
+c := "{"
+if c == "{": print("open")
+if c == "{" or c == "}": print("one of two")
+if c == "}" or c == "{" or c == "[": print("one of three")
+print(["{", "[", "("].find("["), ["{", "}"], {"(" = ")", "{" = "}", "[" = "]"})
+print("\{b}".replace("{", "").replace("}", ""))
+print("\{b}".replace("{", "[").replace("}", "]"), "{", "x" + "{" + "y", "{".length)
+print("{"=" * 3}", "{"ab".upper()}", "{"name":>6}|", "{"abc"[1]}", "{"a" + "b"}", "{"ab".length}")
+depth := 0
+for letter in "a\{b\{c}}".characters():
+    match letter:
+        "{": depth++
+        "}": depth--
+        else: print(letter, depth)
+print("{c.has("{")} {["{"].length}", "}")
+print("{""}{""}|{"a"}{""}{"b"}", "{"a, b"}")
+print("{" + c + "}", "{" in "a\{", c == "{" and "}" != "{")
+line := "if x {"
+line += " {"
+print(line, "a: {" + "b" + "}", ["f() {", "}"], line.ends_with("{"), "{c} {")
+print("{line.length} {"-" * 3}", "total {"ab"}")

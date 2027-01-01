@@ -349,7 +349,7 @@ Zoë Jones true</pre>
 <tr><td><code>.bytes()</code></td><td>A list of the numbers the text is stored as (UTF-8)</td></tr>
 </table></div>
 
-<p>Patterns are the regular expressions of other languages: <code>\d</code> is a digit, <code>\w</code> a letter, digit or <code>_</code>, <code>\s</code> a space, <code>+</code> one or more, <code>*</code> any number, <code>?</code> perhaps one and <code>|</code> or. A brace is written <code>\{</code>, as in every text. Looking ahead with <code>(?=</code> and going back to a group with <code>\1</code> are not there.</p>
+<p>Patterns are the regular expressions of other languages: <code>\d</code> is a digit, <code>\w</code> a letter, digit or <code>_</code>, <code>\s</code> a space, <code>+</code> one or more, <code>*</code> any number, <code>?</code> perhaps one and <code>|</code> or. A count follows in brackets: <code>\d{4}</code> is four digits and <code>\w{2,}</code> at least two letters; any other brace is written <code>\{</code>, as in every text. Looking ahead with <code>(?=</code> and going back to a group with <code>\1</code> are not there.</p>
 <pre class="run">line := "tea=4 milk=12"
 print(line.find_all("\d+"), line.match("(\w+)=(\d+)"))
 for [name, count] in line.find_all("(\w+)=(\d+)"): print(name, int(count) * 2)
@@ -480,7 +480,7 @@ print(numbers.where(it &gt; 4), numbers.map(it * it))</pre>
 <tr><td><code>.find(item)</code></td><td>The position of the first match, or -1</td></tr>
 <tr><td><code>.sort()</code> <code>.reverse()</code> <code>.copy()</code></td><td>Gives a new list and leaves the old one as it was</td></tr>
 <tr><td><code>.join(", ")</code></td><td>Joins the items into one text</td></tr>
-<tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result. With two names you also get the position: <code>items.map((i, x) =&gt; i * x)</code>. The other functions below that take a function can do this too</td></tr>
+<tr><td><code>.map(x =&gt; ...)</code></td><td>A new list with each result. With two names you also get the position: <code>items.map((i, x) =&gt; i * x)</code>, and a list of pairs takes each pair apart: <code>zip(xs, ys).map((x, y) =&gt; x * y)</code>. The other functions below that take a function can do this too</td></tr>
 <tr><td><code>.where(x =&gt; ...)</code></td><td>A new list with the items that pass a test. As in <code>if</code>, empty text and empty lists do not pass: <code>lines.where(it.trim())</code></td></tr>
 <tr><td><code>.any(x =&gt; ...)</code> <code>.all(x =&gt; ...)</code></td><td>Whether any or all items pass a test</td></tr>
 <tr><td><code>.sum()</code> <code>.sum(x =&gt; ...)</code></td><td>Adds up the items or the results</td></tr>

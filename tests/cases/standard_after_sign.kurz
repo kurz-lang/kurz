@@ -1,0 +1,8 @@
+# Standard functions after a "#" or a bracket in a text, in a program that also uses another part of the library
+xs := [1.5, 2.5]
+print(zip(xs, xs).length, sqrt(4))
+for v in xs: print("{"#" * round(v * 2)}")
+c := "{"
+if c == "{": print({"a" = ceil(1.5)})
+print(floor(2.5), "}", abs(-2))                 # " a quote here
+print("{"{"}{abs(-3)}", today().year > 2000)

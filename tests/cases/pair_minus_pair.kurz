@@ -1,0 +1,2 @@
+points := [(1, 2), (3, 4)]
+print(points[0] - points[1])

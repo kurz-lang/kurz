@@ -1,0 +1,11 @@
+# zip(xs, ys).map((x, y) => ...) takes each pair apart, as for (x, y) in zip(xs, ys): does
+xs := [1.5, 3.0, 4.5]
+ys := [2, 5, 7]
+print(zip(xs, ys).sum((x, y) => x * y), zip(xs, ys).map((x, y) => "{x}:{y}").join(" "))
+triples := [(1, "a", true), (2, "b", false), (1, "c", true)]
+print(triples.where((n, word, good) => good and n == 1).map((n, word, good) => word))
+print(triples.any((n, _, good) => n > 1 and good), triples.sort((n, word, good) => -n)[0], triples.count((n, w, g) => g))
+print(zip(ys, ys).min((a, b) => -a), zip(ys, ys).group((a, b) => a % 5))
+print([5, 6].map((i, x) => i * x), {"a" = (1, 2)}.map((name, pair) => "{name}{pair[1]}"))
+words := ["x", "yy"]
+print(words.map((i, word) => (word, i)).map((word, i) => word * (i + 1)))

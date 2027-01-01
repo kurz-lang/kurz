@@ -133,7 +133,7 @@ if PART == PARTS:
     write("cache/self/llvm.c", read("compiler/llvm.c"))
     write("cache/self/link.c", read("compiler/link.c"))
     make_folder("cache/self/lib")                        # the compiler uses the standard library, which is beside it
-    for file in ["time.kurz", "math.kurz", "web.kurz", "tables.kurz"]: write("cache/self/lib/{file}", read("lib/{file}"))
+    for file in list_files("lib"): write("cache/self/lib/{file}", read("lib/{file}"))
     run_program([COMPILER, "build", "cache/self/kurz.kurz"])
     run_with_files([if COMPILER == "./kurz.exe": "cache/self/kurz.exe" else: "cache/self/kurz", "llvm", "compiler/kurz.kurz"], "", OUTPUT)
     expect("the compiler compiling itself", if read(OUTPUT) == first and first.length > 100000: "same" else: "different", "same")
