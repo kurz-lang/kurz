@@ -1,0 +1,9 @@
+# The width of a format can be worked out: {x:<{width}}
+names := ["Al", "Barbara"]
+wide := names.map(.length).max()
+for i, name in names: print("|{name:<{wide}}|{name:>{wide + 2}}|{i * 2.5:>{wide}.2f}|{name:^{[3, 9][i]}}|")
+print("{7:0{wide}} {-7:0{4}} {1234567:>{12},} {5:>+{4}} {255:>{6}x} {"é":>{3}}| {"long":<{0 - 5}}|")
+m := {a = 9}
+print("{m["a"]:>{m.a}}|{m}|{if wide > 3: {b = 1} else: m}")
+line(cells, widths: [int]) = cells.map((i, c) => "{c:<{widths[i]}}").join("|")
+print(line(["a", "b"], [3, 4]) + "|")

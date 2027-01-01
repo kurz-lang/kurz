@@ -1,0 +1,3 @@
+get_one_input.kurz, line 2: get needs 2 inputs: the second is what it gives if the key is missing, as in ages.get(name, 0); without one, write if key in map, and then map[key]
+    print(m.get("a"))
+exit 1

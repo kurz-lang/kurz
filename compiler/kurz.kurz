@@ -89,6 +89,7 @@ FUNCTIONS := {
     "random_seed" = Standard(["int"], "Nothing", "rt_random_seed"),
     "read" = Standard(["text"], "text", "rt_read", true),
     "read_csv" = Standard(["text"], "[\{text: text}]", "rt_read_csv", true),
+    "from_csv" = Standard(["text"], "[\{text: text}]", "rt_from_csv", true),
     "write" = Standard(["text", "text"], "Nothing", "rt_write", true),
     "append" = Standard(["text", "text"], "Nothing", "rt_append", true),
     "read_bytes" = Standard(["text"], "[int]", "rt_read_bytes", true),
@@ -361,7 +362,11 @@ FUNCTION_HINTS := {
     delete_folder = "write delete_file(path), which also deletes an empty folder"
     remove_folder = "write delete_file(path), which also deletes an empty folder"
     create_folder = "write make_folder(path)"
+    clamp = "write min(max(x, low), high)"
     read_json = "write from_json(read(path), Settings)"
+    parse_csv = "write from_csv(text), which gives a list of maps: row.name"
+    to_csv = "write rows.map(it.join(\",\")).join(\"\\n\")"
+    heap = "a list is enough: items := [], items.heap_push(x), and items.heap_pop() gives the smallest"
     write_json = "write write(path, to_json(value))"
     clock = "write now()"
     readline = "write ask(\"\")"
@@ -398,6 +403,9 @@ PACKAGE_NAMES := {
 package_hint(name) = if name in PACKAGE_NAMES: "; the package for this is called {PACKAGE_NAMES[name]}, get it with: kurz install {PACKAGE_NAMES[name]}" else: ""
 
 METHOD_HINTS := {
+    minutes_until = "write early.seconds_until(late) / 60"
+    hours_until = "write early.seconds_until(late) / 3600"
+    to_set = "write .unique(), or seen := \{} and seen.add(x)"
     trim_end = "write .trim(), or .replace_all(\" +$\", \"\") for the end only"
     trimEnd = "write .trim(), or .replace_all(\" +$\", \"\") for the end only"
     trim_start = "write .trim(), or .replace_all(\"^ +\", \"\") for the start only"
@@ -450,16 +458,16 @@ METHOD_HINTS := {
     parse = "write int(x) or float(x)"
     ord = "write .code()"
     repeat = "write s * 3"
-    ljust = "write \"\{x:<9}\""
-    rjust = "write \"\{x:>9}\""
+    ljust = "write \"\{x:<9}\", or \"\{x:<\{width}}\""
+    rjust = "write \"\{x:>9}\", or \"\{x:>\{width}}\""
     center = "write \"\{x:^9}\""
     zfill = "write \"\{x:05}\""
     pad_left = "write \"\{x:>9}\""
     pad_right = "write \"\{x:<9}\""
-    pad_start = "write \"\{x:>9}\""
-    pad_end = "write \"\{x:<9}\""
-    padStart = "write \"\{x:>9}\""
-    padEnd = "write \"\{x:<9}\""
+    pad_start = "write \"\{x:>9}\", or \"\{x:>\{width}}\""
+    pad_end = "write \"\{x:<9}\", or \"\{x:<\{width}}\""
+    padStart = "write \"\{x:>9}\", or \"\{x:>\{width}}\""
+    padEnd = "write \"\{x:<9}\", or \"\{x:<\{width}}\""
     lstrip = "write .trim()"
     rstrip = "write .trim()"
     chars = "write .characters()"
@@ -515,6 +523,7 @@ METHOD_HINTS := {
 }
 
 CHARACTER_HINTS := {
+    "~" = "to turn bits around, write x ^ 0xFF for the lowest 8, or x ^ -1 for all"
     "'" = "text uses double quotes: \"hi\""
     "&" = "write and"
     "|" = "write or"
@@ -1534,6 +1543,7 @@ model Parser:
             name := read_name("an input name")
             if inputs.any(x => x.name == name): mistake(line, "two inputs are called \"{name}\"")
             type := if accept(":"): read_type() else: ""
+            if at("=>"): mistake(line, "an input that takes a function needs no type: write only {name}")
             default: [Node] = []
             if accept("="):
                 default.add(expression())
@@ -2251,14 +2261,24 @@ model Parser:
                         j += 1
                 if depth > 0: mistake(line, "this text has a \{ without a }; write \\\{ for a plain bracket")
                 inner := chars[start..<j - 1].join("")
+                width := width_in(inner)
+                if width: inner = "{width[0]}1{width[2]}"
                 style := number_format(inner)
+                if width and style == "": mistake(line, "the format after \"\{...}\" is wrong; write \{x:<\{width}} or \{x:>\{width}.2f}")
                 if style != "": inner = inner[0..<inner.length - style.length - 1]
                 if plain.length > 0: parts.add(Node("plain", line, plain.join("")))
                 plain = []
                 parser := Parser(tokenize(inner, line, true))
                 parser.is_open = is_open
-                parts.add(Node("show", line, style, [parser.expression()]))
+                shown := Node("show", line, style, [parser.expression()])
+                if width:
+                    reader := Parser(tokenize(width[1], line, true))
+                    shown.parts.add(reader.expression())
+                    if not reader.at_kind("end"): mistake(line, "did not expect {reader.describe()} in the width of a format")
+                parts.add(shown)
                 if parser.is_short: is_short = true
+                wrong := if parser.at(":"): inner.split(":")[-1] else: ""
+                if wrong.matches("[-+<>^,.0-9]*[dsgeGEn]"): mistake(line, "there is no format \"{wrong}\": write \{x}, \{x:>8}, \{x:05}, \{x:,} or \{x:.2f}; for a plain bracket, as in JSON or code, write \\\{ instead")
                 if not parser.at_kind("end"): mistake(line, "did not expect {parser.describe()} inside \{...}; for a plain bracket, as in JSON or code, write \\\{ instead")
             else:
                 plain.add(chars[j])
@@ -2291,6 +2311,13 @@ number_format(text) =
     is_whole := value.ends_with(")") or value.ends_with("]")      # as in {(if ok: 1 else: 2):05}
     if parts[0] == "" and decimals == "" and not is_whole and [" if ", " else", " try", " catch"].any(value.has(it)): return ""
     style
+
+# A width that is worked out: ["x:>", "width", ".2f"] for x:>{width}.2f, or []
+width_in(inner): [text] =
+    if not inner.has("\{"): return []
+    found := inner.match("^(.*:[<>^]?[+]?0?)[\{]([^\"]+)[}]([,.0-9f%xb]*)$")
+    if found.length == 0 or found[0].ends_with(":"): return []
+    found
 
 # "<", "12", ".2f" for "<12.2f", and ">", "8", "+.1f" for ">+8.1f"
 format_parts(style) =
@@ -7022,6 +7049,7 @@ model Compiler:
         type := item_type(owner.type)
         wanted := MAP_METHODS[name]
         if name == "sort" and arguments: mistake(at, "a map is sorted by its keys, with .sort(), or by its values, the largest first, with .top(10); for another order write for key in ages.keys().sort(-ages[it], it):")
+        if name == "get" and arguments.length == 1: mistake(at, "get needs 2 inputs: the second is what it gives if the key is missing, as in ages.get(name, 0); without one, write if key in map, and then map[key]")
         if arguments.length != wanted and name != "top": mistake(at, "{name} needs {wanted} input{plural(wanted)}, but got {arguments.length}")
         if name == "keys": return call("[{key_type(owner.type)}]", "rt_map_keys", [owner])
         if name == "values": return call("[{type}]", "rt_map_values", [owner, whole(list_kind(type))])
@@ -7038,6 +7066,7 @@ model Compiler:
         other := if arguments[1].kind == "list" and arguments[1].flag and is_list(type): call(type, "rt_no_items", [whole(list_kind(type))]) else: expression(arguments[1], type)
         joined := join_types(type, other.type)
         if joined == "" or type != UNKNOWN and joined != type:
+            if other.type == "nothing": mistake(at, "get cannot give nothing here; test first: if key in map, and then take map[key]")
             mistake(at, "this map holds {a(type)}, so the other value cannot be {a(other.type)}")
         from_item(call("int", "rt_map_get_or", [owner, key, to_item(convert(other, joined))]), joined)
 
@@ -7246,7 +7275,9 @@ model Compiler:
             if parts[2].has(","): mistake(node.line, "zeros in front and , between thousands do not go together in :{node.name}")
             if parts[0] in ["<", "^"]: mistake(node.line, "zeros go in front of a number; leave out the {parts[0]} in :{node.name}")
             side = "0"
-        call("text", "rt_pad", [shown, whole(int(parts[1])), whole(["<", ">", "^", "0"].find(side))])
+        width := if node.parts.length > 1: expression(node.parts[1], UNKNOWN) else: whole(int(parts[1]))
+        if width.type not in ["int", UNKNOWN, NEVER]: mistake(node.line, "the width of a format must be a whole number, but this is {a(width.type)}")
+        call("text", "rt_pad", [shown, width, whole(["<", ">", "^", "0"].find(side))])
 
     # A type as the support code reads it, with @ before the names of models: [@Person]
     shown_type(given) =
@@ -8385,7 +8416,7 @@ STANDARD_PARTS := [
     StandardPart("json", "JSON, with to_json(value) and from_json(text, Type)", "javascript"),
     StandardPart("tables", "a database in a file, with table(\"app.db\", Model)", "database db sqlite sqlite3 sql store save"),
     StandardPart("web", "web servers and asking other servers, with serve(port, routes), fetch(url) and send(...)", "http https server requests flask fastapi urllib api"),
-    StandardPart("files", "files and other programs, with read, write, read_csv, read_bytes, write_bytes, run_program and arguments()", "file os io csv subprocess folder bytes binary"),
+    StandardPart("files", "files and other programs, with read, write, read_csv, from_csv, read_bytes, write_bytes, run_program and arguments()", "file os io csv subprocess folder bytes binary"),
     StandardPart("tests", "tests, written as test \"name\": and run with kurz test", "test unittest pytest check"),
     StandardPart("math", "maths, with sqrt, power, abs, round, floor, ceil, sin, cos, tan, atan2, log, exp and PI", "maths mathematics sqrt numpy"),
     StandardPart("screen", "programs that fill the terminal, with screen and read_key, and .rows, .box, .list and .table for its parts", "tui terminal curses ncurses ratatui textual rich blessed console"),

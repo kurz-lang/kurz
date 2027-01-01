@@ -5096,9 +5096,8 @@ static Text csv_cell(Text *text) {
     return cell;
 }
 
-/* A CSV file as a list of maps. The first line holds the names of the columns. */
-List *rt_read_csv(Text path, int line) {
-    Text text = rt_read(path, line);
+/* Rows of CSV as a list of maps. The first line holds the names of the columns. what: for messages. */
+static List *csv_rows(Text text, Text what, int line) {
     List *rows = rt_list(0, true), *names = NULL;
     while (*text) {
         List *cells = rt_list(0, true);
@@ -5114,7 +5113,7 @@ List *rt_read_csv(Text path, int line) {
             continue;
         }
         if (cells->length > names->length) {
-            rt_fail(rt_join(path, " has a row with more values than there are columns"), line);
+            rt_fail(rt_join(what, " has a row with more values than there are columns"), line);
         }
         Map *row = rt_map(true, true);
         for (int64_t i = 0; i < names->length; i++) {
@@ -5123,6 +5122,15 @@ List *rt_read_csv(Text path, int line) {
         rt_list_add(rows, (int64_t)row);
     }
     return rows;
+}
+
+List *rt_read_csv(Text path, int line) {
+    return csv_rows(rt_read(path, line), path, line);
+}
+
+List *rt_from_csv(Text text, int line) {
+    if (!strncmp(text, "\xEF\xBB\xBF", 3)) text += 3; /* some programs write this in front of a text */
+    return csv_rows(text, "the CSV", line);
 }
 
 static void write_or_fail(Text path, Text text, Text how, int line) {

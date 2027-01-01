@@ -1,0 +1,3 @@
+hint_to_set.kurz, line 1: a list of whole numbers has no function called "to_set"; write .unique(), or seen := {} and seen.add(x)
+    print([1, 1].to_set())
+exit 1

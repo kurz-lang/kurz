@@ -305,7 +305,7 @@ A plain bracket: { and a quote: "</pre>
 <tr><th>Write</th><th>To get</th></tr>
 <tr><td><code>{x:.2f}</code></td><td>A number with 2 decimal places (any number of digits works)</td></tr>
 <tr><td><code>{x:+.2f}</code> <code>{n:+}</code> <code>{n:&gt;+5}</code></td><td>Always showing + or -</td></tr>
-<tr><td><code>{name:&lt;10}</code> <code>{x:&gt;5}</code> <code>{x:^7}</code></td><td>At least 10, 5 or 7 characters wide, on the left, right or in the middle, as for a table. Without <code>&lt;</code> or <code>&gt;</code>, numbers go to the right and text to the left. It works with decimals too: <code>{price:&gt;8.2f}</code></td></tr>
+<tr><td><code>{name:&lt;10}</code> <code>{x:&gt;5}</code> <code>{x:^7}</code> <code>{x:&lt;{width}}</code></td><td>At least 10, 5, 7 or <code>width</code> characters wide, on the left, right or in the middle, as for a table. Without <code>&lt;</code> or <code>&gt;</code>, numbers go to the right and text to the left. It works with decimals too: <code>{price:&gt;8.2f}</code></td></tr>
 <tr><td><code>{n:02}</code> <code>{x:06.2f}</code></td><td>A number with zeros in front, at least 2 or 6 characters wide, such as <code>05</code> and <code>003.50</code>; for a clock, <code>{t // 60}:{t % 60:02}</code></td></tr>
 <tr><td><code>{n:,}</code> <code>{x:,.2f}</code></td><td>Commas between thousands: <code>1,234,567</code> and <code>1,234.50</code></td></tr>
 <tr><td><code>{x:.1%}</code></td><td>Percent: <code>0.256</code> becomes <code>25.6%</code></td></tr>
@@ -858,7 +858,7 @@ FAILED  limit stops at the maximum, line 12: limit(500) == 500
 <tr><td><a href="#json">JSON</a></td><td><code>to_json(value)</code> <code>from_json(text, Type)</code></td><td><code>json</code></td></tr>
 <tr><td><a href="#tables">Tables</a></td><td>A database in a file: <code>table("app.db", Model)</code></td><td><code>sqlite3</code></td></tr>
 <tr><td><a href="#web">The web</a></td><td>Servers with <code>serve</code>, and asking other servers with <code>fetch</code> and <code>send</code></td><td><code>http.server</code> <code>urllib</code>, or Flask and Requests</td></tr>
-<tr><td><a href="#files">Files and programs</a></td><td><code>read</code> <code>write</code> <code>read_csv</code> <code>read_bytes</code> <code>write_bytes</code> <code>run_program</code> <code>arguments()</code></td><td><code>os</code> <code>csv</code> <code>subprocess</code> <code>sys.argv</code></td></tr>
+<tr><td><a href="#files">Files and programs</a></td><td><code>read</code> <code>write</code> <code>read_csv</code> <code>from_csv</code> <code>read_bytes</code> <code>write_bytes</code> <code>run_program</code> <code>arguments()</code></td><td><code>os</code> <code>csv</code> <code>subprocess</code> <code>sys.argv</code></td></tr>
 <tr><td><a href="#tests">Tests</a></td><td><code>test "name":</code> and <code>check</code>, run with <code>kurz test</code></td><td><code>unittest</code>, or pytest</td></tr>
 <tr><td><a href="#builtins">Input and random</a></td><td><code>ask</code> <code>ask_number</code> <code>random(1, 6)</code></td><td><code>input</code> <code>random</code></td></tr>
 <tr><td><a href="#c">C code</a></td><td><code>use "tools.c":</code> with the functions you need</td><td><code>ctypes</code></td></tr>
@@ -895,7 +895,7 @@ true false</pre>
 <tr><th>Function</th><th>What it does</th></tr>
 <tr><td><code>read(path)</code></td><td>The text in a file</td></tr>
 <tr><td><code>read(path, other)</code></td><td>The text in a file, or other if there is no such file: <code>read("todo.json", "[]")</code></td></tr>
-<tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it</td></tr>
+<tr><td><code>read_csv(path)</code></td><td>The rows of a CSV file as a list of maps, with the column names from its first line as keys. Every value is text, so write <code>float(row.price)</code> to calculate with it. <code>from_csv(text)</code> does the same with a text, such as an uploaded file</td></tr>
 <tr><td><code>write(path, text)</code></td><td>Creates or replaces a file</td></tr>
 <tr><td><code>append(path, text)</code></td><td>Adds to the end of a file, and creates it if needed</td></tr>
 <tr><td><code>read_bytes(path, start, count)</code></td><td>Only a part of a file, such as <code>read_bytes("game.iso", sector * 2352, 2352)</code>. The rest is not read, so the file can be larger than the memory. Near the end of the file it gives fewer bytes, and after it none</td></tr>

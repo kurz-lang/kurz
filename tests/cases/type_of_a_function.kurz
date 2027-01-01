@@ -1,0 +1,2 @@
+twice(f: (int) => int, x) = f(f(x))
+print(twice(n => n + 1, 5))

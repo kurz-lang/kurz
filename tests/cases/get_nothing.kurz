@@ -1,0 +1,3 @@
+model T(a)
+m := {x = T(1)}
+print(m.get("y", nothing))

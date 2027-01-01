@@ -1,0 +1,3 @@
+hint_clamp.kurz, line 1: there is no function called "clamp"; write min(max(x, low), high)
+    print(clamp(5, 1, 3))
+exit 1

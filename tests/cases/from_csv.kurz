@@ -1,0 +1,9 @@
+# from_csv reads rows out of a text, as read_csv does from a file
+rows := from_csv("name,price\ntea,2.5\n\"cup, big\",\"4\"\n\nsay \"\"hi,1\nlast")
+for row in rows: print(row)
+print(rows.sum(if it.price: float(it.price) else: 0), from_csv(""), from_csv("a,b"))
+print(from_csv("a,b\r\n1,2\r\n")[0].b.length)
+write("from_csv_test.csv", "a,b\n1,\"x\"\"y\"\n")
+print(read_csv("from_csv_test.csv") == from_csv(read("from_csv_test.csv")), delete_file("from_csv_test.csv"))
+try: from_csv("a\n1,2")
+catch why: print(why)

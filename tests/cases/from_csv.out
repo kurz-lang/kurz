@@ -1,0 +1,8 @@
+{name = "tea", price = "2.5"}
+{name = "cup, big", price = "4"}
+{name = "say ""hi", price = "1"}
+{name = "last", price = ""}
+7.5 [] []
+1
+true true
+the CSV has a row with more values than there are columns

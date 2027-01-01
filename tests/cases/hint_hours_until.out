@@ -1,0 +1,3 @@
+hint_hours_until.kurz, line 1: a Time has no function called "hours_until"; write early.seconds_until(late) / 3600
+    print(today().hours_until(now()))
+exit 1
