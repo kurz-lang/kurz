@@ -1,165 +1,52 @@
-name: Tests
+# Looks for a rare crash on the Mac: runs each command many times and shows where it stopped
+name: Mac crash
 on:
   push:
-  pull_request:
+    branches: [mac-crash]
 permissions:
   contents: read
 jobs:
-  test:
+  look:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+        part: [1, 2]
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Set up
-        if: runner.os != 'Windows'
-        run: ./setup.sh
-      - name: Set up
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: setup.cmd
-      - name: Add Kurz to the PATH
-        if: runner.os != 'Windows'
-        run: |
-          # The setup asks only in a terminal, so this makes one
-          export HOME="$RUNNER_TEMP/home" SHELL=/bin/bash CI=
-          mkdir -p "$HOME"
-          { sleep 3; echo y; sleep 2; } | python3 -c 'import pty; pty.spawn(["./setup.sh"])'
-          cat "$HOME"/.bashrc "$HOME"/.profile 2>/dev/null | grep "$PWD"
-          { sleep 3; echo y; } | python3 -c 'import pty; pty.spawn(["./setup.sh"])' > again.txt
-          if grep "y/n" again.txt; then echo "::error::setup asked again"; exit 1; fi
-          rm again.txt
-          file="$PWD/tests/programs/primes.kurz"
-          cd "$HOME" && for f in .bashrc .profile; do [ ! -f "$f" ] || . "./$f"; done
-          kurz run "$file" | tail -1
-      - name: Run a program without Clang
+      - run: ./setup.sh
+      - name: Repeat
         shell: bash
         run: |
-          kurz=./kurz
-          [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
-          [ ! -e tools/zig ] || { echo "::error::setup downloaded Clang"; exit 1; }
-          $kurz run tests/programs/primes.kurz
-          $kurz test tests/cases/tests.kurz > /dev/null || true
-          [ ! -e tools/zig ] || { echo "::error::running a program downloaded Clang"; exit 1; }
-      - name: Build programs without Clang
-        shell: bash
-        run: |
-          kurz=./kurz
-          [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
-          # Kurz's own linker makes these; if it could not, Kurz would download Clang
-          $kurz build tests/programs/primes.kurz
-          tests/programs/primes | tail -1
-          $kurz build tests/programs/linking.kurz
-          tests/programs/linking > linking.txt
-          diff --strip-trailing-cr linking.txt tests/programs/linking.out
-          $kurz build tests/programs/store/store.kurz
-          for name in read_or json_time long_texts screen_widgets screen_controls; do $kurz build tests/cases/$name.kurz; done
-          [ ! -e tools/zig ] || { echo "::error::building a program downloaded Clang"; exit 1; }
-      - name: Get Clang
-        if: runner.os != 'Windows'
-        run: ./setup.sh clang
-      - name: Get Clang
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: setup.cmd clang
-      - name: Test the compiler
-        shell: bash
-        run: |
-          kurz=./kurz
-          [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
-          # shows the output of a command, also beside the failed step if there was a problem
-          try() {
-            "$@" > output.txt 2>&1 && code=0 || code=$?
-            cat output.txt
-            [ $code = 0 ] || { head -10 output.txt | sed 's/^/::error::/'; echo "::error::exit $code: $*"; exit 1; }
-          }
-          try $kurz run tests/programs/primes.kurz
-          try $kurz build tests/programs/primes.kurz
-          for part in 1 2 3 4; do
-            $kurz run tests/run.kurz $part 4 > part$part.txt 2>&1 &
-            jobs[$part]=$!
+          set +e
+          names="tests/programs/primes tests/programs/linking tests/programs/store/store tests/cases/read_or tests/cases/json_time tests/cases/long_texts tests/cases/screen_widgets tests/cases/screen_controls"
+          report=""
+          for name in $names; do
+            bad=0; codes=""
+            for i in $(seq 1 40); do
+              ./kurz build $name.kurz > out.txt 2>&1; code=$?
+              [ $code = 0 ] || { bad=$((bad+1)); codes="$codes $code"; tail -2 out.txt > last.txt; }
+            done
+            report="$report%0Abuild $name: $bad of 40 failed$codes"
           done
-          failed=0
-          for part in 1 2 3 4; do
-            wait ${jobs[$part]} || failed=1
-            cat part$part.txt
-            grep -A3 FAILED part$part.txt | head -12 | sed 's/^/::error::/' || true
-            tail -1 part$part.txt | sed 's/^/::notice::/'
+          for name in tests/programs/primes tests/programs/linking; do
+            bad=0; codes=""
+            for i in $(seq 1 60); do
+              $name > out.txt 2>&1 < /dev/null; code=$?
+              [ $code = 0 ] || { bad=$((bad+1)); codes="$codes $code"; }
+            done
+            report="$report%0Arun $name: $bad of 60 failed$codes"
           done
-          exit $failed
-      - name: Test tables in PostgreSQL
-        if: matrix.os == 'ubuntu-22.04'
-        run: |
-          sudo systemctl start postgresql.service
-          sudo -u postgres psql -q -c "ALTER USER postgres PASSWORD 'kurz';"
-          sudo -u postgres createdb kurz_test
-          ./kurz run tests/postgres.kurz > postgres.txt 2>&1 || true
-          diff postgres.txt tests/postgres.out > difference.txt || { sed 's/^/::error::/' difference.txt; exit 1; }
-      - name: Test held keys in a terminal
-        if: runner.os != 'Windows'
-        run: |
-          mkdir -p cache
-          python3 tests/keys/keys.py > output.txt 2>&1 && code=0 || code=$?
-          cat output.txt
-          [ $code = 0 ] || tail -10 output.txt | sed 's/^/::error::/'
-          exit $code
-      - name: Test memory checks and debugging
-        shell: bash
-        run: |
-          sh tests/memory.sh > output.txt 2>&1 && code=0 || code=$?
-          cat output.txt
-          [ $code = 0 ] || tail -10 output.txt | sed 's/^/::error::/'
-          exit $code
-      - name: Test programs without the runtime
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update -q > apt.txt 2>&1 || true
-          sudo apt-get install -q -y --no-install-recommends qemu-system-arm > apt.txt 2>&1 || { tail -3 apt.txt; exit 1; }
-          NEEDS_QEMU=1 sh tests/bare.sh > output.txt 2>&1 && code=0 || code=$?
-          cat output.txt
-          [ $code = 0 ] || tail -10 output.txt | sed 's/^/::error::/'
-          exit $code
-      - name: Test the web features
-        shell: bash
-        run: |
-          bash tests/web.sh > output.txt 2>&1 && code=0 || code=$?
-          cat output.txt
-          [ $code = 0 ] || head -10 output.txt | sed 's/^/::error::/'
-          exit $code
-      - name: Run a program built for Intel Macs
-        if: runner.os == 'macOS'
-        run: |
-          ./kurz build tests/programs/primes.kurz mac-x64
-          arch -x86_64 tests/programs/primes-mac-x64
-      - uses: actions/setup-node@v5
-        if: matrix.os != 'ubuntu-24.04-arm'
-        with:
-          node-version: 22
-      # The extension gives people the newest compiler that passed these tests, so it is tested here as well
-      - uses: actions/checkout@v5
-        if: matrix.os != 'ubuntu-24.04-arm'
-        with:
-          repository: kurz-lang/vscode-kurz
-          path: vscode
-      - name: Test how the extension chooses a version of Kurz
-        if: matrix.os != 'ubuntu-24.04-arm'
-        shell: bash
-        working-directory: vscode/test
-        run: node ../pack.js && node language.js
-      - name: Test the extension in VS Code
-        if: matrix.os != 'ubuntu-24.04-arm'
-        shell: bash
-        working-directory: vscode/test
-        run: |
-          npm install --no-save --no-audit --no-fund @vscode/test-electron@2
-          start=
-          [ "$RUNNER_OS" = Linux ] && start="xvfb-run -a"
-          $start node run.js ../kurz.vsix > output.txt 2>&1 && code=0 || code=$?
-          cat output.txt
-          [ $code = 0 ] && echo "::notice::$(grep -E 'took|The extension works' output.txt | tr '\n' ' ')"
-          [ $code = 0 ] || grep -v '^ *$' output.txt | tail -10 | sed 's/^/::error::/'
-          exit $code
+          echo "::error::$report"
+          sleep 20
+          for file in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -3); do
+            python3 - "$file" <<'P'
+          import json,sys
+          lines=open(sys.argv[1]).read().split("\n",1); r=json.loads(lines[1])
+          t=[x for x in r["threads"] if x.get("triggered")][0]; im=r["usedImages"]
+          f=[f'{im[x["imageIndex"]].get("name","?")} {x.get("symbol","?")}+{x.get("symbolLocation",x["imageOffset"])} at {x["imageOffset"]:#x}' for x in t["frames"][:25]]
+          print("::error::"+"%0A".join([r["procName"],str(r.get("exception")),str(r.get("termination")),str(r.get("vmRegionInfo"))[:300].replace("\n"," ")]+f))
+          P
+          done
+          exit 0
