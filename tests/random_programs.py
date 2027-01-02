@@ -235,6 +235,27 @@ class G:
         s.depth+=1; s.vars.append(dict(new or {})); s.emit(ind,"tick()"); 
         for _ in range(s.r.randint(1,4)): s.stmt(ind)
         s.vars.pop(); s.depth-=1
+    def many_models(s):
+        """Many models, each with one of the models before it inside, which are compared and looked up"""
+        r=s.r; made=[]
+        for i in range(r.randint(20,110)):
+            m=f"M{i}"; inner=[]; size=1
+            for x in r.sample(made,min(len(made),r.randint(0,4))):
+                if size+x[2]<40: inner.append(x); size+=x[2]
+            fields=[(f"n{j}",r.choice(["int","text","bool"])) for j in range(r.randint(1,4))]
+            s.k.append(f"model {m}("+", ".join(f"{n}: {t}" for n,t in fields)+''.join(f", inner{j}: {x[0]}" for j,x in enumerate(inner))+")")
+            s.p.append(f"class {m}(Case): pass")
+            def item(change,m=m,fields=fields,inner=inner):
+                k,p=[],[]
+                for j,(n,t) in enumerate(fields):
+                    x=j+(change if j==0 or t=="int" else 0)
+                    v={"int":(str(x),)*2,"text":(f'"t{x}"',)*2,"bool":(("true","True") if x%2 else ("false","False"))}[t]; k.append(v[0]); p.append(v[1])
+                for x in inner: a=x[1](change); k.append(a[0]); p.append(a[1])
+                return f"{m}({', '.join(k)})",f"{m}({', '.join(p)})"
+            made.append((m,item,size))
+        for m,item,size in r.sample(made,min(len(made),40)):
+            a,b,c=item(0),item(1),item(r.randint(0,1))
+            s.emit(0,f'show("{m} {{{a[0]} == {c[0]}}} {{[{b[0]}, {a[0]}].find({c[0]})}}")'.replace('\\"','"'),f'show("{m} "+str({a[1]}=={c[1]}).lower()+" "+str([{b[1]},{a[1]}].index({c[1]})))')
     def program(s):
         K="""model P(a: int, b: text)
 model S:
@@ -324,6 +345,7 @@ def show(x): print({True:"true",False:"false"}[x] if isinstance(x,bool) else x)
                 if t=="[[int]]": s.emit(0,f"show(text({n}))",f"show({n})")
                 if t=="P": s.emit(0,f'show("{{{n}.a}} {{{n}.b}}")',f'show(f"{{{n}.a}} {{{n}.b}}")')
                 if t=="{text: int}": s.emit(0,f'show({n}.map((k, v) => "{{k}}:{{v}}").values().join("/"))',f'show("/".join(f"{{k}}:{{v}}" for k,v in {n}.items()))')
+        if s.r.random()<.15: s.many_models()
         return K+"\n".join(s.k)+"\n",P+"\n".join(s.p)+"\n"
 def shown(command):
     try: done = subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
@@ -349,7 +371,7 @@ if __name__ == "__main__":
     os.makedirs("cache/random", exist_ok=True)
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     first = int(sys.argv[2]) if len(sys.argv) > 2 else int(time.time()) % 100000000
-    COMPILER = sys.argv[3] if len(sys.argv) > 3 else os.path.join(".", "kurz.exe" if os.name == "nt" else "kurz")
+    COMPILER = os.path.abspath(sys.argv[3] if len(sys.argv) > 3 else "kurz.exe" if os.name == "nt" else "kurz")
     with ThreadPoolExecutor(3) as pool: wrong = [x for x in pool.map(compare, range(first, first + count)) if x]
     for x in wrong: print(x)
     print(f"{count - len(wrong)} of {count} programs from {first} on show the same as Python")
