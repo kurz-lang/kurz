@@ -1,0 +1,3 @@
+own_models.kurz, line 6: nothing is called "nme"
+    print(gcd(4, 6), c, nme)
+exit 1

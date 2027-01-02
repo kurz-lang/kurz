@@ -272,6 +272,7 @@ other_habits(file: SourceFile, wrong, message) =
         codes[number] = code.before("#")
         for name in code.find_all("^ *(\w+)\(.*\).* =(?: |$)"): own.add(name)
         for name in code.find_all("\w+ :?[:=]"): own.add(name.before(" "))
+        for name in code.find_all("^ *(?:model|type|unsafe model) (\w+)"): own.add(name)
         for name in code.find_all("^ +([A-Z]\w*)(?:\(.*\))?$"): own.add(name)             # a kind of a model
     found := {}
     for number, code in codes:
@@ -367,7 +368,7 @@ FUNCTION_HINTS := {
     priority_queue = "a list is enough: items := [], items.heap_push(x), and items.heap_pop() gives the smallest"
     deque = "a list is enough: items := [], items.add(x), items.pop() takes the last and items.pop(0) the first"
     queue = "a list is enough: items := [], items.add(x), and items.pop(0) takes the first"
-    stack = "a list is enough: items := [], items.add(x), and items.pop() takes the last"
+    Stack = "a list is enough: items := [], items.add(x), and items.pop() takes the last"
     Counter = "write words.count(), or counts[word] += 1, which starts at 0"
     defaultdict = "a map does this by itself: counts[key] += 1 starts at 0, and groups[key].add(x) with an empty list"
     gcd = "write gcd(a, b) = if b == 0: a else: gcd(b, a % b)"

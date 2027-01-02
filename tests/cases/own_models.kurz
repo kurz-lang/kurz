@@ -1,0 +1,6 @@
+model Counter(n = 0)
+model Stack(items: [int] = [])
+gcd(a, b) = if b == 0: a else: gcd(b, a % b)
+c := Counter()
+s := Stack()
+print(gcd(4, 6), c, nme)

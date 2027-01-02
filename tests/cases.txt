@@ -418,3 +418,5 @@ map_with_named
 map_with_three_inputs
 split_at_nothing
 hint_capital
+hint_stack
+own_models

@@ -1,0 +1,3 @@
+hint_stack.kurz, line 1: there is no function called "Stack"; a list is enough: items := [], items.add(x), and items.pop() takes the last
+    s := Stack()
+exit 1
