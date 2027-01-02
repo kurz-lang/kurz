@@ -1065,6 +1065,34 @@ Text rt_copy(Text text) {
     return copy_part(text, strlen(text));
 }
 
+/* Decimals are written with whole numbers of 128 bits, which is exact, and many times faster than the C library. */
+static const uint64_t tens[20] = {1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000u, 10000000u, 100000000u, 1000000000u,
+    10000000000u, 100000000000u, 1000000000000u, 10000000000000u, 100000000000000u, 1000000000000000u, 10000000000000000u,
+    100000000000000000u, 1000000000000000000u, 10000000000000000000u};
+
+static const char two_digits[] =
+    "0001020304050607080910111213141516171819202122232425262728293031323334353637383940414243444546474849"
+    "5051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899";
+
+static size_t count_digits(uint64_t number) {
+    number |= 1; /* has as many digits, also for 0 */
+    unsigned guess = (unsigned)(64 - __builtin_clzll(number)) * 1233 >> 12;
+    return guess + (number >= tens[guess]);
+}
+
+/* Writes the digits of a number, of which there are count, two at a time from the last */
+static void put_digits(char *buffer, uint64_t number, size_t count) {
+    char *end = buffer + count;
+    while (number >= 100) {
+        uint64_t rest = number / 100;
+        end -= 2;
+        memcpy(end, two_digits + 2 * (number - rest * 100), 2);
+        number = rest;
+    }
+    if (number >= 10) memcpy(end - 2, two_digits + 2 * number, 2);
+    else end[-1] = (char)('0' + number);
+}
+
 /* Writes a whole number without an end mark. Gives back its length. */
 static size_t write_int(char *buffer, int64_t x) {
     if ((uint64_t)x < 100) { /* most numbers in a text are small */
@@ -1074,20 +1102,12 @@ static size_t write_int(char *buffer, int64_t x) {
         buffer[two] = last;
         return 1 + two;
     }
-    char digits[20];
-    size_t count = 0, length = 0;
     uint64_t rest = x < 0 ? -(uint64_t)x : (uint64_t)x;
-    do digits[count++] = (char)('0' + rest % 10);
-    while (rest /= 10);
-    if (x < 0) buffer[length++] = '-';
-    while (count) buffer[length++] = digits[--count];
-    return length;
+    size_t sign = x < 0, count = count_digits(rest);
+    buffer[0] = '-';
+    put_digits(buffer + sign, rest, count);
+    return sign + count;
 }
-
-/* Decimals are written with whole numbers of 128 bits, which is exact, and many times faster than the C library. */
-static const uint64_t tens[20] = {1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000u, 10000000u, 100000000u, 1000000000u,
-    10000000000u, 100000000000u, 1000000000000u, 10000000000000u, 100000000000000u, 1000000000000000u, 10000000000000000u,
-    100000000000000000u, 1000000000000000000u, 10000000000000000000u};
 
 /* Shifts of 128 bits by 0 to 127, in halves. With << and >>, Clang can call a function of its own for them, which is
    not in the C library, so that programs would need Clang on Linux. */
@@ -1136,11 +1156,10 @@ static bool count_units(double x, int64_t places, uint64_t *units) {
 }
 
 static size_t write_digits(char *buffer, uint64_t number, int64_t least) {
-    char digits[20];
-    int64_t count = 0;
-    for (; number || count < least; number /= 10) digits[count++] = (char)('0' + number % 10);
-    for (int64_t i = 0; i < count; i++) buffer[i] = digits[count - 1 - i];
-    return (size_t)count;
+    size_t count = count_digits(number), zeros = count < (size_t)least ? (size_t)least - count : 0;
+    for (size_t i = 0; i < zeros; i++) buffer[i] = '0';
+    put_digits(buffer + zeros, number, count);
+    return zeros + count;
 }
 
 /* x with this many decimals, without an end mark. Gives back its length, or 0 if it has to be done another way. */
@@ -1150,8 +1169,10 @@ __attribute__((noinline)) static size_t write_fixed(char *buffer, double x, int6
     char *end = buffer;
     if (__builtin_signbit(x)) *end++ = '-';
     end += write_digits(end, units / tens[places], 1);
-    if (places) *end++ = '.';
-    end += write_digits(end, units % tens[places], places);
+    if (places) {
+        *end++ = '.';
+        end += write_digits(end, units % tens[places], places);
+    }
     return (size_t)(end - buffer);
 }
 
@@ -1350,12 +1371,8 @@ Text rt_in_base(int64_t x, int64_t base) {
 
 /* "{x:>5}": text made as wide as width, with spaces on the left (side 1), right (0) or both (2), or with zeros after
    the sign of a number (3). Letters are counted, not bytes, so that é takes one place. */
-Text rt_pad(Text text, int64_t width, int64_t side) {
-    int64_t letters = 0;
-    for (Text c = text; *c; c++) letters += (*c & 0xC0) != 0x80;
-    if (letters >= width) return text;
-    int64_t space = width - letters, before = side == 1 || side == 3 ? space : side == 2 ? space / 2 : 0;
-    size_t length = strlen(text);
+static Text pad_part(Text text, size_t length, int64_t space, int64_t side) {
+    int64_t before = side == 1 || side == 3 ? space : side == 2 ? space / 2 : 0;
     char *result = text_memory(length + (size_t)space + 1);
     memset(result, side == 3 ? '0' : ' ', (size_t)before);
     memcpy(result + before, text, length);
@@ -1366,6 +1383,19 @@ Text rt_pad(Text text, int64_t width, int64_t side) {
     memset(result + before + length, ' ', (size_t)(space - before));
     result[length + (size_t)space] = '\0';
     return result;
+}
+
+Text rt_pad(Text text, int64_t width, int64_t side) {
+    int64_t letters = 0, length = 0;
+    for (; text[length]; length++) letters += (text[length] & 0xC0) != 0x80;
+    return letters >= width ? text : pad_part(text, (size_t)length, width - letters, side);
+}
+
+/* The same for a whole number, without a text of its own first */
+Text rt_pad_int(int64_t x, int64_t width, int64_t side) {
+    char buffer[32];
+    size_t length = write_int(buffer, x);
+    return (int64_t)length >= width ? copy_part(buffer, length) : pad_part(buffer, length, width - (int64_t)length, side);
 }
 
 /* For rt_build, when the text may not fit into its buffer: measures the pieces first */
@@ -1708,6 +1738,23 @@ Text rt_text_slice(Text text, int64_t from, int64_t to) {
     }
     Text start = letter_place(text, from), end = to - from < APART ? skip(start, to - from) : to == all.length ? start + strlen(start) : letter_place(text, to);
     return to - from >= MANY ? long_part(start, (size_t)(end - start), to - from) : copy_part(start, (size_t)(end - start));
+}
+
+/* text[from..<to] == other, without making the part */
+int64_t rt_slice_is(Text text, int64_t from, int64_t to, Text other) {
+    Known all = about(text);
+    from = limit(from, all.length);
+    to = limit(to, all.length);
+    if (to <= from) return !*other;
+    Text start = text + from, end = text + to;
+    if (!all.plain) {
+        start = letter_place(text, from);
+        end = to - from < APART ? skip(start, to - from) : letter_place(text, to);
+    }
+    /* stops at the end of other too, as its end mark is no letter */
+    for (; start < end; start++, other++)
+        if (*start != *other) return 0;
+    return !*other;
 }
 
 /* The next place of a part of size bytes, in a text that may have it many times. A single letter, such as a comma, is often
@@ -4815,18 +4862,21 @@ typedef struct Pair {
 
 static bool same(int64_t a, int64_t b, Text type, Pair earlier);
 
-/* The types of a model's fields, from model_shapes. The types are part of the program, so an answer stays right. */
+/* The types of a model's fields, from model_shapes. The types are part of the program, so an answer stays right. It also
+   stays in memory: same_model still goes through the fields of a model while it looks up those of the models inside it. */
 typedef struct Fields {
     Text type, shapes;
     Text *types;
     int64_t count; /* -1: there is no such model, -2: it has cases */
     int64_t number; /* of the case, or -1 */
+    struct Fields *next;
 } Fields;
 
 static Fields *fields_of(Text type, int64_t number) {
-    static Fields found_before[64];
-    Fields *fields = &found_before[((uintptr_t)type ^ (uintptr_t)type >> 6 ^ (uintptr_t)(number + 1) * 5) % 64];
-    if (fields->type == type && fields->shapes == model_shapes && fields->number == number) return fields;
+    static Fields *found_before[64];
+    Fields **place = &found_before[((uintptr_t)type ^ (uintptr_t)type >> 6 ^ (uintptr_t)(number + 1) * 5) % 64];
+    for (Fields *each = *place; each; each = each->next)
+        if (each->type == type && each->shapes == model_shapes && each->number == number) return each;
     size_t length = 0;
     while (is_name_letter(type[length])) length++;
     Text found = model_shapes;
@@ -4834,8 +4884,10 @@ static Fields *fields_of(Text type, int64_t number) {
         if (!strncmp(found + 2, type, length) && found[2 + length] == '\t') break;
         found += 2;
     }
-    free(fields->types);
-    *fields = (Fields){type, model_shapes, NULL, !found ? -1 : number < 0 && found[3 + length] == '#' ? -2 : 0, number};
+    Fields *fields = malloc(sizeof *fields);
+    if (!fields) out_of_memory();
+    *fields = (Fields){type, model_shapes, NULL, !found ? -1 : number < 0 && found[3 + length] == '#' ? -2 : 0, number, *place};
+    *place = fields;
     if (fields->count) return fields;
     Text at = found + 3 + length;
     if (number >= 0) {
@@ -4856,21 +4908,21 @@ static Fields *fields_of(Text type, int64_t number) {
 }
 
 static bool same_model(int64_t a, int64_t b, Text type, Pair earlier) {
-    Fields fields = *fields_of(type, -1); /* a copy, as another model can take its place */
-    int64_t rooms[2][3], *first = unpack(a, fields.count, rooms[0]), *second = unpack(b, fields.count, rooms[1]);
-    if (fields.count == -2) {
+    Fields *fields = fields_of(type, -1);
+    int64_t rooms[2][3], *first = unpack(a, fields->count, rooms[0]), *second = unpack(b, fields->count, rooms[1]);
+    if (fields->count == -2) {
         if (*first != *second) return false;
-        fields = *fields_of(type, *first);
+        fields = fields_of(type, *first);
         first++, second++;
     }
-    if (fields.count < 0) return false;
-    for (int64_t j = 0; j < fields.count; j++) {
-        char kind = *fields.types[j];
+    if (fields->count < 0) return false;
+    for (int64_t j = 0; j < fields->count; j++) {
+        char kind = *fields->types[j];
         if (kind == 'b') {
             if (*(uint8_t *)&first[j] != *(uint8_t *)&second[j]) return false;
         } else if (kind == 'i') {
             if (first[j] != second[j]) return false;
-        } else if (!same(first[j], second[j], fields.types[j], earlier)) {
+        } else if (!same(first[j], second[j], fields->types[j], earlier)) {
             return false;
         }
     }
@@ -4932,6 +4984,25 @@ int64_t rt_list_find_same(List *list, int64_t item, Text type) {
 List *rt_list_texts(List *list, Text type) {
     List *result = rt_list(list->length, true);
     for (int64_t i = 0; i < list->length; i++) show(result, item_at(list, i), type);
+    return result;
+}
+
+/* A list of whole numbers as one text. Their digits are counted first, so that each is written straight into its place. */
+__attribute__((noinline)) Text rt_join_ints(List *list, Text between) {
+    size_t gap = strlen(between), size = 1;
+    int64_t count = rt_length(list);
+    if (count == 0) return "";
+    if (count == 1) return rt_int_text(item_at(list, 0)); /* a single letter has its own place */
+    for (int64_t i = 0; i < count; i++) {
+        int64_t x = item_at(list, i);
+        size += x < 0 ? 1 + count_digits(-(uint64_t)x) : count_digits((uint64_t)x);
+    }
+    char *result = rt_alloc(size + gap * (size_t)(count - 1), false), *end = result;
+    for (int64_t i = 0; i < count; i++) {
+        if (i && gap) end = put_short(end, between);
+        end += write_int(end, item_at(list, i));
+    }
+    *end = '\0';
     return result;
 }
 

@@ -1,0 +1,25 @@
+# Whole numbers as text: every length, both signs, and the numbers around the powers of ten
+slow(n: int): text =
+    if n < 0: return "-" + slow(-n)
+    out := ""
+    rest := n
+    while rest > 0 or out == "":
+        out = "0123456789"[rest % 10] + out
+        rest = rest // 10
+    out
+numbers := [0, 9223372036854775807, -9223372036854775807, -9223372036854775807 - 1]
+ten := 1
+for _ in 1..19:
+    for d in [-1, 0, 1, 5]: numbers.add_all([ten + d, -ten + d])
+    if ten < 1000000000000000000: ten *= 10
+for n in numbers: if n > -9223372036854775807: check("{n}" == slow(n) and text(n) == slow(n) and int("{n}") == n, "{n}")
+print(numbers.length, numbers.join(",").length, numbers.join(",") == numbers.map("{it}").join(","))
+print(numbers.join(", ").split(", ").map(int(it)) == numbers, numbers[..3])
+print([5].join("-"), "[{[0][1..].join("-")}]", [1, 2].join(""), [1, -2, 3].join(" and "))
+print([5].join("-") == "5", {5 = "x"}.keys().join(""))
+bytes := [1, 200, 30]
+print(bytes.join("."))
+for n in [7, -7, 1234, -1234, 100, 99]: print("[{n:5}] [{n:<5}] [{n:^5}] [{n:05}] [{n:2}] [{n:>1}]")
+wide := 6
+print("[{42:>{wide}}] [{true:>6}] [{1.5:>6}] [{"é":>3}] [{12345:,}] [{5:>9,}]")
+for x in [0.0, 0.5, 9.995, 99.999, 100.0, 123456789.125, -0.001]: print("{x:.2f} {x:.0f} {x:.5f} {x:>12.1f} {x}")

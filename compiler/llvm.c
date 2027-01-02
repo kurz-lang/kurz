@@ -156,6 +156,13 @@ int64_t llvm_start(Text path) {
 #define LOAD(result, name, inputs) \
     if (!(name = (result(*) inputs)find(library, "LLVMPY_" #name))) return 0;
     LLVM_FUNCTIONS(LOAD)
+#if defined(__x86_64__)
+    /* Intel processors from 2015 to 2019 run jumps that cross a border of 32 bytes slowly, and others do not mind. Without
+       this, a program could be 10% slower or faster only by where its loops happen to be. LLVM stops a program that gives
+       it a setting it does not know, and always knows this one where it makes code for these processors. */
+    void (*set)(Text, Text) = (void (*)(Text, Text))find(library, "LLVMPY_SetCommandLine");
+    if (set) set("kurz", "-x86-branches-within-32B-boundaries");
+#endif
     InitializeNativeTarget();
     InitializeNativeAsmPrinter();
     InitializeNativeAsmParser();

@@ -47,6 +47,7 @@ jobs:
       - name: Build programs without Clang
         shell: bash
         run: |
+          trap 'echo "::error::exit $? from: $BASH_COMMAND"' ERR
           kurz=./kurz
           [ "$RUNNER_OS" = Windows ] && kurz=./kurz.exe
           # Kurz's own linker makes these; if it could not, Kurz would download Clang

@@ -2658,7 +2658,7 @@ model Place:
     name: text = ""                                # of a field
 
 # Support code that changes no list and keeps nothing
-PLAIN_CALLS := ["rt_text_get", "rt_text_length", "rt_equal", "rt_compare", "rt_code", "rt_is_digit", "rt_next_piece", "rt_grow_text", "rt_grow_front", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
+PLAIN_CALLS := ["rt_text_get", "rt_text_length", "rt_equal", "rt_compare", "rt_slice_is", "rt_code", "rt_is_digit", "rt_next_piece", "rt_grow_text", "rt_grow_front", "rt_grow_int", "rt_add", "rt_sub", "rt_mul", "rt_floordiv", "rt_mod", "rt_div", "rt_too_large", "rt_length", "rt_shift_left", "rt_shift_right", "rt_shift_low_bits"]
 
 # Whether this line of LLVM adds or subtracts numbers that are no products, as in x + 1
 SUMS :: ["add ", "sub ", "call i64 @\"rt_add\"(", "call i64 @\"rt_sub\"("]
@@ -7051,7 +7051,8 @@ model Compiler:
             return find_item(owner, item, type, at)
         if name == "join":
             between := check_inputs_of(name, [expression(arguments[0], UNKNOWN)], ["text"], at)[0]
-            if type in ["int", "float", "float32", "bool"]: return call("text", "rt_list_join", [call("[text]", "rt_list_texts", [owner, constant(type)]), between])
+            if type == "int": return call("text", "rt_join_ints", [owner, between])
+            if type in ["float", "float32", "bool"]: return call("text", "rt_list_join", [call("[text]", "rt_list_texts", [owner, constant(type)]), between])
             if type != "text" and type != UNKNOWN: mistake(at, "join needs a list of text or numbers, not {a(owner.type)}")
             return call("text", "rt_list_join", [owner, between])
         if name == "reverse": return call(owner.type, "rt_list_reverse", [owner])
@@ -7363,7 +7364,8 @@ model Compiler:
         parts := format_parts(node.name)
         is_number := value.type in ["int", "float"]
         shown := value
-        if parts[2] == "": shown = value_text(value, node.line)
+        if parts[2] == "":
+            if value.type != "int" or parts[1] == "": shown = value_text(value, node.line)
         else:
             number(value, node.line, "a number format")
             form := parts[2].replace(",", "")
@@ -7389,7 +7391,7 @@ model Compiler:
             side = "0"
         width := if node.parts.length > 1: expression(node.parts[1], UNKNOWN) else: whole(int(parts[1]))
         if width.type not in ["int", UNKNOWN, NEVER]: mistake(node.line, "the width of a format must be a whole number, but this is {a(width.type)}")
-        call("text", "rt_pad", [shown, width, whole(["<", ">", "^", "0"].find(side))])
+        call("text", if shown.type == "int": "rt_pad_int" else: "rt_pad", [shown, width, whole(["<", ">", "^", "0"].find(side))])
 
     # A type as the support code reads it, with @ before the names of models: [@Person]
     shown_type(given) =
@@ -7479,7 +7481,21 @@ model Compiler:
         label("end{n}")
         load("bool", answer)
 
-    compare_value(node: Node) = compare_sides(node, peek(node.parts[0], [node.parts[1]]), peek(node.parts[1]))
+    compare_value(node: Node) =
+        sides := [peek(node.parts[0], [node.parts[1]]), peek(node.parts[1])]
+        # text[a..b] == word: the part needs not be made. A call on the other side could change the text first.
+        if node.name in ["==", "!="] and sides.all(it.type == "text"):
+            for j in 0..1:
+                if node.parts[j].kind != "slice" or has_call(node.parts[1 - j]): continue
+                start := "    {sides[j].code} = call ptr @\"rt_text_slice\"("
+                place := scope.lines.length - 1
+                while place >= 0 and not scope.lines[place].starts_with(start): place--
+                if place < 0: continue
+                inputs := scope.lines.remove_at(place).after(start)[..<-1].split(", ")     # the text itself may have a ", "
+                low, high := Value("int", inputs[-2].after("i64 ")), Value("int", inputs[-1].after("i64 "))
+                same := call("int", "rt_slice_is", [Value("text", inputs[..<-2].join(", ").after("ptr ")), low, high, sides[1 - j]])
+                return produce("bool", "icmp {if node.name == "==": "ne" else: "eq"} i64 {same.code}, 0")
+        compare_sides(node, sides[0], sides[1])
 
     compare_sides(node: Node, a_side: Value, b_side: Value) =
         needs_value(a_side, node.line)

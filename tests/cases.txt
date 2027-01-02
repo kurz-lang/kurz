@@ -420,3 +420,6 @@ split_at_nothing
 hint_capital
 hint_stack
 own_models
+digits
+slice_is
+same_many_fields
