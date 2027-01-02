@@ -1,0 +1,2 @@
+late := 3
+if late: print("late")

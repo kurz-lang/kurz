@@ -1,0 +1,3 @@
+question_field.kurz, line 1: write Node or nothing, instead of Node?
+    model Node(x, next: Node?)
+exit 1

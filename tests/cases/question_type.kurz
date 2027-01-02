@@ -1,0 +1,4 @@
+model Change(x: int)
+read_change(line): Change? =
+    nothing
+print(read_change("a"))

@@ -1,0 +1,3 @@
+caught
+error on line 11: this is nothing, so it has no "x"
+exit 1

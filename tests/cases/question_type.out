@@ -1,0 +1,3 @@
+question_type.kurz, line 2: write Change or nothing, instead of Change?
+    read_change(line): Change? =
+exit 1

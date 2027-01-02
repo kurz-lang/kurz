@@ -1,0 +1,3 @@
+decimal_result.kurz, line 1: "f" must give a whole number, not a decimal number; int(x) cuts off what is behind the point, and round(x) rounds
+    f(x): int = power(x, 2)
+exit 1

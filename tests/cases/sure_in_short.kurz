@@ -1,0 +1,8 @@
+# A name is no longer surely there after this
+model Item(x)
+find(n): Item or nothing = if n > 1: Item(n) else: nothing
+f(a) =
+    item := find(a)
+    if not item: return 0
+    [find(0)].map(item => item.x).sum()
+print(f(5))

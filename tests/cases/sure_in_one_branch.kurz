@@ -1,0 +1,9 @@
+# A name is no longer surely there after this
+model Item(x)
+find(n): Item or nothing = if n > 1: Item(n) else: nothing
+f(a, b) =
+    item := find(a)
+    if b and not item: return 0
+    item.x
+print(f(5, true))
+print(f(0, false))

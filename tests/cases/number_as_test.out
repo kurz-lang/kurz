@@ -1,0 +1,3 @@
+number_as_test.kurz, line 2: the "if" test needs true or false, not a whole number; compare it, as in x != 0
+    if late: print("late")
+exit 1

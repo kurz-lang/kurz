@@ -216,5 +216,5 @@ unsafe:
 - No running several things at once.
 - No `def`, `let`, `var`, `class`, `import`, `null`, `except`, `len()`, `str()` or single quotes.
 - No `->`: a result type is optional and goes before the `=`, as in `f(x: int): int = x`.
-- A list `[Item]` cannot hold `nothing`: putting an `Item or nothing` into it is checked when the program runs. Use `[Item or nothing]` for both.
+- A list `[Item]` cannot hold `nothing`: putting an `Item or nothing` into it is checked when the program runs. After `if item:` or `if not item: return`, it counts as an `Item`. Use `[Item or nothing]` for both.
 - Model fields cannot hold functions; wrap built-ins to pass them: `x => print(x)`.

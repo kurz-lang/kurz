@@ -809,6 +809,10 @@ tokenize(text, first_line, inside) =
             if c == "*" and char_at(chars, i + 1) == "*": mistake(line, "write power(x, y) instead of x ** y")
             if (c == "=" or c == "!") and char_at(chars, i + 1) == "=" and char_at(chars, i + 2) == "=":
                 mistake(line, "write {c}= instead of {c}==; Kurz compares values with == and != only")
+            if c == "?" and tokens and tokens[-1].kind == "name" and char_at(chars, i - 1) != " ":       # a type: Item? =
+                after := i + 1
+                while char_at(chars, after) == " ": after += 1
+                if char_at(chars, after) in ["=", ")", ",", "", "\n", "\r"]: mistake(line, "write {tokens[-1].value} or nothing, instead of {tokens[-1].value}?")
             if symbol == "": mistake(line, "unexpected character '{c}'{hint_for(CHARACTER_HINTS, c)}")
             if symbol in ["(", "[", "\{"]:
                 brackets += 1
@@ -3462,6 +3466,7 @@ model Scope:
     is_firm: bool = false                          # whether it gives a value with return, or one that is not from a call
     pieces: {text: text} = {}                      # see lists_of_pieces
     begun: {text: bool} = {}                       # those that have their variables
+    sure: {text: text} = {}                        # names that hold something here, though they could hold nothing; see now_sure
     holds_old: {text: bool} = {}                # variables that can hold a list or map that is somewhere else as well
 
 # One version of a function, for one set of input types
@@ -3807,7 +3812,7 @@ model Compiler:
         if is_maybe(type):
             if not (type[0..-2] in models): mistake(at, "only a model can be \"or nothing\", not {a(type[0..-2])}")
             return
-        if is_map(type) and not can_be_key(key_type(type)): mistake(at, "the keys of a map must be int, text or a tuple of them")
+        if is_map(type) and not can_be_key(key_type(type)): mistake(at, "the keys of a map must be int, text or a tuple of them{if is_list(key_type(type)): "; for a list, use its text as the key: map[\"\{list}\"]" else: ""}")
         if is_address(type):
             fine := check_address(type, at)
             return
@@ -4764,7 +4769,7 @@ model Compiler:
     map_key(type, value: Value, at) =
         wanted := key_type(type)
         if value.type != UNKNOWN and not can_be_key(value.type):
-            mistake(at, "the key of a map must be a whole number, text or a tuple of them, not {a(value.type)}")
+            mistake(at, "the key of a map must be a whole number, text or a tuple of them, not {a(value.type)}{if is_list(value.type): "; for a list, use its text as the key: map[\"\{list}\"]" else: ""}")
         if wanted == UNKNOWN: return value
         if join_types(wanted, value.type) != wanted:
             mistake(at, "the keys of this map are {a(wanted)}, not {a(value.type)}")
@@ -4787,6 +4792,9 @@ model Compiler:
         not_alone(name)
 
     store(name, given: Value, at) =
+        if name in scope.sure:
+            scope.sure = scope.sure.copy()
+            scope.sure.remove(name)
         old := type_now(name)
         value := if given.type == "{old}?" and has_written_type(name): convert(given, old, name, at) else: given
         if is_main(name):
@@ -4831,6 +4839,8 @@ model Compiler:
 
     while_loop(node: Node) =
         n := fresh()
+        sure := still_sure(scope.sure, [node])
+        scope.sure = sure
         jump("while{n}")
         label("while{n}")
         test := node.parts[0]
@@ -4838,7 +4848,9 @@ model Compiler:
         label("body{n}")
         before := scope.defined.copy()
         way_out := Exit(n, "while{n}", scope.tries.length)
+        now_sure(names_held(test, true))
         loop_block(node.body, way_out)
+        scope.sure = sure
         scope.defined = before
         jump("while{n}")
         quicken("while{n}", "")
@@ -4981,14 +4993,17 @@ model Compiler:
         find_assigned(node.body, set_inside)
         if name in scope.defined or name in set_inside or name in scope.kept or is_main(name) or scope.function == "" and name in read_by_functions: return false
         before, renamed, loops := scope.defined.copy(), scope.renamed, scope.loops
+        sure := still_sure(scope.sure, [node])
         for i in 0..<short_loop(node):
             scope.renamed = renamed.copy()
             scope.renamed[name] = whole(written_number(node.parts[0].parts[0]) + i)
             scope.loops[name] = true
+            scope.sure = sure
             block(node.body, false)
             scope.defined = before.copy()
         scope.renamed = renamed
         scope.loops = loops
+        scope.sure = sure
         true
 
     for_loop(node: Node) =
@@ -5014,6 +5029,8 @@ model Compiler:
         if (is_list(given.type) or given.type == "lines") and node.names.length == 2 and node.names[1] in ["i", "j", "index", "idx"] and node.names[0] not in ["i", "j", "index", "idx"]:
             swapped = "{node.names[1]}, {node.names[0]} in ..."
         scope.loops = loops.copy()
+        sure := still_sure(scope.sure, [node])
+        scope.sure = sure
         renamed := scope.renamed
         changed := false
         set_inside: {text: bool} = {}
@@ -5051,6 +5068,7 @@ model Compiler:
                 if not (name in before or name in later or name in scope.kept or is_main(name) or tries_inside or scope.function == "" and name in read_by_functions): scope.unpacked[name] = true
         loop_block(node.body, Exit(loop.name, "again{loop.name}", scope.tries.length))
         scope.unpacked = unpacked
+        scope.sure = sure
         jump("again{loop.name}")
         label("again{loop.name}")
         if is_range: end_count(loop) else: end_each(loop)
@@ -5224,7 +5242,7 @@ model Compiler:
         type := scope.written
         if type == "" or value.type in [type, UNKNOWN, NEVER] or type == "Response": return value
         if type == "Nothing": mistake(node.line, "\"{shown_name()}\" gives nothing back, as its result type says, so it cannot give {a(value.type)}")
-        if not accepts(type, value.type): mistake(node.line, "\"{shown_name()}\" must give {a(type)}, not {a(value.type)}")
+        if not accepts(type, value.type): mistake(node.line, "\"{shown_name()}\" must give {a(type)}, not {a(value.type)}{if type == "int" and value.type == "float": "; int(x) cuts off what is behind the point, and round(x) rounds" else: ""}")
         if is_collection(type):
             refine(node, type)
             if known_type(node) == type: return Value(type, value.code)     # the next pass makes it with this type
@@ -5276,6 +5294,7 @@ model Compiler:
         scope.lines = []
         scope.slots = []
         scope.tries.add({})
+        sure := still_sure(scope.sure, [Node("do", node.line, "", [node])])
         body_ends := block(node.body, tail)
         emit("ret i64 0")
         ways := scope.tries[-1]
@@ -5323,6 +5342,7 @@ model Compiler:
         jump("end{n}")
         body_defined := scope.defined
         scope.defined = before
+        scope.sure = sure
         label("catch{n}")
         for problem_name in node.names:
             if is_field(problem_name): mistake(node.line, "\"{problem_name}\" is already a field of this model; use another name after \"catch\"")
@@ -5330,6 +5350,7 @@ model Compiler:
         other_ends := block(node.other, tail)
         jump("end{n}")
         label("end{n}")
+        scope.sure = sure
         join_defined(body_ends, body_defined, other_ends)
         body_ends and other_ends
 
@@ -5380,16 +5401,54 @@ model Compiler:
         n := fresh()
         branch(test, "yes{n}", "no{n}")
         label("yes{n}")
+        sure := scope.sure
+        now_sure(names_held(node.parts[0], true))
         yes_ends := block(node.body, tail and node.flag)    # without an else, this cannot be what a function gives back
         jump("end{n}")
         yes_defined := scope.defined
         scope.defined = before
         label("no{n}")
+        scope.sure = sure
+        now_sure(names_held(node.parts[0], false))
         no_ends := if node.flag: block(node.other, tail) else: false
+        scope.sure = still_sure(sure, [Node("do", node.line, "", [node])])
+        if yes_ends and not node.flag: now_sure(names_held(node.parts[0], false))
         jump("end{n}")
         label("end{n}")
         join_defined(yes_ends, yes_defined, no_ends)
         yes_ends and no_ends
+
+    # After "if item:" a variable that could hold nothing holds an item, until it gets another value. The same goes for what
+    # follows "if not item: return". sure has the register of a name that is no variable, and "" for a variable.
+    now_sure(names: [text]) =
+        if not names: return
+        scope.sure = scope.sure.copy()
+        for name in names:
+            if name in scope.renamed: scope.sure[name] = scope.renamed[name].code
+            else if name in scope.locals and name not in scope.kept and name not in ADDRESSED and not (scope.function == "" and (name in read_by_functions or name in shared)): scope.sure[name] = ""
+
+    # Without the names that these lines give a value
+    still_sure(before: {text: text}, nodes: [Node]): {text: text} =
+        if not before: return before
+        changed: {text: bool} = {}
+        find_assigned(nodes, changed)
+        left: {text: text} = {}
+        for name, code in before: if name not in changed: left[name] = code
+        left
+
+    if_sure(name, value: Value) =
+        if is_maybe(value.type) and name in scope.sure and scope.sure[name] == (if name in scope.renamed: value.code else: ""): Value(value.type[0..-2], value.code)
+        else: value
+
+    # The names that hold something when this test gives the answer
+    names_held(test: Node, answer: bool): [text] =
+        if test.kind == "name": return if answer: [test.name] else: []
+        if test.kind == "not": return names_held(test.parts[0], not answer)
+        if test.kind == "logic":
+            if (test.name == "and") != answer: return []
+            return names_held(test.parts[0], answer) + names_held(test.parts[1], answer)
+        if test.kind == "compare" and test.name == (if answer: "!=" else: "==") and test.parts[0].kind == "name" and test.parts[1].kind == "name" and test.parts[1].name == "nothing": return [test.parts[0].name]
+        []
 
     # functions
 
@@ -6049,7 +6108,7 @@ model Compiler:
         name := node.name
         only_peek := peeking
         peeking = false
-        if name in scope.renamed: return scope.renamed[name]
+        if name in scope.renamed: return if_sure(name, scope.renamed[name])
         if is_field(name):
             place := find_place(node)
             peeking = only_peek
@@ -6062,7 +6121,7 @@ model Compiler:
             value := load(type, variable(name))
             if name not in ADDRESSED: value = ranged(value, range_name(name))
             if not only_peek: not_alone(name)
-            return value
+            return if_sure(name, value)
         if name in main.locals:
             if not (name in main.defined):
                 mistake(node.line, "\"{name}\" may not have a value yet when \"{scope.function}\" is called")
@@ -8079,7 +8138,7 @@ model Compiler:
         if is_map(value.type): return as_test(call("int", "rt_map_length", [value]))
         if is_maybe(value.type) or value.type == "nothing" or value.type in models: return produce("bool", "icmp ne ptr {value.code}, null")
         if is_address(value.type): return as_test(Value("int", value.code))
-        if value.type != "bool": mistake(at, "{what} needs true or false, not {a(value.type)}")
+        if value.type != "bool": mistake(at, "{what} needs true or false, not {a(value.type)}{if value.type in ["int", "float"]: "; compare it, as in x != 0" else: ""}")
         value
 
     boolean(node: Node, at, what) =

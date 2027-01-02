@@ -1,0 +1,3 @@
+list_as_key.kurz, line 3: the key of a map must be a whole number, text or a tuple of them, not a list of whole numbers; for a list, use its text as the key: map["{list}"]
+    m[x] = 1
+exit 1
