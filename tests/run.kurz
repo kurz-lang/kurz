@@ -235,6 +235,9 @@ if PART == PARTS:
         said := if both[0].has("greet ") and both[1].has("shout "): "" else: " {read(OUTPUT)}"
         expect("two projects at the same time", "{both[0].has("greet ../many//greet {newest}")} {both[1].has("shout ../many//shout {changed}")}{said}", "true true")
     expect("kurz install of a built-in part", shown_by([COMPILER, "install", "json"], "").split(":")[0], "\"json\" is built into Kurz, with no install or use line")
+    # A function that is not used gets one note, not one for each small function in it
+    write("cache/unused.kurz", "unused(items: [int]) =\n    a := items.map(x => x + 1)\n    a.where(x =>\n        x > 2)\nprint(\"ok\")\n")
+    expect("one note for an unused function", shown_by([COMPILER, "check", "cache/unused.kurz"], ""), "note: \"unused\" on line 1 is never used, so it was not checked\nno mistakes found in unused.kurz\n")
     print("Packages work")
 
 for problem in problems: print("FAILED {problem}")
