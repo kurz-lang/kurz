@@ -128,7 +128,7 @@ In this repository:
 | `compiler/` | Its source: the compiler is written in Kurz, with support code in C |
 | `lib/` | The standard library, written in Kurz: used without a `use` line |
 | `docs/` | The documentation website, and the guides for AI: `llms.txt`, `llms-web.txt` and `llms-full.txt` |
-| `tests/` | Tests: `kurz run tests/run.kurz` and `bash tests/web.sh` |
+| `tests/` | Tests: `kurz run tests/run.kurz` and `bash tests/web.sh`; `python tests/random_programs.py` compares random programs with Python |
 | `package-list.txt` | Only for versions of Kurz from before the list moved to [libraries](https://github.com/kurz-lang/libraries) |
 | `mcp.kurz` | Lets AI tools search the guides |
 
