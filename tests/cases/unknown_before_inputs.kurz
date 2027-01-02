@@ -1,0 +1,2 @@
+model Book(title: text)
+books := open_table("a.db", Book)

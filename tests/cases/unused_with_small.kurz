@@ -1,0 +1,6 @@
+# A function that is not used gets one note, not one for each small function in it
+unused(items: [int]) =
+    a := items.map(x => x + 1)
+    a.where(x =>
+        x > 2)
+print("ok")

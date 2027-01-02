@@ -1,0 +1,3 @@
+or_with_text.kurz, line 2: "or" needs true or false, not text; for another value when this one is empty, write if name: name else: other
+    print(name or "nobody")
+exit 1

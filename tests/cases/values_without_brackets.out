@@ -1,0 +1,3 @@
+values_without_brackets.kurz, line 3: did not expect "," here; for several values together, put them in brackets, as in (a, b)
+    a, b
+exit 1

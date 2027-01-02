@@ -1,0 +1,3 @@
+for line in ["a 1 b c"]:
+    name, count, *others := line.split()
+    print(name)

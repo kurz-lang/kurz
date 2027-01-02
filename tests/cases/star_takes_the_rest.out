@@ -1,0 +1,3 @@
+star_takes_the_rest.kurz, line 2: names cannot take the rest of a list with *; write parts := line.split(), and then parts[0] and parts[1..]
+    name, count, *others := line.split()
+exit 1

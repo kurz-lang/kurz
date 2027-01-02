@@ -1,0 +1,3 @@
+loop_without_test.kurz, line 2: Kurz has no loop; write while true:
+    loop:
+exit 1

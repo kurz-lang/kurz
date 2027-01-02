@@ -1,0 +1,3 @@
+# Letters are compared, not counted
+for c in "a5z":
+    if c in "a".."z": print(c)

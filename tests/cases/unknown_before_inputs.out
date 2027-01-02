@@ -1,0 +1,3 @@
+unknown_before_inputs.kurz, line 2: there is no function called "open_table"; write table("app.db", User)
+    books := open_table("a.db", Book)
+exit 1

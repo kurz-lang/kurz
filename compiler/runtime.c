@@ -3537,24 +3537,35 @@ List *rt_split(Text text, Text between, int line) {
     if (gap == 1) for (Text c = text; *c; c++) count += *c == *between;
     else for (Text found = text; (found = strstr(found, between)); found += gap) count++;
     List *list = rt_list(count, true);
-    while (--count) {
-        Text found = gap == 1 ? strchr(text, *between) : strstr(text, between);
-        rt_list_add(list, (int64_t)copy_part(text, found - text));
+    int64_t *items = addresses(list);
+    for (int64_t i = 0; i < count - 1; i++) {
+        Text found = gap == 1 ? next_part(text, between, 1) : strstr(text, between);
+        items[i] = (int64_t)copy_part(text, (size_t)(found - text));
         text = found + gap;
     }
-    rt_list_add(list, (int64_t)rt_copy(text));
+    items[count - 1] = (int64_t)rt_copy(text);
+    list->length = (Count)count;
     return list;
 }
 
 /* The parts between spaces, tabs and line ends */
 List *rt_split_spaces(Text text) {
-    List *list = rt_list(0, true);
-    while (*text) {
+    int64_t count = 0;
+    bool was_space = true;
+    for (Text c = text; *c; c++) {
+        bool space = is_space(*c);
+        count += was_space & !space;
+        was_space = space;
+    }
+    List *list = rt_list(count, true);
+    int64_t *items = addresses(list);
+    for (int64_t i = 0; i < count; i++) {
         while (is_space(*text)) text++;
         Text start = text;
         while (*text && !is_space(*text)) text++;
-        if (text > start) rt_list_add(list, (int64_t)copy_part(start, text - start));
+        items[i] = (int64_t)copy_part(start, (size_t)(text - start));
     }
+    list->length = (Count)count;
     return list;
 }
 

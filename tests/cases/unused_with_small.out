@@ -1,0 +1,2 @@
+note: "unused" on line 2 is never used, so it was not checked
+ok

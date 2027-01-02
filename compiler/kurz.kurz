@@ -364,6 +364,9 @@ FUNCTION_HINTS := {
     remove_folder = "write delete_file(path), which also deletes an empty folder"
     create_folder = "write make_folder(path)"
     clamp = "write min(max(x, low), high)"
+    open_table = "write table(\"app.db\", User)"
+    database = "write table(\"app.db\", User)"
+    connect = "write table(\"app.db\", User)"
     PriorityQueue = "a list is enough: items := [], items.heap_push(x), and items.heap_pop() gives the smallest"
     priority_queue = "a list is enough: items := [], items.heap_push(x), and items.heap_pop() gives the smallest"
     deque = "a list is enough: items := [], items.add(x), items.pop() takes the last and items.pop(0) the first"
@@ -1742,6 +1745,14 @@ model Parser:
         else if not at_kind("end") and not at_kind("dedent") and tokens[i - 1].kind != "dedent":
             # print "hi": a name on its own, then a value
             alone := i >= 1 and tokens[i - 1].kind == "name" and (i == 1 or tokens[i - 2].kind in ["newline", "indent", "dedent"] or tokens[i - 2].is_symbol(":"))
+            word := tokens[i - 1].value
+            next := i
+            while alone and at(",") and next < tokens.length and tokens[next].kind != "newline" and not tokens[next].is_symbol("*"): next++
+            if alone and at(",") and next < tokens.length and tokens[next].is_symbol("*"):
+                mistake(now().line, "names cannot take the rest of a list with *; write parts := line.split(), and then parts[0] and parts[1..]")
+            if alone and at_kind("text") and word.lower() in ["get", "post", "put", "patch", "delete"]:
+                mistake(now().line, "did not expect {describe()} here; the routes of a web server are a map: serve(8000, \{\"{word.upper()} /books\" = request => books.all()})")
+            if alone and at(","): mistake(now().line, "did not expect \",\" here; for several values together, put them in brackets, as in (a, b)")
             hint := if alone: "; to call {tokens[i - 1].value}, write {tokens[i - 1].value}(...)" elif now().is_symbol(".."): "; for a list of these numbers, write (1..7).map(it)" elif at("if"): "; to choose between two values, write: if test: a else: b" else: ""
             mistake(now().line, "did not expect {describe()} here{hint}")
 
@@ -1749,6 +1760,7 @@ model Parser:
         line := now().line
         if at_kind("name") and now().value in LINE_HINTS and (tokens[i + 1].kind == "name" or now().value == "except" or now().value in ["switch", "assert", "raise", "throw"] and tokens[i + 1].kind in ["number", "decimal", "text"]):
             mistake(line, "Kurz has no {now().value}{hint_for(LINE_HINTS, now().value)}")
+        if at_kind("name") and now().value in ["loop", "forever"] and tokens[i + 1].is_symbol(":") and tokens[i + 2].kind == "newline": mistake(line, "Kurz has no {now().value}; write while true:")
         if at("//"): mistake(line, "a comment starts with #")
         joins = at("if") or at("try")
         if accept("while"):
@@ -7588,6 +7600,7 @@ model Compiler:
         if items.kind != "range" or items.parts.length == 3: return inside(value, glance(items), at)
         low := expression(items.parts[0], UNKNOWN)
         high := expression(items.parts[1], UNKNOWN)
+        if low.type == "text" and high.type == "text": mistake(at, "a range needs numbers; for letters, write \"a\" <= c <= \"z\"")
         for x in [value, low, high]: number(x, at, "a range")
         type := if [value, low, high].any(x => x.type == "float"): "float" else: "int"
         above := compare(">=", convert(value, type), convert(low, type))
@@ -7971,6 +7984,14 @@ model Compiler:
 
     # calls
 
+    no_function(name, at) =
+        if name in MEMORY_CALLS: mistake(at, "\"{name}\" can only be used inside an unsafe: block")
+        known := functions.keys()
+        known.add_all(FUNCTIONS.keys())
+        known.add_all(["print", "check", "exit", "int", "float", "text"])
+        known.add_all(models.keys())
+        mistake(at, "there is no function called \"{name}\"{if name in PACKAGE_FUNCTIONS: "; it is in the package {PACKAGE_FUNCTIONS[name]}: get that with kurz install {PACKAGE_FUNCTIONS[name]}, then write use {PACKAGE_FUNCTIONS[name]} at the top" else: hint_or_guess(FUNCTION_HINTS, name, known)}")
+
     call_value(node: Node) =
         name := node.name
         at := node.line
@@ -8001,6 +8022,8 @@ model Compiler:
         if name.starts_with("unsafe "): return memory_value(node)
         is_variable := name in scope.renamed or name in scope.locals or name in main.locals or name in skipped
         if is_variable and not (name in ["int", "float", "text"]): return call_variable(node)
+        # An unknown name comes before mistakes in its inputs, which are often only there because of it
+        if name not in ["fail", "exit", "int", "float", "text", "float32"]: no_function(name, at)
         values := node.parts.map(x => expression(x, UNKNOWN))
         if name == "fail" and values.length == 2:
             call_at("Nothing", "rt_fail_status", check_inputs_of(name, values, ["int", "text"], at), at)
@@ -8022,12 +8045,7 @@ model Compiler:
             if items.type == UNKNOWN: return unknown()
             if items.type not in ["[int]", "[float]", "[float32]", "[?]"]: mistake(at, "float32 needs a list of numbers, not {a(items.type)}")
             return call("[float32]", "rt_list_singles", [items, whole(if items.type == "[int]": 1 else: 0)])
-        if name in MEMORY_CALLS: mistake(at, "\"{name}\" can only be used inside an unsafe: block")
-        known := functions.keys()
-        known.add_all(FUNCTIONS.keys())
-        known.add_all(["print", "check", "exit", "int", "float", "text"])
-        known.add_all(models.keys())
-        mistake(at, "there is no function called \"{name}\"{if name in PACKAGE_FUNCTIONS: "; it is in the package {PACKAGE_FUNCTIONS[name]}: get that with kurz install {PACKAGE_FUNCTIONS[name]}, then write use {PACKAGE_FUNCTIONS[name]} at the top" else: hint_or_guess(FUNCTION_HINTS, name, known)}")
+        no_function(name, at)
 
     call_variable(node: Node) =
         held := name_value(node)
@@ -8210,7 +8228,9 @@ model Compiler:
     boolean(node: Node, at, what) =
         value := expression(node, UNKNOWN)
         if value.type == UNKNOWN: return Value("bool", "false")
-        if value.type != "bool": mistake(at, "{what} needs true or false, not {a(value.type)}")
+        if value.type != "bool":
+            hint := if not what.has("or") or value.type not in ["text"] and not is_list(value.type) and not is_map(value.type): "" else: "; for another value when this one is empty, write if name: name else: other"
+            mistake(at, "{what} needs true or false, not {a(value.type)}{hint}")
         value
 
 # ---------------------------------------------------------------- from code to a running program
@@ -9604,8 +9624,20 @@ for name, function in parser.functions:
 for name, item in parser.models:
     for method_name, method in item.methods:
         if not ("{name}.{method_name}" in compiler.used or method_name in tested): unused.add(method)
+# The small functions in a function that is not used need no note of their own
+find_small(nodes: [Node], found: {text: bool}) =
+    for node in nodes:
+        if node.kind == "lambda" and node.type not in found:
+            found[node.type] = true
+            find_small(SMALL_FUNCTIONS[node.type].body, found)
+        find_small(node.parts, found)
+        find_small(node.body, found)
+        find_small(node.other, found)
+
+inside_unused: {text: bool} = {}
+for function in unused: find_small(function.body, inside_unused)
 for key, function in SMALL_FUNCTIONS:
-    if not (key in compiler.used or key in tested) and not unused.any(x => x.line == function.line): unused.add(function)
+    if not (key in compiler.used or key in tested or key in inside_unused) and not unused.any(x => x.line == function.line): unused.add(function)
 if testing: unused = []
 main_lines := if FILES.length > 1: FILES[1].before else: LINES.length    # other files may have functions for other programs
 for function in unused.where(x => x.line <= main_lines and x.name != RULES).sort(.line): warn("note: \"{function.name.split(" in ")[0]}\" on line {function.line} is never used, so it was not checked")

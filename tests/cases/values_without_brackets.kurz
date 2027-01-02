@@ -1,0 +1,4 @@
+pair(a: int): (int, int) =
+    b := a + 1
+    a, b
+print(pair(2))
