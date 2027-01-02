@@ -409,3 +409,12 @@ hint_malloc
 start_from_a_field
 start_from_a_later_field
 unsafe_in_a_line
+hint_acos
+hint_deque
+hint_gcd
+lines_in_brackets
+map_key_word
+map_with_named
+map_with_three_inputs
+split_at_nothing
+hint_capital

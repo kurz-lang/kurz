@@ -1,0 +1,2 @@
+three(a, b, c) = a
+print([1, 2].map(three))

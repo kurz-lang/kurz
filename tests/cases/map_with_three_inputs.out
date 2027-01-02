@@ -1,0 +1,3 @@
+map_with_three_inputs.kurz, line 2: this calls a function with the inputs (a, b, c), but gives it 1
+    print([1, 2].map(three))
+exit 1

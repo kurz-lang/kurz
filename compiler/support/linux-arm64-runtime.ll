@@ -1,4 +1,4 @@
-; translated from runtime.c 131535631
+; translated from runtime.c 295475492
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "aarch64-unknown-linux5.10.0-gnu2.28.0"
 
@@ -108,7 +108,7 @@ target triple = "aarch64-unknown-linux5.10.0-gnu2.28.0"
 @.str.42 = private unnamed_addr constant [58 x i8] c"this list is empty, so it has no smallest or largest item\00", align 1
 @.str.43 = private unnamed_addr constant [41 x i8] c"this list is empty, so it has no average\00", align 1
 @.str.44 = private unnamed_addr constant [32 x i8] c"the step of a range cannot be 0\00", align 1
-@.str.45 = private unnamed_addr constant [34 x i8] c"split needs some text to split at\00", align 1
+@.str.45 = private unnamed_addr constant [75 x i8] c"split needs some text to split at; for the characters, write .characters()\00", align 1
 @.str.46 = private unnamed_addr constant [33 x i8] c"wrap needs a width of at least 1\00", align 1
 @.str.47 = private unnamed_addr constant [2 x i8] c" \00", align 1
 @.str.48 = private unnamed_addr constant [72 x i8] c"has several groups, so write it between the brackets of find_all itself\00", align 1

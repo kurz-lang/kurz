@@ -3485,7 +3485,7 @@ List *rt_bytes(Text text) {
 
 List *rt_split(Text text, Text between, int line) {
     size_t gap = strlen(between);
-    if (!gap) rt_fail("split needs some text to split at", line);
+    if (!gap) rt_fail("split needs some text to split at; for the characters, write .characters()", line);
     int64_t count = 1;
     if (gap == 1) for (Text c = text; *c; c++) count += *c == *between;
     else for (Text found = text; (found = strstr(found, between)); found += gap) count++;

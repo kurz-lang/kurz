@@ -1,0 +1,16 @@
+# A function with a name gets the same as one that is written in place: the position, the parts of a pair, a key
+model Month(name: text, sales: int)
+row(i, m: Month) = "{i + 1}. {m.name} {m.sales}"
+months := [Month("Jan", 120), Month("Feb", 90)]
+print(months.map(row), months.map((i, m) => row(i, m)) == months.map(row))
+print(months.map(row).join("; "))
+later(i, x) = i > 0
+print(["a", "b", "c"].where(later), ["a"].any(later), ["a", "b"].count(later))
+area(w, h) = w * h
+print([(2, 3), (4, 5)].map(area), [(2, 3), (4, 5)].sum(area), [(4, 5), (2, 3)].sort(area))
+show(name, age) = "{name}={age}"
+print({Ana = 30, Bo = 25}.map(show).values())
+double(x) = x * 2
+print([1, 2].map(double), (1..3).map(double))
+chosen := if months.length > 1: row else: (i, m: Month) => "none"
+print(months.map(chosen))

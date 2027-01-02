@@ -1,0 +1,3 @@
+hint_deque.kurz, line 1: there is no function called "deque"; a list is enough: items := [], items.add(x), items.pop() takes the last and items.pop(0) the first
+    d := deque()
+exit 1

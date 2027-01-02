@@ -363,6 +363,22 @@ FUNCTION_HINTS := {
     remove_folder = "write delete_file(path), which also deletes an empty folder"
     create_folder = "write make_folder(path)"
     clamp = "write min(max(x, low), high)"
+    PriorityQueue = "a list is enough: items := [], items.heap_push(x), and items.heap_pop() gives the smallest"
+    priority_queue = "a list is enough: items := [], items.heap_push(x), and items.heap_pop() gives the smallest"
+    deque = "a list is enough: items := [], items.add(x), items.pop() takes the last and items.pop(0) the first"
+    queue = "a list is enough: items := [], items.add(x), and items.pop(0) takes the first"
+    stack = "a list is enough: items := [], items.add(x), and items.pop() takes the last"
+    Counter = "write words.count(), or counts[word] += 1, which starts at 0"
+    defaultdict = "a map does this by itself: counts[key] += 1 starts at 0, and groups[key].add(x) with an empty list"
+    gcd = "write gcd(a, b) = if b == 0: a else: gcd(b, a % b)"
+    acos = "write atan2(sqrt(1 - x * x), x)"
+    asin = "write atan2(x, sqrt(1 - x * x))"
+    atan = "write atan2(x, 1)"
+    log10 = "write log(x) / log(10)"
+    log2 = "write log(x) / log(2)"
+    hypot = "write sqrt(x * x + y * y)"
+    radians = "write degrees * PI / 180"
+    degrees = "write radians * 180 / PI"
     malloc = "in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back"
     calloc = "in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back"
     allocate = "in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back"
@@ -542,7 +558,11 @@ CHARACTER_HINTS := {
 hint_for(hints: {text: text}, word) = if word in hints: "; {hints[word]}" else: ""
 
 # The hint for word, or else a guess at the name that was meant
-hint_or_guess(hints: {text: text}, word, known: [text]) = if word in hints: "; {hints[word]}" else: did_you_mean(word, known)
+# Also for Heap and Set, which are written with a capital in other languages
+hint_or_guess(hints: {text: text}, word, known: [text]) =
+    if word in hints: return "; {hints[word]}"
+    guess := did_you_mean(word, known)
+    if not guess and word.lower() in hints: "; {hints[word.lower()]}" else: guess
 
 # How many letters must change to turn one word into the other; two letters that swap places count as one change
 distance(a, b) =
@@ -2099,7 +2119,9 @@ model Parser:
             else: values.add(argument(is_method))
             more = accept(",")
         in_list = outer
-        if values and values[-1].kind == "lambda" and not at(")") and now().line > values[-1].line:
+        # Also if the first of these lines is a, b := ..., whose comma looks like one between two inputs
+        small := values.where(it.kind == "lambda" and it.line < now().line)
+        if small and (values[-1].kind == "lambda" and not at(")") or at(":=")):
             mistake(now().line, "a function with several lines cannot be inside brackets; give it a name first, such as f(x) = and then its lines, and write f here")
         expect(")", "to end the call")
         values
@@ -4784,7 +4806,7 @@ model Compiler:
             mistake(at, "the key of a map must be a whole number, text or a tuple of them, not {a(value.type)}{if is_list(value.type): "; for a list, use its text as the key: map[\"\{list}\"]" else: ""}")
         if wanted == UNKNOWN: return value
         if join_types(wanted, value.type) != wanted:
-            mistake(at, "the keys of this map are {a(wanted)}, not {a(value.type)}")
+            mistake(at, "the keys of this map are {a(wanted)}, not {a(value.type)}{if wanted == "text": "; in \{x = 1} the key is the word \"x\" itself, and \{(x) = 1} takes the value of x" else: ""}")
         convert(value, wanted)
 
     # Whether a function sets a variable of the main program with this name
@@ -7190,15 +7212,15 @@ model Compiler:
             scope.lines = outer
         if arguments.length == 1 and not is_simple and not is_each:
             if not is_function(held.type) and held.type != UNKNOWN: mistake(at, "{name} needs a function, such as x => x * 2")
-        # items.map((i, item) => ...): the position comes first, as in a loop
+        # items.map((i, item) => ...) and items.map(row) with row(i, item): the position comes first, as in a loop
         number_of := if is_function(held.type): held.type[2..] else: ""
-        with_position := number_of in closures and closures[number_of].key != "" and closures[number_of].inputs == 2
+        with_position := number_of in closures and closures[number_of].inputs == 2
         if with_position and name == "sort" and not is_map(owner.type) and (not is_tuple(item_type(owner.type)) or TUPLES[item_type(owner.type)].length != 2):
             mistake(at, "sort needs what to sort by, worked out from one item: .sort(it.age), .sort(-it.age, it.name) or .sort(x => rank(x))")
         if with_position and source.kind == "range": mistake(at, "a range gives one number at a time")
         type := item_type(owner.type)
         # pairs.map((x, y) => ...) takes each pair apart, as for (x, y) in pairs: does
-        is_apart := is_tuple(type) and not is_map(owner.type) and number_of in closures and closures[number_of].key != "" and closures[number_of].inputs == TUPLES[type].length
+        is_apart := is_tuple(type) and not is_map(owner.type) and number_of in closures and closures[number_of].inputs == TUPLES[type].length
         if is_apart: with_position = false
         # ages.map((name, age) => ...) goes through the map as a loop does, and ages.map(age => ...) through its values
         if is_map(owner.type) and not with_position: owner = call("[{type}]", "rt_map_values", [owner, whole(list_kind(type))])
@@ -7687,7 +7709,7 @@ model Compiler:
             kind := item_type(first.type)
             is_simple := kind in models and models[kind].cases.length > 0 and models[kind].cases.all(not it.fields)
             if not (only_bare or is_simple or kind in ["int", "float", "float32", "bool", "text", UNKNOWN]):
-                mistake(at, "{a(first.type)} cannot be repeated with *, because each repeat would hold the very same items; write (0..<n).map(i => ...)")
+                mistake(at, "{a(first.type)} cannot be repeated with *, because each repeat would hold the very same items; write (0..<n).map([0] * 8), which makes a new one each time")
             return call(first.type, "rt_list_repeat", [first, Value("int", other.code)])
         if operator == "*" and first.type == "text" and other.type in ["int", UNKNOWN]: return call("text", "rt_repeat", [first, Value("int", other.code)])
         if is_vector(first.type) or is_vector(other.type): return vector_operation(operator, first, other, at)

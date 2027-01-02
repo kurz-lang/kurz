@@ -1,0 +1,2 @@
+error on line 1: split needs some text to split at; for the characters, write .characters()
+exit 1

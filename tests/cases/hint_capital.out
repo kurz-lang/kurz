@@ -1,0 +1,3 @@
+hint_capital.kurz, line 1: there is no function called "Heap"; a list is enough: items := [], items.heap_push(x), and items.heap_pop() gives the smallest
+    q := Heap()
+exit 1
