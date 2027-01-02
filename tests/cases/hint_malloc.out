@@ -1,0 +1,3 @@
+hint_malloc.kurz, line 2: there is no function called "malloc"; in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back
+    p := malloc(10)
+exit 1

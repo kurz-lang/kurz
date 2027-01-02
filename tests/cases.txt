@@ -405,3 +405,7 @@ sure_until_loop
 sure_until_set
 sure_until_try
 surely_there
+hint_malloc
+start_from_a_field
+start_from_a_later_field
+unsafe_in_a_line

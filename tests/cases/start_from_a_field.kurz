@@ -1,0 +1,28 @@
+# A field can start with a value worked out from the fields before it
+size := 99
+model Bucket(size: float, per_second = 1):
+    left = size
+    names: [text] = []
+    label = "{size} at {per_second}"
+model Box:
+    width = 2
+    height = width * 2
+    area = width * height
+model Shape:
+    Square(side: int, double = side * 2)
+b := Bucket(3)
+b.left -= 1
+print(b, size)
+print(Box(), Box(5), Box(height = 1), Box(size))
+print(Square(4))
+print(from_json("\{}", Box), from_json("\{\"width\": 7}", Box))
+print(from_json("\{\"size\": 2.5}", Bucket))
+delete_file("start_from_a_field.db")
+boxes := table("start_from_a_field.db", Box)
+boxes.add(Box(3))
+print(boxes.all())
+model Words(words: [text] = []):
+    count = words.length
+    first = if words: words[0] else: "none"
+print(Words(), Words([]), Words(["a", "b"]))
+delete_file("start_from_a_field.db")

@@ -1,0 +1,3 @@
+unsafe_in_a_line.kurz, line 2: the lines of an unsafe block stand below "unsafe:", each with a larger indentation
+    unsafe: x = 2
+exit 1

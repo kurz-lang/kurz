@@ -1,0 +1,7 @@
+Bucket(size = 3.0, per_second = 1, left = 2.0, names = [], label = "3.0 at 1") 99
+Box(width = 2, height = 4, area = 8, id = 0) Box(width = 5, height = 10, area = 50, id = 0) Box(width = 2, height = 1, area = 2, id = 0) Box(width = 99, height = 198, area = 19602, id = 0)
+Square(side = 4, double = 8)
+Box(width = 2, height = 4, area = 8, id = 0) Box(width = 7, height = 14, area = 98, id = 0)
+Bucket(size = 2.5, per_second = 1, left = 2.5, names = [], label = "2.5 at 1")
+[Box(width = 3, height = 6, area = 18, id = 1)]
+Words(words = [], count = 0, first = "none") Words(words = [], count = 0, first = "none") Words(words = ["a", "b"], count = 2, first = "a")

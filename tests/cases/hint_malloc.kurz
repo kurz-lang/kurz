@@ -1,0 +1,2 @@
+unsafe:
+    p := malloc(10)

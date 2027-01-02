@@ -363,6 +363,10 @@ FUNCTION_HINTS := {
     remove_folder = "write delete_file(path), which also deletes an empty folder"
     create_folder = "write make_folder(path)"
     clamp = "write min(max(x, low), high)"
+    malloc = "in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back"
+    calloc = "in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back"
+    allocate = "in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back"
+    alloc = "in an unsafe: block, reserve(10, int32) gives memory for 10 numbers, and free(p) gives it back"
     is_folder = "list_files(folder) gives the names of folders with a / at the end: name.ends_with(\"/\")"
     is_dir = "list_files(folder) gives the names of folders with a / at the end: name.ends_with(\"/\")"
     read_json = "write from_json(read(path), Settings)"
@@ -1144,7 +1148,10 @@ model Parser:
         body
 
     # unsafe: and an indented block. The word unsafe has no meaning anywhere else.
-    starts_unsafe() = at_kind("name") and now().value == "unsafe" and tokens[i + 1].is_symbol(":") and tokens[i + 2].kind == "newline"
+    starts_unsafe() =
+        if not (at_kind("name") and now().value == "unsafe" and tokens[i + 1].is_symbol(":")): return false
+        if tokens[i + 2].kind != "newline": mistake(now().line, "the lines of an unsafe block stand below \"unsafe:\", each with a larger indentation")
+        true
 
     # Its statements belong to the block around it, so its variables stay
     read_unsafe(body: [Node]) =
@@ -4024,7 +4031,12 @@ model Compiler:
                     is_place := produce("bool", "icmp eq i64 %field, {j}")
                     branch(produce("bool", "and i1 {is_shape.code}, {is_place.code}"), "fill{n}", "next{n}")
                     label("fill{n}")
+                    reads: {text: bool} = {}
+                    find_names(field.default, reads)
+                    for k, other in item.fields[..<j]:
+                        if other.name in reads: scope.renamed[other.name] = load(other.type, produce("text", "getelementptr i64, ptr %place, i64 {k - j}").code)
                     value := convert(expression(field.default[0], field.type), field.type)
+                    scope.renamed = {}
                     keep(to_item(value), "%place")
                     emit("ret ptr null")
                     label("next{n}")
@@ -5703,7 +5715,8 @@ model Compiler:
         for field in models[word].fields:
             if not field.open or not field.default or field.type != UNKNOWN: continue
             given := field.default[0]
-            shown := if given.kind == "call" and given.name in models: given.name else: {number = "int", decimal = "float", text = "text", boolean = "bool"}.get(given.kind, "")
+            same := if given.kind == "name": models[word].fields.where(it.name == given.name and it.type != UNKNOWN) else: []
+            shown := if same: same[0].type else if given.kind == "call" and given.name in models: given.name else: {number = "int", decimal = "float", text = "text", boolean = "bool"}.get(given.kind, "")
             if shown: widen(field, shown, word, at)
 
     # JSON has no way to say which case a value is.
@@ -5972,6 +5985,17 @@ model Compiler:
         if owner not in models or owner.starts_with("__"): return []
         models[owner].fields.where(it.name == node.name and it.open)
 
+    # The value that a field starts with. It can use the fields before it, as in model Bucket(size) with left = size.
+    default_value(field: Field, earlier: [Field], values: [Value]) =
+        reads: {text: bool} = {}
+        find_names(field.default, reads)
+        outer := scope.renamed
+        scope.renamed = outer.copy()
+        for k, other in earlier: if other.name in reads: scope.renamed[other.name] = values[k]
+        result := expression(field.default[0], field.type)
+        scope.renamed = outer
+        result
+
     new_item(item: Model, given: [Node], at) =
         fields := item.fields
         if item.cases: mistake(at, "{item.name} is made with one of its cases, such as {item.cases[0].name}{if item.cases[0].fields: "(...)" else: ""}")
@@ -5983,15 +6007,18 @@ model Compiler:
         if ordered.length < needed: mistake(at, "{shown} needs {needed} inputs or more, but got {ordered.length}")
         if ordered.length > fields.length: mistake(at, "{shown} takes {fields.length} inputs, but got {ordered.length}")
         values: [Value] = []
+        read_later: {text: bool} = {}
+        for field in fields: find_names(field.default, read_later)
         for j, field in fields:
             if j >= ordered.length and field.default.length == 0: mistake(at, "\"{field.name}\" needs a value")
-            value := expression(if j < ordered.length: ordered[j] else: field.default[0], field.type)
+            is_default := field.default.length > 0 and (j >= ordered.length or ordered[j] == field.default[0])
+            value := if is_default: default_value(field, fields[..<j], values) else: expression(ordered[j], field.type)
             needs_value(value, at)
             if field.open: widen(field, value.type, item.name, at)
             if not accepts(field.type, value.type):
                 mistake(at, "\"{field.name}\" must be {a(field.type)}, not {a(value.type)}")
             source := if j < ordered.length: ordered[j] else: field.default[0]
-            if source.kind in ["list", "map"] and not source.parts and starts_unused(item.name): values.add(Value(field.type, "null"))
+            if source.kind in ["list", "map"] and not source.parts and field.name not in read_later and starts_unused(item.name): values.add(Value(field.type, "null"))
             else: values.add(convert(value, field.type, field.name, at))
         new := new_model(if first == 1: item.case_of else: item.name, max(fields.length, 1) + first, values.any(v => is_reference(v.type)) or fields.any(it.open and (is_reference(it.type) or it.type == UNKNOWN)))
         if first == 1: keep(whole(item.number), new.code)
